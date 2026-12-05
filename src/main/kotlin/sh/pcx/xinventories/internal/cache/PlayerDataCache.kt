@@ -21,6 +21,9 @@ class PlayerDataCache(config: CacheConfig) {
     // Track dirty entries for write-behind
     private val dirtyEntries = ConcurrentHashMap.newKeySet<String>()
 
+    // Makes "replace an entry and mark it dirty" and "mark it clean if unchanged" atomic.
+    private val dirtyLock = Any()
+
     // Write-behind delay in milliseconds
     val writeBehindDelayMs: Long = config.writeBehindSeconds * 1000L
 
@@ -84,11 +87,13 @@ class PlayerDataCache(config: CacheConfig) {
         if (!enabled) return
 
         val key = makeKey(data.uuid, data.group, data.storageGameMode)
-        cache.put(key, data)
+        synchronized(dirtyLock) {
+            cache.put(key, data)
 
-        if (markDirty) {
-            dirtyEntries.add(key)
-            data.dirty = true
+            if (markDirty) {
+                dirtyEntries.add(key)
+                data.dirty = true
+            }
         }
 
         Logging.debug { "Cached data for ${data.uuid} in ${data.group}/${data.gameMode}" }
@@ -200,6 +205,20 @@ class PlayerDataCache(config: CacheConfig) {
         dirtyEntries.removeAll(keys.toSet())
         keys.forEach { key ->
             cache.get(key)?.dirty = false
+        }
+    }
+
+    /**
+     * Marks [data] clean after it was written, unless a newer save replaced it in the cache
+     * meanwhile: that one has not been written yet and must stay dirty.
+     */
+    fun markCleanIfCurrent(data: PlayerData) {
+        val key = makeKey(data.uuid, data.group, data.storageGameMode)
+        synchronized(dirtyLock) {
+            if (cache.get(key) === data) {
+                dirtyEntries.remove(key)
+                data.dirty = false
+            }
         }
     }
 

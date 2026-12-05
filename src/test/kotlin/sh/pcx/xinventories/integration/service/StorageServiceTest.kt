@@ -1391,6 +1391,24 @@ class StorageServiceTest {
 
             assertTrue(service.cache.getDirtyEntries().isEmpty())
         }
+
+        @Test
+        fun `a save that replaces an entry during the flush stays dirty`() = testScope.runTest {
+            val config = createMainConfig(writeBehindSeconds = 5, asyncSaving = true)
+            every { configManager.mainConfig } returns config
+            val service = createStorageServiceWithMockStorage(config, this)
+            val older = createTestPlayerData(testUuid1, "world", GameMode.SURVIVAL)
+            val newer = createTestPlayerData(testUuid1, "world", GameMode.SURVIVAL)
+            service.cache.put(older, markDirty = true)
+            coEvery { mockStorage.savePlayerDataBatch(any()) } coAnswers {
+                service.cache.put(newer, markDirty = true) // lands while the older one is written
+                firstArg<List<PlayerData>>().size
+            }
+
+            service.flushDirtyEntries()
+
+            assertEquals(listOf(newer), service.cache.getDirtyEntries())
+        }
     }
 
     // ============================================

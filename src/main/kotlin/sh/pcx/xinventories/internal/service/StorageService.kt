@@ -494,7 +494,8 @@ class StorageService(
         if (savedCount == dirty.size) {
             // Full success: mark clean and broadcast updates.
             dirty.forEach { data ->
-                cache.markClean(data)
+                // A save that replaced the entry during the write is not on disk yet.
+                cache.markCleanIfCurrent(data)
                 // Broadcast update to other servers if sync is enabled
                 broadcastDataUpdate(data)
             }

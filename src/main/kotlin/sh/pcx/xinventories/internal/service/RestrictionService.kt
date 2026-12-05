@@ -14,7 +14,6 @@ import sh.pcx.xinventories.internal.storage.ConfiscationStorage
 import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
@@ -40,22 +39,18 @@ class RestrictionService(
     /**
      * Initializes the restriction service.
      */
-    fun initialize() {
+    suspend fun initialize() {
         confiscationStorage = ConfiscationStorage(plugin)
-        runBlocking {
-            confiscationStorage.initialize()
-        }
+        confiscationStorage.initialize()
         Logging.debug { "RestrictionService initialized" }
     }
 
     /**
      * Shuts down the restriction service.
      */
-    fun shutdown() {
+    suspend fun shutdown() {
         if (::confiscationStorage.isInitialized) {
-            runBlocking {
-                confiscationStorage.shutdown()
-            }
+            confiscationStorage.shutdown()
         }
     }
 

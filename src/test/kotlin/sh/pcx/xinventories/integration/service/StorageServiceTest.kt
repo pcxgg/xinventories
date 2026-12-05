@@ -1443,6 +1443,45 @@ class StorageServiceTest {
         }
 
         @Test
+        fun `a remote update drops every gamemode slot of the group but keeps unwritten saves`() = testScope.runTest {
+            val config = createMainConfig(writeBehindSeconds = 5, asyncSaving = true)
+            every { configManager.mainConfig } returns config
+            val service = createStorageServiceWithMockStorage(config, this)
+            val survival = createTestPlayerData(testUuid1, "world", GameMode.SURVIVAL)
+            val creative = createTestPlayerData(testUuid1, "world", GameMode.CREATIVE)
+            val unwritten = createTestPlayerData(testUuid1, "world", GameMode.ADVENTURE)
+            val otherGroup = createTestPlayerData(testUuid1, "nether", GameMode.SURVIVAL)
+            val otherPlayer = createTestPlayerData(testUuid2, "world", GameMode.SURVIVAL)
+            listOf(survival, creative, otherGroup, otherPlayer).forEach { service.cache.put(it) }
+            service.cache.put(unwritten, markDirty = true)
+
+            service.onRemoteUpdate(testUuid1, "world")
+
+            Assertions.assertNull(service.cache.get(testUuid1, "world", GameMode.SURVIVAL))
+            Assertions.assertNull(service.cache.get(testUuid1, "world", GameMode.CREATIVE))
+            assertSame(unwritten, service.cache.get(testUuid1, "world", GameMode.ADVENTURE))
+            assertSame(otherGroup, service.cache.get(testUuid1, "nether", GameMode.SURVIVAL))
+            assertSame(otherPlayer, service.cache.get(testUuid2, "world", GameMode.SURVIVAL))
+            assertEquals(listOf(unwritten), service.cache.getDirtyEntries())
+        }
+
+        @Test
+        fun `a remote update without a group drops all of the player's written entries`() = testScope.runTest {
+            val config = createMainConfig(writeBehindSeconds = 5, asyncSaving = true)
+            every { configManager.mainConfig } returns config
+            val service = createStorageServiceWithMockStorage(config, this)
+            service.cache.put(createTestPlayerData(testUuid1, "world", GameMode.SURVIVAL))
+            service.cache.put(createTestPlayerData(testUuid1, "nether", GameMode.CREATIVE))
+            val otherPlayer = createTestPlayerData(testUuid2, "world", GameMode.SURVIVAL)
+            service.cache.put(otherPlayer)
+
+            service.onRemoteUpdate(testUuid1, null)
+
+            assertTrue(service.cache.getAllForPlayer(testUuid1).isEmpty())
+            assertSame(otherPlayer, service.cache.get(testUuid2, "world", GameMode.SURVIVAL))
+        }
+
+        @Test
         fun `flushPlayer with nothing pending writes nothing`() = testScope.runTest {
             val config = createMainConfig(writeBehindSeconds = 5, asyncSaving = true)
             every { configManager.mainConfig } returns config

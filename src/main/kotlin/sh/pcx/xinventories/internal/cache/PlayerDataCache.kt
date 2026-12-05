@@ -169,6 +169,23 @@ class PlayerDataCache(config: CacheConfig) {
     }
 
     /**
+     * Drops what is cached for [uuid] in [group] (every group when null), in every slot, except
+     * entries not written yet: those are this server's newest saves and are kept for the flush.
+     *
+     * @return Number of entries invalidated
+     */
+    fun invalidateWrittenEntries(uuid: UUID, group: String?): Int {
+        if (!enabled) return 0
+
+        val prefix = "${uuid}_"
+        synchronized(dirtyLock) {
+            return cache.invalidateIf { key ->
+                key.startsWith(prefix) && (group == null || isGroupKey(key, group)) && key !in dirtyEntries
+            }
+        }
+    }
+
+    /**
      * Clears the entire cache.
      *
      * @return Number of entries cleared

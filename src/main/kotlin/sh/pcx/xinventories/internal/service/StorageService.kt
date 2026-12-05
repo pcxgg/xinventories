@@ -452,6 +452,17 @@ class StorageService(
     }
 
     /**
+     * Another server wrote [uuid]'s data in [group] (all groups when null): drop what is cached
+     * here so the next load reads it from storage. Every slot of the group goes, since a
+     * gamemode-separated group caches one entry per gamemode. Saves of ours that are not written
+     * yet are kept; dropping them would lose them.
+     */
+    fun onRemoteUpdate(uuid: UUID, group: String?) {
+        val count = cache.invalidateWrittenEntries(uuid, group)
+        Logging.debug { "Cache invalidated for $uuid (group: ${group ?: "all"}, $count entries) via sync" }
+    }
+
+    /**
      * Clears all cache entries.
      */
     fun clearCache(): Int = cache.clear()

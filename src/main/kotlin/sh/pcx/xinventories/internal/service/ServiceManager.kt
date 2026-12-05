@@ -305,12 +305,7 @@ class ServiceManager(
 
                     // Register cache invalidation handler
                     redisSyncService.onCacheInvalidate { uuid, group ->
-                        if (group != null) {
-                            storageService.invalidateCache(uuid, group, null)
-                        } else {
-                            storageService.invalidateCache(uuid)
-                        }
-                        Logging.debug { "Cache invalidated for $uuid (group: $group) via sync" }
+                        storageService.onRemoteUpdate(uuid, group)
                     }
 
                     Logging.info("Redis sync service initialized")

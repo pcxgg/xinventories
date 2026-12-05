@@ -35,6 +35,7 @@ class AsyncMenuLoadTest {
     fun setUp() {
         server = MockBukkit.mock()
         every { plugin.scope } returns CoroutineScope(Dispatchers.Unconfined)
+        every { plugin.dispatcherFor(any()) } returns Dispatchers.Unconfined
         every { plugin.guiManager } returns guiManager
     }
 

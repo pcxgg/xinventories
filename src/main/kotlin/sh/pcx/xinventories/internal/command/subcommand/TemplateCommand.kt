@@ -191,7 +191,10 @@ class TemplateCommand : Subcommand {
                 }
 
                 val groupService = plugin.serviceManager.groupService
-                val group = groupService.getGroupForWorldApi(targetPlayer.world)
+                // The target's world is read on their thread (on Folia they may be in another region)
+                val group = kotlinx.coroutines.withContext(plugin.dispatcherFor(targetPlayer)) {
+                    groupService.getGroupForWorldApi(targetPlayer.world)
+                }
 
                 val success = templateService.applyTemplate(
                     player = targetPlayer,

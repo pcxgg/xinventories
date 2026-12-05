@@ -57,7 +57,7 @@ abstract class AbstractGUI(
      * the menu opens afterwards if the player is still online. [load] should fill the menu.
      */
     protected fun openAfterLoading(player: Player, load: suspend () -> Unit) {
-        plugin.scope.launch {
+        plugin.scope.launch(plugin.dispatcherFor(player)) {
             try {
                 load()
             } catch (e: Exception) {

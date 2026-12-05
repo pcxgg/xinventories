@@ -352,7 +352,7 @@ class AuditLogGUI(
             return
         }
 
-        plugin.scope.launch {
+        plugin.scope.launch(plugin.dispatcherFor(player)) {
             val timestamp = System.currentTimeMillis()
             val exportDir = File(plugin.plugin.dataFolder, "exports")
             exportDir.mkdirs()

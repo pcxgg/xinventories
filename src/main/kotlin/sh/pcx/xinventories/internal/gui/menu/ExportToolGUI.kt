@@ -373,7 +373,7 @@ class ExportToolGUI(
     private fun executeExport(player: Player) {
         player.sendMessage(Component.text("Starting export...", NamedTextColor.YELLOW))
 
-        plugin.scope.launch {
+        plugin.scope.launch(plugin.dispatcherFor(player)) {
             val exportService = plugin.serviceManager.exportService
 
             val result = when (scope) {

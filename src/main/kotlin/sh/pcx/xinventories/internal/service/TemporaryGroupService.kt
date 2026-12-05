@@ -301,9 +301,9 @@ class TemporaryGroupService(
         val player = Bukkit.getPlayer(playerUuid)
 
         if (player != null) {
-            // Fire the expire event
+            // Fire the expire event on the player's thread (expiry runs on the global one)
             val event = TemporaryGroupExpireEvent(player, assignment)
-            Bukkit.getPluginManager().callEvent(event)
+            kotlinx.coroutines.withContext(plugin.dispatcherFor(player)) { Bukkit.getPluginManager().callEvent(event) }
 
             if (event.isCancelled) {
                 // Extend by 1 minute if cancelled

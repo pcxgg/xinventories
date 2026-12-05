@@ -3,6 +3,7 @@ package sh.pcx.xinventories.unit.command
 import io.mockk.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.test.runTest
 import net.kyori.adventure.text.Component
@@ -80,6 +81,7 @@ class XInventoriesCommandTest {
         every { plugin.serviceManager } returns serviceManager
         every { serviceManager.messageService } returns messageService
         every { plugin.scope } returns scope
+        every { plugin.dispatcherForSender(any()) } returns Dispatchers.Default
         every { plugin.logger } returns Logger.getLogger("XInventoriesCommandTest")
 
         xInventoriesCommand = XInventoriesCommand(plugin, commandManager)
@@ -428,6 +430,26 @@ class XInventoriesCommandTest {
             // Wait for async execution
             Thread.sleep(100)
             coVerify { subcommand.execute(plugin, sender, any()) }
+        }
+
+        @Test
+        @DisplayName("Runs the subcommand on the sender's thread (their region on Folia)")
+        fun runsOnSendersDispatcher() = runTest {
+            val sender = createMockCommandSender()
+            val subcommand = createMockSubcommand("save", permission = "xinventories.command.save")
+            every { commandManager.getSubcommand("save") } returns subcommand
+            val thread = java.util.concurrent.CompletableFuture<String>()
+            val senderThread = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "sender-thread") }
+            every { plugin.dispatcherForSender(sender) } returns senderThread.asCoroutineDispatcher()
+            coEvery { subcommand.execute(any(), any(), any()) } answers {
+                thread.complete(Thread.currentThread().name)
+                true
+            }
+
+            xInventoriesCommand.onCommand(sender, command, "xinv", arrayOf("save"))
+
+            assertTrue(thread.get(5, java.util.concurrent.TimeUnit.SECONDS).startsWith("sender-thread"))
+            senderThread.shutdown()
         }
 
         @Test

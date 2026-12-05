@@ -232,10 +232,10 @@ class GroupBrowserGUI(
     }
 
     private fun countOnlinePlayersInGroup(groupName: String): Int {
-        return Bukkit.getOnlinePlayers().count { player ->
-            val playerGroup = plugin.serviceManager.groupService.getGroupForPlayer(player)
-            playerGroup.name == groupName
-        }
+        // The group each player's inventory is tracked in: resolving it again would read every
+        // player's world and permissions from this thread, which on Folia is not theirs.
+        val inventoryService = plugin.serviceManager.inventoryService
+        return Bukkit.getOnlinePlayers().count { player -> inventoryService.getCurrentGroup(player) == groupName }
     }
 
     override fun fillEmptySlots(inventory: Inventory) {

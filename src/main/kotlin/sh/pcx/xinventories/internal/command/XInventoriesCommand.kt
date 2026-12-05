@@ -78,7 +78,7 @@ class XInventoriesCommand(
         // Execute subcommand asynchronously
         val subArgs = args.drop(1).toTypedArray()
 
-        plugin.scope.launch {
+        plugin.scope.launch(plugin.dispatcherForSender(sender)) {
             try {
                 subcommand.execute(plugin, sender, subArgs)
             } catch (e: Exception) {

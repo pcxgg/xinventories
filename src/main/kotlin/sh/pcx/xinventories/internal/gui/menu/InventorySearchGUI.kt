@@ -540,7 +540,7 @@ class SearchScopeSelectGUI(
         player.closeInventory()
 
         // Reads every matching player's data: suspend on storage instead of blocking the server.
-        plugin.scope.launch {
+        plugin.scope.launch(plugin.dispatcherFor(player)) {
             val results = performSearch(scope, null)
             if (!player.isOnline) return@launch
 
@@ -794,7 +794,7 @@ class SearchGroupSelectGUI(
         player.closeInventory()
 
         // Reads every matching player's data: suspend on storage instead of blocking the server.
-        plugin.scope.launch {
+        plugin.scope.launch(plugin.dispatcherFor(player)) {
             val results = performSearch(groupName)
             if (!player.isOnline) return@launch
 

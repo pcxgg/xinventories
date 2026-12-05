@@ -302,7 +302,7 @@ class BackupManagerGUI(
     private fun createBackup(player: Player) {
         player.sendMessage(Component.text("Creating backup...", NamedTextColor.YELLOW))
 
-        plugin.scope.launch {
+        plugin.scope.launch(plugin.dispatcherFor(player)) {
             val backupService = plugin.serviceManager.backupService
             val result = backupService.createBackup()
 
@@ -321,7 +321,7 @@ class BackupManagerGUI(
     private fun restoreBackup(player: Player, backupId: String) {
         player.sendMessage(Component.text("Restoring backup...", NamedTextColor.YELLOW))
 
-        plugin.scope.launch {
+        plugin.scope.launch(plugin.dispatcherFor(player)) {
             val backupService = plugin.serviceManager.backupService
             val result = backupService.restoreBackup(backupId)
 
@@ -337,7 +337,7 @@ class BackupManagerGUI(
     }
 
     private fun deleteBackup(player: Player, backupId: String) {
-        plugin.scope.launch {
+        plugin.scope.launch(plugin.dispatcherFor(player)) {
             val backupService = plugin.serviceManager.backupService
             val result = backupService.deleteBackup(backupId)
 

@@ -1409,6 +1409,48 @@ class StorageServiceTest {
 
             assertEquals(listOf(newer), service.cache.getDirtyEntries())
         }
+
+        @Test
+        fun `flushPlayer writes only that player's pending saves`() = testScope.runTest {
+            val config = createMainConfig(writeBehindSeconds = 5, asyncSaving = true)
+            every { configManager.mainConfig } returns config
+            val written = slot<List<PlayerData>>()
+            coEvery { mockStorage.savePlayerDataBatch(capture(written)) } answers { written.captured.size }
+            val service = createStorageServiceWithMockStorage(config, this)
+            val mine = createTestPlayerData(testUuid1, "world", GameMode.SURVIVAL)
+            val other = createTestPlayerData(testUuid2, "world", GameMode.SURVIVAL)
+            service.cache.put(mine, markDirty = true)
+            service.cache.put(other, markDirty = true)
+
+            assertTrue(service.flushPlayer(testUuid1))
+
+            assertEquals(listOf(mine), written.captured)
+            assertEquals(listOf(other), service.cache.getDirtyEntries())
+        }
+
+        @Test
+        fun `flushPlayer reports a failed write and keeps the saves dirty`() = testScope.runTest {
+            val config = createMainConfig(writeBehindSeconds = 5, asyncSaving = true)
+            every { configManager.mainConfig } returns config
+            coEvery { mockStorage.savePlayerDataBatch(any()) } returns 0
+            val service = createStorageServiceWithMockStorage(config, this)
+            val mine = createTestPlayerData(testUuid1, "world", GameMode.SURVIVAL)
+            service.cache.put(mine, markDirty = true)
+
+            assertFalse(service.flushPlayer(testUuid1))
+
+            assertEquals(listOf(mine), service.cache.getDirtyEntries())
+        }
+
+        @Test
+        fun `flushPlayer with nothing pending writes nothing`() = testScope.runTest {
+            val config = createMainConfig(writeBehindSeconds = 5, asyncSaving = true)
+            every { configManager.mainConfig } returns config
+            val service = createStorageServiceWithMockStorage(config, this)
+
+            assertTrue(service.flushPlayer(testUuid1))
+            coVerify(exactly = 0) { mockStorage.savePlayerDataBatch(any()) }
+        }
     }
 
     // ============================================

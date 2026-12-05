@@ -337,7 +337,16 @@ class ServiceManager(
 
         // Shutdown in reverse order
 
-        // Sync service (if enabled)
+        // Sync service (if enabled). Its shutdown releases every lock this server holds, so the
+        // saves still in the write-behind cache go to storage first; another server may load
+        // these players as soon as their locks are gone.
+        if (syncService != null) {
+            try {
+                storageService.flushDirtyEntries()
+            } catch (e: Exception) {
+                Logging.error("Error writing pending saves before releasing network locks", e)
+            }
+        }
         try {
             syncService?.shutdown()
             syncService = null

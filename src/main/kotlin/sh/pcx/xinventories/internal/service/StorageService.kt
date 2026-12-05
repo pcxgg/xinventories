@@ -514,6 +514,28 @@ class StorageService(
     }
 
     /**
+     * Writes [uuid]'s saves that are still waiting in the write-behind cache. Network sync calls
+     * this before giving up the player's lock, so the next server reads their latest inventory.
+     *
+     * @return true when nothing of theirs is left unwritten
+     */
+    suspend fun flushPlayer(uuid: UUID): Boolean {
+        val dirty = cache.getDirtyEntries().filter { it.uuid == uuid }
+        if (dirty.isEmpty()) return true
+
+        val saved = storage.savePlayerDataBatch(dirty)
+        if (saved != dirty.size) {
+            Logging.warning("Wrote $saved/${dirty.size} pending saves for $uuid; keeping them dirty for retry")
+            return false
+        }
+        dirty.forEach { data ->
+            cache.markCleanIfCurrent(data)
+            broadcastDataUpdate(data)
+        }
+        return true
+    }
+
+    /**
      * Whether the background write-behind job is currently running. When false, async saves must
      * persist themselves rather than relying on a flush that will never happen.
      */

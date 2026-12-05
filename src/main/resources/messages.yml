@@ -45,6 +45,7 @@ messages:
   inventory-loaded-self: "<green>Your inventory has been loaded."
   inventory-save-failed: "<red>Failed to save inventory for <aqua>{player}</aqua>."
   inventory-load-failed: "<red>Failed to load inventory for <aqua>{player}</aqua>."
+  inventory-locked-elsewhere: "<red>Your inventory is still being saved by another server. Please rejoin in a few seconds."
   inventory-unreadable: "<red>Your <aqua>{group}</aqua> inventory could not be read, so it was not loaded and nothing will be saved over it. Staff have been notified."
   inventory-items-unreadable: "<yellow>{count} item(s) in your <aqua>{group}</aqua> inventory could not be read and were left out. Staff have been notified; a copy was kept."
   inventory-cleared: "<gray>Your inventory has been cleared for this group."

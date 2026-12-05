@@ -9,6 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlin.coroutines.CoroutineContext
 import org.bukkit.GameMode
@@ -362,6 +363,9 @@ class InventoryServiceTest {
             val syncService = mockk<SyncService>(relaxed = true)
             every { plugin.serviceManager.syncService } returns syncService
             every { syncService.isEnabled } returns true
+            coEvery { syncService.acquireLock(any(), any()) } returns true
+            coEvery { storageService.flushPlayer(any()) } returns true
+            inventoryService.handlePlayerJoin(player)
             coEvery { storageService.savePlayerData(any()) } throws RuntimeException("db down")
 
             // The save failure may propagate, but the lock MUST still be released in the finally block
@@ -370,6 +374,99 @@ class InventoryServiceTest {
             advanceUntilIdle()
 
             coVerify { syncService.releaseLock(player.uniqueId) }
+        }
+    }
+
+    @Nested
+    @DisplayName("Network lock (sync)")
+    inner class NetworkLockTests {
+
+        private lateinit var syncService: SyncService
+
+        private fun enableSync(acquire: Boolean) {
+            syncService = mockk(relaxed = true)
+            every { plugin.serviceManager.syncService } returns syncService
+            every { syncService.isEnabled } returns true
+            coEvery { syncService.acquireLock(any(), any()) } returns acquire
+            every { groupService.getGroup("survival") } returns Group(name = "survival", isDefault = true)
+        }
+
+        @Test
+        @DisplayName("a join whose lock another server holds loads nothing, saves nothing and disconnects the player")
+        fun refusesJoinWithoutLock() = testScope.runTest {
+            enableSync(acquire = false)
+            val player = server.addPlayer()
+            player.inventory.setItem(0, ItemStack(Material.DIAMOND))
+
+            inventoryService.handlePlayerJoin(player)
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { storageService.loadPlayerDataResult(any(), any(), any()) }
+            assertFalse(player.isOnline, "the player is disconnected to rejoin")
+            Assertions.assertNull(inventoryService.capturePlayerData(player))
+
+            inventoryService.handlePlayerQuit(player)
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { storageService.savePlayerData(any()) }
+            coVerify(exactly = 0) { syncService.releaseLock(any()) }
+        }
+
+        @Test
+        @DisplayName("quit writes the player's pending saves before it releases their lock")
+        fun flushesBeforeRelease() = testScope.runTest {
+            enableSync(acquire = true)
+            coEvery { storageService.savePlayerData(any()) } returns true
+            coEvery { storageService.flushPlayer(any()) } returns true
+            val player = server.addPlayer()
+
+            inventoryService.handlePlayerJoin(player)
+            inventoryService.handlePlayerQuit(player)
+            advanceUntilIdle()
+
+            coVerifyOrder {
+                storageService.savePlayerData(any())
+                storageService.flushPlayer(player.uniqueId)
+                syncService.releaseLock(player.uniqueId)
+            }
+        }
+
+        @Test
+        @DisplayName("the lock is kept while the pending saves cannot be written, and released once they are")
+        fun keepsLockUntilWritten() = testScope.runTest {
+            enableSync(acquire = true)
+            coEvery { storageService.savePlayerData(any()) } returns true
+            coEvery { storageService.flushPlayer(any()) } returns false
+            val player = server.addPlayer()
+            inventoryService.handlePlayerJoin(player)
+            player.disconnect()
+
+            inventoryService.handlePlayerQuit(player)
+            advanceTimeBy(12_000)
+            coVerify(exactly = 0) { syncService.releaseLock(any()) }
+
+            coEvery { storageService.flushPlayer(any()) } returns true
+            advanceTimeBy(6_000)
+            coVerify(exactly = 1) { syncService.releaseLock(player.uniqueId) }
+        }
+
+        @Test
+        @DisplayName("a player who rejoins while their lock is kept takes it over without asking Redis again")
+        fun rejoinTakesOverKeptLock() = testScope.runTest {
+            enableSync(acquire = true)
+            coEvery { storageService.savePlayerData(any()) } returns true
+            coEvery { storageService.flushPlayer(any()) } returns false
+            val player = server.addPlayer()
+            inventoryService.handlePlayerJoin(player)
+            inventoryService.handlePlayerQuit(player)
+
+            inventoryService.handlePlayerJoin(player)
+            coEvery { storageService.flushPlayer(any()) } returns true
+            advanceTimeBy(30_000)
+
+            coVerify(exactly = 1) { syncService.acquireLock(any(), any()) }
+            coVerify(exactly = 0) { syncService.releaseLock(any()) }
+            assertEquals("survival", inventoryService.getCurrentGroup(player))
         }
     }
 

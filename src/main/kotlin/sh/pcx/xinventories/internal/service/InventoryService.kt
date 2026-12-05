@@ -18,6 +18,8 @@ import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.internal.util.FoliaCompat
 import sh.pcx.xinventories.internal.util.SchedulerCompat
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -54,10 +56,26 @@ class InventoryService(
     // Runtime bypasses (in addition to permission-based)
     private val bypasses = ConcurrentHashMap<UUID, MutableSet<String?>>()
 
-    // Players whose inventory could not be read on join, with the group it was read for. What they
-    // carry is not known to be that group's inventory, so nothing is saved for them (that would
-    // write over the unreadable record) and they are not switched, until they rejoin.
-    private val unreadableOnJoin = ConcurrentHashMap<UUID, String>()
+    // Players whose inventory was not loaded on join: it could not be read, or (network sync)
+    // another server still holds their lock. What they carry is not known to be their stored
+    // inventory, so nothing is saved for them (that would write over the stored record) and they
+    // are not switched, until they rejoin.
+    private val notLoadedOnJoin = ConcurrentHashMap<UUID, NotLoaded>()
+
+    private sealed interface NotLoaded {
+        /** Their inventory for [group] could not be read. */
+        data class Unreadable(val group: String) : NotLoaded
+
+        /** Another server holds their network lock; they are being disconnected. */
+        data object LockedElsewhere : NotLoaded
+    }
+
+    // Players whose network lock (sync enabled) this server took on join and still holds.
+    private val heldSyncLocks: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
+
+    // Locks kept after a quit because the player's last save had not reached storage yet: a retry
+    // writes it and then releases the lock. A rejoin here cancels it (the lock is theirs again).
+    private val pendingLockReleases = ConcurrentHashMap<UUID, Job>()
 
     /**
      * Runs each player's join load, switches and quit save one at a time, in the order they were
@@ -69,6 +87,10 @@ class InventoryService(
     fun isSwitching(uuid: UUID): Boolean = switchGuard.isBusy(uuid)
 
     private val config get() = plugin.configManager.mainConfig
+
+    private companion object {
+        const val LOCK_RELEASE_RETRY_MILLIS = 5_000L
+    }
 
     /**
      * Handles player join - loads their inventory for the current world.
@@ -82,25 +104,31 @@ class InventoryService(
             return
         }
 
+        notLoadedOnJoin.remove(player.uniqueId)
+
         // Acquire distributed lock if sync is enabled
         val syncService = plugin.serviceManager.syncService
         if (syncService != null && syncService.isEnabled) {
-            val lockTimeout = plugin.configManager.mainConfig.sync.transferLock.timeoutSeconds * 1000L
-            val acquired = syncService.acquireLock(player.uniqueId, lockTimeout)
-            if (!acquired) {
-                Logging.warning("Failed to acquire lock for ${player.name} on join, proceeding anyway")
-                // Continue anyway - better to have potential conflict than to block the player
+            pendingLockReleases.remove(player.uniqueId)?.cancel()
+            if (heldSyncLocks.contains(player.uniqueId)) {
+                // Still held from their last visit (its save was being retried): it is ours.
+            } else {
+                val lockTimeout = plugin.configManager.mainConfig.sync.transferLock.timeoutSeconds * 1000L
+                if (!syncService.acquireLock(player.uniqueId, lockTimeout)) {
+                    refuseLockedElsewhere(player, lockTimeout)
+                    return
+                }
+                heldSyncLocks += player.uniqueId
             }
         }
 
         val group = groupService.getGroupForWorld(player.world)
-        unreadableOnJoin.remove(player.uniqueId)
 
         // Load inventory
         val outcome = load(player, group.toApiModel(), InventoryLoadEvent.LoadReason.JOIN)
         if (outcome == LoadOutcome.FAILED) {
-            // Leave the player as they are and save nothing: see unreadableOnJoin.
-            unreadableOnJoin[player.uniqueId] = group.name
+            // Leave the player as they are and save nothing: see notLoadedOnJoin.
+            notLoadedOnJoin[player.uniqueId] = NotLoaded.Unreadable(group.name)
             return
         }
         if (outcome == LoadOutcome.GONE) return
@@ -130,11 +158,8 @@ class InventoryService(
                 Logging.debug { "Player ${player.name} has bypass, skipping inventory save" }
                 return
             }
-            unreadableOnJoin[player.uniqueId]?.let { group ->
-                Logging.warning(
-                    "Not saving ${player.name}'s inventory on quit: their '$group' inventory could not be " +
-                        "read when they joined, so what they carry would replace it"
-                )
+            notLoadedOnJoin[player.uniqueId]?.let { reason ->
+                Logging.warning("Not saving ${player.name}'s inventory on quit: ${describe(reason)}")
                 return
             }
 
@@ -167,15 +192,12 @@ class InventoryService(
         } finally {
             // Always release the distributed lock and clean up - even if saving threw - otherwise a
             // failed save would leave the player's data locked across the network indefinitely.
-            val syncService = plugin.serviceManager.syncService
-            if (syncService != null && syncService.isEnabled) {
-                syncService.releaseLock(player.uniqueId)
-            }
+            releaseNetworkLock(player.uniqueId, player.name)
             plugin.serviceManager.sharedSlotService.cleanup(player.uniqueId)
             playerGroups.remove(player.uniqueId)
             heldGameModes.remove(player.uniqueId)
             activeSnapshots.remove(player.uniqueId)
-            unreadableOnJoin.remove(player.uniqueId)
+            notLoadedOnJoin.remove(player.uniqueId)
             plugin.serviceManager.antiDupeService.onPlayerQuit(player)
         }
     }
@@ -292,7 +314,7 @@ class InventoryService(
      */
     fun capturePlayerData(player: Player, groupName: String? = null): PlayerData? {
         if (hasBypass(player)) return null
-        if (unreadableOnJoin.containsKey(player.uniqueId)) return null
+        if (notLoadedOnJoin.containsKey(player.uniqueId)) return null
         // A player whose join load has not finished holds nothing known to belong to a group.
         val group = groupName ?: playerGroups[player.uniqueId] ?: return null
         val groupObj = groupService.getGroup(group) ?: return null
@@ -310,11 +332,8 @@ class InventoryService(
         switchGuard.withLock(player.uniqueId) { saveLocked(player, groupName, preCaptured) }
 
     private suspend fun saveLocked(player: Player, groupName: String? = null, preCaptured: PlayerData? = null): Boolean {
-        unreadableOnJoin[player.uniqueId]?.let { unreadable ->
-            Logging.warning(
-                "Not saving ${player.name}'s inventory: their '$unreadable' inventory could not be read when " +
-                    "they joined. Fix the record (see the console) and have them rejoin."
-            )
+        notLoadedOnJoin[player.uniqueId]?.let { reason ->
+            Logging.warning("Not saving ${player.name}'s inventory: ${describe(reason)}")
             return false
         }
         val group = preCaptured?.group ?: groupName ?: playerGroups[player.uniqueId]
@@ -403,7 +422,10 @@ class InventoryService(
         } ?: return LoadOutcome.GONE
 
         Logging.debug { "Loaded inventory for ${player.name} in group ${group.name}" }
-        unreadableOnJoin.remove(player.uniqueId)
+        // A load that worked replaces an unreadable one; it does not give this server the lock.
+        notLoadedOnJoin.computeIfPresent(player.uniqueId) { _, reason ->
+            reason.takeIf { it is NotLoaded.LockedElsewhere }
+        }
         return LoadOutcome.APPLIED
     }
 
@@ -779,10 +801,92 @@ class InventoryService(
         }
     }
 
-    /** True (after telling the player again) when their join load failed; see [unreadableOnJoin]. */
+    /** True (after telling the player again) when their join load did not happen; see [notLoadedOnJoin]. */
     private fun warnIfUnreadableOnJoin(player: Player): Boolean {
-        val group = unreadableOnJoin[player.uniqueId] ?: return false
-        messageService.send(player, "inventory-unreadable", "group" to group)
+        when (val reason = notLoadedOnJoin[player.uniqueId] ?: return false) {
+            is NotLoaded.Unreadable -> messageService.send(player, "inventory-unreadable", "group" to reason.group)
+            NotLoaded.LockedElsewhere -> messageService.send(player, "inventory-locked-elsewhere")
+        }
+        return true
+    }
+
+    private fun describe(reason: NotLoaded): String = when (reason) {
+        is NotLoaded.Unreadable ->
+            "their '${reason.group}' inventory could not be read when they joined, so what they carry would " +
+                "replace it. Fix the record (see the console) and have them rejoin."
+        NotLoaded.LockedElsewhere ->
+            "another server held their network lock when they joined, so their inventory was not loaded here"
+    }
+
+    /**
+     * Another server still holds [player]'s network lock (it has not finished saving them, or it
+     * is still serving them): loading now could read an old inventory, and saving would overwrite
+     * the other server's. Nothing is loaded or saved and the player is disconnected to rejoin.
+     */
+    private suspend fun refuseLockedElsewhere(player: Player, waitedMillis: Long) {
+        notLoadedOnJoin[player.uniqueId] = NotLoaded.LockedElsewhere
+        Logging.severe(
+            "Not loading ${player.name}'s inventory: another server still held their network lock after " +
+                "${waitedMillis}ms. Disconnecting them; nothing was loaded or saved."
+        )
+        messageService.notifyAdmins(
+            "${player.name} was disconnected: another server still held their inventory lock. See the console."
+        )
+        val reason = messageService.stripTags(messageService.getRaw("inventory-locked-elsewhere"))
+        onPlayerThread(player) { p ->
+            @Suppress("DEPRECATION") // kick(Component) is Paper-only; kickPlayer works on Spigot too
+            p.kickPlayer(reason)
+        }
+    }
+
+    /**
+     * Releases the network lock this server took for [uuid] on join, once their last save is in
+     * storage: the next server loads them as soon as the lock is free and must not read an older
+     * copy while ours still sits in the write-behind cache. If it cannot be written now, the lock
+     * is kept (and refreshed) and the write retried until it succeeds or they rejoin here.
+     */
+    private suspend fun releaseNetworkLock(uuid: UUID, name: String) {
+        if (!heldSyncLocks.contains(uuid)) return
+        val syncService = plugin.serviceManager.syncService
+        if (syncService == null || !syncService.isEnabled) {
+            heldSyncLocks.remove(uuid)
+            return
+        }
+        if (flushAndRelease(uuid, syncService)) return
+
+        Logging.severe(
+            "Could not write $name's inventory to storage on quit; keeping their network lock and retrying, " +
+                "so another server does not load an older copy"
+        )
+        pendingLockReleases[uuid] = scope.launch {
+            while (true) {
+                delay(LOCK_RELEASE_RETRY_MILLIS)
+                // Under the player's guard: a rejoin here takes over the lock instead.
+                val done = switchGuard.withLock(uuid) {
+                    !heldSyncLocks.contains(uuid) || plugin.plugin.server.getPlayer(uuid) != null ||
+                        flushAndRelease(uuid, syncService)
+                }
+                if (done) break
+            }
+            pendingLockReleases.remove(uuid)
+        }
+    }
+
+    /** Writes [uuid]'s pending saves and, if that worked, releases their lock. */
+    private suspend fun flushAndRelease(uuid: UUID, syncService: SyncService): Boolean {
+        val flushed = try {
+            storageService.flushPlayer(uuid)
+        } catch (e: Exception) {
+            Logging.error("Failed to write pending saves for $uuid", e)
+            false
+        }
+        if (!flushed) return false
+        heldSyncLocks.remove(uuid)
+        try {
+            syncService.releaseLock(uuid)
+        } catch (e: Exception) {
+            Logging.error("Failed to release the network lock for $uuid; it expires on its own", e)
+        }
         return true
     }
 

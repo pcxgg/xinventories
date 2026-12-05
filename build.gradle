@@ -292,6 +292,18 @@ runServer {
 // ==================== Plugwright E2E Configuration ====================
 // End-to-end tests (src/test/e2e) run with mineflayer bots against a real Paper server.
 // Run: ./gradlew plugwrightTest
+//
+// Each environment boots its own server. Other plugin checkouts on the same machine run their own
+// suites at the same time (HardcoreBan defaults to 25569, PackMerger's smoke server to 25570), so
+// the imports and myworlds servers sit apart from them. Every port can be overridden, e.g.
+//   ./gradlew plugwrightTest -Pe2eImportsPort=25620 -Pe2eImportsRconPort=25630
+def e2ePort = { String name, int fallback -> (findProperty(name) ?: "$fallback") as int }
+def e2eLocalPort = e2ePort('e2eLocalPort', 25568)
+def e2eLocalRconPort = e2ePort('e2eLocalRconPort', 25578)
+def e2eImportsPort = e2ePort('e2eImportsPort', 25600)
+def e2eImportsRconPort = e2ePort('e2eImportsRconPort', 25610)
+def e2eMyWorldsPort = e2ePort('e2eMyWorldsPort', 25601)
+def e2eMyWorldsRconPort = e2ePort('e2eMyWorldsRconPort', 25611)
 
 plugwright {
     testsDir.set(file('src/test/e2e'))
@@ -302,8 +314,8 @@ plugwright {
             // minecraft-data forks. The plugin itself is compiled against 26.1.2 (see dependencies).
             spec.minecraftVersion.set('26.3')
             spec.acceptEula.set(true)
-            spec.port.set(25568)
-            spec.rconPort.set(25578)
+            spec.port.set(e2eLocalPort)
+            spec.rconPort.set(e2eLocalRconPort)
             spec.jvmArgs.set(['-Xmx2G'])
             // Put world_nether in its own group so world changes swap inventories.
             spec.writeFiles { files ->
@@ -317,8 +329,8 @@ plugwright {
         envs.create('imports', LocalMode.INSTANCE) { spec ->
             spec.minecraftVersion.set('26.3')
             spec.acceptEula.set(true)
-            spec.port.set(25569)
-            spec.rconPort.set(25579)
+            spec.port.set(e2eImportsPort)
+            spec.rconPort.set(e2eImportsRconPort)
             spec.jvmArgs.set(['-Xmx2G'])
             spec.downloadPlugins { dl ->
                 dl.url('https://github.com/Multiverse/Multiverse-Core/releases/download/5.8.1/multiverse-core-5.8.1.jar')
@@ -343,8 +355,8 @@ plugwright {
         envs.create('myworlds', LocalMode.INSTANCE) { spec ->
             spec.minecraftVersion.set('26.3')
             spec.acceptEula.set(true)
-            spec.port.set(25570)
-            spec.rconPort.set(25580)
+            spec.port.set(e2eMyWorldsPort)
+            spec.rconPort.set(e2eMyWorldsRconPort)
             spec.jvmArgs.set(['-Xmx2G'])
             spec.downloadPlugins { dl ->
                 dl.url('https://ci.mg-dev.eu/job/BKCommonLib/2073/artifact/build/BKCommonLib-2.0.5-SNAPSHOT-2073.jar')

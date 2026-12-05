@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **SQLite: concurrent access to one connection** - All SQLite storage calls shared one JDBC connection from any IO thread, and a batch save (the write-behind flush) turned autocommit off for its transaction, so a save running at the same time could land inside that transaction, or fail. Calls now run one at a time on that connection. The database also uses WAL journaling and a 5 s busy timeout.
 - **Max health crept up** - The saved max health was the attribute's current value, modifiers included (Health Boost, armor, other plugins), and was restored as the base value, so each save and restore added the modifiers again. The base value is saved now.
 - **Conditional groups were never used for switching** - Joins and world changes picked the group by world alone, so groups with `conditions` (permission, schedule, cron, placeholder) only showed up in `/xinv` lookups and GUIs. Joins and world changes now resolve the group with the player's conditions. Conditions are not re-checked while a player stays in one world.
+- **Global `features.clear-on-death` did nothing** - It only took effect in groups that also set `clear-on-death` themselves. It now applies to every group, and the group checked and cleared is the one whose inventory the player holds.
 
 ### Changed
 - New messages `inventory-unreadable`, `inventory-items-unreadable` and `inventory-locked-elsewhere` in `messages.yml`.

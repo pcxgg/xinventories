@@ -117,6 +117,11 @@ class InventoryListenerTest {
             settings = GroupSettings(clearOnDeath = false)
         )
         every { groupService.getGroupForWorld(any<World>()) } returns defaultGroup
+        // Not tracked by the (mocked) inventory service: the group comes from world resolution.
+        every { inventoryService.getCurrentGroup(any()) } returns null
+        every { groupService.getGroupForPlayer(any()) } answers {
+            groupService.getGroupForWorld(firstArg<org.bukkit.entity.Player>().world)
+        }
 
         // Make plugin.launch execute blocks immediately using Unconfined dispatcher
         val testJob = SupervisorJob()
@@ -394,6 +399,35 @@ class InventoryListenerTest {
             listener.onPlayerDeath(event)
 
             coVerify { inventoryService.clearPlayerData(player.uniqueId, "minigames", any()) }
+        }
+
+        @Test
+        @DisplayName("the global clear-on-death applies to groups that do not set it")
+        fun globalAppliesWithoutGroupSetting() {
+            val player = server.addPlayer()
+            every { configManager.mainConfig } returns MainConfig(features = FeaturesConfig(clearOnDeath = true))
+            every { groupService.getGroupForWorld(any<World>()) } returns
+                Group(name = "survival", settings = GroupSettings(clearOnDeath = false))
+            coEvery { inventoryService.clearPlayerData(any(), any(), any()) } returns true
+
+            listener.onPlayerDeath(createDeathEvent(player))
+
+            coVerify { inventoryService.clearPlayerData(player.uniqueId, "survival", any()) }
+        }
+
+        @Test
+        @DisplayName("the group whose inventory the player holds is the one cleared")
+        fun clearsTheHeldGroup() {
+            val player = server.addPlayer()
+            every { configManager.mainConfig } returns MainConfig(features = FeaturesConfig(clearOnDeath = false))
+            every { inventoryService.getCurrentGroup(player) } returns "arena"
+            every { groupService.getGroup("arena") } returns
+                Group(name = "arena", settings = GroupSettings(clearOnDeath = true))
+            coEvery { inventoryService.clearPlayerData(any(), any(), any()) } returns true
+
+            listener.onPlayerDeath(createDeathEvent(player))
+
+            coVerify { inventoryService.clearPlayerData(player.uniqueId, "arena", any()) }
         }
 
         @Test

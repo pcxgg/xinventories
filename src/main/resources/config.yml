@@ -51,7 +51,8 @@ features:
   save-on-gamemode-change: true
   # Use async saving (recommended)
   async-saving: true
-  # Clear inventory on death (per-group override available)
+  # Clear the stored inventory of the group a player dies in, in every group. With false, a
+  # group can still turn it on for itself (clear-on-death in groups.yml).
   clear-on-death: false
   # Notify admins of critical errors
   admin-notifications: true

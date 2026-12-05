@@ -45,30 +45,24 @@ class InventoryListener(private val plugin: PluginContext) : Listener {
     fun onPlayerDeath(event: PlayerDeathEvent) {
         val player = event.entity
 
-        // Check if clear on death is enabled globally
-        if (!config.features.clearOnDeath) {
-            // Check group-specific setting
-            val group = groupService.getGroupForWorld(player.world)
-            if (!group.settings.clearOnDeath) return
-        }
+        // The group whose inventory the player holds; the global switch applies to every group.
+        val group = inventoryService.getCurrentGroup(player)?.let { groupService.getGroup(it) }
+            ?: groupService.getGroupForPlayer(player)
+        if (!config.features.clearOnDeath && !group.settings.clearOnDeath) return
 
         Logging.debug { "Player ${player.name} died, clear-on-death is enabled" }
 
         // The game already handles dropping items on death
         // We just need to clear the stored inventory if configured
-        val group = groupService.getGroupForWorld(player.world)
-
-        if (group.settings.clearOnDeath) {
-            // Read on the main thread; the storage layer maps it to the group's slot.
-            val gameMode = player.gameMode
-            plugin.launch {
-                try {
-                    // Clear the player's stored inventory for this group
-                    inventoryService.clearPlayerData(player.uniqueId, group.name, gameMode)
-                    Logging.debug { "Cleared stored inventory for ${player.name} on death" }
-                } catch (e: Exception) {
-                    Logging.error("Failed to clear inventory on death for ${player.name}", e)
-                }
+        // Read on the main thread; the storage layer maps it to the group's slot.
+        val gameMode = player.gameMode
+        plugin.launch {
+            try {
+                // Clear the player's stored inventory for this group
+                inventoryService.clearPlayerData(player.uniqueId, group.name, gameMode)
+                Logging.debug { "Cleared stored inventory for ${player.name} on death" }
+            } catch (e: Exception) {
+                Logging.error("Failed to clear inventory on death for ${player.name}", e)
             }
         }
     }

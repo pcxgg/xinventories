@@ -127,7 +127,8 @@ class PlaceholderAPIHookTest {
             storage = StorageConfig(type = StorageType.SQLITE)
         )
 
-        hook = PlaceholderAPIHook(plugin)
+        // Unconfined: the background count reads finish before onRequest returns.
+        hook = PlaceholderAPIHook(plugin, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
     }
 
     @AfterEach

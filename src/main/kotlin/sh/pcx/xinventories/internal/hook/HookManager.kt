@@ -90,6 +90,7 @@ class HookManager(private val plugin: PluginContext) {
      */
     fun unregisterHooks() {
         placeholderAPIHook?.unregister()
+        placeholderAPIHook?.shutdown()
         placeholderAPIHook = null
 
         // Unregister LuckPerms hook

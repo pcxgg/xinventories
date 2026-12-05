@@ -1,7 +1,11 @@
 package sh.pcx.xinventories.internal.hook
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.util.BackgroundRefreshCache
 import me.clip.placeholderapi.expansion.PlaceholderExpansion
 import org.bukkit.OfflinePlayer
 import java.time.Instant
@@ -30,13 +34,35 @@ import java.time.format.DateTimeFormatter
  * - %xinventories_last_save% - Last save timestamp
  * - %xinventories_locked% - "true" or "false"
  * - %xinventories_lock_reason% - Lock reason if locked
+ *
+ * version_count and death_count come from storage. Placeholders are resolved on the server
+ * thread, so those are read in the background and the last value is shown (refreshed at most
+ * every [COUNT_MAX_AGE_MILLIS]; "0" until the first read is done).
  */
-class PlaceholderAPIHook(private val plugin: PluginContext) : PlaceholderExpansion() {
+class PlaceholderAPIHook(
+    private val plugin: PluginContext,
+    refreshScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+) : PlaceholderExpansion() {
 
     companion object {
         private val TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
             .withZone(ZoneId.systemDefault())
+
+        const val COUNT_MAX_AGE_MILLIS = 30_000L
     }
+
+    private val scope = refreshScope
+
+    private val versionCounts = BackgroundRefreshCache<java.util.UUID, Int>(scope, COUNT_MAX_AGE_MILLIS) { uuid ->
+        plugin.serviceManager.versioningService.getVersionCount(uuid)
+    }
+
+    private val deathCounts = BackgroundRefreshCache<java.util.UUID, Int>(scope, COUNT_MAX_AGE_MILLIS) { uuid ->
+        plugin.serviceManager.deathRecoveryService.getDeathRecordCount(uuid)
+    }
+
+    /** Stops the background reads; called when the expansion is unregistered. */
+    fun shutdown() = scope.cancel()
 
     override fun getIdentifier(): String = "xinventories"
 
@@ -239,28 +265,14 @@ class PlaceholderAPIHook(private val plugin: PluginContext) : PlaceholderExpansi
     /**
      * Gets the number of saved versions for a player.
      */
-    private fun getVersionCount(player: OfflinePlayer): String {
-        return try {
-            runBlocking {
-                plugin.serviceManager.versioningService.getVersionCount(player.uniqueId).toString()
-            }
-        } catch (e: Exception) {
-            "0"
-        }
-    }
+    private fun getVersionCount(player: OfflinePlayer): String =
+        (versionCounts.get(player.uniqueId) ?: 0).toString()
 
     /**
      * Gets the number of death records for a player.
      */
-    private fun getDeathCount(player: OfflinePlayer): String {
-        return try {
-            runBlocking {
-                plugin.serviceManager.deathRecoveryService.getDeathRecordCount(player.uniqueId).toString()
-            }
-        } catch (e: Exception) {
-            "0"
-        }
-    }
+    private fun getDeathCount(player: OfflinePlayer): String =
+        (deathCounts.get(player.uniqueId) ?: 0).toString()
 
     /**
      * Gets the player's balance for their current group.

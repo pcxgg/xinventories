@@ -29,7 +29,7 @@ import kotlin.test.assertTrue
  * Tests cover:
  * - World change handling
  * - Teleport event logging
- * - Delay configuration
+ * - The switch starts within the event
  * - Same world edge case
  */
 @DisplayName("WorldChangeListener Tests")
@@ -200,62 +200,27 @@ class WorldChangeListenerTest {
     }
 
     // ============================================================
-    // Delay Configuration Tests
+    // Timing Tests
     // ============================================================
 
     @Nested
-    @DisplayName("Delay Configuration")
-    inner class DelayConfigurationTests {
+    @DisplayName("Timing")
+    inner class TimingTests {
 
         @Test
-        @DisplayName("should use scheduler delay when saveDelayTicks is positive")
-        fun shouldUseSchedulerDelayWhenPositive() {
+        @DisplayName("starts the switch within the event even when save-delay-ticks is set")
+        fun startsWithinTheEvent() {
             val player = server.addPlayer()
             player.teleport(Location(world2, 0.0, 64.0, 0.0))
 
-            val mainConfig = MainConfig(
-                performance = PerformanceConfig(saveDelayTicks = 5)
-            )
-            every { configManager.mainConfig } returns mainConfig
+            // save-delay-ticks no longer delays the switch: a delayed start left a tick in which
+            // the player could move items before the switch guard was up.
+            every { configManager.mainConfig } returns MainConfig(performance = PerformanceConfig(saveDelayTicks = 5))
+            coEvery { inventoryService.handleWorldChange(any(), any(), any()) } just Runs
 
-            coEvery {
-                inventoryService.handleWorldChange(any(), any(), any())
-            } just Runs
+            listener.onWorldChange(PlayerChangedWorldEvent(player, world1))
 
-            val event = PlayerChangedWorldEvent(player, world1)
-
-            listener.onWorldChange(event)
-
-            // Before delay - should not have been called yet
-            coVerify(exactly = 0) { inventoryService.handleWorldChange(any(), any(), any()) }
-
-            // After delay ticks
-            server.scheduler.performTicks(6)
-
-            coVerify(exactly = 1) { inventoryService.handleWorldChange(any(), any(), any()) }
-        }
-
-        @Test
-        @DisplayName("should not use scheduler when saveDelayTicks is zero")
-        fun shouldNotUseSchedulerWhenZero() {
-            val player = server.addPlayer()
-            player.teleport(Location(world2, 0.0, 64.0, 0.0))
-
-            val mainConfig = MainConfig(
-                performance = PerformanceConfig(saveDelayTicks = 0)
-            )
-            every { configManager.mainConfig } returns mainConfig
-
-            coEvery {
-                inventoryService.handleWorldChange(any(), any(), any())
-            } just Runs
-
-            val event = PlayerChangedWorldEvent(player, world1)
-
-            listener.onWorldChange(event)
-
-            // Should be called immediately without scheduler
-            coVerify(exactly = 1) { inventoryService.handleWorldChange(any(), any(), any()) }
+            coVerify(exactly = 1) { inventoryService.handleWorldChange(player, "world", "creative") }
         }
     }
 
@@ -357,40 +322,6 @@ class WorldChangeListenerTest {
             assertNotNull(annotation)
             assertEquals(org.bukkit.event.EventPriority.MONITOR, annotation.priority)
             assertTrue(annotation.ignoreCancelled)
-        }
-    }
-
-    // ============================================================
-    // Player Offline Handling Tests
-    // ============================================================
-
-    @Nested
-    @DisplayName("Player Offline Handling")
-    inner class PlayerOfflineHandlingTests {
-
-        @Test
-        @DisplayName("should handle player going offline during delayed world change")
-        fun shouldHandlePlayerOfflineDuringDelay() {
-            val player = server.addPlayer()
-            player.teleport(Location(world2, 0.0, 64.0, 0.0))
-
-            val mainConfig = MainConfig(
-                performance = PerformanceConfig(saveDelayTicks = 5)
-            )
-            every { configManager.mainConfig } returns mainConfig
-
-            val event = PlayerChangedWorldEvent(player, world1)
-
-            listener.onWorldChange(event)
-
-            // Player disconnects before delay completes
-            player.disconnect()
-
-            // After delay ticks - player is offline
-            server.scheduler.performTicks(6)
-
-            // Should not crash, and handleWorldChange should not be called for offline player
-            coVerify(exactly = 0) { inventoryService.handleWorldChange(any(), any(), any()) }
         }
     }
 

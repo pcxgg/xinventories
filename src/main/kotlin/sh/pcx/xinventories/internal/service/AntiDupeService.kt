@@ -52,7 +52,8 @@ class AntiDupeService(
     private val scope: CoroutineScope
 ) {
     private val lastSwitchTimes = ConcurrentHashMap<UUID, Long>()
-    private val itemCounts = ConcurrentHashMap<UUID, Int>()
+    /** Items each player left each group with, keyed "uuid:group". */
+    private val itemCounts = ConcurrentHashMap<String, Int>()
     private val recentDetections = ConcurrentHashMap<UUID, MutableList<DupeDetection>>()
     private val frozenPlayers = ConcurrentHashMap.newKeySet<UUID>()
 
@@ -171,26 +172,24 @@ class AntiDupeService(
     }
 
     /**
-     * Records inventory snapshot for comparison.
+     * Records how many items [uuid] left [group] with (what was saved for it).
      */
-    fun recordInventorySnapshot(player: Player) {
+    fun recordGroupItemCount(uuid: UUID, group: String, count: Int) {
         if (!isEnabled) return
-
-        val itemCount = countItems(player)
-        itemCounts[player.uniqueId] = itemCount
+        itemCounts[groupKey(uuid, group)] = count
     }
 
     /**
-     * Checks inventory after load and compares with snapshot.
+     * Compares the [count] of items loaded for [player] on entering [group] with what they left it
+     * with. Stored data that grew far beyond that while the player was elsewhere is suspicious.
      */
-    fun checkAfterLoad(player: Player): DupeDetection? {
+    fun checkGroupItemCount(player: Player, group: String, count: Int): DupeDetection? {
         if (!isEnabled) return null
-
-        val previousCount = itemCounts[player.uniqueId] ?: return null
-        val currentCount = countItems(player)
-
-        return checkItemAnomaly(player, previousCount, currentCount)
+        val previous = itemCounts[groupKey(player.uniqueId, group)] ?: return null
+        return checkItemAnomaly(player, previous, count)
     }
+
+    private fun groupKey(uuid: UUID, group: String) = "$uuid:$group"
 
     /**
      * Manually triggers a dupe check on a player.
@@ -272,7 +271,9 @@ class AntiDupeService(
      */
     fun onPlayerQuit(player: Player) {
         lastSwitchTimes.remove(player.uniqueId)
-        itemCounts.remove(player.uniqueId)
+        itemCounts.keys.removeIf { it.startsWith("${player.uniqueId}:") }
+        // A freeze lasts until the player leaves.
+        frozenPlayers.remove(player.uniqueId)
         // Don't clear detections - keep for admin review
     }
 
@@ -329,31 +330,5 @@ class AntiDupeService(
         Bukkit.getOnlinePlayers()
             .filter { it.hasPermission("xinventories.admin") }
             .forEach { it.sendMessage(message) }
-    }
-
-    private fun countItems(player: Player): Int {
-        var count = 0
-
-        // Main inventory
-        for (item in player.inventory.contents) {
-            if (item != null && !item.type.isAir) {
-                count += item.amount
-            }
-        }
-
-        // Armor
-        for (item in player.inventory.armorContents) {
-            if (item != null && !item.type.isAir) {
-                count += item.amount
-            }
-        }
-
-        // Offhand
-        val offhand = player.inventory.itemInOffHand
-        if (!offhand.type.isAir) {
-            count += offhand.amount
-        }
-
-        return count
     }
 }

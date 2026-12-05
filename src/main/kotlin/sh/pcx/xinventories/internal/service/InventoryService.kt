@@ -53,12 +53,24 @@ class InventoryService(
     // write over the unreadable record) and they are not switched, until they rejoin.
     private val unreadableOnJoin = ConcurrentHashMap<UUID, String>()
 
+    /**
+     * Runs each player's join load, switches and quit save one at a time, in the order they were
+     * started. Public entry points take it; the *Locked functions assume it is held.
+     */
+    val switchGuard = PlayerSwitchGuard()
+
+    /** True while a join load, switch or quit save for [uuid] is running or waiting. */
+    fun isSwitching(uuid: UUID): Boolean = switchGuard.isBusy(uuid)
+
     private val config get() = plugin.configManager.mainConfig
 
     /**
      * Handles player join - loads their inventory for the current world.
      */
-    suspend fun handlePlayerJoin(player: Player) {
+    suspend fun handlePlayerJoin(player: Player) = switchGuard.withLock(player.uniqueId) { joinLocked(player) }
+
+    private suspend fun joinLocked(player: Player) {
+        if (!player.isOnline) return
         if (hasBypass(player)) {
             Logging.debug { "Player ${player.name} has bypass, skipping inventory load" }
             return
@@ -85,6 +97,7 @@ class InventoryService(
             unreadableOnJoin[player.uniqueId] = group.name
             return
         }
+        if (outcome == LoadOutcome.GONE) return
         playerGroups[player.uniqueId] = group.name
 
         // Templates and enforced items go on top of the loaded inventory, which load() has
@@ -102,7 +115,10 @@ class InventoryService(
      *   [capturePlayerData]. Strongly preferred: it guarantees the saved inventory reflects the
      *   player's state at the moment they quit, rather than a possibly-empty read on a later tick.
      */
-    suspend fun handlePlayerQuit(player: Player, capturedData: PlayerData? = null) {
+    suspend fun handlePlayerQuit(player: Player, capturedData: PlayerData? = null) =
+        switchGuard.withLock(player.uniqueId) { quitLocked(player, capturedData) }
+
+    private suspend fun quitLocked(player: Player, capturedData: PlayerData?) {
         try {
             if (hasBypass(player)) {
                 Logging.debug { "Player ${player.name} has bypass, skipping inventory save" }
@@ -116,8 +132,12 @@ class InventoryService(
                 return
             }
 
-            val groupName = capturedData?.group ?: playerGroups[player.uniqueId]
-                ?: groupService.getGroupForWorld(player.world).name
+            val groupName = capturedData?.group ?: playerGroups[player.uniqueId] ?: run {
+                // The join load never finished: what the player carried is not known to belong to
+                // any group, and saving it would replace that group's stored inventory.
+                Logging.debug { "Not saving ${player.name} on quit: their join load had not completed" }
+                return
+            }
 
             // Create inventory version on disconnect if enabled
             if (config.versioning.enabled && config.versioning.triggerOn.disconnect) {
@@ -137,7 +157,7 @@ class InventoryService(
 
             // Save current inventory. Prefer the snapshot captured synchronously at quit time so we
             // never persist an empty/partial inventory read after the player has been removed.
-            saveInventory(player, groupName, preCaptured = capturedData)
+            saveLocked(player, groupName, preCaptured = capturedData)
         } finally {
             // Always release the distributed lock and clean up - even if saving threw - otherwise a
             // failed save would leave the player's data locked across the network indefinitely.
@@ -149,29 +169,37 @@ class InventoryService(
             playerGroups.remove(player.uniqueId)
             activeSnapshots.remove(player.uniqueId)
             unreadableOnJoin.remove(player.uniqueId)
+            plugin.serviceManager.antiDupeService.onPlayerQuit(player)
         }
     }
 
     /**
      * Handles world change.
      */
-    suspend fun handleWorldChange(player: Player, fromWorldName: String, toWorldName: String) {
+    suspend fun handleWorldChange(player: Player, fromWorldName: String, toWorldName: String) =
+        switchGuard.withLock(player.uniqueId) { worldChangeLocked(player, fromWorldName, toWorldName) }
+
+    private suspend fun worldChangeLocked(player: Player, fromWorldName: String, toWorldName: String) {
+        if (!player.isOnline) return
         if (hasBypass(player)) return
         if (warnIfUnreadableOnJoin(player)) return
 
-        val fromGroup = groupService.getGroupForWorld(fromWorldName)
+        // The source is the group whose inventory the player holds, which is not the previous
+        // world's group when an earlier switch was refused (unreadable target, failed save).
+        val fromGroup = playerGroups[player.uniqueId]?.let { groupService.getGroup(it) }
+            ?: groupService.getGroupForWorld(fromWorldName)
         val toGroup = groupService.getGroupForWorld(toWorldName)
 
         // Same group - no switch needed
         if (fromGroup.name == toGroup.name) {
             if (config.features.saveOnWorldChange) {
-                saveInventory(player, fromGroup.name)
+                saveLocked(player, fromGroup.name)
             }
             return
         }
 
         // Switch inventories
-        switchInventory(
+        switchLocked(
             player,
             fromGroup.toApiModel(),
             toGroup.toApiModel(),
@@ -182,7 +210,11 @@ class InventoryService(
     /**
      * Handles gamemode change.
      */
-    suspend fun handleGameModeChange(player: Player, oldGameMode: GameMode, newGameMode: GameMode) {
+    suspend fun handleGameModeChange(player: Player, oldGameMode: GameMode, newGameMode: GameMode) =
+        switchGuard.withLock(player.uniqueId) { gameModeChangeLocked(player, oldGameMode, newGameMode) }
+
+    private suspend fun gameModeChangeLocked(player: Player, oldGameMode: GameMode, newGameMode: GameMode) {
+        if (!player.isOnline) return
         if (hasBypass(player)) return
         if (warnIfUnreadableOnJoin(player)) return
 
@@ -237,8 +269,8 @@ class InventoryService(
     fun capturePlayerData(player: Player, groupName: String? = null): PlayerData? {
         if (hasBypass(player)) return null
         if (unreadableOnJoin.containsKey(player.uniqueId)) return null
-        val group = groupName ?: playerGroups[player.uniqueId]
-            ?: groupService.getGroupForWorld(player.world).name
+        // A player whose join load has not finished holds nothing known to belong to a group.
+        val group = groupName ?: playerGroups[player.uniqueId] ?: return null
         val groupObj = groupService.getGroup(group) ?: return null
         return PlayerData.fromPlayer(player, group).also {
             it.loadFromPlayerExtended(player, groupObj.settings)
@@ -252,7 +284,10 @@ class InventoryService(
      *   When provided it is used verbatim instead of reading the (possibly offline) player again -
      *   this is how quit saves avoid losing items.
      */
-    suspend fun saveInventory(player: Player, groupName: String? = null, preCaptured: PlayerData? = null): Boolean {
+    suspend fun saveInventory(player: Player, groupName: String? = null, preCaptured: PlayerData? = null): Boolean =
+        switchGuard.withLock(player.uniqueId) { saveLocked(player, groupName, preCaptured) }
+
+    private suspend fun saveLocked(player: Player, groupName: String? = null, preCaptured: PlayerData? = null): Boolean {
         unreadableOnJoin[player.uniqueId]?.let { unreadable ->
             Logging.warning(
                 "Not saving ${player.name}'s inventory: their '$unreadable' inventory could not be read when " +
@@ -297,9 +332,10 @@ class InventoryService(
         player: Player,
         group: InventoryGroup,
         reason: InventoryLoadEvent.LoadReason
-    ): Boolean = load(player, group, reason) == LoadOutcome.APPLIED
+    ): Boolean = switchGuard.withLock(player.uniqueId) { load(player, group, reason) == LoadOutcome.APPLIED }
 
-    private enum class LoadOutcome { APPLIED, CANCELLED, FAILED }
+    /** APPLIED; CANCELLED by an event listener; FAILED to read; GONE: the player left meanwhile. */
+    private enum class LoadOutcome { APPLIED, CANCELLED, FAILED, GONE }
 
     private suspend fun load(
         player: Player,
@@ -343,7 +379,7 @@ class InventoryService(
             }
             activeSnapshots[p.uniqueId] = eventResult
             playerGroups[p.uniqueId] = group.name
-        } ?: return LoadOutcome.CANCELLED
+        } ?: return LoadOutcome.GONE
 
         Logging.debug { "Loaded inventory for ${player.name} in group ${group.name}" }
         unreadableOnJoin.remove(player.uniqueId)
@@ -358,7 +394,18 @@ class InventoryService(
         fromGroup: InventoryGroup,
         toGroup: InventoryGroup,
         reason: InventorySwitchEvent.SwitchReason
+    ): Boolean = switchGuard.withLock(player.uniqueId) { switchLocked(player, fromGroup, toGroup, reason) }
+
+    private suspend fun switchLocked(
+        player: Player,
+        fromGroup: InventoryGroup,
+        toGroup: InventoryGroup,
+        reason: InventorySwitchEvent.SwitchReason
     ): Boolean {
+        if (!player.isOnline) return false
+        val antiDupe = plugin.serviceManager.antiDupeService
+        antiDupe.checkRapidSwitch(player, fromGroup.name, toGroup.name)
+
         val currentSnapshot = activeSnapshots[player.uniqueId]
             ?: PlayerInventorySnapshot.fromPlayer(player, fromGroup.name)
 
@@ -450,6 +497,7 @@ class InventoryService(
             fromGroupInternal?.let { data.loadFromPlayerExtended(player, it.settings) }
             // Exclude shared slots from saved data
             plugin.serviceManager.sharedSlotService.excludeSharedSlotsFromData(data)
+            antiDupe.recordGroupItemCount(player.uniqueId, fromGroup.name, data.itemCount())
             if (!storageService.savePlayerData(data)) {
                 // Replacing the inventory now would lose it: it is not stored anywhere.
                 Logging.severe(
@@ -495,6 +543,8 @@ class InventoryService(
             plugin.serviceManager.sharedSlotService.restoreSharedSlots(p)
             playerGroups[p.uniqueId] = toGroup.name
         } ?: return false
+        // Far more items than the player left this group with: the stored data grew meanwhile.
+        loadedData?.let { antiDupe.checkGroupItemCount(player, toGroup.name, it.itemCount()) }
 
         // Notify player
         notifySwitch(player, fromGroup.name, toGroup.name)

@@ -15,10 +15,15 @@ import org.bukkit.event.player.PlayerTeleportEvent
 class WorldChangeListener(private val plugin: PluginContext) : Listener {
 
     private val inventoryService get() = plugin.serviceManager.inventoryService
-    private val config get() = plugin.configManager.mainConfig
 
     /**
      * Handles world change after teleportation completes.
+     *
+     * The switch starts here, within the event: plugin.launch runs on the main-thread dispatcher,
+     * which runs the coroutine in place up to its first suspension, so the player is marked as
+     * switching (see PlayerSwitchGuard) before any further tick can let them drop or move items.
+     * Starting it a tick later left that tick open. (`performance.save-delay-ticks` is no longer
+     * used for this.)
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onWorldChange(event: PlayerChangedWorldEvent) {
@@ -30,21 +35,6 @@ class WorldChangeListener(private val plugin: PluginContext) : Listener {
         if (fromWorld == toWorld) return
 
         Logging.debug { "Player ${player.name} changed world: $fromWorld -> $toWorld" }
-
-        // Delay the world change handling slightly to ensure player is fully in the new world
-        val delayTicks = config.performance.saveDelayTicks.toLong()
-
-        if (delayTicks > 0) {
-            plugin.plugin.server.scheduler.runTaskLater(plugin.plugin, Runnable {
-                handleWorldChange(player.uniqueId, fromWorld, toWorld)
-            }, delayTicks)
-        } else {
-            handleWorldChange(player.uniqueId, fromWorld, toWorld)
-        }
-    }
-
-    private fun handleWorldChange(playerUuid: java.util.UUID, fromWorld: String, toWorld: String) {
-        val player = plugin.plugin.server.getPlayer(playerUuid) ?: return
 
         plugin.launch {
             try {

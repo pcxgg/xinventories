@@ -27,6 +27,7 @@ class ListenerManager(private val context: PluginContext) {
         listeners.add(GameModeListener(context))
         listeners.add(InventoryListener(context))
         listeners.add(InventoryLockListener(context))
+        listeners.add(SwitchGuardListener(context))
 
         // Register with Bukkit
         listeners.forEach { listener ->

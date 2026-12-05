@@ -93,6 +93,10 @@ class PlayerData(
     // Stored as a set of recipe keys
     var recipes: Set<String>? = null
 
+    /** Total number of items (stack amounts) in the main, armor and offhand slots. */
+    fun itemCount(): Int =
+        mainInventory.values.sumOf { it.amount } + armorInventory.values.sumOf { it.amount } + (offhand?.amount ?: 0)
+
     /**
      * Clears all inventory contents.
      */

@@ -110,7 +110,8 @@ performance:
   batch-size: 100
   # Async thread pool size
   thread-pool-size: 4
-  # Save delay on world change (ticks, 0 = immediate)
+  # No longer used (since 1.2.2): world changes are handled in the event itself so no tick is
+  # left in which items could be moved before the switch starts.
   save-delay-ticks: 1
 
 # ============================================================
@@ -257,7 +258,12 @@ audit:
 # ============================================================
 # Anti-Dupe Detection
 # ============================================================
-# Detect potential item duplication exploits.
+# Detect potential item duplication exploits. Detections are logged, sent to admins and fired
+# as DupeDetectionEvent. Checked on every group switch: switches faster than
+# min-switch-interval-ms, and a group's stored inventory holding far more items on re-entry than
+# the player left it with (the margin depends on sensitivity).
+# Independently of this section, items cannot be dropped, picked up, clicked or used while a
+# player's inventory is being switched.
 anti-dupe:
   # Enable anti-dupe detection
   enabled: true
@@ -268,7 +274,8 @@ anti-dupe:
   sensitivity: MEDIUM
   # Minimum milliseconds between group switches (faster is suspicious)
   min-switch-interval-ms: 500
-  # Freeze player inventory when high-severity dupe is detected
+  # Block item drops, pickups, clicks and use for a player after a high-severity detection,
+  # until they log out
   freeze-on-detection: false
   # Notify online admins when dupe is detected
   notify-admins: true

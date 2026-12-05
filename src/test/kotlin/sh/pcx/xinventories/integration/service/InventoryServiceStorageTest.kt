@@ -7,7 +7,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.bukkit.GameMode
 import org.bukkit.Material
@@ -17,6 +20,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.io.TempDir
@@ -36,6 +40,7 @@ import sh.pcx.xinventories.internal.config.SqliteConfig
 import sh.pcx.xinventories.internal.config.StorageConfig
 import sh.pcx.xinventories.internal.model.Group
 import sh.pcx.xinventories.internal.model.PlayerData
+import sh.pcx.xinventories.internal.listener.SwitchGuardListener
 import sh.pcx.xinventories.internal.service.GroupService
 import sh.pcx.xinventories.internal.service.InventoryService
 import sh.pcx.xinventories.internal.service.MessageService
@@ -119,6 +124,7 @@ class InventoryServiceStorageTest {
             every { serviceManager.groupService } returns groupService
             every { serviceManager.syncService } returns null
             every { serviceManager.sharedSlotService } answers { sharedSlots }
+            every { serviceManager.inventoryService } answers { service }
         }
         private val server get() = this@InventoryServiceStorageTest.server
         /** Disabled until a test configures it with [SharedSlotService.updateConfig]. */
@@ -301,5 +307,63 @@ class InventoryServiceStorageTest {
         fx.tick()
 
         assertEquals(mapOf(0 to Material.DIAMOND, 8 to Material.CLOCK), player.items())
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
+    @DisplayName("rapid A -> B -> A: the second switch waits for the first, nothing is duplicated or lost")
+    fun rapidSwitchBackAndForth(type: StorageType): Unit = runBlocking {
+        val fx = fixture(type, "rapid")
+        val player = player(worldA)
+        fx.storage.savePlayerData(PlayerData(player.uniqueId, player.name, "beta", GameMode.SURVIVAL).apply {
+            mainInventory[0] = ItemStack(Material.EMERALD, 3)
+        })
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        player.inventory.setItem(0, ItemStack(Material.DIAMOND, 5))
+
+        // Both world changes start, as from their events, before either has finished.
+        player.teleport(worldB.spawnLocation)
+        val there = launch(start = CoroutineStart.UNDISPATCHED) { fx.service.handleWorldChange(player, "world_a", "world_b") }
+        player.teleport(worldA.spawnLocation)
+        val back = launch(start = CoroutineStart.UNDISPATCHED) { fx.service.handleWorldChange(player, "world_b", "world_a") }
+        assertTrue(fx.service.isSwitching(player.uniqueId))
+        joinAll(there, back)
+        fx.tick()
+
+        assertEquals(mapOf(0 to Material.DIAMOND), player.items(), "back in alpha with the alpha inventory")
+        assertEquals("alpha", fx.service.getCurrentGroup(player))
+        assertEquals(5, stored(fx, player, "alpha")?.mainInventory?.get(0)?.amount)
+        assertEquals(mapOf(0 to Material.EMERALD), stored(fx, player, "beta")?.mainInventory?.mapValues { it.value.type })
+        assertFalse(fx.service.isSwitching(player.uniqueId))
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
+    @DisplayName("a drop attempted while a switch is in flight is cancelled; afterwards drops work again")
+    fun dropDuringSwitch(type: StorageType): Unit = runBlocking {
+        val fx = fixture(type, "drop")
+        val guard = SwitchGuardListener(fx.plugin)
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        player.inventory.setItem(0, ItemStack(Material.DIAMOND, 5))
+
+        player.teleport(worldB.spawnLocation)
+        val switch = launch(start = CoroutineStart.UNDISPATCHED) { fx.service.handleWorldChange(player, "world_a", "world_b") }
+        val during = org.bukkit.event.player.PlayerDropItemEvent(
+            player, player.world.dropItem(player.location, ItemStack(Material.DIAMOND, 1))
+        )
+        guard.onDrop(during)
+        switch.join()
+        fx.tick()
+        val after = org.bukkit.event.player.PlayerDropItemEvent(
+            player, player.world.dropItem(player.location, ItemStack(Material.STONE, 1))
+        )
+        guard.onDrop(after)
+
+        assertTrue(during.isCancelled, "no drop while the alpha inventory is being saved and replaced")
+        assertFalse(after.isCancelled)
+        assertEquals(5, stored(fx, player, "alpha")?.mainInventory?.get(0)?.amount)
     }
 }

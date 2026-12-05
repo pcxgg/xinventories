@@ -55,7 +55,7 @@ object Tables {
         CREATE TABLE IF NOT EXISTS $PLAYER_DATA (
             id BIGINT PRIMARY KEY AUTO_INCREMENT,
             uuid VARCHAR(36) NOT NULL,
-            player_name VARCHAR(16) NOT NULL,
+            player_name VARCHAR(64) NOT NULL,
             group_name VARCHAR(64) NOT NULL,
             gamemode VARCHAR(16) NOT NULL,
             timestamp BIGINT NOT NULL,
@@ -291,6 +291,10 @@ object Tables {
      */
     const val MIGRATE_ADD_ACTUAL_GAMEMODE_SQLITE =
         "ALTER TABLE $PLAYER_DATA ADD COLUMN actual_gamemode TEXT"
+
+    /** Widens player_name from VARCHAR(16), which rejected Floodgate (Bedrock) names. */
+    const val MIGRATE_WIDEN_PLAYER_NAME_MYSQL =
+        "ALTER TABLE $PLAYER_DATA MODIFY COLUMN player_name VARCHAR(64) NOT NULL"
 
     const val MIGRATE_ADD_ACTUAL_GAMEMODE_MYSQL =
         "ALTER TABLE $PLAYER_DATA ADD COLUMN actual_gamemode VARCHAR(16)"

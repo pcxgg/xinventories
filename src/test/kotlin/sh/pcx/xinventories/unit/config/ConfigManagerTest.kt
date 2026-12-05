@@ -163,6 +163,23 @@ class ConfigManagerTest {
     }
 
     @Test
+    @DisplayName("Should parse MySQL TLS and extra JDBC properties, off and empty by default")
+    fun parseMysqlSslConfig() {
+        configManager = ConfigManager(plugin)
+        configManager.loadAll()
+        assertEquals(false, configManager.mainConfig.storage.mysql.useSsl)
+        assertEquals("", configManager.mainConfig.storage.mysql.properties)
+
+        mockConfig.set("storage.mysql.use-ssl", true)
+        mockConfig.set("storage.mysql.properties", "sslMode=VERIFY_IDENTITY")
+        configManager = ConfigManager(plugin)
+        configManager.loadAll()
+
+        assertEquals(true, configManager.mainConfig.storage.mysql.useSsl)
+        assertEquals("sslMode=VERIFY_IDENTITY", configManager.mainConfig.storage.mysql.properties)
+    }
+
+    @Test
     @DisplayName("Should parse MySQL pool configuration")
     fun parseMysqlPoolConfig() {
         mockConfig.set("storage.mysql.pool.maximum-pool-size", 20)

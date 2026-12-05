@@ -219,7 +219,9 @@ class ConfigManager(private val plugin: PluginContext) {
                         connectionTimeout = config.getLong("storage.mysql.pool.connection-timeout", 30000),
                         idleTimeout = config.getLong("storage.mysql.pool.idle-timeout", 600000),
                         maxLifetime = config.getLong("storage.mysql.pool.max-lifetime", 1800000)
-                    )
+                    ),
+                    useSsl = config.getBoolean("storage.mysql.use-ssl", false),
+                    properties = config.getString("storage.mysql.properties", "")!!
                 )
             ),
             cache = CacheConfig(

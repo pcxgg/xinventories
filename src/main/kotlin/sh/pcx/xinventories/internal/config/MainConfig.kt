@@ -115,7 +115,11 @@ data class MysqlConfig(
     val database: String = "xinventories",
     val username: String = "root",
     val password: String = "",
-    val pool: PoolConfig = PoolConfig()
+    val pool: PoolConfig = PoolConfig(),
+    /** Encrypt the connection (sslMode=REQUIRED). Off: useSSL=false, as before. */
+    val useSsl: Boolean = false,
+    /** Extra JDBC URL parameters, `key=value&key=value`; they override the plugin's own. */
+    val properties: String = ""
 )
 
 data class PoolConfig(

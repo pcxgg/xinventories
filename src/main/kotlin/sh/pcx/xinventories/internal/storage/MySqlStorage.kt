@@ -38,7 +38,7 @@ class MySqlStorage(
     override suspend fun doInitialize() {
         withContext(Dispatchers.IO) {
             val hikariConfig = HikariConfig().apply {
-                jdbcUrl = "jdbc:mysql://${config.host}:${config.port}/${config.database}?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=UTF-8"
+                jdbcUrl = jdbcUrl(config)
                 username = config.username
                 password = config.password
 
@@ -80,6 +80,34 @@ class MySqlStorage(
 
             Logging.debug { "MySQL connection pool initialized" }
         }
+    }
+
+    companion object {
+        /**
+         * The JDBC URL for [config]: TLS on or off per `use-ssl`, then the user's `properties`,
+         * which replace any parameter of the same name.
+         */
+        fun jdbcUrl(config: MysqlConfig): String {
+            val params = linkedMapOf<String, String>()
+            if (config.useSsl) {
+                params["sslMode"] = "REQUIRED"
+            } else {
+                params["useSSL"] = "false"
+                // Needed for caching_sha2_password logins over an unencrypted connection.
+                params["allowPublicKeyRetrieval"] = "true"
+            }
+            params["useUnicode"] = "true"
+            params["characterEncoding"] = "UTF-8"
+            config.properties.split('&').map { it.trim() }.filter { it.isNotEmpty() }.forEach { pair ->
+                val key = pair.substringBefore('=').trim()
+                if (key.isNotEmpty()) params[key] = pair.substringAfter('=', "").trim()
+            }
+            val query = params.entries.joinToString("&") { (k, v) -> "$k=$v" }
+            return "jdbc:mysql://${config.host}:${config.port}/${config.database}?$query"
+        }
+
+        /** Room for Floodgate names (a prefix plus a Bedrock gamertag) and other long names. */
+        const val PLAYER_NAME_LENGTH = 64
     }
 
     override suspend fun doShutdown() {
@@ -128,6 +156,19 @@ class MySqlStorage(
         }
 
         addColumnIfMissing("actual_gamemode", Tables.MIGRATE_ADD_ACTUAL_GAMEMODE_MYSQL)
+        widenPlayerNameIfNeeded()
+    }
+
+    private fun widenPlayerNameIfNeeded() {
+        getConnection().use { conn ->
+            val size = conn.metaData.getColumns(conn.catalog, null, Tables.PLAYER_DATA, "player_name").use { rs ->
+                if (rs.next()) rs.getInt("COLUMN_SIZE") else return
+            }
+            if (size >= PLAYER_NAME_LENGTH) return
+
+            Logging.info("Running database migration: widening player_name to $PLAYER_NAME_LENGTH characters...")
+            conn.createStatement().use { stmt -> stmt.execute(Tables.MIGRATE_WIDEN_PLAYER_NAME_MYSQL) }
+        }
     }
 
     private fun addColumnIfMissing(column: String, ddl: String) {

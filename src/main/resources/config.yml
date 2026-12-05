@@ -23,6 +23,12 @@ storage:
     database: "xinventories"
     username: "root"
     password: ""
+    # Encrypt the connection to the database (sslMode=REQUIRED). Turn on when the database is
+    # on another machine. false keeps the old behaviour (useSSL=false).
+    use-ssl: false
+    # Extra JDBC URL parameters, "key=value&key=value". They override the plugin's own, e.g.
+    # "sslMode=VERIFY_IDENTITY" to also check the server certificate.
+    properties: ""
     # HikariCP pool settings
     pool:
       maximum-pool-size: 10

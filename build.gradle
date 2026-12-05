@@ -365,6 +365,10 @@ plugwright {
 
 test {
     useJUnitPlatform()
+    // MockK inline mocks retransform classes thousands of times. On JDK 25 that intermittently
+    // crashes the test JVM (SIGSEGV in VM_RedefineClasses -> nmethod::metadata_do) once C2 has
+    // compiled the affected methods. Stopping at C1 avoids the crash and runs the suite faster.
+    jvmArgs '-XX:TieredStopAtLevel=1'
     testLogging {
         events "passed", "skipped", "failed"
         showExceptions true

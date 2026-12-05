@@ -15,9 +15,11 @@ import sh.pcx.xinventories.internal.model.RestrictionConfig
 import sh.pcx.xinventories.internal.model.VersionTrigger
 import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.internal.util.Logging
+import sh.pcx.xinventories.internal.util.FoliaCompat
 import sh.pcx.xinventories.internal.util.SchedulerCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.bukkit.GameMode
 import org.bukkit.Sound
@@ -25,6 +27,7 @@ import org.bukkit.entity.Player
 import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.resume
 
 /**
  * Core service for inventory operations.
@@ -84,11 +87,12 @@ class InventoryService(
         }
         playerGroups[player.uniqueId] = group.name
 
-        // Handle template application on join
+        // Templates and enforced items go on top of the loaded inventory, which load() has
+        // finished applying by now (an apply still queued would clear them again).
         handleTemplateOnGroupEntry(player, group)
 
         // Apply shared slot enforced items
-        plugin.serviceManager.sharedSlotService.applyEnforcedItems(player)
+        onPlayerThread(player) { p -> plugin.serviceManager.sharedSlotService.applyEnforcedItems(p) }
     }
 
     /**
@@ -188,12 +192,15 @@ class InventoryService(
         // Check if this group separates gamemode inventories
         if (storageService.isGameModeSeparated(groupName) != true) return
 
+        val sharedSlots = plugin.serviceManager.sharedSlotService
+        sharedSlots.preserveSharedSlots(player)
         if (config.features.saveOnGamemodeChange) {
             // Save current inventory with old gamemode
             val data = PlayerData.fromPlayer(player, groupName)
             data.gameMode = oldGameMode
             // Load extended data (statistics, advancements, recipes) if enabled
             data.loadFromPlayerExtended(player, group.settings)
+            sharedSlots.excludeSharedSlotsFromData(data)
             storageService.savePlayerData(data)
         }
 
@@ -207,12 +214,15 @@ class InventoryService(
         reportUnreadableItems(player, groupName, result)
         val newData = result.dataOrNull
 
-        if (newData != null) {
-            applyInventory(player, newData, group.settings)
-            activeSnapshots[player.uniqueId] = newData.toSnapshot()
-        } else {
-            // Clear inventory for new gamemode
-            clearPlayerInventory(player, group.settings)
+        onPlayerThread(player) { p ->
+            if (newData != null) {
+                newData.applyToPlayer(p, group.settings)
+                activeSnapshots[p.uniqueId] = newData.toSnapshot()
+            } else {
+                // Clear inventory for new gamemode
+                clearPlayerInventory(p, group.settings)
+            }
+            sharedSlots.restoreSharedSlots(p)
         }
     }
 
@@ -323,15 +333,17 @@ class InventoryService(
             return LoadOutcome.CANCELLED
         }
 
-        // Apply to player (applyInventory already schedules on main thread)
-        if (data != null) {
-            applyInventory(player, data, group.settings)
-        } else if (group.settings.clearOnJoin) {
-            clearPlayerInventory(player, group.settings)
-        }
-
-        activeSnapshots[player.uniqueId] = eventResult
-        playerGroups[player.uniqueId] = group.name
+        // Apply to player, and wait for it: whatever comes next (templates, enforced items) must
+        // land on top of the loaded inventory, not be cleared by an apply still in the queue.
+        onPlayerThread(player) { p ->
+            if (data != null) {
+                data.applyToPlayer(p, group.settings)
+            } else if (group.settings.clearOnJoin) {
+                clearPlayerInventory(p, group.settings)
+            }
+            activeSnapshots[p.uniqueId] = eventResult
+            playerGroups[p.uniqueId] = group.name
+        } ?: return LoadOutcome.CANCELLED
 
         Logging.debug { "Loaded inventory for ${player.name} in group ${group.name}" }
         unreadableOnJoin.remove(player.uniqueId)
@@ -465,26 +477,24 @@ class InventoryService(
             plugin.hookManager.signalLuckPermsContextUpdate(player)
         }
 
-        // Apply new inventory
-        if (loadedData != null) {
-            applyInventory(player, loadedData, toGroup.settings)
-            activeSnapshots[player.uniqueId] = loadedData.toSnapshot()
-        } else if (config.features.saveOnWorldChange || toGroup.settings.clearOnJoin) {
-            // No saved data for the target group yet: start it empty. Keeping the current items
-            // would carry the old group's inventory (already saved above) into this group and
-            // duplicate it on the way back. Unlike join, a group switch always has a source group.
-            clearPlayerInventory(player, toGroup.settings)
-            activeSnapshots[player.uniqueId] = PlayerInventorySnapshot.empty(
-                player.uniqueId, player.name, toGroup.name, player.gameMode
-            )
-        }
-
-        // Restore shared slots after loading new inventory
-        withContext(plugin.mainThreadDispatcher) {
-            plugin.serviceManager.sharedSlotService.restoreSharedSlots(player)
-        }
-
-        playerGroups[player.uniqueId] = toGroup.name
+        // Apply the new inventory and put the shared slots back on top of it in one step on the
+        // player's thread. Restoring them before a queued apply ran let the apply's clear() wipe them.
+        onPlayerThread(player) { p ->
+            if (loadedData != null) {
+                loadedData.applyToPlayer(p, toGroup.settings)
+                activeSnapshots[p.uniqueId] = loadedData.toSnapshot()
+            } else if (config.features.saveOnWorldChange || toGroup.settings.clearOnJoin) {
+                // No saved data for the target group yet: start it empty. Keeping the current items
+                // would carry the old group's inventory (already saved above) into this group and
+                // duplicate it on the way back. Unlike join, a group switch always has a source group.
+                clearPlayerInventory(p, toGroup.settings)
+                activeSnapshots[p.uniqueId] = PlayerInventorySnapshot.empty(
+                    p.uniqueId, p.name, toGroup.name, p.gameMode
+                )
+            }
+            plugin.serviceManager.sharedSlotService.restoreSharedSlots(p)
+            playerGroups[p.uniqueId] = toGroup.name
+        } ?: return false
 
         // Notify player
         notifySwitch(player, fromGroup.name, toGroup.name)
@@ -553,16 +563,31 @@ class InventoryService(
 
     // Private helpers
 
-    private fun applyInventory(player: Player, data: PlayerData, settings: GroupSettings) {
-        // Run on player's region thread (Folia) or main thread (Paper/Spigot)
-        SchedulerCompat.runTask(plugin.plugin, player) { p ->
-            data.applyToPlayer(p, settings)
+    /**
+     * Runs [block] on the thread that owns [player] (the main thread, or the player's region on
+     * Folia) and suspends until it has run, returning its result. Inline when already there.
+     * Returns null without running it when the player is gone (quit, removed) or the task cannot
+     * be scheduled, so callers never apply anything to a player who has left.
+     */
+    private suspend fun <T : Any> onPlayerThread(player: Player, block: (Player) -> T): T? {
+        if (!FoliaCompat.isFolia && plugin.plugin.server.isPrimaryThread) {
+            return if (player.isOnline) block(player) else null
+        }
+        return suspendCancellableCoroutine<T?> { cont ->
+            SchedulerCompat.runForPlayer(
+                plugin.plugin, player,
+                task = { p ->
+                    val result = runCatching { block(p) }
+                    if (cont.isActive) cont.resumeWith(result)
+                },
+                retired = { if (cont.isActive) cont.resume(null) }
+            )
         }
     }
 
-    private fun clearPlayerInventory(player: Player, settings: GroupSettings) {
-        // Run on player's region thread (Folia) or main thread (Paper/Spigot)
-        SchedulerCompat.runTask(plugin.plugin, player) { p ->
+    /** Resets what [settings] saves to a fresh state. Must run on the player's thread. */
+    private fun clearPlayerInventory(p: Player, settings: GroupSettings) {
+        run {
             // Only clear inventory if save-inventory is enabled
             if (settings.saveInventory) {
                 p.inventory.clear()

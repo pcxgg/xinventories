@@ -39,6 +39,11 @@ import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.service.GroupService
 import sh.pcx.xinventories.internal.service.InventoryService
 import sh.pcx.xinventories.internal.service.MessageService
+import sh.pcx.xinventories.internal.service.SharedSlotService
+import sh.pcx.xinventories.internal.model.ItemConfig
+import sh.pcx.xinventories.internal.model.SharedSlotEntry
+import sh.pcx.xinventories.internal.model.SharedSlotsConfig
+import sh.pcx.xinventories.internal.model.SlotMode
 import sh.pcx.xinventories.internal.service.StorageService
 import sh.pcx.xinventories.internal.util.Logging
 import java.io.File
@@ -113,8 +118,11 @@ class InventoryServiceStorageTest {
             every { configManager.groupsConfig } returns GroupsConfig()
             every { serviceManager.groupService } returns groupService
             every { serviceManager.syncService } returns null
+            every { serviceManager.sharedSlotService } answers { sharedSlots }
         }
         private val server get() = this@InventoryServiceStorageTest.server
+        /** Disabled until a test configures it with [SharedSlotService.updateConfig]. */
+        val sharedSlots = SharedSlotService(plugin, scope)
         val storage = StorageService(plugin, scope)
         val service = InventoryService(plugin, scope, storage, groupService, messageService)
 
@@ -244,5 +252,54 @@ class InventoryServiceStorageTest {
         assertEquals(mapOf(0 to Material.DIAMOND), player.items())
         assertEquals(Material.DIAMOND, stored(fx, player, "alpha")?.mainInventory?.get(0)?.type, "survival slot saved")
         assertEquals(listOf("inventory-unreadable"), messages)
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
+    @DisplayName("shared slots survive a switch both ways and are not saved with either group")
+    fun sharedSlotsSurviveSwitch(type: StorageType): Unit = runBlocking {
+        val fx = fixture(type, "shared")
+        fx.sharedSlots.updateConfig(SharedSlotsConfig(slots = listOf(SharedSlotEntry.single(8, SlotMode.PRESERVE))))
+        val player = player(worldA)
+        fx.storage.savePlayerData(PlayerData(player.uniqueId, player.name, "beta", GameMode.SURVIVAL).apply {
+            mainInventory[0] = ItemStack(Material.EMERALD, 3)
+        })
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        player.inventory.setItem(0, ItemStack(Material.DIAMOND, 5))
+        player.inventory.setItem(8, ItemStack(Material.COMPASS, 1))
+
+        player.teleport(worldB.spawnLocation)
+        fx.service.handleWorldChange(player, "world_a", "world_b")
+        fx.tick()
+
+        assertEquals(mapOf(0 to Material.EMERALD, 8 to Material.COMPASS), player.items(), "beta inventory plus the shared slot")
+
+        player.teleport(worldA.spawnLocation)
+        fx.service.handleWorldChange(player, "world_b", "world_a")
+        fx.tick()
+
+        assertEquals(mapOf(0 to Material.DIAMOND, 8 to Material.COMPASS), player.items(), "alpha inventory plus the shared slot")
+        assertEquals(setOf(0), stored(fx, player, "alpha")?.mainInventory?.keys, "the shared slot is not saved with alpha")
+        assertEquals(setOf(0), stored(fx, player, "beta")?.mainInventory?.keys, "nor with beta")
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
+    @DisplayName("enforced shared-slot items are on the player after the join load, not wiped by it")
+    fun enforcedItemsAfterJoin(type: StorageType): Unit = runBlocking {
+        val fx = fixture(type, "enforced")
+        fx.sharedSlots.updateConfig(
+            SharedSlotsConfig(slots = listOf(SharedSlotEntry.single(8, SlotMode.LOCK, ItemConfig(Material.CLOCK))))
+        )
+        val player = player(worldA)
+        fx.storage.savePlayerData(PlayerData(player.uniqueId, player.name, "alpha", GameMode.SURVIVAL).apply {
+            mainInventory[0] = ItemStack(Material.DIAMOND, 5)
+        })
+
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+
+        assertEquals(mapOf(0 to Material.DIAMOND, 8 to Material.CLOCK), player.items())
     }
 }

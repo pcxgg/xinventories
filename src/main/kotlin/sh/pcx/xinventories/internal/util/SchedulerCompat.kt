@@ -50,6 +50,43 @@ object SchedulerCompat {
     }
 
     /**
+     * Runs [task] for [player] on the thread that owns them (the player's region on Folia, the main
+     * thread elsewhere), or calls [retired] instead when it cannot run: the player left, or the
+     * task could not be scheduled (plugin disabling). Exactly one of the two is called, so a caller
+     * waiting for the outcome is never left hanging.
+     */
+    fun runForPlayer(plugin: Plugin, player: Player, task: (Player) -> Unit, retired: () -> Unit) {
+        if (FoliaCompat.isFolia) {
+            try {
+                val scheduler = player.javaClass.getMethod("getScheduler").invoke(player)
+                val runMethod = scheduler.javaClass.getMethod(
+                    "run",
+                    Plugin::class.java,
+                    java.util.function.Consumer::class.java,
+                    Runnable::class.java
+                )
+                val scheduled = runMethod.invoke(
+                    scheduler, plugin, java.util.function.Consumer<Any> { _ -> task(player) }, Runnable { retired() }
+                )
+                // Folia returns null when the entity is already removed; the retired callback is not called then.
+                if (scheduled == null) retired()
+            } catch (e: Exception) {
+                Logging.debug { "Folia entity scheduling failed: ${e.message}" }
+                retired()
+            }
+            return
+        }
+        try {
+            Bukkit.getScheduler().runTask(plugin, Runnable {
+                if (player.isOnline) task(player) else retired()
+            })
+        } catch (e: Exception) {
+            Logging.debug { "Could not schedule a task for ${player.name}: ${e.message}" }
+            retired()
+        }
+    }
+
+    /**
      * Runs a task for a player after a delay.
      *
      * On Folia: Scheduled on the player's region thread.

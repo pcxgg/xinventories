@@ -5,6 +5,7 @@ import sh.pcx.xinventories.api.model.StorageType
 import sh.pcx.xinventories.internal.cache.PlayerDataCache
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.config.StorageConfig
+import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.internal.storage.MySqlStorage
 import sh.pcx.xinventories.internal.storage.SqliteStorage
 import sh.pcx.xinventories.internal.storage.Storage
@@ -275,20 +276,37 @@ class StorageService(
      * gamemode-separated group a null [gameMode] means "whichever of the player's entries in this
      * group was saved last".
      */
-    suspend fun loadPlayerData(uuid: UUID, group: String, gameMode: GameMode?): PlayerData? {
+    suspend fun loadPlayerData(uuid: UUID, group: String, gameMode: GameMode?): PlayerData? =
+        loadPlayerDataResult(uuid, group, gameMode).dataOrNull
+
+    /**
+     * Loads player data like [loadPlayerData], telling a missing entry ([LoadResult.Missing]) from
+     * one that could not be read ([LoadResult.Failed]). Anything that applies the result to a
+     * player or may save over it must use this and leave both alone on failure.
+     */
+    suspend fun loadPlayerDataResult(uuid: UUID, group: String, gameMode: GameMode?): LoadResult {
         val slot = storageGameMode(group, gameMode)
 
         if (slot == null && isGameModeSeparated(group) != false) {
             // No single slot to cache under: compare what is cached (possibly not yet flushed)
             // with what storage reports and take the newest.
             val cached = cache.getAllForPlayer(uuid).values.filter { it.group == group }
-            val stored = storage.loadPlayerData(uuid, group, null)
-            return (cached + listOfNotNull(stored)).maxByOrNull { it.timestamp }
+            val stored = storage.loadPlayerDataResult(uuid, group, null)
+            if (stored is LoadResult.Failed) return stored
+            val newest = (cached + listOfNotNull(stored.dataOrNull)).maxByOrNull { it.timestamp }
+                ?: return LoadResult.Missing
+            return if (newest === stored.dataOrNull) stored else LoadResult.Found(newest)
         }
 
-        return cache.getOrLoad(uuid, group, slot) {
-            storage.loadPlayerData(uuid, group, slot)
+        cache.get(uuid, group, slot)?.let { return LoadResult.Found(it) }
+        val result = storage.loadPlayerDataResult(uuid, group, slot)
+        if (result is LoadResult.Found) {
+            // A save that raced this load is newer than what was read; keep the cached entry then.
+            val raced = cache.get(uuid, group, slot)
+            if (raced != null) return LoadResult.Found(raced)
+            cache.put(result.data)
         }
+        return result
     }
 
     /**

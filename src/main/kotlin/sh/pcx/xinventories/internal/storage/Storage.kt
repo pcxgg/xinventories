@@ -45,6 +45,13 @@ interface Storage {
     suspend fun loadPlayerData(uuid: UUID, group: String, gameMode: GameMode?): PlayerData?
 
     /**
+     * Loads player data like [loadPlayerData] but tells a missing entry from one that could not be
+     * read. Callers that act on the answer (apply it to a player, save over it) must use this.
+     */
+    suspend fun loadPlayerDataResult(uuid: UUID, group: String, gameMode: GameMode?): LoadResult =
+        loadPlayerData(uuid, group, gameMode)?.let { LoadResult.Found(it) } ?: LoadResult.Missing
+
+    /**
      * Loads all player data for a specific player across all groups.
      *
      * @param uuid Player UUID

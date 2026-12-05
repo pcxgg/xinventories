@@ -1,0 +1,39 @@
+package sh.pcx.xinventories.internal.storage
+
+import sh.pcx.xinventories.internal.model.PlayerData
+import java.io.File
+
+/**
+ * Outcome of loading one player data entry.
+ *
+ * "There is no entry" and "there is an entry but it could not be read" must never be confused:
+ * the first may be answered with an empty inventory, the second must leave both the player and
+ * the stored record alone, or the next save replaces good data with nothing.
+ */
+sealed interface LoadResult {
+
+    /**
+     * The entry was read. [PlayerData.unreadableItems] counts items that could not be read and are
+     * missing from [data]; when non-zero the raw record was copied to [quarantinedTo] first.
+     */
+    data class Found(val data: PlayerData, val quarantinedTo: File? = null) : LoadResult
+
+    /** There is no entry for this key. */
+    data object Missing : LoadResult
+
+    /**
+     * The entry could not be read: storage unreachable, or the record is corrupt. A corrupt record
+     * was copied to [quarantinedTo] when that was possible.
+     */
+    data class Failed(val error: Throwable, val quarantinedTo: File? = null) : LoadResult
+
+    /** The data when found, null when missing or failed. */
+    val dataOrNull: PlayerData?
+        get() = (this as? Found)?.data
+}
+
+/**
+ * Thrown by a storage backend when a record exists but its content is not valid player data, as
+ * opposed to the backend itself failing (I/O, connection). Corrupt records are quarantined.
+ */
+class CorruptRecordException(message: String, cause: Throwable? = null) : Exception(message, cause)

@@ -95,88 +95,12 @@ object PlayerDataSerializer {
 
     /**
      * Deserializes PlayerData from a YAML configuration section.
+     * Returns null when the section is not readable player data; see [fromYamlStrict] for callers
+     * that must tell "unreadable" from "absent".
      */
-    @Suppress("UNCHECKED_CAST")
     fun fromYaml(section: ConfigurationSection): PlayerData? {
         return try {
-            val uuid = section.getString("uuid")?.let { UUID.fromString(it) } ?: return null
-            val playerName = section.getString("player-name") ?: return null
-            val group = section.getString("group") ?: return null
-            val gameMode = section.getString("gamemode")?.let {
-                try { GameMode.valueOf(it) } catch (e: Exception) { GameMode.SURVIVAL }
-            } ?: GameMode.SURVIVAL
-
-            val data = PlayerData(uuid, playerName, group, gameMode)
-
-            data.timestamp = section.getLong("timestamp", System.currentTimeMillis())
-                .let { Instant.ofEpochMilli(it) }
-
-            // State
-            data.health = section.getDouble("health", 20.0)
-            data.maxHealth = section.getDouble("max-health", 20.0)
-            data.foodLevel = section.getInt("food-level", 20)
-            data.saturation = section.getDouble("saturation", 5.0).toFloat()
-            data.exhaustion = section.getDouble("exhaustion", 0.0).toFloat()
-            data.experience = section.getDouble("experience", 0.0).toFloat()
-            data.level = section.getInt("level", 0)
-            data.totalExperience = section.getInt("total-experience", 0)
-
-            // Inventories
-            val mainMap = section.getConfigurationSection("inventory.main")?.getValues(false)
-            val armorMap = section.getConfigurationSection("inventory.armor")?.getValues(false)
-            val enderMap = section.getConfigurationSection("inventory.ender-chest")?.getValues(false)
-
-            data.mainInventory.putAll(InventorySerializer.yamlMapToInventory(mainMap))
-            data.armorInventory.putAll(InventorySerializer.yamlMapToInventory(armorMap))
-            data.offhand = InventorySerializer.mapToItemStack(
-                section.getConfigurationSection("inventory.offhand")?.getValues(false)
-            )
-            data.enderChest.putAll(InventorySerializer.yamlMapToInventory(enderMap))
-
-            // Potion effects
-            val effectsList = section.getList("potion-effects") as? List<Map<String, Any>>
-            data.potionEffects.addAll(PotionSerializer.deserializeEffects(effectsList))
-
-            // Economy balances
-            section.getConfigurationSection("balances")?.let { balancesSection ->
-                balancesSection.getKeys(false).forEach { groupName ->
-                    data.balances[groupName] = balancesSection.getDouble(groupName)
-                }
-            }
-
-            // Version for sync
-            data.version = section.getLong("version", 0)
-
-            // Statistics (optional)
-            section.getConfigurationSection("statistics")?.let { statsSection ->
-                val statsMap = statsSection.getKeys(false).associateWith { key ->
-                    statsSection.getInt(key)
-                }
-                if (statsMap.isNotEmpty()) {
-                    data.statistics = PlayerStatistics(statsMap)
-                }
-            }
-
-            // Advancements (optional)
-            section.getStringList("advancements").takeIf { it.isNotEmpty() }?.let { advList ->
-                data.advancements = AdvancementSerializer.deserializeFromList(advList)
-            }
-
-            // Recipes (optional)
-            section.getStringList("recipes").takeIf { it.isNotEmpty() }?.let { recList ->
-                data.recipes = RecipeSerializer.deserializeFromList(recList)
-            }
-
-            // PWI-style player state
-            data.isFlying = section.getBoolean("is-flying", false)
-            data.allowFlight = section.getBoolean("allow-flight", false)
-            data.displayName = section.getString("display-name")
-            data.fallDistance = section.getDouble("fall-distance", 0.0).toFloat()
-            data.fireTicks = section.getInt("fire-ticks", 0)
-            data.maximumAir = section.getInt("maximum-air", 300)
-            data.remainingAir = section.getInt("remaining-air", 300)
-
-            data
+            fromYamlStrict(section)
         } catch (e: Exception) {
             Logging.error("Failed to deserialize player data from YAML", e)
             null
@@ -184,10 +108,28 @@ object PlayerDataSerializer {
     }
 
     /**
+     * Deserializes PlayerData from a YAML configuration section, throwing when the section is not
+     * valid player data. Items that cannot be read individually are skipped and counted in
+     * [PlayerData.unreadableItems]; everything else that fails fails the whole read.
+     */
+    fun fromYamlStrict(section: ConfigurationSection): PlayerData {
+        val uuid = section.getString("uuid")?.let { UUID.fromString(it) }
+            ?: throw IllegalStateException("player data has no uuid")
+        val playerName = section.getString("player-name")
+            ?: throw IllegalStateException("player data has no player-name")
+        val group = section.getString("group")
+            ?: throw IllegalStateException("player data has no group")
+        val gameMode = section.getString("gamemode")?.let {
+            try { GameMode.valueOf(it) } catch (e: Exception) { GameMode.SURVIVAL }
+        } ?: GameMode.SURVIVAL
+
+        return readYaml(section, PlayerData(uuid, playerName, group, gameMode))
+    }
+
+    /**
      * Deserializes PlayerData from a YAML configuration section with default values.
      * Used when the section might not contain uuid/group/gamemode fields.
      */
-    @Suppress("UNCHECKED_CAST")
     fun fromYamlSection(
         section: ConfigurationSection,
         defaultUuid: UUID,
@@ -202,81 +144,106 @@ object PlayerDataSerializer {
                 try { GameMode.valueOf(it) } catch (e: Exception) { defaultGameMode }
             } ?: defaultGameMode
 
-            val data = PlayerData(uuid, playerName, group, gameMode)
-
-            data.timestamp = section.getLong("timestamp", System.currentTimeMillis())
-                .let { Instant.ofEpochMilli(it) }
-
-            // State
-            data.health = section.getDouble("health", 20.0)
-            data.maxHealth = section.getDouble("max-health", 20.0)
-            data.foodLevel = section.getInt("food-level", 20)
-            data.saturation = section.getDouble("saturation", 5.0).toFloat()
-            data.exhaustion = section.getDouble("exhaustion", 0.0).toFloat()
-            data.experience = section.getDouble("experience", 0.0).toFloat()
-            data.level = section.getInt("level", 0)
-            data.totalExperience = section.getInt("total-experience", 0)
-
-            // Inventories
-            val mainMap = section.getConfigurationSection("inventory.main")?.getValues(false)
-            val armorMap = section.getConfigurationSection("inventory.armor")?.getValues(false)
-            val enderMap = section.getConfigurationSection("inventory.ender-chest")?.getValues(false)
-
-            data.mainInventory.putAll(InventorySerializer.yamlMapToInventory(mainMap))
-            data.armorInventory.putAll(InventorySerializer.yamlMapToInventory(armorMap))
-            data.offhand = InventorySerializer.mapToItemStack(
-                section.getConfigurationSection("inventory.offhand")?.getValues(false)
-            )
-            data.enderChest.putAll(InventorySerializer.yamlMapToInventory(enderMap))
-
-            // Potion effects
-            val effectsList = section.getList("potion-effects") as? List<Map<String, Any>>
-            data.potionEffects.addAll(PotionSerializer.deserializeEffects(effectsList))
-
-            // Economy balances
-            section.getConfigurationSection("balances")?.let { balancesSection ->
-                balancesSection.getKeys(false).forEach { groupName ->
-                    data.balances[groupName] = balancesSection.getDouble(groupName)
-                }
-            }
-
-            // Version for sync
-            data.version = section.getLong("version", 0)
-
-            // Statistics (optional)
-            section.getConfigurationSection("statistics")?.let { statsSection ->
-                val statsMap = statsSection.getKeys(false).associateWith { key ->
-                    statsSection.getInt(key)
-                }
-                if (statsMap.isNotEmpty()) {
-                    data.statistics = PlayerStatistics(statsMap)
-                }
-            }
-
-            // Advancements (optional)
-            section.getStringList("advancements").takeIf { it.isNotEmpty() }?.let { advList ->
-                data.advancements = AdvancementSerializer.deserializeFromList(advList)
-            }
-
-            // Recipes (optional)
-            section.getStringList("recipes").takeIf { it.isNotEmpty() }?.let { recList ->
-                data.recipes = RecipeSerializer.deserializeFromList(recList)
-            }
-
-            // PWI-style player state
-            data.isFlying = section.getBoolean("is-flying", false)
-            data.allowFlight = section.getBoolean("allow-flight", false)
-            data.displayName = section.getString("display-name")
-            data.fallDistance = section.getDouble("fall-distance", 0.0).toFloat()
-            data.fireTicks = section.getInt("fire-ticks", 0)
-            data.maximumAir = section.getInt("maximum-air", 300)
-            data.remainingAir = section.getInt("remaining-air", 300)
-
-            data
+            readYaml(section, PlayerData(uuid, playerName, group, gameMode))
         } catch (e: Exception) {
             Logging.error("Failed to deserialize player data from YAML section", e)
             null
         }
+    }
+
+    /** Fills [data] from [section]; shared by every YAML entry point. Throws on malformed data. */
+    @Suppress("UNCHECKED_CAST")
+    private fun readYaml(section: ConfigurationSection, data: PlayerData): PlayerData {
+        data.timestamp = section.getLong("timestamp", System.currentTimeMillis())
+            .let { Instant.ofEpochMilli(it) }
+
+        // State
+        data.health = section.getDouble("health", 20.0)
+        data.maxHealth = section.getDouble("max-health", 20.0)
+        data.foodLevel = section.getInt("food-level", 20)
+        data.saturation = section.getDouble("saturation", 5.0).toFloat()
+        data.exhaustion = section.getDouble("exhaustion", 0.0).toFloat()
+        data.experience = section.getDouble("experience", 0.0).toFloat()
+        data.level = section.getInt("level", 0)
+        data.totalExperience = section.getInt("total-experience", 0)
+
+        // Inventories. A key that is present but is not a section is corrupt, not empty.
+        val unreadable: (Exception) -> Unit = { data.unreadableItems++ }
+        data.mainInventory.putAll(
+            InventorySerializer.yamlMapToInventory(inventorySection(section, "inventory.main"), unreadable)
+        )
+        data.armorInventory.putAll(
+            InventorySerializer.yamlMapToInventory(inventorySection(section, "inventory.armor"), unreadable)
+        )
+        data.enderChest.putAll(
+            InventorySerializer.yamlMapToInventory(inventorySection(section, "inventory.ender-chest"), unreadable)
+        )
+        try {
+            data.offhand = InventorySerializer.mapToItemStack(inventorySection(section, "inventory.offhand"))
+        } catch (e: Exception) {
+            Logging.error("Failed to deserialize the offhand item (slot dropped)", e)
+            data.unreadableItems++
+        }
+
+        // Potion effects
+        val effectsList = section.getList("potion-effects") as? List<Map<String, Any>>
+        data.potionEffects.addAll(PotionSerializer.deserializeEffects(effectsList))
+
+        // Economy balances
+        section.getConfigurationSection("balances")?.let { balancesSection ->
+            balancesSection.getKeys(false).forEach { groupName ->
+                data.balances[groupName] = balancesSection.getDouble(groupName)
+            }
+        }
+
+        // Version for sync
+        data.version = section.getLong("version", 0)
+
+        // Statistics (optional)
+        section.getConfigurationSection("statistics")?.let { statsSection ->
+            val statsMap = statsSection.getKeys(false).associateWith { key ->
+                statsSection.getInt(key)
+            }
+            if (statsMap.isNotEmpty()) {
+                data.statistics = PlayerStatistics(statsMap)
+            }
+        }
+
+        // Advancements (optional)
+        section.getStringList("advancements").takeIf { it.isNotEmpty() }?.let { advList ->
+            data.advancements = AdvancementSerializer.deserializeFromList(advList)
+        }
+
+        // Recipes (optional)
+        section.getStringList("recipes").takeIf { it.isNotEmpty() }?.let { recList ->
+            data.recipes = RecipeSerializer.deserializeFromList(recList)
+        }
+
+        // PWI-style player state
+        data.isFlying = section.getBoolean("is-flying", false)
+        data.allowFlight = section.getBoolean("allow-flight", false)
+        data.displayName = section.getString("display-name")
+        data.fallDistance = section.getDouble("fall-distance", 0.0).toFloat()
+        data.fireTicks = section.getInt("fire-ticks", 0)
+        data.maximumAir = section.getInt("maximum-air", 300)
+        data.remainingAir = section.getInt("remaining-air", 300)
+
+        return data
+    }
+
+    /**
+     * The values of an inventory section, null when the key is absent or an empty map. Throws when
+     * the key holds something that is not a section (a truncated or hand-edited file).
+     */
+    private fun inventorySection(section: ConfigurationSection, path: String): Map<String, Any>? {
+        section.getConfigurationSection(path)?.let { return it.getValues(false) }
+        val raw = section.get(path) ?: return null
+        // A map set in memory (not yet saved and re-read) is not turned into a section.
+        if (raw is Map<*, *>) {
+            val values = raw.entries.filter { it.value != null }.associate { it.key.toString() to it.value!! }
+            return values.ifEmpty { null }
+        }
+        throw IllegalStateException("'$path' is not an inventory section (${raw::class.simpleName})")
     }
 
     /**
@@ -300,10 +267,11 @@ object PlayerDataSerializer {
             "experience" to data.experience,
             "level" to data.level,
             "total_experience" to data.totalExperience,
-            "main_inventory" to InventorySerializer.serializeInventoryMap(data.mainInventory),
-            "armor_inventory" to InventorySerializer.serializeInventoryMap(data.armorInventory),
-            "offhand" to InventorySerializer.serializeItemStack(data.offhand),
-            "ender_chest" to InventorySerializer.serializeInventoryMap(data.enderChest),
+            // Strict: a failed serialization must fail the save, never store an empty inventory.
+            "main_inventory" to InventorySerializer.serializeInventoryMap(data.mainInventory, strict = true),
+            "armor_inventory" to InventorySerializer.serializeInventoryMap(data.armorInventory, strict = true),
+            "offhand" to InventorySerializer.serializeItemStack(data.offhand, strict = true),
+            "ender_chest" to InventorySerializer.serializeInventoryMap(data.enderChest, strict = true),
             "potion_effects" to PotionSerializer.serializeEffectsToString(data.potionEffects),
             "balances" to serializeBalancesMap(data.balances),
             "version" to data.version,
@@ -344,12 +312,30 @@ object PlayerDataSerializer {
 
     /**
      * Deserializes PlayerData from SQL row data.
+     * Returns null when the row is not readable player data; see [fromSqlMapStrict].
      */
     fun fromSqlMap(row: Map<String, Any?>): PlayerData? {
         return try {
-            val uuid = (row["uuid"] as? String)?.let { UUID.fromString(it) } ?: return null
-            val playerName = row["player_name"] as? String ?: return null
-            val group = row["group_name"] as? String ?: return null
+            fromSqlMapStrict(row)
+        } catch (e: Exception) {
+            Logging.error("Failed to deserialize player data from SQL", e)
+            null
+        }
+    }
+
+    /**
+     * Deserializes PlayerData from SQL row data, throwing when the row is not valid player data.
+     * Items that cannot be read individually are skipped and counted in
+     * [PlayerData.unreadableItems]; an inventory column that cannot be read at all fails the read.
+     */
+    fun fromSqlMapStrict(row: Map<String, Any?>): PlayerData {
+        run {
+            val uuid = (row["uuid"] as? String)?.let { UUID.fromString(it) }
+                ?: throw IllegalStateException("player data row has no uuid")
+            val playerName = row["player_name"] as? String
+                ?: throw IllegalStateException("player data row has no player_name")
+            val group = row["group_name"] as? String
+                ?: throw IllegalStateException("player data row has no group_name")
             val slot = row["gamemode"] as? String
             val combined = slot == COMBINED_SLOT
             val gameModeName = if (combined) row["actual_gamemode"] as? String else slot
@@ -378,10 +364,17 @@ object PlayerDataSerializer {
             val enderInv = row["ender_chest"] as? String ?: ""
             val effectsStr = row["potion_effects"] as? String ?: ""
 
-            data.mainInventory.putAll(InventorySerializer.deserializeInventoryMap(mainInv))
-            data.armorInventory.putAll(InventorySerializer.deserializeInventoryMap(armorInv))
-            data.offhand = InventorySerializer.deserializeItemStack(offhandStr)
-            data.enderChest.putAll(InventorySerializer.deserializeInventoryMap(enderInv))
+            val unreadable: (Exception) -> Unit = { data.unreadableItems++ }
+            data.mainInventory.putAll(InventorySerializer.deserializeInventoryMap(mainInv, strict = true, unreadable))
+            data.armorInventory.putAll(InventorySerializer.deserializeInventoryMap(armorInv, strict = true, unreadable))
+            data.offhand = try {
+                InventorySerializer.deserializeItemStack(offhandStr, strict = true)
+            } catch (e: Exception) {
+                Logging.error("Failed to deserialize the offhand item (slot dropped)", e)
+                data.unreadableItems++
+                null
+            }
+            data.enderChest.putAll(InventorySerializer.deserializeInventoryMap(enderInv, strict = true, unreadable))
             data.potionEffects.addAll(PotionSerializer.deserializeEffectsFromString(effectsStr))
 
             // Economy balances
@@ -419,10 +412,7 @@ object PlayerDataSerializer {
             data.maximumAir = (row["maximum_air"] as? Number)?.toInt() ?: 300
             data.remainingAir = (row["remaining_air"] as? Number)?.toInt() ?: 300
 
-            data
-        } catch (e: Exception) {
-            Logging.error("Failed to deserialize player data from SQL", e)
-            null
+            return data
         }
     }
 

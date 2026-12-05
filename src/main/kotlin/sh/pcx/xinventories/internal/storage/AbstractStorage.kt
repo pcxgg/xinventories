@@ -6,8 +6,13 @@ import sh.pcx.xinventories.internal.model.InventoryVersion
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.model.TemporaryGroupAssignment
 import sh.pcx.xinventories.internal.util.Logging
+import kotlinx.coroutines.CancellationException
 import org.bukkit.GameMode
+import org.bukkit.configuration.file.YamlConfiguration
+import java.io.File
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 /**
@@ -64,21 +69,95 @@ abstract class AbstractStorage(
         }
     }
 
-    override suspend fun loadPlayerData(uuid: UUID, group: String, gameMode: GameMode?): PlayerData? {
+    override suspend fun loadPlayerData(uuid: UUID, group: String, gameMode: GameMode?): PlayerData? =
+        loadPlayerDataResult(uuid, group, gameMode).dataOrNull
+
+    override suspend fun loadPlayerDataResult(uuid: UUID, group: String, gameMode: GameMode?): LoadResult {
+        val slot = gameMode?.name ?: "combined slot"
         if (!initialized) {
             Logging.warning("Cannot load: storage not initialized")
-            return null
+            return LoadResult.Failed(IllegalStateException("$name storage is not initialized"))
         }
 
-        return try {
-            val data = doLoadPlayerData(uuid, group, gameMode)
-                ?: if (gameMode == null) loadLegacyCombined(uuid, group) else null
-            Logging.debug { "Loaded data for $uuid in group $group: ${data != null}" }
-            data
+        // The slot the data was actually read from (a legacy per-gamemode entry for the fallback).
+        var sourceSlot = gameMode
+        val data = try {
+            doLoadPlayerData(uuid, group, gameMode)
+                ?: if (gameMode == null) loadLegacyCombined(uuid, group)?.also { sourceSlot = it.gameMode } else null
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Logging.error("Failed to load player data for $uuid", e)
+            val quarantined = if (e is CorruptRecordException) quarantine(uuid, group, gameMode) else null
+            Logging.severe(
+                "Could not read the inventory of $uuid in group '$group' ($slot) from $name storage: " +
+                    "${e.message}. It is treated as unreadable, not as empty: nothing will be applied to " +
+                    "the player or saved over it." + (quarantined?.let { " A copy of the record is in $it." } ?: "")
+            )
+            Logging.error("Load failure details for $uuid in group '$group'", e)
+            return LoadResult.Failed(e, quarantined)
+        }
+
+        Logging.debug { "Loaded data for $uuid in group $group: ${data != null}" }
+        if (data == null) return LoadResult.Missing
+
+        if (data.unreadableItems > 0) {
+            // The readable part is usable, but the next save writes it back without the unreadable
+            // items. Keep the raw record before that can happen.
+            val quarantined = quarantine(uuid, group, sourceSlot)
+            Logging.severe(
+                "${data.unreadableItems} item(s) in the inventory of $uuid in group '$group' ($slot) could " +
+                    "not be read and are left out. " +
+                    (quarantined?.let { "The original record was copied to $it." }
+                        ?: "The original record could NOT be copied; see the errors above.")
+            )
+            return LoadResult.Found(data, quarantined)
+        }
+        return LoadResult.Found(data)
+    }
+
+    /**
+     * Copies the raw record of (uuid, group, slot) to the quarantine folder, returning the copy, or
+     * null when there was nothing to copy or the copy failed. Never throws.
+     */
+    private suspend fun quarantine(uuid: UUID, group: String, gameMode: GameMode?): File? {
+        return try {
+            val target = File(
+                File(File(File(plugin.plugin.dataFolder, "data"), "quarantine"), uuid.toString()),
+                "${group.replace(Regex("[^a-zA-Z0-9_-]"), "_")}_${gameMode?.name ?: "DEFAULT"}-" +
+                    "${QUARANTINE_STAMP.format(LocalDateTime.now())}.yml"
+            )
+            if (!doQuarantineRecord(uuid, group, gameMode, target)) return null
+            // A record that keeps failing (every retry of a switch) is copied once.
+            val prefix = target.name.substringBeforeLast('-').substringBeforeLast('-').substringBeforeLast('-')
+            val bytes = target.readBytes()
+            target.parentFile.listFiles()
+                ?.firstOrNull { it != target && it.name.startsWith("$prefix-") && it.readBytes().contentEquals(bytes) }
+                ?.let { earlier ->
+                    target.delete()
+                    return earlier
+                }
+            target
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logging.error("Failed to copy the unreadable record of $uuid in group '$group' to quarantine", e)
             null
         }
+    }
+
+    /**
+     * Writes the raw stored record of (uuid, group, slot) to [target] (a YAML file whose parent may
+     * not exist yet), byte for byte where the backend allows. Returns false if there is no record.
+     */
+    protected abstract suspend fun doQuarantineRecord(uuid: UUID, group: String, gameMode: GameMode?, target: File): Boolean
+
+    /** Writes a raw SQL row (column name to value, as stored) to [target] as YAML. */
+    protected fun writeQuarantineRow(row: Map<String, Any?>, target: File) {
+        val yaml = YamlConfiguration()
+        yaml.set("quarantined-from", "$name row, columns as stored")
+        row.forEach { (column, value) -> if (value != null) yaml.set(column, value) }
+        target.parentFile?.mkdirs()
+        yaml.save(target)
     }
 
     /**
@@ -240,6 +319,7 @@ abstract class AbstractStorage(
     }
 
     private companion object {
+        val QUARANTINE_STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS")
         val LEGACY_GAMEMODE_ORDER = listOf(
             GameMode.SURVIVAL, GameMode.CREATIVE, GameMode.ADVENTURE, GameMode.SPECTATOR
         )

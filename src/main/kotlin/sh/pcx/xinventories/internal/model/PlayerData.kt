@@ -61,6 +61,14 @@ class PlayerData(
     val storageGameMode: GameMode?
         get() = if (combined) null else gameMode
 
+    /**
+     * Number of items that were stored for this entry but could not be read back when it was
+     * loaded (unknown material, broken meta). Not persisted. Non-zero means saving this object
+     * would drop those items from storage for good, so the storage layer keeps a copy of the raw
+     * record first (see AbstractStorage.loadPlayerDataResult).
+     */
+    var unreadableItems: Int = 0
+
     // Metadata
     var timestamp: Instant = Instant.now()
     var dirty: Boolean = false

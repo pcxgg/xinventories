@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.bukkit.GameMode
 import org.bukkit.configuration.file.YamlConfiguration
+import java.io.File
 import java.sql.Connection
 import java.sql.ResultSet
 import java.time.Instant
@@ -202,7 +203,7 @@ class MySqlStorage(
 
                     stmt.executeQuery().use { rs ->
                         if (rs.next()) {
-                            resultSetToPlayerData(rs)
+                            resultSetToPlayerDataStrict(rs)
                         } else {
                             null
                         }
@@ -223,7 +224,7 @@ class MySqlStorage(
 
                     stmt.executeQuery().use { rs ->
                         while (rs.next()) {
-                            resultSetToPlayerData(rs)?.let { result.add(it) }
+                            result.add(resultSetToPlayerDataStrict(rs))
                         }
                     }
                 }
@@ -465,46 +466,80 @@ class MySqlStorage(
 
     private fun resultSetToPlayerData(rs: ResultSet): PlayerData? {
         return try {
-            val row = mapOf(
-                "uuid" to rs.getString("uuid"),
-                "player_name" to rs.getString("player_name"),
-                "group_name" to rs.getString("group_name"),
-                "gamemode" to rs.getString("gamemode"),
-                "actual_gamemode" to getStringOrNull(rs, "actual_gamemode"),
-                "timestamp" to rs.getLong("timestamp"),
-                "health" to rs.getDouble("health"),
-                "max_health" to rs.getDouble("max_health"),
-                "food_level" to rs.getInt("food_level"),
-                "saturation" to rs.getFloat("saturation"),
-                "exhaustion" to rs.getFloat("exhaustion"),
-                "experience" to rs.getFloat("experience"),
-                "level" to rs.getInt("level"),
-                "total_experience" to rs.getInt("total_experience"),
-                "main_inventory" to rs.getString("main_inventory"),
-                "armor_inventory" to rs.getString("armor_inventory"),
-                "offhand" to rs.getString("offhand"),
-                "ender_chest" to rs.getString("ender_chest"),
-                "potion_effects" to rs.getString("potion_effects"),
-                "balances" to rs.getString("balances"),
-                "version" to rs.getLong("version"),
-                "statistics" to getStringOrNull(rs, "statistics"),
-                "advancements" to getStringOrNull(rs, "advancements"),
-                "recipes" to getStringOrNull(rs, "recipes"),
-                // PWI-style player state (optional columns - backwards compatible)
-                "is_flying" to getBooleanOrNull(rs, "is_flying"),
-                "allow_flight" to getBooleanOrNull(rs, "allow_flight"),
-                "display_name" to getStringOrNull(rs, "display_name"),
-                "fall_distance" to getFloatOrNull(rs, "fall_distance"),
-                "fire_ticks" to getIntOrNull(rs, "fire_ticks"),
-                "maximum_air" to getIntOrNull(rs, "maximum_air"),
-                "remaining_air" to getIntOrNull(rs, "remaining_air")
-            )
-
-            PlayerDataSerializer.fromSqlMap(row)
+            PlayerDataSerializer.fromSqlMap(resultSetToRow(rs))
         } catch (e: Exception) {
             Logging.error("Failed to parse player data from result set", e)
             null
         }
+    }
+
+    /**
+     * Reads the current row for a load whose answer is acted on: a row that is not readable player
+     * data is reported as corrupt instead of being skipped (see LoadResult).
+     */
+    private fun resultSetToPlayerDataStrict(rs: ResultSet): PlayerData {
+        val row = resultSetToRow(rs)
+        return try {
+            PlayerDataSerializer.fromSqlMapStrict(row)
+        } catch (e: Exception) {
+            throw CorruptRecordException(
+                "the row of ${row["uuid"]} in group '${row["group_name"]}' (${row["gamemode"]}) is not readable " +
+                    "player data: ${e.message}", e
+            )
+        }
+    }
+
+    /** The current row as the column map [PlayerDataSerializer.fromSqlMap] reads. */
+    private fun resultSetToRow(rs: ResultSet): Map<String, Any?> {
+        return mapOf(
+            "uuid" to rs.getString("uuid"),
+            "player_name" to rs.getString("player_name"),
+            "group_name" to rs.getString("group_name"),
+            "gamemode" to rs.getString("gamemode"),
+            "actual_gamemode" to getStringOrNull(rs, "actual_gamemode"),
+            "timestamp" to rs.getLong("timestamp"),
+            "health" to rs.getDouble("health"),
+            "max_health" to rs.getDouble("max_health"),
+            "food_level" to rs.getInt("food_level"),
+            "saturation" to rs.getFloat("saturation"),
+            "exhaustion" to rs.getFloat("exhaustion"),
+            "experience" to rs.getFloat("experience"),
+            "level" to rs.getInt("level"),
+            "total_experience" to rs.getInt("total_experience"),
+            "main_inventory" to rs.getString("main_inventory"),
+            "armor_inventory" to rs.getString("armor_inventory"),
+            "offhand" to rs.getString("offhand"),
+            "ender_chest" to rs.getString("ender_chest"),
+            "potion_effects" to rs.getString("potion_effects"),
+            "balances" to rs.getString("balances"),
+            "version" to rs.getLong("version"),
+            "statistics" to getStringOrNull(rs, "statistics"),
+            "advancements" to getStringOrNull(rs, "advancements"),
+            "recipes" to getStringOrNull(rs, "recipes"),
+            // PWI-style player state (optional columns - backwards compatible)
+            "is_flying" to getBooleanOrNull(rs, "is_flying"),
+            "allow_flight" to getBooleanOrNull(rs, "allow_flight"),
+            "display_name" to getStringOrNull(rs, "display_name"),
+            "fall_distance" to getFloatOrNull(rs, "fall_distance"),
+            "fire_ticks" to getIntOrNull(rs, "fire_ticks"),
+            "maximum_air" to getIntOrNull(rs, "maximum_air"),
+            "remaining_air" to getIntOrNull(rs, "remaining_air")
+        )
+    }
+
+    override suspend fun doQuarantineRecord(uuid: UUID, group: String, gameMode: GameMode?, target: File): Boolean {
+        val row = withContext(Dispatchers.IO) {
+            getConnection().use { conn ->
+                conn.prepareStatement(Queries.SELECT_PLAYER_DATA).use { stmt ->
+                    stmt.setString(1, uuid.toString())
+                    stmt.setString(2, group)
+                    stmt.setString(3, gameMode?.name ?: PlayerDataSerializer.COMBINED_SLOT)
+                    stmt.executeQuery().use { rs -> if (rs.next()) resultSetToRow(rs) else null }
+                }
+            }
+        } ?: return false
+        withContext(Dispatchers.IO) { writeQuarantineRow(row, target) }
+        return true
     }
 
     /**

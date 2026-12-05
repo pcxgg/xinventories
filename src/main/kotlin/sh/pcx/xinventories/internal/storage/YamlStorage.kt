@@ -13,8 +13,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.bukkit.GameMode
+import org.bukkit.configuration.InvalidConfigurationException
 import org.bukkit.configuration.file.YamlConfiguration
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.Instant
 import java.util.UUID
 
@@ -76,7 +80,7 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
                 val yaml = YamlConfiguration()
                 PlayerDataSerializer.toYaml(data, yaml)
                 file.parentFile?.mkdirs()
-                yaml.save(file)
+                writeAtomically(file, yaml.saveToString())
             }
         }
     }
@@ -88,8 +92,7 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
             if (!file.exists()) return@withContext null
 
             fileMutex.withLock {
-                val yaml = YamlConfiguration.loadConfiguration(file)
-                PlayerDataSerializer.fromYaml(yaml)?.also { it.combined = gameMode == null }
+                readPlayerFile(file).also { it.combined = gameMode == null }
             }
         }
     }
@@ -101,9 +104,8 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
             if (!playerDir.exists()) return@withContext emptyList()
 
             fileMutex.withLock {
-                playerDir.listFiles { file -> isGroupFile(file, group) }.orEmpty().mapNotNull { file ->
-                    val yaml = YamlConfiguration.loadConfiguration(file)
-                    PlayerDataSerializer.fromYaml(yaml)?.also { it.combined = isCombinedFile(file) }
+                playerDir.listFiles { file -> isGroupFile(file, group) }.orEmpty().map { file ->
+                    readPlayerFile(file).also { it.combined = isCombinedFile(file) }
                 }
             }
         }
@@ -282,6 +284,49 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
                 }
                 count
             }
+        }
+    }
+
+    /**
+     * Reads one player data file. A file that exists but does not parse, or does not hold player
+     * data, is corrupt; it is reported as such instead of being read as "no data"
+     * (YamlConfiguration.loadConfiguration would log and hand back an empty configuration).
+     */
+    private fun readPlayerFile(file: File): PlayerData {
+        val yaml = YamlConfiguration()
+        try {
+            yaml.load(file)
+        } catch (e: InvalidConfigurationException) {
+            throw CorruptRecordException("${file.name} is not valid YAML", e)
+        }
+        return try {
+            PlayerDataSerializer.fromYamlStrict(yaml)
+        } catch (e: Exception) {
+            throw CorruptRecordException("${file.name} does not hold readable player data: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Replaces [file] with [content] through a temporary file and a rename, so a crash or a full
+     * disk mid-write leaves the previous version in place instead of a truncated file.
+     */
+    private fun writeAtomically(file: File, content: String) {
+        val temp = File(file.parentFile, "${file.name}.tmp")
+        temp.writeText(content, Charsets.UTF_8)
+        try {
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } catch (e: AtomicMoveNotSupportedException) {
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+
+    override suspend fun doQuarantineRecord(uuid: UUID, group: String, gameMode: GameMode?, target: File): Boolean {
+        val file = getPlayerFile(uuid, group, gameMode)
+        return withContext(Dispatchers.IO) {
+            if (!file.exists()) return@withContext false
+            target.parentFile?.mkdirs()
+            file.copyTo(target, overwrite = true)
+            true
         }
     }
 

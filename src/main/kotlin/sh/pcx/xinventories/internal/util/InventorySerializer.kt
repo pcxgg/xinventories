@@ -72,8 +72,11 @@ object InventorySerializer {
 
     /**
      * Serializes a single ItemStack to a Base64 string.
+     *
+     * @param strict rethrow instead of returning "". A storage save must use this: an empty string
+     *   reads back as "no item", so a swallowed failure would overwrite the stored item with nothing.
      */
-    fun serializeItemStack(item: ItemStack?): String {
+    fun serializeItemStack(item: ItemStack?, strict: Boolean = false): String {
         if (item == null) return ""
 
         return try {
@@ -84,6 +87,7 @@ object InventorySerializer {
                 Base64Coder.encodeLines(outputStream.toByteArray())
             }
         } catch (e: Exception) {
+            if (strict) throw IllegalStateException("Failed to serialize item ${item.type}", e)
             Logging.error("Failed to serialize item", e)
             ""
         }
@@ -91,8 +95,10 @@ object InventorySerializer {
 
     /**
      * Deserializes a single ItemStack from a Base64 string.
+     *
+     * @param strict rethrow instead of returning null (see [deserializeInventoryMap]).
      */
-    fun deserializeItemStack(data: String): ItemStack? {
+    fun deserializeItemStack(data: String, strict: Boolean = false): ItemStack? {
         if (data.isBlank()) return null
 
         return try {
@@ -103,6 +109,7 @@ object InventorySerializer {
                 }
             }
         } catch (e: Exception) {
+            if (strict) throw IllegalStateException("Failed to deserialize item", e)
             Logging.error("Failed to deserialize item", e)
             null
         }
@@ -110,8 +117,10 @@ object InventorySerializer {
 
     /**
      * Serializes an inventory map to a Base64 string.
+     *
+     * @param strict rethrow instead of returning "" (see [serializeItemStack]).
      */
-    fun serializeInventoryMap(items: Map<Int, ItemStack>): String {
+    fun serializeInventoryMap(items: Map<Int, ItemStack>, strict: Boolean = false): String {
         if (items.isEmpty()) return ""
 
         return try {
@@ -126,6 +135,7 @@ object InventorySerializer {
                 Base64Coder.encodeLines(outputStream.toByteArray())
             }
         } catch (e: Exception) {
+            if (strict) throw IllegalStateException("Failed to serialize inventory", e)
             Logging.error("Failed to serialize inventory map", e)
             ""
         }
@@ -133,8 +143,17 @@ object InventorySerializer {
 
     /**
      * Deserializes an inventory map from a Base64 string.
+     *
+     * One unreadable entry does not drop the rest: it is skipped and reported to [onUnreadable]
+     * (or logged). A value that cannot be read at all (not Base64, no header) yields an empty map,
+     * or an exception when [strict]. A storage load must be strict: "could not read the inventory"
+     * and "the inventory is empty" are different answers, and only the second may be acted on.
      */
-    fun deserializeInventoryMap(data: String): Map<Int, ItemStack> {
+    fun deserializeInventoryMap(
+        data: String,
+        strict: Boolean = false,
+        onUnreadable: ((Exception) -> Unit)? = null
+    ): Map<Int, ItemStack> {
         if (data.isBlank()) return emptyMap()
 
         return try {
@@ -148,13 +167,16 @@ object InventorySerializer {
                         // Per-entry recovery: one undeserializable entry must not drop the whole map.
                         try {
                             val slot = dataInput.readInt()
-                            val item = dataInput.readObject() as? ItemStack
-                            if (item != null) {
-                                items[slot] = item
+                            when (val value = dataInput.readObject()) {
+                                is ItemStack -> items[slot] = value
+                                null -> {}
+                                // A desynchronised stream after an earlier failure yields other objects.
+                                else -> throw IllegalStateException("entry #$index is a ${value::class.java.name}, not an item")
                             }
                         } catch (e: Exception) {
                             failures++
                             Logging.error("Failed to deserialize inventory-map entry #$index (dropped)", e)
+                            onUnreadable?.invoke(e)
                         }
                     }
                     if (failures > 0) {
@@ -164,6 +186,7 @@ object InventorySerializer {
                 }
             }
         } catch (e: Exception) {
+            if (strict) throw IllegalStateException("Failed to deserialize inventory", e)
             Logging.error("Failed to deserialize inventory map", e)
             emptyMap()
         }
@@ -212,25 +235,40 @@ object InventorySerializer {
     /**
      * Deserializes inventory contents from a YAML map.
      * Handles both plain Maps and ConfigurationSection objects.
+     *
+     * Each slot is read on its own: an item that cannot be deserialized (unknown material, bad
+     * meta) is skipped and reported to [onUnreadable] instead of emptying the whole section.
      */
     @Suppress("UNCHECKED_CAST")
-    fun yamlMapToInventory(map: Map<String, Any>?): Map<Int, ItemStack> {
+    fun yamlMapToInventory(
+        map: Map<String, Any>?,
+        onUnreadable: ((Exception) -> Unit)? = null
+    ): Map<Int, ItemStack> {
         if (map == null) return emptyMap()
 
-        return try {
-            map.mapNotNull { (key, value) ->
-                val slot = key.toIntOrNull() ?: return@mapNotNull null
+        val items = mutableMapOf<Int, ItemStack>()
+        for ((key, value) in map) {
+            val slot = key.toIntOrNull() ?: continue
+            try {
                 val itemMap = when (value) {
                     is ConfigurationSection -> convertToPlainMap(value.getValues(false))
                     is Map<*, *> -> convertToPlainMap(value as Map<String, Any>)
-                    else -> return@mapNotNull null
+                    else -> throw IllegalArgumentException("slot $slot is not an item (${value::class.simpleName})")
                 }
                 val item = ItemStack.deserialize(itemMap)
-                slot to item
-            }.toMap()
-        } catch (e: Exception) {
-            Logging.error("Failed to deserialize YAML inventory", e)
-            emptyMap()
+                // An item type the server does not know can come back as air instead of failing.
+                if (item.type.isAir && !itemMap["type"].isAirName() && !itemMap["id"].isAirName()) {
+                    throw IllegalArgumentException("slot $slot holds an unknown item (${itemMap["id"] ?: itemMap["type"]})")
+                }
+                items[slot] = item
+            } catch (e: Exception) {
+                Logging.error("Failed to deserialize the item in slot $slot (slot dropped)", e)
+                onUnreadable?.invoke(e)
+            }
         }
+        return items
     }
+
+    private fun Any?.isAirName(): Boolean =
+        this is String && substringAfter(':').uppercase().let { it == "AIR" || it == "CAVE_AIR" || it == "VOID_AIR" }
 }

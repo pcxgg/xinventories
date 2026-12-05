@@ -128,7 +128,7 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `/xinv reload` | Reload configuration | `xinventories.command.reload` |
 | `/xinv save [player]` | Save player inventory | `xinventories.command.save` |
 | `/xinv load <player> [group]` | Load player inventory | `xinventories.command.load` |
-| `/xinv gui` | Open admin GUI | `xinventories.gui` |
+| `/xinv gui [compare\|templates\|groups\|bulk\|search\|lookup\|editor\|versions\|deaths]` | Open admin GUI | `xinventories.command.gui` (sections: `xinventories.admin.<section>`) |
 | `/xinv group <list\|info\|create\|delete\|setdefault> [name]` | Manage groups | `xinventories.command.group` |
 | `/xinv world <assign\|unassign\|list> [world] [group]` | Manage world assignments | `xinventories.command.world` |
 | `/xinv pattern <add\|remove\|list> <group> [pattern]` | Manage regex patterns | `xinventories.command.pattern` |
@@ -136,32 +136,37 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `/xinv backup <create\|restore\|list\|delete> [name/id]` | Manage backups | `xinventories.command.backup` |
 | `/xinv convert <from> <to>` | Migrate storage (yaml/sqlite/mysql) | `xinventories.command.convert` |
 | `/xinv debug [info\|player\|storage] [player]` | Debug information | `xinventories.command.debug` |
-| `/xinv version <list\|restore\|diff> [player]` | Inventory version history | `xinventories.command.version` |
-| `/xinv death <list\|restore\|preview> [player]` | Death recovery | `xinventories.command.death` |
+| `/xinv history <player> [group]` | Inventory version history | `xinventories.command.history` |
+| `/xinv restore <player> <version>` | Restore a version | `xinventories.command.restore` |
+| `/xinv snapshot <player>` | Create a manual snapshot | `xinventories.command.snapshot` |
+| `/xinv deaths <player> [restore\|view] [death-id]` | Death recovery | `xinventories.command.deaths` (restore: `.restore`) |
 | `/xinv template <list\|apply\|create> [name]` | Inventory templates | `xinventories.command.template` |
 | `/xinv restrict <list\|add\|remove> [group]` | Item restrictions | `xinventories.command.restrict` |
-| `/xinv vault [player\|claim]` | View/claim confiscated items | `xinventories.command.vault` |
-| `/xinv conditions <group>` | View group conditions | `xinventories.command.conditions` |
+| `/xinv vault [player\|claim]` | View/claim confiscated items | `xinventories.command.vault` (others: `.others`) |
+| `/xinv conditions <group>` | View group conditions | `xinventories.command.group` |
 | `/xinv whoami` | Show current group and match reason | `xinventories.command` |
 | `/xinv lock <player> [reason] [duration]` | Lock player inventory | `xinventories.command.lock` |
 | `/xinv unlock <player>` | Unlock player inventory | `xinventories.command.lock` |
 | `/xinv import <detect\|plugin> [args]` | Import from other plugins | `xinventories.command.import` |
-| `/xinv sync <status\|force> [player]` | Network sync status | `xinventories.command.sync` |
-| `/xinv bulk <clear\|apply-template\|reset-stats> <group>` | Bulk operations | `xinventories.command.bulk` |
-| `/xinv audit <player> [--limit]` | View audit log | `xinventories.command.audit` |
-| `/xinv stats [cache\|storage\|performance]` | Plugin statistics | `xinventories.command.stats` |
-| `/xinv merge <player> <source> <target> [strategy]` | Merge inventories | `xinventories.command.merge` |
-| `/xinv export <player> [group] [file]` | Export to JSON | `xinventories.command.export` |
-| `/xinv importjson <player> <file> [group]` | Import from JSON | `xinventories.command.import` |
-| `/xinv expiration <status\|preview\|run>` | Data expiration | `xinventories.command.expiration` |
-| `/xinv tempgroup <assign\|remove\|list> [player] [group] [duration]` | Temporary groups | `xinventories.command.tempgroup` |
+| `/xinv sync <status\|servers\|locks\|lock\|unlock\|invalidate\|stats> [player]` | Network sync status | `xinventories.command.sync` (unlock: `.unlock`) |
+| `/xinv bulk <clear\|apply-template\|reset-stats\|export> <group>` | Bulk operations | `xinventories.admin.bulk` |
+| `/xinv audit <player\|search\|export\|stats> [args]` | View audit log | `xinventories.admin.audit` (export: `.export`) |
+| `/xinv stats [cache\|storage\|performance]` | Plugin statistics | `xinventories.admin.stats` |
+| `/xinv merge <player> <source> <target> [strategy]` | Merge inventories | `xinventories.admin.merge` |
+| `/xinv export <player> [group] [file]` | Export to JSON | `xinventories.admin.export` |
+| `/xinv importjson <player> <file> [group]` | Import from JSON | `xinventories.admin.import` |
+| `/xinv expiration <status\|preview\|run\|exclude>` | Data expiration | `xinventories.admin.expiration` |
+| `/xinv tempgroup <assign\|remove\|list\|extend> [player] [group] [duration]` | Temporary groups | `xinventories.admin.tempgroup` |
+| `/xinv reset [group]` | Reset your inventory to your current group's template (only the group you are in) | `xinventories.reset` |
 
 ## Permissions
 
 ### Admin Permission
 | Permission | Description | Default |
 |------------|-------------|---------|
-| `xinventories.admin` | Full admin access (includes all below) | op |
+| `xinventories.admin` | Full admin access: `xinventories.command.*` and `xinventories.admin.*` (not bypass) | op |
+| `xinventories.command.*` | Every `/xinv` command | op |
+| `xinventories.admin.*` | Every admin tool below | op |
 
 ### Command Permissions
 | Permission | Description | Default |
@@ -178,15 +183,35 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `xinventories.command.backup` | Manage backups | op |
 | `xinventories.command.convert` | Migrate storage | op |
 | `xinventories.command.debug` | Debug commands | op |
-| `xinventories.gui` | Open admin GUI | op |
-| `xinventories.command.version` | Version history | op |
-| `xinventories.command.death` | Death recovery | op |
-| `xinventories.command.template` | Manage templates | op |
+| `xinventories.command.gui` | Open admin GUI (`xinventories.gui`, the old name, still grants it) | op |
+| `xinventories.command.history` | Version history | op |
+| `xinventories.command.restore` | Restore versions | op |
+| `xinventories.command.snapshot` | Manual snapshots | op |
+| `xinventories.command.deaths` | Death records | op |
+| `xinventories.command.deaths.restore` | Restore death inventories | op |
+| `xinventories.command.template` | Manage templates (`.create`, `.apply`, `.delete`, `.edit`, `.reload`) | op |
 | `xinventories.command.restrict` | Manage restrictions | op |
-| `xinventories.command.conditions` | View conditions | op |
+| `xinventories.command.vault` | Confiscation vault | op |
+| `xinventories.command.vault.others` | Other players' vaults | op |
+| `xinventories.command.balance` | Balances (`.set`, `.transfer`) | op |
 | `xinventories.command.lock` | Lock/unlock inventories | op |
 | `xinventories.command.import` | Import from plugins | op |
 | `xinventories.command.sync` | Network sync | op |
+| `xinventories.command.sync.unlock` | Force-release a network lock | op |
+| `xinventories.reset` | `/xinv reset` | true |
+
+### Admin Tool Permissions
+| Permission | Description | Default |
+|------------|-------------|---------|
+| `xinventories.admin.audit` | Audit log (`.export` to export it) | op |
+| `xinventories.admin.bulk` | Bulk operations | op |
+| `xinventories.admin.stats` | Statistics | op |
+| `xinventories.admin.import` / `.export` | JSON import / export | op |
+| `xinventories.admin.merge` | Merge inventories | op |
+| `xinventories.admin.expiration` | Data expiration | op |
+| `xinventories.admin.tempgroup` | Temporary groups | op |
+| `xinventories.admin.templates`, `.groups`, `.search`, `.edit`, `.versions`, `.deaths`, `.compare` | GUI sections | op |
+| `xinventories.expiration.exempt` | Stored data never expires | op |
 
 ### Bypass Permissions
 | Permission | Description | Default |
@@ -194,7 +219,6 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `xinventories.bypass` | Bypass all inventory switching | false |
 | `xinventories.bypass.<group>` | Bypass switching for specific group | false |
 | `xinventories.lock.bypass` | Bypass inventory locks | op |
-| `xinventories.restrict.bypass` | Bypass item restrictions | op |
 
 ## Configuration
 

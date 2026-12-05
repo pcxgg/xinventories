@@ -32,11 +32,14 @@ class ResetCommand : Subcommand {
             return true
         }
 
-        // Determine which group to reset to
-        val targetGroupName = if (args.isNotEmpty()) {
-            args[0]
-        } else {
-            groupService.getGroupForWorld(sender.world).name
+        // The template replaces what the player carries, which is the inventory of the group they
+        // are in: resetting to another group's template would put that group's items into this one.
+        val currentGroupName = plugin.serviceManager.inventoryService.getCurrentGroup(sender)
+            ?: groupService.getGroupForPlayer(sender).name
+        val targetGroupName = args.getOrNull(0) ?: currentGroupName
+        if (!targetGroupName.equals(currentGroupName, ignoreCase = true)) {
+            messages.send(sender, "reset-wrong-group", "group" to targetGroupName, "current" to currentGroupName)
+            return true
         }
 
         // Get the group

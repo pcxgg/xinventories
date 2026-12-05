@@ -35,6 +35,7 @@ data class MessagesConfig(
             "inventory-save-failed" to "<red>Failed to save inventory for <aqua>{player}</aqua>.",
             "inventory-load-failed" to "<red>Failed to load inventory for <aqua>{player}</aqua>.",
             "inventory-locked-elsewhere" to "<red>Your inventory is still being saved by another server. Please rejoin in a few seconds.",
+            "reset-wrong-group" to "<red>You can only reset the inventory of the group you are in (<aqua>{current}</aqua>), not <aqua>{group}</aqua>.",
             "inventory-unreadable" to "<red>Your <aqua>{group}</aqua> inventory could not be read, so it was not loaded and nothing will be saved over it. Staff have been notified.",
             "inventory-items-unreadable" to "<yellow>{count} item(s) in your <aqua>{group}</aqua> inventory could not be read and were left out. Staff have been notified; a copy was kept.",
             "inventory-cleared" to "<gray>Your inventory has been cleared for this group.",

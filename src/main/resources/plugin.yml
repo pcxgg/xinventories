@@ -29,7 +29,153 @@ permissions:
     children:
       xinventories.command: true
       xinventories.command.*: true
+      xinventories.admin.*: true
       xinventories.gui: true
+
+  xinventories.command.*:
+    description: Every /xinv command
+    default: op
+    children:
+      xinventories.command.reload: true
+      xinventories.command.save: true
+      xinventories.command.save.others: true
+      xinventories.command.load: true
+      xinventories.command.group: true
+      xinventories.command.world: true
+      xinventories.command.pattern: true
+      xinventories.command.cache: true
+      xinventories.command.backup: true
+      xinventories.command.convert: true
+      xinventories.command.debug: true
+      xinventories.command.balance: true
+      xinventories.command.balance.set: true
+      xinventories.command.balance.transfer: true
+      xinventories.command.import: true
+      xinventories.command.sync: true
+      xinventories.command.sync.unlock: true
+      xinventories.command.history: true
+      xinventories.command.restore: true
+      xinventories.command.snapshot: true
+      xinventories.command.deaths: true
+      xinventories.command.deaths.restore: true
+      xinventories.command.template: true
+      xinventories.command.template.create: true
+      xinventories.command.template.apply: true
+      xinventories.command.template.delete: true
+      xinventories.command.template.edit: true
+      xinventories.command.template.reload: true
+      xinventories.command.restrict: true
+      xinventories.command.lock: true
+      xinventories.command.gui: true
+      xinventories.command.vault: true
+      xinventories.command.vault.others: true
+
+  xinventories.admin.*:
+    description: Every admin tool (audit, bulk, stats, import/export, merge, expiration, temporary groups, GUI sections)
+    default: op
+    children:
+      xinventories.admin.audit: true
+      xinventories.admin.audit.export: true
+      xinventories.admin.bulk: true
+      xinventories.admin.stats: true
+      xinventories.admin.import: true
+      xinventories.admin.export: true
+      xinventories.admin.merge: true
+      xinventories.admin.expiration: true
+      xinventories.admin.tempgroup: true
+      xinventories.admin.templates: true
+      xinventories.admin.groups: true
+      xinventories.admin.search: true
+      xinventories.admin.edit: true
+      xinventories.admin.versions: true
+      xinventories.admin.deaths: true
+      xinventories.admin.compare: true
+
+  # Admin tools
+  xinventories.admin.audit:
+    description: View the audit log (/xinv audit)
+    default: op
+
+  xinventories.admin.audit.export:
+    description: Export the audit log
+    default: op
+
+  xinventories.admin.bulk:
+    description: Bulk operations on a group (/xinv bulk, GUI)
+    default: op
+
+  xinventories.admin.stats:
+    description: Plugin statistics (/xinv stats)
+    default: op
+
+  xinventories.admin.import:
+    description: Import inventories from JSON (/xinv importjson)
+    default: op
+
+  xinventories.admin.export:
+    description: Export inventories to JSON (/xinv export)
+    default: op
+
+  xinventories.admin.merge:
+    description: Merge two groups' inventories (/xinv merge)
+    default: op
+
+  xinventories.admin.expiration:
+    description: Data expiration (/xinv expiration)
+    default: op
+
+  xinventories.admin.tempgroup:
+    description: Temporary group assignments (/xinv tempgroup)
+    default: op
+
+  # GUI sections (/xinv gui <section>)
+  xinventories.admin.templates:
+    description: GUI template manager
+    default: op
+
+  xinventories.admin.groups:
+    description: GUI group browser
+    default: op
+
+  xinventories.admin.search:
+    description: GUI inventory search
+    default: op
+
+  xinventories.admin.edit:
+    description: GUI inventory editor
+    default: op
+
+  xinventories.admin.versions:
+    description: GUI version browser
+    default: op
+
+  xinventories.admin.deaths:
+    description: GUI death records
+    default: op
+
+  xinventories.admin.compare:
+    description: GUI inventory comparison
+    default: op
+
+  xinventories.command.gui:
+    description: Open the admin GUI (/xinv gui)
+    default: op
+
+  xinventories.command.vault:
+    description: View and claim your confiscated items (/xinv vault)
+    default: op
+
+  xinventories.command.vault.others:
+    description: View other players' confiscated items
+    default: op
+
+  xinventories.command.template.reload:
+    description: Reload templates from disk
+    default: op
+
+  xinventories.expiration.exempt:
+    description: Never expire this player's stored data
+    default: op
 
   xinventories.command:
     description: Use base command
@@ -163,8 +309,10 @@ permissions:
     default: op
 
   xinventories.gui:
-    description: Access admin GUI
+    description: Old name of xinventories.command.gui; grants it
     default: op
+    children:
+      xinventories.command.gui: true
 
   xinventories.bypass:
     description: Bypass all inventory separation

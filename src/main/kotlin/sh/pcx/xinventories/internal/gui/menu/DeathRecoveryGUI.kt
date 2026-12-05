@@ -6,6 +6,7 @@ import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Bukkit
+import sh.pcx.xinventories.internal.platform.ServerPlatform
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
@@ -445,10 +446,16 @@ class DeathRecoveryGUI(
         }
 
         val location = org.bukkit.Location(world, deathRecord.x, deathRecord.y, deathRecord.z)
-        player.teleport(location)
-        player.sendMessage(
-            Component.text("Teleported to death location: ${deathRecord.getLocationString()}", NamedTextColor.GREEN)
-        )
+        // Asynchronous where the server supports it: on Folia the target may be in another region,
+        // which a synchronous teleport cannot reach.
+        ServerPlatform.bridge.teleport(player, location).whenComplete { moved, error ->
+            val message = if (moved == true) {
+                Component.text("Teleported to death location: ${deathRecord.getLocationString()}", NamedTextColor.GREEN)
+            } else {
+                Component.text("Could not teleport to the death location${error?.message?.let { ": $it" } ?: ""}", NamedTextColor.RED)
+            }
+            player.sendMessage(message)
+        }
     }
 
     override fun fillEmptySlots(inventory: Inventory) {

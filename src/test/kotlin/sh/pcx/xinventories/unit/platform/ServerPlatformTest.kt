@@ -136,6 +136,18 @@ class ServerPlatformTest {
         }
 
         @Test
+        fun `teleports are synchronous on Spigot and asynchronous on Paper`() {
+            val player = mockk<Player>(relaxed = true)
+            val target = mockk<org.bukkit.Location>()
+            every { player.teleport(target) } returns true
+            assertTrue(SpigotBridge.teleport(player, target).getNow(false))
+
+            val future = java.util.concurrent.CompletableFuture<Boolean>()
+            every { player.teleportAsync(target) } returns future
+            assertSame(future, PaperBridge(PlatformKind.FOLIA).teleport(player, target))
+        }
+
+        @Test
         fun `the byte item format is reported unsupported`() {
             assertFalse(SpigotBridge.supportsItemBytes)
             assertThrows<UnsupportedOperationException> { SpigotBridge.itemFromBytes(ByteArray(0)) }

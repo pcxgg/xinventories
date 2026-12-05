@@ -365,23 +365,11 @@ data class GUISoundsConfigSection(
      * Converts to the internal GUISoundConfig model.
      */
     fun toGUISoundConfig(): GUISoundConfig {
-        val clickSound = try {
-            org.bukkit.Sound.valueOf(click)
-        } catch (e: IllegalArgumentException) {
-            org.bukkit.Sound.UI_BUTTON_CLICK
-        }
+        val clickSound = sh.pcx.xinventories.internal.compat.ApiShapeCompat.sound(click) ?: org.bukkit.Sound.UI_BUTTON_CLICK
 
-        val successSound = try {
-            org.bukkit.Sound.valueOf(success)
-        } catch (e: IllegalArgumentException) {
-            org.bukkit.Sound.ENTITY_PLAYER_LEVELUP
-        }
+        val successSound = sh.pcx.xinventories.internal.compat.ApiShapeCompat.sound(success) ?: org.bukkit.Sound.ENTITY_PLAYER_LEVELUP
 
-        val errorSound = try {
-            org.bukkit.Sound.valueOf(error)
-        } catch (e: IllegalArgumentException) {
-            org.bukkit.Sound.ENTITY_VILLAGER_NO
-        }
+        val errorSound = sh.pcx.xinventories.internal.compat.ApiShapeCompat.sound(error) ?: org.bukkit.Sound.ENTITY_VILLAGER_NO
 
         return GUISoundConfig(
             click = clickSound,

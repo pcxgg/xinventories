@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.service
 
+import sh.pcx.xinventories.internal.compat.ApiShapeCompat
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.model.SharedSlotEntry
@@ -266,8 +267,9 @@ class SharedSlotService(
         // Check if any dragged slots are locked
         for (rawSlot in event.rawSlots) {
             // Need to convert raw slot to player inventory slot
-            if (event.view.getInventory(rawSlot) == player.inventory) {
-                val slot = event.view.convertSlot(rawSlot)
+            // InventoryView became an interface in 1.21; see ApiShapeCompat.
+            if (ApiShapeCompat.inventoryAt(event.view, rawSlot) == player.inventory) {
+                val slot = ApiShapeCompat.convertSlot(event.view, rawSlot)
                 if (isLockedSlot(slot)) {
                     event.isCancelled = true
                     return

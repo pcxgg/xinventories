@@ -74,7 +74,8 @@ class GUIManager(private val plugin: PluginContext) : Listener {
         // inventory, so it stays correct even when the tracking maps are out of sync (after a
         // reload, during navigation, or on rapid re-open) - which is what previously let items
         // leak out with no handler firing.
-        val top = event.view.topInventory
+        // event.inventory is the view's top inventory (InventoryView itself changed shape in 1.21)
+        val top = event.inventory
         val holder = top.holder as? XInvGuiHolder ?: return
         val gui = holder.gui
         val editable = gui.editableSlots()
@@ -140,7 +141,7 @@ class GUIManager(private val plugin: PluginContext) : Listener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = false)
     fun onInventoryDrag(event: InventoryDragEvent) {
         val player = event.whoClicked as? Player ?: return
-        val top = event.view.topInventory
+        val top = event.inventory
         val holder = top.holder as? XInvGuiHolder ?: return
         val editable = holder.gui.editableSlots()
 

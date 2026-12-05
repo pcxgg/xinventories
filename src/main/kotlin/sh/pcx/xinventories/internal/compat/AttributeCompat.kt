@@ -75,21 +75,15 @@ object AttributeCompat {
      * @throws IllegalStateException if neither name is found
      */
     private fun detectAttribute(newName: String, oldName: String): Attribute {
-        return try {
-            // Try the new name first (1.21.2+)
-            Attribute.valueOf(newName)
-        } catch (e: IllegalArgumentException) {
-            try {
-                // Fall back to the old name (1.20.5 - 1.21.1)
-                Attribute.valueOf(oldName)
-            } catch (e2: IllegalArgumentException) {
+        // The new name first (1.21.2+), then the old one (1.20.5 - 1.21.1). Attribute became an
+        // interface in 1.21.3, so valueOf goes through ApiShapeCompat.
+        return ApiShapeCompat.attribute(newName) ?: ApiShapeCompat.attribute(oldName) ?: run {
                 // This shouldn't happen on supported versions
                 throw IllegalStateException(
                     "Could not find attribute: tried '$newName' and '$oldName'. " +
                     "This may indicate an incompatible server version. " +
                     "xInventories requires Paper 1.20.5 or newer."
                 )
-            }
         }
     }
 }

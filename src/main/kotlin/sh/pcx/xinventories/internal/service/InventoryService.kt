@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.bukkit.GameMode
-import org.bukkit.Sound
+import sh.pcx.xinventories.internal.compat.ApiShapeCompat
 import org.bukkit.entity.Player
 import java.util.Collections
 import java.util.UUID
@@ -928,7 +928,7 @@ class InventoryService(
         // Play sound
         globalSettings.switchSound?.let { soundName ->
             try {
-                val sound = Sound.valueOf(soundName)
+                val sound = ApiShapeCompat.sound(soundName) ?: throw IllegalArgumentException(soundName)
                 player.playSound(
                     player.location,
                     sound,

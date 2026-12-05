@@ -223,10 +223,12 @@ class NBTFilterService(
         val modifiers = meta.attributeModifiers ?: return NBTFilterResult.NO_MATCH
 
         for (entry in modifiers.entries()) {
+            // Through Keyed and ApiShapeCompat: Attribute was an enum before 1.21.3.
             val attribute = entry.key
-            if (attribute.key.key.equals(attributeName, ignoreCase = true) ||
-                attribute.name().equals(attributeName, ignoreCase = true)) {
-                return NBTFilterResult.matched(filter, "Attribute: ${attribute.key.key}")
+            val key = (attribute as org.bukkit.Keyed).key.key
+            if (key.equals(attributeName, ignoreCase = true) ||
+                sh.pcx.xinventories.internal.compat.ApiShapeCompat.name(attribute).equals(attributeName, ignoreCase = true)) {
+                return NBTFilterResult.matched(filter, "Attribute: $key")
             }
         }
 

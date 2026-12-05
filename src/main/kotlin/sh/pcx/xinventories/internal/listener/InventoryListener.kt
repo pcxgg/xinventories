@@ -56,7 +56,7 @@ class InventoryListener(private val plugin: PluginContext) : Listener {
         // We just need to clear the stored inventory if configured
         // Read on the main thread; the storage layer maps it to the group's slot.
         val gameMode = player.gameMode
-        plugin.launch {
+        plugin.launch(plugin.dispatcherFor(player)) {
             try {
                 // Clear the player's stored inventory for this group
                 inventoryService.clearPlayerData(player.uniqueId, group.name, gameMode)
@@ -90,7 +90,7 @@ class InventoryListener(private val plugin: PluginContext) : Listener {
         }
 
         // Capture the inventory asynchronously
-        plugin.launch {
+        plugin.launch(plugin.dispatcherFor(player)) {
             try {
                 val deathRecord = deathRecoveryService.captureDeathInventory(
                     player,

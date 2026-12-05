@@ -15,8 +15,6 @@ import sh.pcx.xinventories.internal.model.RestrictionConfig
 import sh.pcx.xinventories.internal.model.VersionTrigger
 import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.internal.util.Logging
-import sh.pcx.xinventories.internal.util.FoliaCompat
-import sh.pcx.xinventories.internal.util.SchedulerCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -92,10 +90,18 @@ class InventoryService(
         const val LOCK_RELEASE_RETRY_MILLIS = 5_000L
     }
 
+    // Every public entry point runs on the player's thread (their region on Folia, the main thread
+    // elsewhere): it reads and changes the player between suspensions. Called from the player's own
+    // event on their dispatcher, this does not dispatch, so the switch guard is taken within the
+    // event. After the player has left it continues on the global thread (see EntityDispatcher).
+    private suspend fun <T> onPlayer(player: Player, block: suspend () -> T): T =
+        withContext(plugin.dispatcherFor(player)) { block() }
+
     /**
      * Handles player join - loads their inventory for the current world.
      */
-    suspend fun handlePlayerJoin(player: Player) = switchGuard.withLock(player.uniqueId) { joinLocked(player) }
+    suspend fun handlePlayerJoin(player: Player) =
+        onPlayer(player) { switchGuard.withLock(player.uniqueId) { joinLocked(player) } }
 
     private suspend fun joinLocked(player: Player) {
         if (!player.isOnline) return
@@ -151,7 +157,7 @@ class InventoryService(
      *   player's state at the moment they quit, rather than a possibly-empty read on a later tick.
      */
     suspend fun handlePlayerQuit(player: Player, capturedData: PlayerData? = null) =
-        switchGuard.withLock(player.uniqueId) { quitLocked(player, capturedData) }
+        onPlayer(player) { switchGuard.withLock(player.uniqueId) { quitLocked(player, capturedData) } }
 
     private suspend fun quitLocked(player: Player, capturedData: PlayerData?) {
         try {
@@ -207,7 +213,7 @@ class InventoryService(
      * Handles world change.
      */
     suspend fun handleWorldChange(player: Player, fromWorldName: String, toWorldName: String) =
-        switchGuard.withLock(player.uniqueId) { worldChangeLocked(player, fromWorldName, toWorldName) }
+        onPlayer(player) { switchGuard.withLock(player.uniqueId) { worldChangeLocked(player, fromWorldName, toWorldName) } }
 
     private suspend fun worldChangeLocked(player: Player, fromWorldName: String, toWorldName: String) {
         if (!player.isOnline) return
@@ -241,7 +247,7 @@ class InventoryService(
      * Handles gamemode change.
      */
     suspend fun handleGameModeChange(player: Player, oldGameMode: GameMode, newGameMode: GameMode) =
-        switchGuard.withLock(player.uniqueId) { gameModeChangeLocked(player, oldGameMode, newGameMode) }
+        onPlayer(player) { switchGuard.withLock(player.uniqueId) { gameModeChangeLocked(player, oldGameMode, newGameMode) } }
 
     private suspend fun gameModeChangeLocked(player: Player, oldGameMode: GameMode, newGameMode: GameMode) {
         if (!player.isOnline) return
@@ -330,7 +336,7 @@ class InventoryService(
      *   this is how quit saves avoid losing items.
      */
     suspend fun saveInventory(player: Player, groupName: String? = null, preCaptured: PlayerData? = null): Boolean =
-        switchGuard.withLock(player.uniqueId) { saveLocked(player, groupName, preCaptured) }
+        onPlayer(player) { switchGuard.withLock(player.uniqueId) { saveLocked(player, groupName, preCaptured) } }
 
     private suspend fun saveLocked(player: Player, groupName: String? = null, preCaptured: PlayerData? = null): Boolean {
         notLoadedOnJoin[player.uniqueId]?.let { reason ->
@@ -343,16 +349,11 @@ class InventoryService(
         val groupObj = groupService.getGroup(group) ?: return false
         val data = preCaptured ?: capture(player, groupObj)
 
-        // Fire event - always sync since we may be on main thread
-        // Paper requires async events to be called from async threads
-        val isAsync = !plugin.plugin.server.isPrimaryThread
-        val event = InventorySaveEvent(
-            player,
-            groupObj.toApiModel(),
-            data.toSnapshot(),
-            isAsync
-        )
-        plugin.plugin.server.pluginManager.callEvent(event)
+        // A synchronous event, fired on the player's thread
+        withContext(plugin.dispatcherFor(player)) {
+            val event = InventorySaveEvent(player, groupObj.toApiModel(), data.toSnapshot())
+            plugin.plugin.server.pluginManager.callEvent(event)
+        }
 
         val success = storageService.savePlayerData(data)
 
@@ -371,7 +372,9 @@ class InventoryService(
         player: Player,
         group: InventoryGroup,
         reason: InventoryLoadEvent.LoadReason
-    ): Boolean = switchGuard.withLock(player.uniqueId) { load(player, group, reason) == LoadOutcome.APPLIED }
+    ): Boolean = onPlayer(player) {
+        switchGuard.withLock(player.uniqueId) { load(player, group, reason) == LoadOutcome.APPLIED }
+    }
 
     /** APPLIED; CANCELLED by an event listener; FAILED to read; GONE: the player left meanwhile. */
     private enum class LoadOutcome { APPLIED, CANCELLED, FAILED, GONE }
@@ -397,8 +400,8 @@ class InventoryService(
         val snapshot = data?.toSnapshot()
             ?: PlayerInventorySnapshot.empty(player.uniqueId, player.name, group.name, player.gameMode)
 
-        // Fire load event on main thread (Paper requires sync events on main thread)
-        val eventResult = withContext(plugin.mainThreadDispatcher) {
+        // Fire the load event on the player's thread (a synchronous event)
+        val eventResult = withContext(plugin.dispatcherFor(player)) {
             val event = InventoryLoadEvent(player, group, snapshot, reason)
             plugin.plugin.server.pluginManager.callEvent(event)
             if (event.isCancelled) null else event.snapshot
@@ -438,7 +441,9 @@ class InventoryService(
         fromGroup: InventoryGroup,
         toGroup: InventoryGroup,
         reason: InventorySwitchEvent.SwitchReason
-    ): Boolean = switchGuard.withLock(player.uniqueId) { switchLocked(player, fromGroup, toGroup, reason) }
+    ): Boolean = onPlayer(player) {
+        switchGuard.withLock(player.uniqueId) { switchLocked(player, fromGroup, toGroup, reason) }
+    }
 
     private suspend fun switchLocked(
         player: Player,
@@ -480,8 +485,8 @@ class InventoryService(
             }
         }
 
-        // Fire switch event on main thread (Paper requires sync events on main thread)
-        val switchEventResult = withContext(plugin.mainThreadDispatcher) {
+        // Fire the switch event on the player's thread (a synchronous event)
+        val switchEventResult = withContext(plugin.dispatcherFor(player)) {
             val event = InventorySwitchEvent(
                 player,
                 fromGroup,
@@ -562,8 +567,8 @@ class InventoryService(
             }
         }
 
-        // Fire group change event on main thread
-        withContext(plugin.mainThreadDispatcher) {
+        // Fire the group change event on the player's thread
+        withContext(plugin.dispatcherFor(player)) {
             val groupChangeEvent = GroupChangeEvent(
                 player,
                 fromGroup,
@@ -677,17 +682,18 @@ class InventoryService(
         nextTick: Boolean = false,
         block: (Player) -> T
     ): T? {
-        if (!nextTick && !FoliaCompat.isFolia && plugin.plugin.server.isPrimaryThread) {
+        val scheduler = plugin.scheduler
+        if (!nextTick && scheduler.isOwnedByCurrentThread(player)) {
             return if (player.isOnline) block(player) else null
         }
         return suspendCancellableCoroutine<T?> { cont ->
-            SchedulerCompat.runForPlayer(
-                plugin.plugin, player,
-                task = { p ->
-                    val result = runCatching { block(p) }
+            scheduler.runForEntity(
+                player,
+                retired = { if (cont.isActive) cont.resume(null) },
+                task = {
+                    val result = if (player.isOnline) runCatching { block(player) } else Result.success(null)
                     if (cont.isActive) cont.resumeWith(result)
-                },
-                retired = { if (cont.isActive) cont.resume(null) }
+                }
             )
         }
     }

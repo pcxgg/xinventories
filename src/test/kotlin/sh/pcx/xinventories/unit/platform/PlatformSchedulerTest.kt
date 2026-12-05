@@ -1,0 +1,267 @@
+package sh.pcx.xinventories.unit.platform
+
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.slot
+import io.mockk.unmockkStatic
+import io.mockk.verify
+import io.papermc.paper.threadedregions.scheduler.AsyncScheduler
+import io.papermc.paper.threadedregions.scheduler.EntityScheduler
+import io.papermc.paper.threadedregions.scheduler.GlobalRegionScheduler
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.bukkit.Bukkit
+import org.bukkit.entity.Player
+import org.bukkit.plugin.Plugin
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
+import org.mockbukkit.mockbukkit.MockBukkit
+import org.mockbukkit.mockbukkit.ServerMock
+import sh.pcx.xinventories.internal.platform.BukkitPlatformScheduler
+import sh.pcx.xinventories.internal.platform.EntityDispatcher
+import sh.pcx.xinventories.internal.platform.GlobalDispatcher
+import sh.pcx.xinventories.internal.platform.PlatformKind
+import sh.pcx.xinventories.internal.platform.PlatformScheduler
+import sh.pcx.xinventories.internal.platform.TaskHandle
+import sh.pcx.xinventories.internal.platform.paper.RegionPlatformScheduler
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import java.util.function.Consumer
+
+@DisplayName("Platform scheduler")
+class PlatformSchedulerTest {
+
+    @Nested
+    @DisplayName("Bukkit scheduler (Paper, Spigot)")
+    inner class Bukkit {
+        private lateinit var server: ServerMock
+        private lateinit var plugin: Plugin
+        private lateinit var scheduler: BukkitPlatformScheduler
+
+        @BeforeEach
+        fun setUp() {
+            server = MockBukkit.mock()
+            plugin = MockBukkit.createMockPlugin()
+            scheduler = BukkitPlatformScheduler(plugin)
+        }
+
+        @AfterEach
+        fun tearDown() = MockBukkit.unmock()
+
+        @Test
+        fun `entity tasks run on the next tick while the player is online`() {
+            val player = server.addPlayer()
+            var ran = false
+            var retired = false
+            assertTrue(scheduler.runForEntity(player, { retired = true }) { ran = true } != null)
+            assertFalse(ran)
+            server.scheduler.performOneTick()
+            assertTrue(ran)
+            assertFalse(retired)
+        }
+
+        @Test
+        fun `entity tasks retire instead when the player left first`() {
+            val player = server.addPlayer()
+            var ran = false
+            var retired = false
+            scheduler.runForEntity(player, { retired = true }) { ran = true }
+            player.disconnect()
+            server.scheduler.performOneTick()
+            assertFalse(ran)
+            assertTrue(retired)
+        }
+
+        @Test
+        fun `entity tasks retire at once when nothing can be scheduled`() {
+            val player = server.addPlayer()
+            val refusing = mockk<Plugin>(relaxed = true) {
+                every { this@mockk.server.scheduler.runTask(any<Plugin>(), any<Runnable>()) } throws
+                    IllegalStateException("Plugin attempted to register task while disabled")
+            }
+            var retired = false
+            assertNull(BukkitPlatformScheduler(refusing).runForEntity(player, { retired = true }) {})
+            assertTrue(retired)
+        }
+
+        @Test
+        fun `global and delayed tasks use the main thread scheduler`() {
+            var count = 0
+            scheduler.runGlobal { count++ }
+            scheduler.runGlobalLater(3) { count += 10 }
+            server.scheduler.performOneTick()
+            assertEquals(1, count)
+            server.scheduler.performTicks(3)
+            assertEquals(11, count)
+
+            var runs = 0
+            val timer = scheduler.runGlobalTimer(1, 1) { runs++ }
+            server.scheduler.performTicks(3)
+            timer.cancel()
+            server.scheduler.performTicks(3)
+            assertEquals(3, runs)
+        }
+
+        @Test
+        fun `the main thread owns everything`() {
+            val player = server.addPlayer()
+            assertTrue(scheduler.isGlobalThread())
+            assertTrue(scheduler.isOwnedByCurrentThread(player))
+            assertTrue(scheduler.isOwnedByCurrentThread(player.location))
+        }
+
+        @Test
+        fun `Paper and Spigot get the Bukkit scheduler`() {
+            assertTrue(PlatformScheduler.create(plugin, PlatformKind.PAPER) is BukkitPlatformScheduler)
+            assertTrue(PlatformScheduler.create(plugin, PlatformKind.SPIGOT) is BukkitPlatformScheduler)
+        }
+    }
+
+    @Nested
+    @DisplayName("Folia region scheduler")
+    inner class Region {
+        private val plugin = mockk<Plugin>(relaxed = true)
+        private val global = mockk<GlobalRegionScheduler>(relaxed = true)
+        private val async = mockk<AsyncScheduler>(relaxed = true)
+        private val entityScheduler = mockk<EntityScheduler>(relaxed = true)
+        private val player = mockk<Player>(relaxed = true) { every { scheduler } returns entityScheduler }
+        private val scheduler = RegionPlatformScheduler(plugin)
+
+        @BeforeEach
+        fun setUp() {
+            mockkStatic(org.bukkit.Bukkit::class)
+            every { org.bukkit.Bukkit.getGlobalRegionScheduler() } returns global
+            every { org.bukkit.Bukkit.getAsyncScheduler() } returns async
+        }
+
+        @AfterEach
+        fun tearDown() = unmockkStatic(org.bukkit.Bukkit::class)
+
+        @Test
+        fun `Folia gets the region scheduler`() {
+            assertTrue(PlatformScheduler.create(plugin, PlatformKind.FOLIA) is RegionPlatformScheduler)
+        }
+
+        @Test
+        fun `entity tasks go to the entity's scheduler with the retired callback`() {
+            val consumer = slot<Consumer<ScheduledTask>>()
+            val retired = Runnable {}
+            every { entityScheduler.run(plugin, capture(consumer), retired) } returns mockk(relaxed = true)
+            var ran = false
+            assertTrue(scheduler.runForEntity(player, retired) { ran = true } != null)
+            consumer.captured.accept(mockk())
+            assertTrue(ran)
+        }
+
+        @Test
+        fun `an entity already removed retires the task at once`() {
+            every { entityScheduler.run(plugin, any(), any()) } returns null
+            var retired = false
+            assertNull(scheduler.runForEntity(player, { retired = true }) {})
+            assertTrue(retired)
+        }
+
+        @Test
+        fun `delays are at least one tick, async delays in milliseconds`() {
+            scheduler.runGlobalLater(0) {}
+            verify { global.runDelayed(plugin, any(), 1L) }
+            scheduler.runForEntityLater(player, -5, null) {}
+            verify { entityScheduler.runDelayed(plugin, any(), null, 1L) }
+            scheduler.runAsyncLater(4) {}
+            verify { async.runDelayed(plugin, any(), 200L, TimeUnit.MILLISECONDS) }
+            scheduler.runAsyncTimer(0, 20) {}
+            verify { async.runAtFixedRate(plugin, any(), 0L, 1000L, TimeUnit.MILLISECONDS) }
+        }
+
+        @Test
+        fun `thread checks ask Folia`() {
+            every { org.bukkit.Bukkit.isGlobalTickThread() } returns false
+            every { org.bukkit.Bukkit.isOwnedByCurrentRegion(player) } returns true
+            assertFalse(scheduler.isGlobalThread())
+            assertTrue(scheduler.isOwnedByCurrentThread(player))
+        }
+    }
+
+    @Nested
+    @DisplayName("dispatchers")
+    inner class Dispatching {
+
+        /** Runs global tasks on a separate "global" thread and entity tasks on a separate "entity" one. */
+        private inner class FakeScheduler(var entityGone: Boolean = false, var refuse: Boolean = false) :
+            PlatformScheduler by mockk(relaxed = true) {
+            val globalThread = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "global") }
+            val entityThread = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "entity") }
+
+            override fun runGlobal(task: Runnable): TaskHandle {
+                if (refuse) throw IllegalStateException("disabled")
+                globalThread.execute(task)
+                return TaskHandle {}
+            }
+
+            override fun runForEntity(entity: org.bukkit.entity.Entity, retired: Runnable?, task: Runnable): TaskHandle? {
+                if (refuse) throw IllegalStateException("disabled")
+                entityThread.execute { if (entityGone) retired?.run() else task.run() }
+                return TaskHandle {}
+            }
+
+            override fun isGlobalThread() = Thread.currentThread().name.startsWith("global")
+            override fun isOwnedByCurrentThread(entity: org.bukkit.entity.Entity) =
+                Thread.currentThread().name.startsWith("entity")
+        }
+
+        private val player = mockk<Player>(relaxed = true) { every { uniqueId } returns UUID(0, 1) }
+
+        /** The thread name without the " @coroutine#n" debug suffix. */
+        private fun threadName() = Thread.currentThread().name.substringBefore(" @")
+
+        @Test
+        fun `entity work runs on the entity's thread`() = runBlocking {
+            val fake = FakeScheduler()
+            val thread = withContext(EntityDispatcher(fake, player)) { threadName() }
+            assertEquals("entity", thread)
+        }
+
+        @Test
+        fun `once the entity is gone work continues on the global thread`() = runBlocking {
+            val fake = FakeScheduler(entityGone = true)
+            val thread = withContext(EntityDispatcher(fake, player)) { threadName() }
+            assertEquals("global", thread)
+        }
+
+        @Test
+        fun `while disabling work runs in place instead of hanging`() = runBlocking {
+            val fake = FakeScheduler(refuse = true)
+            val ran = async(Dispatchers.IO) {
+                withContext(EntityDispatcher(fake, player)) { "entity" } +
+                    withContext(GlobalDispatcher(fake)) { "global" }
+            }
+            assertEquals("entityglobal", ran.await())
+        }
+
+        @Test
+        fun `global work runs on the global thread`() = runBlocking {
+            val fake = FakeScheduler()
+            assertEquals("global", withContext(GlobalDispatcher(fake)) { threadName() })
+        }
+
+        @Test
+        fun `dispatchers for the same player are equal, so switching between them does not dispatch`() {
+            val fake = FakeScheduler()
+            val other = mockk<Player>(relaxed = true) { every { uniqueId } returns UUID(0, 2) }
+            assertEquals(EntityDispatcher(fake, player), EntityDispatcher(fake, player))
+            assertNotEquals(EntityDispatcher(fake, player), EntityDispatcher(fake, other))
+        }
+    }
+}

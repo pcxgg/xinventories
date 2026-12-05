@@ -19,11 +19,12 @@ class WorldChangeListener(private val plugin: PluginContext) : Listener {
     /**
      * Handles world change after teleportation completes.
      *
-     * The switch starts here, within the event: plugin.launch runs on the main-thread dispatcher,
-     * which runs the coroutine in place up to its first suspension, so the player is marked as
-     * switching (see PlayerSwitchGuard) before any further tick can let them drop or move items.
-     * Starting it a tick later left that tick open. (`performance.save-delay-ticks` is no longer
-     * used for this.)
+     * The switch starts here, within the event: the coroutine runs on the player's dispatcher,
+     * which runs it in place up to its first suspension (the event fires on the thread that owns
+     * the player: the main thread, or on Folia the player's region after a cross-region teleport),
+     * so the player is marked as switching (see PlayerSwitchGuard) before any further tick can let
+     * them drop or move items. Starting it a tick later left that tick open.
+     * (`performance.save-delay-ticks` is no longer used for this.)
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onWorldChange(event: PlayerChangedWorldEvent) {
@@ -36,7 +37,7 @@ class WorldChangeListener(private val plugin: PluginContext) : Listener {
 
         Logging.debug { "Player ${player.name} changed world: $fromWorld -> $toWorld" }
 
-        plugin.launch {
+        plugin.launch(plugin.dispatcherFor(player)) {
             try {
                 inventoryService.handleWorldChange(player, fromWorld, toWorld)
             } catch (e: Exception) {

@@ -125,7 +125,7 @@ class PlayerDetailGUI(
                     if (target != null) {
                         plugin.scope.launch(plugin.storageDispatcher) {
                             plugin.serviceManager.inventoryService.saveInventory(target)
-                            kotlinx.coroutines.withContext(plugin.mainThreadDispatcher) {
+                            kotlinx.coroutines.withContext(plugin.dispatcherFor(player)) {
                                 player.sendMessage(Component.text("Saved ${targetName}'s inventory.", NamedTextColor.GREEN))
                             }
                         }
@@ -149,7 +149,7 @@ class PlayerDetailGUI(
                                 group.toApiModel(),
                                 sh.pcx.xinventories.api.event.InventoryLoadEvent.LoadReason.COMMAND
                             )
-                            kotlinx.coroutines.withContext(plugin.mainThreadDispatcher) {
+                            kotlinx.coroutines.withContext(plugin.dispatcherFor(player)) {
                                 player.sendMessage(Component.text("Reloaded ${targetName}'s inventory.", NamedTextColor.AQUA))
                             }
                         }

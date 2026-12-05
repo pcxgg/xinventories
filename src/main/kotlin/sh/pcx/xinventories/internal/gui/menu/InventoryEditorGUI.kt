@@ -381,7 +381,7 @@ class InventoryEditorGUI(
                 // their live inventory on the next save, so apply the edit to them now.
                 val target = Bukkit.getPlayer(targetUUID)
                 var applied = false
-                if (target != null && target.isOnline && withContext(plugin.mainThreadDispatcher) { isTargetInThisGroup(target) }) {
+                if (target != null && target.isOnline && withContext(plugin.dispatcherFor(target)) { isTargetInThisGroup(target) }) {
                     val group = plugin.serviceManager.groupService.getGroup(groupName)
                         ?: plugin.serviceManager.groupService.getGroupForWorld(target.world)
                     plugin.serviceManager.inventoryService.loadInventory(
@@ -392,7 +392,7 @@ class InventoryEditorGUI(
                     applied = true
                 }
 
-                withContext(plugin.mainThreadDispatcher) {
+                withContext(plugin.dispatcherFor(player)) {
                     originalData = updatedData
                     player.sendMessage(
                         Component.text(
@@ -404,7 +404,7 @@ class InventoryEditorGUI(
                 }
             } catch (e: Exception) {
                 Logging.error("Failed to save inventory changes for $targetName", e)
-                withContext(plugin.mainThreadDispatcher) {
+                withContext(plugin.dispatcherFor(player)) {
                     hasUnsavedChanges = true
                     player.sendMessage(
                         Component.text("Failed to save changes: ${e.message}", NamedTextColor.RED)

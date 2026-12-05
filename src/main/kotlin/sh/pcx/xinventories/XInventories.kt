@@ -17,7 +17,11 @@ import sh.pcx.xinventories.internal.hook.HookManager
 import sh.pcx.xinventories.internal.listener.ListenerManager
 import sh.pcx.xinventories.internal.service.ServiceManager
 import sh.pcx.xinventories.internal.util.AsyncStorageDispatcher
-import sh.pcx.xinventories.internal.util.BukkitMainThreadDispatcher
+import sh.pcx.xinventories.internal.platform.EntityDispatcher
+import sh.pcx.xinventories.internal.platform.GlobalDispatcher
+import sh.pcx.xinventories.internal.platform.PlatformScheduler
+import sh.pcx.xinventories.internal.platform.ServerPlatform
+import org.bukkit.entity.Entity
 import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.internal.util.StartupBanner
 
@@ -36,7 +40,9 @@ class XInventories : JavaPlugin(), PluginContext {
         get() = this
 
     // Coroutine dispatchers
-    override lateinit var mainThreadDispatcher: CoroutineDispatcher
+    override lateinit var scheduler: PlatformScheduler
+        private set
+    override lateinit var globalDispatcher: CoroutineDispatcher
         private set
     override lateinit var storageDispatcher: AsyncStorageDispatcher
         private set
@@ -72,11 +78,13 @@ class XInventories : JavaPlugin(), PluginContext {
     // Coroutine scope job
     private val job = SupervisorJob()
     override val coroutineContext
-        get() = job + mainThreadDispatcher
+        get() = job + globalDispatcher
 
     // Expose coroutine scope for external use
     override val scope: CoroutineScope
         get() = this
+
+    override fun dispatcherFor(entity: Entity): CoroutineDispatcher = EntityDispatcher(scheduler, entity)
 
     @Suppress("DEPRECATION")
     override fun onEnable() {
@@ -85,7 +93,9 @@ class XInventories : JavaPlugin(), PluginContext {
         Logging.info("Enabling xInventories v${description.version}")
 
         // Initialize dispatchers
-        mainThreadDispatcher = BukkitMainThreadDispatcher(this)
+        ServerPlatform.logStartup()
+        scheduler = PlatformScheduler.create(this)
+        globalDispatcher = GlobalDispatcher(scheduler)
         storageDispatcher =
                 AsyncStorageDispatcher(4) // Default pool size, will be updated from config
 
@@ -197,6 +207,9 @@ class XInventories : JavaPlugin(), PluginContext {
 
         // Cancel all coroutines
         job.cancel()
+        if (::scheduler.isInitialized) {
+            scheduler.cancelAll()
+        }
         cancel("Plugin disabled")
 
         // Shutdown storage dispatcher

@@ -98,6 +98,7 @@ class WorldChangeListenerTest {
         // Make plugin.launch execute blocks immediately using Unconfined dispatcher
         val testJob = SupervisorJob()
         every { plugin.coroutineContext } returns (testJob + Dispatchers.Unconfined)
+        every { plugin.dispatcherFor(any()) } returns Dispatchers.Unconfined
 
         // Create listener
         listener = WorldChangeListener(plugin)

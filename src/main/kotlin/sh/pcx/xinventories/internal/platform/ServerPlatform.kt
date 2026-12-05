@@ -93,6 +93,13 @@ object ServerPlatform {
     val kind: PlatformKind
         get() = bridge.kind
 
+    /** Logs the platform and, as warnings, what does not work on it. */
+    fun logStartup() {
+        val bridge = bridge
+        Logging.info("Running on ${bridge.kind.displayName}")
+        bridge.limitations().forEach { Logging.warning("${bridge.kind.displayName}: $it") }
+    }
+
     /** Replaces the detected bridge (tests); null restores detection. */
     fun override(bridge: PlatformBridge?) {
         override = bridge

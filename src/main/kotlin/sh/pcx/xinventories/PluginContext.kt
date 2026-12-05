@@ -2,7 +2,10 @@ package sh.pcx.xinventories
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import org.bukkit.command.CommandSender
+import org.bukkit.entity.Entity
 import org.bukkit.plugin.java.JavaPlugin
+import sh.pcx.xinventories.internal.platform.PlatformScheduler
 import sh.pcx.xinventories.internal.command.CommandManager
 import sh.pcx.xinventories.internal.config.ConfigManager
 import sh.pcx.xinventories.internal.gui.GUIManager
@@ -36,9 +39,27 @@ interface PluginContext : CoroutineScope {
     val plugin: JavaPlugin
 
     /**
-     * Dispatcher for main thread operations.
+     * Schedules tasks on the right thread for the platform (Folia's regions, or the main thread).
+     * See [PlatformScheduler] for which thread may touch what.
      */
-    val mainThreadDispatcher: CoroutineDispatcher
+    val scheduler: PlatformScheduler
+
+    /**
+     * Coroutines on the global thread (Folia's global region, the main thread elsewhere): for
+     * server-wide work that touches no particular player. The plugin [scope] runs on it.
+     */
+    val globalDispatcher: CoroutineDispatcher
+
+    /**
+     * Coroutines on the thread that owns [entity] (its region on Folia, the main thread
+     * elsewhere). Anything that reads or changes a player runs on that player's dispatcher. See
+     * [sh.pcx.xinventories.internal.platform.EntityDispatcher] for what happens once they leave.
+     */
+    fun dispatcherFor(entity: Entity): CoroutineDispatcher
+
+    /** The dispatcher for [sender]: theirs for a player (or other entity), the global one otherwise. */
+    fun dispatcherForSender(sender: CommandSender): CoroutineDispatcher =
+        if (sender is Entity) dispatcherFor(sender) else globalDispatcher
 
     /**
      * Dispatcher for async storage operations.

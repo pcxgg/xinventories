@@ -166,7 +166,9 @@ class InventoryServiceTest {
             groupService.getGroup(firstArg<String>())?.settings?.separateGameModeInventories
         }
         every { configManager.groupsConfig } returns groupsConfig
-        every { plugin.mainThreadDispatcher } returns testDispatcher
+        every { plugin.dispatcherFor(any()) } returns testDispatcher
+        every { plugin.globalDispatcher } returns testDispatcher
+        every { plugin.scheduler } answers { sh.pcx.xinventories.internal.platform.BukkitPlatformScheduler(plugin) }
         every { plugin.plugin } returns plugin
         every { plugin.server } returns server
 

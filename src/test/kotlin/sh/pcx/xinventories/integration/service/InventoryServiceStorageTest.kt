@@ -14,6 +14,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.bukkit.GameMode
 import org.bukkit.Material
+import org.bukkit.entity.Entity
+import sh.pcx.xinventories.internal.platform.BukkitPlatformScheduler
+import sh.pcx.xinventories.internal.platform.PlatformScheduler
 import org.bukkit.World
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
@@ -121,7 +124,15 @@ class InventoryServiceStorageTest {
             every { dataFolder } returns folder
             every { this@mockk.server } returns this@Fixture.server
             every { isEnabled } returns true
-            every { mainThreadDispatcher } returns Immediate
+            every { dispatcherFor(any()) } returns Immediate
+            every { globalDispatcher } returns Immediate
+            // The test thread stands in for the main thread while it waits in runBlocking; storage
+            // calls resume on their own threads (Immediate), which act for it.
+            every { scheduler } answers {
+                object : PlatformScheduler by BukkitPlatformScheduler(this@mockk) {
+                    override fun isOwnedByCurrentThread(entity: Entity) = true
+                }
+            }
             every { configManager.mainConfig } returns this@Fixture.config
             every { configManager.groupsConfig } returns GroupsConfig()
             every { serviceManager.groupService } returns groupService

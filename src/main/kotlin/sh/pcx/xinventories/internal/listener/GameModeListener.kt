@@ -38,7 +38,7 @@ class GameModeListener(private val plugin: PluginContext) : Listener {
 
         Logging.debug { "Player ${player.name} changing gamemode: $oldGameMode -> $newGameMode" }
 
-        plugin.launch {
+        plugin.launch(plugin.dispatcherFor(player)) {
             try {
                 inventoryService.handleGameModeChange(player, oldGameMode, newGameMode)
             } catch (e: Exception) {

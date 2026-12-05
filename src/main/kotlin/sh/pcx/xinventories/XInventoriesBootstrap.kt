@@ -17,7 +17,11 @@ import sh.pcx.xinventories.internal.hook.HookManager
 import sh.pcx.xinventories.internal.listener.ListenerManager
 import sh.pcx.xinventories.internal.service.ServiceManager
 import sh.pcx.xinventories.internal.util.AsyncStorageDispatcher
-import sh.pcx.xinventories.internal.util.BukkitMainThreadDispatcher
+import sh.pcx.xinventories.internal.platform.EntityDispatcher
+import sh.pcx.xinventories.internal.platform.GlobalDispatcher
+import sh.pcx.xinventories.internal.platform.PlatformScheduler
+import sh.pcx.xinventories.internal.platform.ServerPlatform
+import org.bukkit.entity.Entity
 import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.internal.util.StartupBanner
 import sh.pcx.xinventories.loader.LoaderBootstrap
@@ -39,7 +43,9 @@ class XInventoriesBootstrap : LoaderBootstrap, PluginContext {
         get() = loader
 
     // Coroutine dispatchers
-    override lateinit var mainThreadDispatcher: CoroutineDispatcher
+    override lateinit var scheduler: PlatformScheduler
+        private set
+    override lateinit var globalDispatcher: CoroutineDispatcher
         private set
     override lateinit var storageDispatcher: AsyncStorageDispatcher
         private set
@@ -75,11 +81,13 @@ class XInventoriesBootstrap : LoaderBootstrap, PluginContext {
     // Coroutine scope job
     private val job = SupervisorJob()
     override val coroutineContext
-        get() = job + mainThreadDispatcher
+        get() = job + globalDispatcher
 
     // Expose coroutine scope for external use
     override val scope: CoroutineScope
         get() = this
+
+    override fun dispatcherFor(entity: Entity): CoroutineDispatcher = EntityDispatcher(scheduler, entity)
 
     override fun onLoad(loader: JavaPlugin) {
         this.loader = loader
@@ -95,7 +103,9 @@ class XInventoriesBootstrap : LoaderBootstrap, PluginContext {
         Logging.info("Enabling xInventories v${loader.description.version}")
 
         // Initialize dispatchers
-        mainThreadDispatcher = BukkitMainThreadDispatcher(loader)
+        ServerPlatform.logStartup()
+        scheduler = PlatformScheduler.create(loader)
+        globalDispatcher = GlobalDispatcher(scheduler)
         storageDispatcher = AsyncStorageDispatcher(4)
 
         // Save default config if it doesn't exist
@@ -205,6 +215,9 @@ class XInventoriesBootstrap : LoaderBootstrap, PluginContext {
 
         // Cancel all coroutines
         job.cancel()
+        if (::scheduler.isInitialized) {
+            scheduler.cancelAll()
+        }
         cancel("Plugin disabled")
 
         // Shutdown storage dispatcher

@@ -336,7 +336,7 @@ class VersionBrowserGUI(
                     createBackup = true
                 )
 
-                kotlinx.coroutines.withContext(plugin.mainThreadDispatcher) {
+                kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     if (result.isSuccess) {
                         admin.sendMessage(
                             Component.text("Successfully restored version from ${version.getRelativeTimeDescription()}!", NamedTextColor.GREEN)
@@ -364,7 +364,7 @@ class VersionBrowserGUI(
                 }
             } catch (e: Exception) {
                 Logging.error("Failed to restore version for $targetName", e)
-                kotlinx.coroutines.withContext(plugin.mainThreadDispatcher) {
+                kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     admin.sendMessage(
                         Component.text("Error restoring version: ${e.message}", NamedTextColor.RED)
                     )
@@ -394,7 +394,7 @@ class VersionBrowserGUI(
             try {
                 val deleted = plugin.serviceManager.versioningService.deleteVersion(version.id)
 
-                kotlinx.coroutines.withContext(plugin.mainThreadDispatcher) {
+                kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     if (deleted) {
                         admin.sendMessage(
                             Component.text("Version deleted successfully.", NamedTextColor.GREEN)
@@ -410,7 +410,7 @@ class VersionBrowserGUI(
                 }
             } catch (e: Exception) {
                 Logging.error("Failed to delete version", e)
-                kotlinx.coroutines.withContext(plugin.mainThreadDispatcher) {
+                kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     admin.sendMessage(
                         Component.text("Error deleting version: ${e.message}", NamedTextColor.RED)
                     )
@@ -495,7 +495,7 @@ class VersionBrowserGUI(
                     force = true
                 )
 
-                kotlinx.coroutines.withContext(plugin.mainThreadDispatcher) {
+                kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     if (version != null) {
                         admin.sendMessage(
                             Component.text("Created manual snapshot for ${target.name}.", NamedTextColor.GREEN)
@@ -511,7 +511,7 @@ class VersionBrowserGUI(
                 }
             } catch (e: Exception) {
                 Logging.error("Failed to create manual snapshot", e)
-                kotlinx.coroutines.withContext(plugin.mainThreadDispatcher) {
+                kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     admin.sendMessage(
                         Component.text("Error creating snapshot: ${e.message}", NamedTextColor.RED)
                     )

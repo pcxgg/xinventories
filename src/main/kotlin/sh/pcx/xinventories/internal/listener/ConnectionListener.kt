@@ -26,7 +26,7 @@ class ConnectionListener(private val plugin: PluginContext) : Listener {
         Logging.debug { "Player ${player.name} joining, loading inventory..." }
 
         // Use a coroutine to handle async loading
-        plugin.launch {
+        plugin.launch(plugin.dispatcherFor(player)) {
             try {
                 inventoryService.handlePlayerJoin(player)
             } catch (e: Exception) {
@@ -56,7 +56,7 @@ class ConnectionListener(private val plugin: PluginContext) : Listener {
         }
 
         // Use a coroutine to handle async saving
-        plugin.launch {
+        plugin.launch(plugin.dispatcherFor(player)) {
             try {
                 inventoryService.handlePlayerQuit(player, captured)
             } catch (e: Exception) {

@@ -295,7 +295,7 @@ class DeathRecoveryGUI(
                     deathId = deathRecord.id
                 )
 
-                kotlinx.coroutines.withContext(plugin.mainThreadDispatcher) {
+                kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     if (result.isSuccess) {
                         admin.sendMessage(
                             Component.text("Successfully restored death inventory from ${deathRecord.getRelativeTimeDescription()}!", NamedTextColor.GREEN)
@@ -323,7 +323,7 @@ class DeathRecoveryGUI(
                 }
             } catch (e: Exception) {
                 Logging.error("Failed to restore death inventory for $targetName", e)
-                kotlinx.coroutines.withContext(plugin.mainThreadDispatcher) {
+                kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     admin.sendMessage(
                         Component.text("Error restoring death inventory: ${e.message}", NamedTextColor.RED)
                     )
@@ -353,7 +353,7 @@ class DeathRecoveryGUI(
             try {
                 val deleted = plugin.serviceManager.deathRecoveryService.deleteDeathRecord(deathRecord.id)
 
-                kotlinx.coroutines.withContext(plugin.mainThreadDispatcher) {
+                kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     if (deleted) {
                         admin.sendMessage(
                             Component.text("Death record deleted successfully.", NamedTextColor.GREEN)
@@ -369,7 +369,7 @@ class DeathRecoveryGUI(
                 }
             } catch (e: Exception) {
                 Logging.error("Failed to delete death record", e)
-                kotlinx.coroutines.withContext(plugin.mainThreadDispatcher) {
+                kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     admin.sendMessage(
                         Component.text("Error deleting death record: ${e.message}", NamedTextColor.RED)
                     )
@@ -643,7 +643,7 @@ class DeathPreviewGUI(
                     deathId = deathRecord.id
                 )
 
-                kotlinx.coroutines.withContext(plugin.mainThreadDispatcher) {
+                kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     if (result.isSuccess) {
                         admin.sendMessage(
                             Component.text("Successfully restored death inventory from ${deathRecord.getRelativeTimeDescription()}!", NamedTextColor.GREEN)
@@ -671,7 +671,7 @@ class DeathPreviewGUI(
                 }
             } catch (e: Exception) {
                 Logging.error("Failed to restore death inventory for $targetName", e)
-                kotlinx.coroutines.withContext(plugin.mainThreadDispatcher) {
+                kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     admin.sendMessage(
                         Component.text("Error restoring death inventory: ${e.message}", NamedTextColor.RED)
                     )

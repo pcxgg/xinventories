@@ -13,6 +13,7 @@ import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.model.RestrictionAction
 import sh.pcx.xinventories.internal.model.RestrictionConfig
 import sh.pcx.xinventories.internal.model.VersionTrigger
+import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.internal.util.SchedulerCompat
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +45,11 @@ class InventoryService(
     // Runtime bypasses (in addition to permission-based)
     private val bypasses = ConcurrentHashMap<UUID, MutableSet<String?>>()
 
+    // Players whose inventory could not be read on join, with the group it was read for. What they
+    // carry is not known to be that group's inventory, so nothing is saved for them (that would
+    // write over the unreadable record) and they are not switched, until they rejoin.
+    private val unreadableOnJoin = ConcurrentHashMap<UUID, String>()
+
     private val config get() = plugin.configManager.mainConfig
 
     /**
@@ -67,10 +73,16 @@ class InventoryService(
         }
 
         val group = groupService.getGroupForWorld(player.world)
-        playerGroups[player.uniqueId] = group.name
+        unreadableOnJoin.remove(player.uniqueId)
 
         // Load inventory
-        loadInventory(player, group.toApiModel(), InventoryLoadEvent.LoadReason.JOIN)
+        val outcome = load(player, group.toApiModel(), InventoryLoadEvent.LoadReason.JOIN)
+        if (outcome == LoadOutcome.FAILED) {
+            // Leave the player as they are and save nothing: see unreadableOnJoin.
+            unreadableOnJoin[player.uniqueId] = group.name
+            return
+        }
+        playerGroups[player.uniqueId] = group.name
 
         // Handle template application on join
         handleTemplateOnGroupEntry(player, group)
@@ -90,6 +102,13 @@ class InventoryService(
         try {
             if (hasBypass(player)) {
                 Logging.debug { "Player ${player.name} has bypass, skipping inventory save" }
+                return
+            }
+            unreadableOnJoin[player.uniqueId]?.let { group ->
+                Logging.warning(
+                    "Not saving ${player.name}'s inventory on quit: their '$group' inventory could not be " +
+                        "read when they joined, so what they carry would replace it"
+                )
                 return
             }
 
@@ -125,6 +144,7 @@ class InventoryService(
             plugin.serviceManager.sharedSlotService.cleanup(player.uniqueId)
             playerGroups.remove(player.uniqueId)
             activeSnapshots.remove(player.uniqueId)
+            unreadableOnJoin.remove(player.uniqueId)
         }
     }
 
@@ -133,6 +153,7 @@ class InventoryService(
      */
     suspend fun handleWorldChange(player: Player, fromWorldName: String, toWorldName: String) {
         if (hasBypass(player)) return
+        if (warnIfUnreadableOnJoin(player)) return
 
         val fromGroup = groupService.getGroupForWorld(fromWorldName)
         val toGroup = groupService.getGroupForWorld(toWorldName)
@@ -159,6 +180,7 @@ class InventoryService(
      */
     suspend fun handleGameModeChange(player: Player, oldGameMode: GameMode, newGameMode: GameMode) {
         if (hasBypass(player)) return
+        if (warnIfUnreadableOnJoin(player)) return
 
         val groupName = playerGroups[player.uniqueId] ?: return
         val group = groupService.getGroup(groupName) ?: return
@@ -176,7 +198,14 @@ class InventoryService(
         }
 
         // Load inventory for new gamemode
-        val newData = storageService.loadPlayerData(player.uniqueId, groupName, newGameMode)
+        val result = storageService.loadPlayerDataResult(player.uniqueId, groupName, newGameMode)
+        if (result is LoadResult.Failed) {
+            // Keep what the player has; it was saved above under the old gamemode.
+            reportLoadFailure(player, groupName, result)
+            return
+        }
+        reportUnreadableItems(player, groupName, result)
+        val newData = result.dataOrNull
 
         if (newData != null) {
             applyInventory(player, newData, group.settings)
@@ -197,6 +226,7 @@ class InventoryService(
      */
     fun capturePlayerData(player: Player, groupName: String? = null): PlayerData? {
         if (hasBypass(player)) return null
+        if (unreadableOnJoin.containsKey(player.uniqueId)) return null
         val group = groupName ?: playerGroups[player.uniqueId]
             ?: groupService.getGroupForWorld(player.world).name
         val groupObj = groupService.getGroup(group) ?: return null
@@ -213,6 +243,13 @@ class InventoryService(
      *   this is how quit saves avoid losing items.
      */
     suspend fun saveInventory(player: Player, groupName: String? = null, preCaptured: PlayerData? = null): Boolean {
+        unreadableOnJoin[player.uniqueId]?.let { unreadable ->
+            Logging.warning(
+                "Not saving ${player.name}'s inventory: their '$unreadable' inventory could not be read when " +
+                    "they joined. Fix the record (see the console) and have them rejoin."
+            )
+            return false
+        }
         val group = preCaptured?.group ?: groupName ?: playerGroups[player.uniqueId]
             ?: groupService.getGroupForWorld(player.world).name
 
@@ -250,10 +287,25 @@ class InventoryService(
         player: Player,
         group: InventoryGroup,
         reason: InventoryLoadEvent.LoadReason
-    ): Boolean {
+    ): Boolean = load(player, group, reason) == LoadOutcome.APPLIED
+
+    private enum class LoadOutcome { APPLIED, CANCELLED, FAILED }
+
+    private suspend fun load(
+        player: Player,
+        group: InventoryGroup,
+        reason: InventoryLoadEvent.LoadReason
+    ): LoadOutcome {
         // StorageService maps the gamemode to the group's slot (combined or per gamemode), the
         // same way it does for saves.
-        val data = storageService.loadPlayerData(player.uniqueId, group.name, player.gameMode)
+        val result = storageService.loadPlayerDataResult(player.uniqueId, group.name, player.gameMode)
+        if (result is LoadResult.Failed) {
+            // Unreadable is not empty: leave the player exactly as they are.
+            reportLoadFailure(player, group.name, result)
+            return LoadOutcome.FAILED
+        }
+        reportUnreadableItems(player, group.name, result)
+        val data = result.dataOrNull
 
         // Create empty data if none exists
         val snapshot = data?.toSnapshot()
@@ -268,7 +320,7 @@ class InventoryService(
 
         if (eventResult == null) {
             Logging.debug { "Inventory load cancelled for ${player.name}" }
-            return false
+            return LoadOutcome.CANCELLED
         }
 
         // Apply to player (applyInventory already schedules on main thread)
@@ -282,7 +334,8 @@ class InventoryService(
         playerGroups[player.uniqueId] = group.name
 
         Logging.debug { "Loaded inventory for ${player.name} in group ${group.name}" }
-        return true
+        unreadableOnJoin.remove(player.uniqueId)
+        return LoadOutcome.APPLIED
     }
 
     /**
@@ -360,6 +413,21 @@ class InventoryService(
             }
         }
 
+        // Read the target group's inventory before touching anything: if it cannot be read the
+        // switch does not happen, the player keeps the current group's inventory and stays
+        // assigned to it, and nothing is saved over the unreadable record.
+        val loadedData = if (switchEventResult.overrideSnapshot != null) {
+            PlayerData.fromSnapshot(switchEventResult.overrideSnapshot!!)
+        } else {
+            val result = storageService.loadPlayerDataResult(player.uniqueId, toGroup.name, player.gameMode)
+            if (result is LoadResult.Failed) {
+                reportLoadFailure(player, toGroup.name, result)
+                return false
+            }
+            reportUnreadableItems(player, toGroup.name, result)
+            result.dataOrNull
+        }
+
         // Preserve shared slots before saving
         plugin.serviceManager.sharedSlotService.preserveSharedSlots(player)
 
@@ -370,7 +438,17 @@ class InventoryService(
             fromGroupInternal?.let { data.loadFromPlayerExtended(player, it.settings) }
             // Exclude shared slots from saved data
             plugin.serviceManager.sharedSlotService.excludeSharedSlotsFromData(data)
-            storageService.savePlayerData(data)
+            if (!storageService.savePlayerData(data)) {
+                // Replacing the inventory now would lose it: it is not stored anywhere.
+                Logging.severe(
+                    "Could not save ${player.name}'s '${fromGroup.name}' inventory; not switching them to " +
+                        "'${toGroup.name}' so it is not lost"
+                )
+                messageService.notifyAdmins(
+                    "Could not save ${player.name}'s '${fromGroup.name}' inventory; they keep it and stay in that group. See the console."
+                )
+                return false
+            }
         }
 
         // Fire group change event on main thread
@@ -385,13 +463,6 @@ class InventoryService(
 
             // Signal LuckPerms context update (if available)
             plugin.hookManager.signalLuckPermsContextUpdate(player)
-        }
-
-        // Load new inventory (use override if provided)
-        val loadedData = if (switchEventResult.overrideSnapshot != null) {
-            PlayerData.fromSnapshot(switchEventResult.overrideSnapshot!!)
-        } else {
-            storageService.loadPlayerData(player.uniqueId, toGroup.name, player.gameMode)
         }
 
         // Apply new inventory
@@ -597,6 +668,37 @@ class InventoryService(
                 }
             }
         }
+    }
+
+    /** True (after telling the player again) when their join load failed; see [unreadableOnJoin]. */
+    private fun warnIfUnreadableOnJoin(player: Player): Boolean {
+        val group = unreadableOnJoin[player.uniqueId] ?: return false
+        messageService.send(player, "inventory-unreadable", "group" to group)
+        return true
+    }
+
+    private fun reportLoadFailure(player: Player, group: String, result: LoadResult.Failed) {
+        Logging.severe(
+            "Left ${player.name}'s inventory as it is: their '$group' inventory could not be read " +
+                "(${result.error.message}). The stored record was not changed." +
+                (result.quarantinedTo?.let { " A copy is in $it." } ?: "")
+        )
+        messageService.send(player, "inventory-unreadable", "group" to group)
+        messageService.notifyAdmins(
+            "Could not read ${player.name}'s '$group' inventory (${result.error.message}). " +
+                "Nothing was applied or saved over it; see the console."
+        )
+    }
+
+    private fun reportUnreadableItems(player: Player, group: String, result: LoadResult) {
+        if (result !is LoadResult.Found || result.data.unreadableItems == 0) return
+        val count = result.data.unreadableItems.toString()
+        messageService.send(player, "inventory-items-unreadable", "count" to count, "group" to group)
+        messageService.notifyAdmins(
+            "$count item(s) of ${player.name}'s '$group' inventory could not be read and were left out. " +
+                (result.quarantinedTo?.let { "The original record was copied to ${it.path}." }
+                    ?: "The original record could not be copied; see the console.")
+        )
     }
 
     private fun notifySwitch(player: Player, fromGroup: String, toGroup: String) {

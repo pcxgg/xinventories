@@ -43,6 +43,7 @@ import sh.pcx.xinventories.internal.service.InventoryService
 import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.service.StorageService
 import sh.pcx.xinventories.internal.service.SyncService
+import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.internal.util.Logging
 import java.util.*
 
@@ -153,6 +154,11 @@ class InventoryServiceTest {
 
         every { plugin.configManager } returns configManager
         every { configManager.mainConfig } returns mainConfig
+        // The service reads through loadPlayerDataResult; route it to the loadPlayerData stubs.
+        coEvery { storageService.loadPlayerDataResult(any(), any(), any()) } coAnswers {
+            storageService.loadPlayerData(firstArg(), secondArg(), thirdArg())
+                ?.let { LoadResult.Found(it) } ?: LoadResult.Missing
+        }
         every { storageService.isGameModeSeparated(any()) } answers {
             groupService.getGroup(firstArg<String>())?.settings?.separateGameModeInventories
         }

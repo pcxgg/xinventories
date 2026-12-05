@@ -1,0 +1,248 @@
+package sh.pcx.xinventories.integration.service
+
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import org.bukkit.GameMode
+import org.bukkit.Material
+import org.bukkit.World
+import org.bukkit.inventory.ItemStack
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
+import org.mockbukkit.mockbukkit.MockBukkit
+import org.mockbukkit.mockbukkit.ServerMock
+import org.mockbukkit.mockbukkit.entity.PlayerMock
+import sh.pcx.xinventories.XInventories
+import sh.pcx.xinventories.api.model.GroupSettings
+import sh.pcx.xinventories.api.model.StorageType
+import sh.pcx.xinventories.internal.config.CacheConfig
+import sh.pcx.xinventories.internal.config.FeaturesConfig
+import sh.pcx.xinventories.internal.config.GroupsConfig
+import sh.pcx.xinventories.internal.config.MainConfig
+import sh.pcx.xinventories.internal.config.SqliteConfig
+import sh.pcx.xinventories.internal.config.StorageConfig
+import sh.pcx.xinventories.internal.model.Group
+import sh.pcx.xinventories.internal.model.PlayerData
+import sh.pcx.xinventories.internal.service.GroupService
+import sh.pcx.xinventories.internal.service.InventoryService
+import sh.pcx.xinventories.internal.service.MessageService
+import sh.pcx.xinventories.internal.service.StorageService
+import sh.pcx.xinventories.internal.util.Logging
+import java.io.File
+import java.nio.file.Path
+import java.util.logging.Logger
+import kotlin.coroutines.CoroutineContext
+
+/**
+ * [InventoryService] over real YAML and SQLite storage in a temp directory, with MockBukkit
+ * players: what ends up on the player and on disk when stored data cannot be read.
+ */
+@DisplayName("InventoryService over real storage")
+class InventoryServiceStorageTest {
+
+    @TempDir
+    lateinit var tempDir: Path
+
+    private lateinit var server: ServerMock
+    private lateinit var worldA: World
+    private lateinit var worldB: World
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val storageServices = mutableListOf<StorageService>()
+    private val messages = mutableListOf<String>()
+
+    private val groups = mapOf(
+        "alpha" to Group("alpha", worlds = setOf("world_a"), settings = GroupSettings(separateGameModeInventories = true)),
+        "beta" to Group("beta", worlds = setOf("world_b"), settings = GroupSettings(separateGameModeInventories = true))
+    )
+
+    /** Runs dispatched blocks in place, as the Bukkit main-thread dispatcher does on the main thread. */
+    private object Immediate : CoroutineDispatcher() {
+        override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
+    }
+
+    @BeforeEach
+    fun setUp() {
+        server = MockBukkit.mock()
+        Logging.init(Logger.getLogger("InventoryServiceStorageTest"), debug = false)
+        worldA = server.addSimpleWorld("world_a")
+        worldB = server.addSimpleWorld("world_b")
+    }
+
+    @AfterEach
+    fun tearDown() = runBlocking {
+        storageServices.forEach { it.shutdown() }
+        storageServices.clear()
+        scope.cancel()
+        MockBukkit.unmock()
+    }
+
+    private inner class Fixture(type: StorageType, folder: File) {
+        val config = MainConfig(
+            storage = StorageConfig(type = type, sqlite = SqliteConfig(file = "data/inventories.db")),
+            cache = CacheConfig(enabled = true, maxSize = 100, ttlMinutes = 30, writeBehindSeconds = 0),
+            features = FeaturesConfig(asyncSaving = false, saveOnWorldChange = true, saveOnGamemodeChange = true)
+        )
+        val groupService = mockk<GroupService>(relaxed = true) {
+            every { getGroup(any()) } answers { groups[firstArg<String>()] }
+            every { getGroupForWorld(any<String>()) } answers { groupFor(firstArg()) }
+            every { getGroupForWorld(any<World>()) } answers { groupFor(firstArg<World>().name) }
+        }
+        val messageService = mockk<MessageService>(relaxed = true) {
+            every { send(any(), any(), *anyVararg()) } answers { messages.add(secondArg()) }
+        }
+        val plugin: XInventories = mockk(relaxed = true) {
+            every { this@mockk.plugin } returns this@mockk
+            every { dataFolder } returns folder
+            every { this@mockk.server } returns this@Fixture.server
+            every { isEnabled } returns true
+            every { mainThreadDispatcher } returns Immediate
+            every { configManager.mainConfig } returns this@Fixture.config
+            every { configManager.groupsConfig } returns GroupsConfig()
+            every { serviceManager.groupService } returns groupService
+            every { serviceManager.syncService } returns null
+        }
+        private val server get() = this@InventoryServiceStorageTest.server
+        val storage = StorageService(plugin, scope)
+        val service = InventoryService(plugin, scope, storage, groupService, messageService)
+
+        private fun groupFor(world: String) = groups.values.first { world in it.worlds }
+
+        suspend fun start() = also {
+            storage.initialize()
+            storageServices.add(storage)
+        }
+
+        /** Lets queued main-thread tasks (inventory applies) run. */
+        fun tick() = server.scheduler.performTicks(2)
+    }
+
+    private suspend fun fixture(type: StorageType, name: String) =
+        Fixture(type, File(tempDir.toFile(), "$name-$type").apply { mkdirs() }).start()
+
+    private fun player(world: World): PlayerMock = server.addPlayer().also {
+        it.teleport(world.spawnLocation)
+        it.gameMode = GameMode.SURVIVAL
+    }
+
+    private fun PlayerMock.items(): Map<Int, Material> =
+        (0..35).mapNotNull { slot -> inventory.getItem(slot)?.takeIf { !it.type.isAir }?.let { slot to it.type } }.toMap()
+
+    /** Makes the stored record of (player, group, SURVIVAL) unreadable. */
+    private fun corrupt(fx: Fixture, folder: String, type: StorageType, player: PlayerMock, group: String) {
+        val base = File(tempDir.toFile(), "$folder-$type")
+        when (type) {
+            StorageType.YAML -> File(base, "data/players/${player.uniqueId}/${group}_SURVIVAL.yml").writeText("uuid: [broken")
+            else -> java.sql.DriverManager.getConnection("jdbc:sqlite:${File(base, "data/inventories.db").absolutePath}").use { conn ->
+                conn.prepareStatement(
+                    "UPDATE xinventories_player_data SET main_inventory = 'not base64 %%%' WHERE uuid = ? AND group_name = ?"
+                ).use {
+                    it.setString(1, player.uniqueId.toString())
+                    it.setString(2, group)
+                    it.executeUpdate()
+                }
+            }
+        }
+        fx.storage.clearCache()
+    }
+
+    private suspend fun stored(fx: Fixture, player: PlayerMock, group: String): PlayerData? {
+        fx.storage.clearCache()
+        return fx.storage.loadPlayerData(player.uniqueId, group, GameMode.SURVIVAL)
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
+    @DisplayName("an unreadable inventory on join is not applied, and nothing is saved over it on quit")
+    fun unreadableOnJoin(type: StorageType): Unit = runBlocking {
+        val fx = fixture(type, "join")
+        val player = player(worldA)
+        fx.storage.savePlayerData(PlayerData(player.uniqueId, player.name, "alpha", GameMode.SURVIVAL).apply {
+            mainInventory[0] = ItemStack(Material.DIAMOND, 7)
+        })
+        corrupt(fx, "join", type, player, "alpha")
+        player.inventory.setItem(4, ItemStack(Material.DIRT, 1))
+
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+
+        assertEquals(mapOf(4 to Material.DIRT), player.items(), "the player is left exactly as they were")
+        assertNull(fx.service.getCurrentGroup(player))
+        assertEquals(listOf("inventory-unreadable"), messages)
+
+        assertFalse(fx.service.saveInventory(player, "alpha"))
+        fx.service.handlePlayerQuit(player, fx.service.capturePlayerData(player))
+
+        // Still unreadable: neither the quit nor a manual save wrote the dirt over it.
+        assertNull(stored(fx, player, "alpha"))
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
+    @DisplayName("an unreadable target inventory aborts the switch: the player keeps the current inventory and group")
+    fun unreadableTargetAbortsSwitch(type: StorageType): Unit = runBlocking {
+        val fx = fixture(type, "switch")
+        val player = player(worldA)
+        fx.storage.savePlayerData(PlayerData(player.uniqueId, player.name, "beta", GameMode.SURVIVAL).apply {
+            mainInventory[0] = ItemStack(Material.EMERALD, 3)
+        })
+        corrupt(fx, "switch", type, player, "beta")
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        player.inventory.setItem(0, ItemStack(Material.DIAMOND, 5))
+
+        player.teleport(worldB.spawnLocation)
+        fx.service.handleWorldChange(player, "world_a", "world_b")
+        fx.tick()
+
+        assertEquals(mapOf(0 to Material.DIAMOND), player.items(), "the alpha inventory is not replaced")
+        assertEquals("alpha", fx.service.getCurrentGroup(player))
+        assertNull(stored(fx, player, "beta"), "nothing was written over the unreadable beta record")
+        assertFalse(messages.contains("inventory-switched"))
+        assertEquals(listOf("inventory-unreadable"), messages)
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
+    @DisplayName("an unreadable inventory for the new gamemode leaves the player's inventory alone")
+    fun unreadableGameModeSlot(type: StorageType): Unit = runBlocking {
+        val fx = fixture(type, "gamemode")
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        // A CREATIVE entry exists but cannot be read.
+        val base = File(tempDir.toFile(), "gamemode-$type")
+        fx.storage.savePlayerData(PlayerData(player.uniqueId, player.name, "alpha", GameMode.CREATIVE).apply {
+            mainInventory[0] = ItemStack(Material.GOLD_INGOT, 1)
+        })
+        if (type == StorageType.YAML) {
+            File(base, "data/players/${player.uniqueId}/alpha_CREATIVE.yml").writeText("uuid: [broken")
+        } else {
+            java.sql.DriverManager.getConnection("jdbc:sqlite:${File(base, "data/inventories.db").absolutePath}").use {
+                it.createStatement().executeUpdate("UPDATE xinventories_player_data SET main_inventory = 'not base64 %%%' WHERE gamemode = 'CREATIVE'")
+            }
+        }
+        fx.storage.clearCache()
+        player.inventory.setItem(0, ItemStack(Material.DIAMOND, 5))
+
+        player.gameMode = GameMode.CREATIVE
+        fx.service.handleGameModeChange(player, GameMode.SURVIVAL, GameMode.CREATIVE)
+        fx.tick()
+
+        assertEquals(mapOf(0 to Material.DIAMOND), player.items())
+        assertEquals(Material.DIAMOND, stored(fx, player, "alpha")?.mainInventory?.get(0)?.type, "survival slot saved")
+        assertEquals(listOf("inventory-unreadable"), messages)
+    }
+}

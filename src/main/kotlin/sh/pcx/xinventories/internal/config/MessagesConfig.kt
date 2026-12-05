@@ -34,6 +34,8 @@ data class MessagesConfig(
             "inventory-loaded-self" to "<green>Your inventory has been loaded.",
             "inventory-save-failed" to "<red>Failed to save inventory for <aqua>{player}</aqua>.",
             "inventory-load-failed" to "<red>Failed to load inventory for <aqua>{player}</aqua>.",
+            "inventory-unreadable" to "<red>Your <aqua>{group}</aqua> inventory could not be read, so it was not loaded and nothing will be saved over it. Staff have been notified.",
+            "inventory-items-unreadable" to "<yellow>{count} item(s) in your <aqua>{group}</aqua> inventory could not be read and were left out. Staff have been notified; a copy was kept.",
             "inventory-cleared" to "<gray>Your inventory has been cleared for this group.",
             "inventory-switched" to "<gray>Inventory switched: <aqua>{from_group}</aqua> \u2192 <green>{to_group}</green>",
             "inventory-switch-same" to "<gray>Staying in group <aqua>{group}</aqua>.",

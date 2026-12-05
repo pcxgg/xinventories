@@ -73,11 +73,14 @@ export function serverFile(...parts: string[]): string {
 
 /**
  * Replaces the run directory's plugins/xInventories/groups.yml: 'single' puts every world in one
- * "staging" group (xInventories never swaps), 'split' is the usual survival + nether layout.
+ * "staging" group (xInventories never swaps), 'split' is the usual survival + nether layout,
+ * 'combined' is 'split' with a nether group that keeps one inventory for every gamemode.
  * Takes effect on the next /xinv reload.
  */
-export function useXinvGroups(environment: string, layout: 'single' | 'split'): void {
-    const source = layout === 'single' ? serverFile('imports', 'xinv-groups-single.yml') : serverFile('groups.yml');
+export function useXinvGroups(environment: string, layout: 'single' | 'split' | 'combined'): void {
+    const source = layout === 'single' ? serverFile('imports', 'xinv-groups-single.yml')
+        : layout === 'combined' ? serverFile('groups-combined.yml')
+        : serverFile('groups.yml');
     writeRunFile(environment, 'plugins/xInventories/groups.yml', fs.readFileSync(source));
 }
 

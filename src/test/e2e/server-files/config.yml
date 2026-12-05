@@ -4,3 +4,9 @@ storage:
 # No outbound telemetry from the throwaway test server.
 metrics: false
 config-version: 1
+# The offhand is a shared slot: it keeps its item across group switches (integrity.spec.ts).
+shared-slots:
+  enabled: true
+  slots:
+    - slot: 40
+      mode: PRESERVE

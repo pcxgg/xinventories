@@ -1,0 +1,25 @@
+# Used by integrity.spec.ts: the usual survival + nether layout, except that the nether group keeps
+# ONE inventory for every gamemode (separate-gamemode-inventories: false). Applied at runtime with
+# /xinv reload; the spec restores groups.yml afterwards.
+groups:
+  survival:
+    worlds:
+      - "world"
+      - "world_the_end"
+    patterns: []
+    priority: 10
+    settings:
+      separate-gamemode-inventories: true
+  nether:
+    worlds:
+      - "world_nether"
+    patterns: []
+    priority: 10
+    settings:
+      separate-gamemode-inventories: false
+
+default-group: survival
+
+global-settings:
+  notify-on-switch: true
+  switch-sound: null

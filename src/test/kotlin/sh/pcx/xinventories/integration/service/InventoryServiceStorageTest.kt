@@ -439,4 +439,24 @@ class InventoryServiceStorageTest {
         fx.storage.clearCache()
         assertNull(fx.storage.loadPlayerData(player.uniqueId, "alpha", GameMode.CREATIVE), "the unreadable creative record is not overwritten")
     }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML"])
+    @DisplayName("a shared offhand slot keeps its item through a switch")
+    fun sharedOffhand(type: StorageType): Unit = runBlocking {
+        val fx = fixture(type, "offhand")
+        fx.sharedSlots.updateConfig(SharedSlotsConfig(slots = listOf(SharedSlotEntry.offhand(SlotMode.PRESERVE))))
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        player.inventory.setItemInOffHand(ItemStack(Material.SHIELD))
+        player.inventory.setItem(0, ItemStack(Material.DIAMOND, 2))
+
+        player.teleport(worldB.spawnLocation)
+        fx.service.handleWorldChange(player, "world_a", "world_b")
+        fx.tick()
+
+        assertEquals(Material.SHIELD, player.inventory.itemInOffHand.type)
+        assertEquals(emptyMap<Int, Material>(), player.items())
+    }
 }

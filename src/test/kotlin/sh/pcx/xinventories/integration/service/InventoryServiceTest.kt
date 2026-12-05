@@ -187,6 +187,15 @@ class InventoryServiceTest {
         every { groupService.getGroupForWorld(any<String>()) } returns survivalGroup
         every { groupService.getGroup("survival") } returns survivalGroup
         every { groupService.getGroup("creative") } returns creativeGroup
+        // No conditional groups here: resolve by world through the stubs each test sets.
+        every { groupService.getGroupForPlayer(any()) } answers {
+            groupService.getGroupForWorld(firstArg<Player>().world)
+        }
+        every { groupService.getGroupForPlayer(any(), any()) } answers {
+            val player = firstArg<Player>()
+            val world = secondArg<String>()
+            if (world == player.world.name) groupService.getGroupForWorld(player.world) else groupService.getGroupForWorld(world)
+        }
 
         // Create the service
         inventoryService = InventoryService(
@@ -374,6 +383,43 @@ class InventoryServiceTest {
             advanceUntilIdle()
 
             coVerify { syncService.releaseLock(player.uniqueId) }
+        }
+    }
+
+    @Nested
+    @DisplayName("Conditional groups")
+    inner class ConditionalGroupTests {
+
+        private val vip = Group(name = "vip", settings = GroupSettings())
+
+        @Test
+        @DisplayName("a join puts the player in the conditional group they match, not the world's group")
+        fun joinUsesConditionalGroup() = testScope.runTest {
+            val player = server.addPlayer()
+            every { groupService.getGroup("vip") } returns vip
+            every { groupService.getGroupForPlayer(player) } returns vip
+
+            inventoryService.handlePlayerJoin(player)
+
+            assertEquals("vip", inventoryService.getCurrentGroup(player))
+            coVerify { storageService.loadPlayerDataResult(player.uniqueId, "vip", any()) }
+        }
+
+        @Test
+        @DisplayName("a world change resolves the destination with the player's conditions")
+        fun worldChangeUsesConditionalGroup() = testScope.runTest {
+            val player = server.addPlayer()
+            every { groupService.getGroup("vip") } returns vip
+            every { groupService.getGroupForPlayer(player) } returns vip
+            inventoryService.handlePlayerJoin(player)
+            // By world, "creative" is another group; the player's conditions keep them in vip.
+            every { groupService.getGroupForWorld("creative") } returns groupService.getGroup("creative")!!
+            every { groupService.getGroupForPlayer(player, "creative") } returns vip
+
+            inventoryService.handleWorldChange(player, "world", "creative")
+
+            assertEquals("vip", inventoryService.getCurrentGroup(player))
+            coVerify(exactly = 0) { storageService.loadPlayerDataResult(any(), "creative", any()) }
         }
     }
 

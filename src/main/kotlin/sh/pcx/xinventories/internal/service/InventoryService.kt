@@ -122,7 +122,8 @@ class InventoryService(
             }
         }
 
-        val group = groupService.getGroupForWorld(player.world)
+        // Conditional groups (permission, schedule, placeholder) take precedence over world groups.
+        val group = groupService.getGroupForPlayer(player)
 
         // Load inventory
         val outcome = load(player, group.toApiModel(), InventoryLoadEvent.LoadReason.JOIN)
@@ -217,7 +218,7 @@ class InventoryService(
         // world's group when an earlier switch was refused (unreadable target, failed save).
         val fromGroup = playerGroups[player.uniqueId]?.let { groupService.getGroup(it) }
             ?: groupService.getGroupForWorld(fromWorldName)
-        val toGroup = groupService.getGroupForWorld(toWorldName)
+        val toGroup = groupService.getGroupForPlayer(player, toWorldName)
 
         // Same group - no switch needed
         if (fromGroup.name == toGroup.name) {
@@ -337,7 +338,7 @@ class InventoryService(
             return false
         }
         val group = preCaptured?.group ?: groupName ?: playerGroups[player.uniqueId]
-            ?: groupService.getGroupForWorld(player.world).name
+            ?: groupService.getGroupForPlayer(player).name
 
         val groupObj = groupService.getGroup(group) ?: return false
         val data = preCaptured ?: capture(player, groupObj)

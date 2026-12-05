@@ -614,7 +614,7 @@ A: Yes! Enable Vault economy integration in config.yml with `economy.separateByG
 A: Run `/xinv import detect` to check for compatible plugins, then `/xinv import pwi` to start the import.
 
 **Q: How do I set up conditional groups?**
-A: In groups.yml, add a `conditions` section with permission, schedule, cron, or placeholder requirements.
+A: In groups.yml, add a `conditions` section with permission, schedule, cron, or placeholder requirements. Conditions are checked when a player joins and when they change worlds; a player whose conditions change while they stay in one world (a permission granted, a schedule starting) is moved on their next world change or rejoin, not immediately.
 
 ## Support
 

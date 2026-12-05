@@ -15,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.World
+import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -109,6 +110,8 @@ class InventoryServiceStorageTest {
             every { getGroup(any()) } answers { groups[firstArg<String>()] }
             every { getGroupForWorld(any<String>()) } answers { groupFor(firstArg()) }
             every { getGroupForWorld(any<World>()) } answers { groupFor(firstArg<World>().name) }
+            every { getGroupForPlayer(any()) } answers { groupFor(firstArg<Player>().world.name) }
+            every { getGroupForPlayer(any(), any()) } answers { groupFor(secondArg()) }
         }
         val messageService = mockk<MessageService>(relaxed = true) {
             every { send(any(), any(), *anyVararg()) } answers { messages.add(secondArg()) }

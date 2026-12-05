@@ -251,8 +251,13 @@ class GroupService(private val plugin: PluginContext) {
      * 3. Pattern match (highest priority first)
      * 4. Default group
      */
-    fun getGroupForPlayer(player: Player): Group {
-        val worldName = player.world.name
+    fun getGroupForPlayer(player: Player): Group = getGroupForPlayer(player, player.world.name)
+
+    /**
+     * Gets the group for [player] in the world named [worldName] (which may not be the world the
+     * player is in yet), considering conditions as [getGroupForPlayer] does.
+     */
+    fun getGroupForPlayer(player: Player, worldName: String): Group {
         val conditionEvaluator = plugin.serviceManager.conditionEvaluator
 
         // Get all groups that could match this world

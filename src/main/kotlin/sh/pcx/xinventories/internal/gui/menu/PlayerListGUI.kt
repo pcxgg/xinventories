@@ -5,7 +5,6 @@ import sh.pcx.xinventories.internal.gui.AbstractGUI
 import sh.pcx.xinventories.internal.gui.GUIComponents
 import sh.pcx.xinventories.internal.gui.GUIItem
 import sh.pcx.xinventories.internal.gui.GUIItemBuilder
-import kotlinx.coroutines.runBlocking
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
@@ -30,14 +29,14 @@ class PlayerListGUI(
 ) {
 
     private val itemsPerPage = 45
-    private val players: List<PlayerEntry>
+    private var players: List<PlayerEntry> = emptyList()
 
-    init {
+    override fun open(player: Player) = openAfterLoading(player) {
         players = loadPlayers()
         setupItems()
     }
 
-    private fun loadPlayers(): List<PlayerEntry> {
+    private suspend fun loadPlayers(): List<PlayerEntry> {
         return if (showOnlineOnly) {
             Bukkit.getOnlinePlayers()
                 .sortedBy { it.name }
@@ -45,9 +44,7 @@ class PlayerListGUI(
         } else {
             // Load all players from storage
             val onlinePlayers = Bukkit.getOnlinePlayers().map { it.uniqueId }.toSet()
-            val allUUIDs = runBlocking {
-                plugin.serviceManager.storageService.getAllPlayerUUIDs()
-            }
+            val allUUIDs = plugin.serviceManager.storageService.getAllPlayerUUIDs()
 
             allUUIDs.mapNotNull { uuid ->
                 val online = uuid in onlinePlayers

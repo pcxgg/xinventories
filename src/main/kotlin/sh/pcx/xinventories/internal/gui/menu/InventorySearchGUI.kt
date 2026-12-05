@@ -1,6 +1,6 @@
 package sh.pcx.xinventories.internal.gui.menu
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
@@ -534,17 +534,20 @@ class SearchScopeSelectGUI(
 
     private fun executeSearch(player: Player, scope: SearchScope) {
         player.sendMessage(Component.text("Searching inventories...", NamedTextColor.YELLOW))
+        player.closeInventory()
 
-        val results = runBlocking {
-            performSearch(scope, null)
+        // Reads every matching player's data: suspend on storage instead of blocking the server.
+        plugin.scope.launch {
+            val results = performSearch(scope, null)
+            if (!player.isOnline) return@launch
+
+            if (results.isEmpty()) {
+                player.sendMessage(Component.text("No results found.", NamedTextColor.RED))
+                return@launch
+            }
+
+            SearchResultsGUI(plugin, results, searchType, material, enchantment, nameQuery).open(player)
         }
-
-        if (results.isEmpty()) {
-            player.sendMessage(Component.text("No results found.", NamedTextColor.RED))
-            return
-        }
-
-        SearchResultsGUI(plugin, results, searchType, material, enchantment, nameQuery).open(player)
     }
 
     private suspend fun performSearch(scope: SearchScope, groupName: String?): List<SearchResult> {
@@ -785,17 +788,20 @@ class SearchGroupSelectGUI(
 
     private fun executeGroupSearch(player: Player, groupName: String) {
         player.sendMessage(Component.text("Searching inventories in '$groupName'...", NamedTextColor.YELLOW))
+        player.closeInventory()
 
-        val results = runBlocking {
-            performSearch(groupName)
+        // Reads every matching player's data: suspend on storage instead of blocking the server.
+        plugin.scope.launch {
+            val results = performSearch(groupName)
+            if (!player.isOnline) return@launch
+
+            if (results.isEmpty()) {
+                player.sendMessage(Component.text("No results found.", NamedTextColor.RED))
+                return@launch
+            }
+
+            SearchResultsGUI(plugin, results, searchType, material, enchantment, nameQuery).open(player)
         }
-
-        if (results.isEmpty()) {
-            player.sendMessage(Component.text("No results found.", NamedTextColor.RED))
-            return
-        }
-
-        SearchResultsGUI(plugin, results, searchType, material, enchantment, nameQuery).open(player)
     }
 
     private suspend fun performSearch(groupName: String): List<SearchResult> {

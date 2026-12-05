@@ -1,7 +1,6 @@
 package sh.pcx.xinventories.internal.gui.menu
 
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
@@ -45,19 +44,17 @@ class VersionBrowserGUI(
     private var versions: List<InventoryVersion> = emptyList()
     private var selectedVersion: InventoryVersion? = null
 
-    init {
+    override fun open(player: Player) = openAfterLoading(player) {
         loadVersions()
         setupItems()
     }
 
-    private fun loadVersions() {
-        versions = runBlocking {
-            plugin.serviceManager.versioningService.getVersions(
-                playerUuid = targetUUID,
-                group = groupFilter,
-                limit = 100 // Load more for pagination
-            )
-        }
+    private suspend fun loadVersions() {
+        versions = plugin.serviceManager.versioningService.getVersions(
+            playerUuid = targetUUID,
+            group = groupFilter,
+            limit = 100 // Load more for pagination
+        )
     }
 
     private fun setupItems() {
@@ -551,19 +548,17 @@ class VersionPreviewGUI(
     // Store current player data for diff comparison
     private var currentData: sh.pcx.xinventories.internal.model.PlayerData? = null
 
-    init {
+    override fun open(player: Player) = openAfterLoading(player) {
         loadCurrentData()
         setupItems()
     }
 
-    private fun loadCurrentData() {
-        currentData = runBlocking {
-            plugin.serviceManager.storageService.load(
-                targetUUID,
-                version.group,
-                version.gameMode ?: org.bukkit.GameMode.SURVIVAL
-            )
-        }
+    private suspend fun loadCurrentData() {
+        currentData = plugin.serviceManager.storageService.load(
+            targetUUID,
+            version.group,
+            version.gameMode ?: org.bukkit.GameMode.SURVIVAL
+        )
     }
 
     private fun setupItems() {

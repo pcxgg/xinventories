@@ -2,7 +2,9 @@ package sh.pcx.xinventories.internal.gui
 
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.util.Logging
+import kotlinx.coroutines.launch
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.InventoryClickEvent
@@ -46,6 +48,24 @@ abstract class AbstractGUI(
 
     override fun open(player: Player) {
         plugin.guiManager.open(player, this)
+    }
+
+    /**
+     * Opens this menu for [player] once [load] has run. For menus that read storage: [load] runs
+     * in the plugin's scope, so storage calls suspend instead of blocking the server thread, and
+     * the menu opens afterwards if the player is still online. [load] should fill the menu.
+     */
+    protected fun openAfterLoading(player: Player, load: suspend () -> Unit) {
+        plugin.scope.launch {
+            try {
+                load()
+            } catch (e: Exception) {
+                Logging.error("Failed to load ${this@AbstractGUI.javaClass.simpleName}", e)
+                player.sendMessage(Component.text("Could not load this menu; see the console.", NamedTextColor.RED))
+                return@launch
+            }
+            if (player.isOnline) plugin.guiManager.open(player, this@AbstractGUI)
+        }
     }
 
     override fun onClick(event: InventoryClickEvent): Boolean {

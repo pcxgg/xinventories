@@ -38,7 +38,8 @@ object SpigotBridge : PlatformBridge {
 
     override fun sendActionBar(player: Player, message: Component) {
         @Suppress("DEPRECATION") // fromLegacyText: the form every supported Spigot has
-        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, *TextComponent.fromLegacyText(legacy.serialize(message)))
+        val text = TextComponent.fromLegacyText(legacy.serialize(message))
+        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, *text)
     }
 
     override fun displayName(meta: ItemMeta): Component? =

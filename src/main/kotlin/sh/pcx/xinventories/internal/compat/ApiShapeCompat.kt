@@ -25,12 +25,14 @@ object ApiShapeCompat {
     fun attribute(name: String): Attribute? = staticValueOf(Attribute::class.java, name)
 
     /** The enum-style name of an attribute ("GENERIC_MAX_HEALTH"). */
-    fun name(attribute: Attribute): String =
-        if (attribute is Enum<*>) attribute.name else Attribute::class.java.getMethod("name").invoke(attribute) as String
+    fun name(attribute: Attribute): String = when (attribute) {
+        is Enum<*> -> attribute.name
+        else -> Attribute::class.java.getMethod("name").invoke(attribute) as String
+    }
 
     /** The inventory a raw slot of [view] belongs to (InventoryView.getInventory). */
     fun inventoryAt(view: InventoryView, rawSlot: Int): Inventory? =
-        invoke(view, "getInventory", rawSlot) as Inventory?
+        invoke(view, "getInventory", rawSlot) as? Inventory
 
     /** The slot in its own inventory that a raw slot of [view] stands for (InventoryView.convertSlot). */
     fun convertSlot(view: InventoryView, rawSlot: Int): Int = invoke(view, "convertSlot", rawSlot) as Int

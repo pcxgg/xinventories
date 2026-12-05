@@ -113,6 +113,7 @@ class DeathRecoveryServiceTest {
         every { plugin.configManager } returns configManager
         every { plugin.serviceManager } returns serviceManager
         every { plugin.plugin } returns plugin
+        every { plugin.dispatcherFor(any()) } returns kotlinx.coroutines.Dispatchers.Unconfined
         every { plugin.server } returns server
         every { server.scheduler } returns scheduler
         every { configManager.mainConfig } returns mainConfig
@@ -172,6 +173,7 @@ class DeathRecoveryServiceTest {
 
         val player = mockk<Player>(relaxed = true)
         every { player.uniqueId } returns uuid
+        every { player.isOnline } returns true
         every { player.name } returns name
         every { player.world } returns world
         every { player.location } returns location
@@ -207,7 +209,10 @@ class DeathRecoveryServiceTest {
         killerName: String? = null,
         killerUuid: UUID? = null
     ): DeathRecord {
-        val playerData = PlayerData(playerUuid, this.playerName, group, GameMode.SURVIVAL)
+        // Applying needs a server; these tests check the service, not PlayerData.applyToPlayer
+        val playerData = spyk(PlayerData(playerUuid, this.playerName, group, GameMode.SURVIVAL)) {
+            every { applyToPlayer(any(), any()) } just Runs
+        }
         return DeathRecord(
             id = id,
             playerUuid = playerUuid,
@@ -776,20 +781,15 @@ class DeathRecoveryServiceTest {
             val player = createMockPlayer()
             val record = createMockDeathRecord(id = "death-123")
             val group = createMockGroup("survival")
-            val bukkitTask = mockk<org.bukkit.scheduler.BukkitTask>(relaxed = true)
-            val runnableSlot = slot<Runnable>()
-
             coEvery { storage.loadDeathRecord("death-123") } returns record
             every { groupService.getGroup("survival") } returns group
-            every { scheduler.runTask(eq(plugin), capture(runnableSlot)) } returns bukkitTask
 
             val result = deathRecoveryService.restoreDeathInventory(player, "death-123")
 
             assertTrue(result.isSuccess)
             verify { Logging.info(match<String> { it.contains("Restored death inventory") }) }
-            // Verify a runnable was scheduled for the main thread
-            verify { scheduler.runTask(eq(plugin), any<Runnable>()) }
-            assertTrue(runnableSlot.isCaptured)
+            // Applied on the player's dispatcher (Unconfined here)
+            verify { record.inventoryData.applyToPlayer(player, group.settings) }
         }
 
         @Test
@@ -821,23 +821,33 @@ class DeathRecoveryServiceTest {
         }
 
         @Test
+        @DisplayName("Should not apply to a player who left before it ran")
+        fun notAppliedToPlayerWhoLeft() = runTest {
+            val player = createMockPlayer()
+            every { player.isOnline } returns false
+            val record = createMockDeathRecord(id = "death-123")
+            coEvery { storage.loadDeathRecord("death-123") } returns record
+            every { groupService.getGroup("survival") } returns createMockGroup("survival")
+
+            val result = deathRecoveryService.restoreDeathInventory(player, "death-123")
+
+            assertTrue(result.isFailure)
+            verify(exactly = 0) { record.inventoryData.applyToPlayer(any(), any()) }
+        }
+
+        @Test
         @DisplayName("Should use default settings when group not found")
         fun useDefaultSettingsWhenGroupNotFound() = runTest {
             val player = createMockPlayer()
             val record = createMockDeathRecord(id = "death-123")
-            val bukkitTask = mockk<org.bukkit.scheduler.BukkitTask>(relaxed = true)
-            val runnableSlot = slot<Runnable>()
-
             coEvery { storage.loadDeathRecord("death-123") } returns record
             every { groupService.getGroup("survival") } returns null
-            every { scheduler.runTask(eq(plugin), capture(runnableSlot)) } returns bukkitTask
 
             val result = deathRecoveryService.restoreDeathInventory(player, "death-123")
 
             assertTrue(result.isSuccess)
-            // Verify a runnable was scheduled for the main thread (even with no group)
-            verify { scheduler.runTask(eq(plugin), any<Runnable>()) }
-            assertTrue(runnableSlot.isCaptured)
+            // Applied (with default settings) on the player's dispatcher, Unconfined here
+            verify { record.inventoryData.applyToPlayer(player, any()) }
         }
     }
 

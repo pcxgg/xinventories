@@ -244,9 +244,9 @@ class RestrictionService(
                                         Logging.debug { "Confiscated item ${item.type.name} from ${player.name} (id: $id)" }
                                     } else {
                                         Logging.warning("Failed to store confiscated item, dropping instead")
-                                        plugin.plugin.server.scheduler.runTask(plugin.plugin, Runnable {
+                                        plugin.scheduler.runForEntity(player, null) {
                                             player.world.dropItemNaturally(player.location, item)
-                                        })
+                                        }
                                     }
                                 }
                             }

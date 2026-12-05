@@ -367,8 +367,9 @@ class TemplateService(
         group: InventoryGroup,
         trigger: TemplateApplyTrigger,
         clearFirst: Boolean = true
-    ): Boolean {
-        // Fire event
+    ): Boolean = withContext(plugin.dispatcherFor(player)) {
+        // On the player's thread: the event and the apply both touch the player
+        if (!player.isOnline) return@withContext false
         val event = TemplateApplyEvent(player, group, template, trigger)
         event.clearInventoryFirst = clearFirst
 
@@ -376,23 +377,18 @@ class TemplateService(
 
         if (event.isCancelled) {
             Logging.debug { "Template apply cancelled for ${player.name}" }
-            return false
+            return@withContext false
         }
 
-        // Apply the template
-        return withContext(Dispatchers.Default) {
+        run {
             try {
-                // Run on main thread
-                Bukkit.getScheduler().callSyncMethod(plugin.plugin) {
-                    if (event.clearInventoryFirst) {
-                        player.inventory.clear()
-                        player.enderChest.clear()
-                    }
+                if (event.clearInventoryFirst) {
+                    player.inventory.clear()
+                    player.enderChest.clear()
+                }
 
-                    // Apply template inventory to player
-                    template.inventory.applyToPlayer(player, group.settings)
-                    true
-                }.get()
+                // Apply template inventory to player
+                template.inventory.applyToPlayer(player, group.settings)
 
                 Logging.debug { "Applied template '${template.name}' to ${player.name}" }
                 true

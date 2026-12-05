@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
-import org.bukkit.scheduler.BukkitTask
+import sh.pcx.xinventories.internal.platform.TaskHandle
 import java.io.File
 import java.time.Duration
 import java.time.Instant
@@ -34,7 +34,7 @@ class LockingService(
     private val locks = ConcurrentHashMap<UUID, InventoryLock>()
 
     // Task for checking lock expiration
-    private var expirationTask: BukkitTask? = null
+    private var expirationTask: TaskHandle? = null
 
     // MiniMessage for parsing formatted messages
     private val miniMessage = MiniMessage.miniMessage()
@@ -56,9 +56,7 @@ class LockingService(
         loadLocks()
 
         // Start expiration checker (runs every second)
-        expirationTask = plugin.plugin.server.scheduler.runTaskTimer(plugin.plugin, Runnable {
-            checkExpiredLocks()
-        }, 20L, 20L) // Every second
+        expirationTask = plugin.scheduler.runGlobalTimer(20L, 20L) { checkExpiredLocks() } // Every second
 
         Logging.info("LockingService initialized with ${locks.size} active locks")
     }
@@ -140,8 +138,9 @@ class LockingService(
         // Fire event
         val player = Bukkit.getPlayer(playerUuid)
         if (player != null) {
-            val event = InventoryUnlockEvent(player, lock, reason)
-            Bukkit.getPluginManager().callEvent(event)
+            // On the player's thread (expiry runs on the global one; on Folia that is not theirs)
+            val fire = Runnable { Bukkit.getPluginManager().callEvent(InventoryUnlockEvent(player, lock, reason)) }
+            if (plugin.scheduler.isOwnedByCurrentThread(player)) fire.run() else plugin.scheduler.runForEntity(player, null, fire)
         }
 
         // Save to disk
@@ -344,9 +343,7 @@ class LockingService(
         expirationTask?.cancel()
 
         if (config.enabled) {
-            expirationTask = plugin.plugin.server.scheduler.runTaskTimer(plugin.plugin, Runnable {
-                checkExpiredLocks()
-            }, 20L, 20L)
+            expirationTask = plugin.scheduler.runGlobalTimer(20L, 20L) { checkExpiredLocks() }
         }
     }
 }

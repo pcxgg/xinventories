@@ -164,13 +164,13 @@ class GUIManager(private val plugin: PluginContext) : Listener {
 
     /** The inventory only reflects a vanilla click after the event, so notify on the next tick. */
     private fun scheduleChanged(gui: GUI, player: Player) {
-        plugin.plugin.server.scheduler.runTask(plugin.plugin, Runnable {
+        plugin.scheduler.runForEntity(player, null) {
             try {
                 gui.onEditableSlotsChanged(player)
             } catch (e: Exception) {
                 Logging.error("Error handling GUI edit for ${player.name}", e)
             }
-        })
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = false)
@@ -231,14 +231,14 @@ class GUIManager(private val plugin: PluginContext) : Listener {
         // Cancel the chat event so the message isn't broadcast
         event.isCancelled = true
 
-        // Run the handler on the main thread
-        plugin.plugin.server.scheduler.runTask(plugin.plugin, Runnable {
+        // Run the handler on the player's thread (chat arrives off-thread)
+        plugin.scheduler.runForEntity(event.player, null) {
             try {
                 handler(event.message)
             } catch (e: Exception) {
                 Logging.error("Error in chat input handler for ${event.player.name}", e)
             }
-        })
+        }
     }
 
     fun shutdown() {

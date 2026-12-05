@@ -518,9 +518,10 @@ class InputManager private constructor(private val plugin: PluginContext) {
             fun onChat(event: org.bukkit.event.player.AsyncPlayerChatEvent) {
                 val callback = pendingInputs.remove(event.player.uniqueId) ?: return
                 event.isCancelled = true
-                plugin.plugin.server.scheduler.runTask(plugin.plugin, Runnable {
+                // Chat arrives off-thread; the callback touches the player and opens menus.
+                plugin.scheduler.runForEntity(event.player, null) {
                     callback(event.message)
-                })
+                }
             }
 
             @org.bukkit.event.EventHandler

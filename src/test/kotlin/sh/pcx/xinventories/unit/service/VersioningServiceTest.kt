@@ -9,6 +9,7 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.mockkStatic
+import io.mockk.spyk
 import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
@@ -132,6 +133,7 @@ class VersioningServiceTest {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
         every { plugin.plugin } returns plugin
+        every { plugin.dispatcherFor(any()) } returns kotlinx.coroutines.Dispatchers.Unconfined
         every { plugin.configManager } returns configManager
         every { plugin.serviceManager } returns serviceManager
         every { plugin.server } returns server
@@ -178,6 +180,7 @@ class VersioningServiceTest {
         }
         val player = mockk<Player>(relaxed = true) {
             every { uniqueId } returns uuid
+            every { isOnline } returns true
             every { this@mockk.name } returns name
             every { this@mockk.world } returns world
             every { this@mockk.gameMode } returns gameMode
@@ -237,7 +240,10 @@ class VersioningServiceTest {
         trigger: VersionTrigger = VersionTrigger.MANUAL,
         timestamp: Instant = Instant.now()
     ): InventoryVersion {
-        val playerData = createPlayerData(uuid = uuid, group = group)
+        // Applying needs a server; these tests check the service, not PlayerData.applyToPlayer
+        val playerData = spyk(createPlayerData(uuid = uuid, group = group)) {
+            every { applyToPlayer(any(), any()) } just Runs
+        }
         return InventoryVersion(
             id = id,
             playerUuid = uuid,

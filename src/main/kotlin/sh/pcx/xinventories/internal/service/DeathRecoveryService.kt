@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.service
 
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -186,10 +187,12 @@ class DeathRecoveryService(
         val group = plugin.serviceManager.groupService.getGroup(deathRecord.group)
         val settings = group?.settings ?: sh.pcx.xinventories.api.model.GroupSettings()
 
-        // Apply the inventory data to the player
-        plugin.plugin.server.scheduler.runTask(plugin.plugin, Runnable {
-            deathRecord.inventoryData.applyToPlayer(player, settings)
-        })
+        // Apply the inventory data on the player's thread
+        val applied = withContext(plugin.dispatcherFor(player)) {
+            if (player.isOnline) deathRecord.inventoryData.applyToPlayer(player, settings)
+            player.isOnline
+        }
+        if (!applied) return Result.failure(IllegalStateException("${player.name} is no longer online"))
 
         Logging.info("Restored death inventory $deathId for ${player.name}")
         return Result.success(Unit)

@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.service
 
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -102,16 +103,16 @@ class VersioningService(
             }
         }
 
-        // Get current group
-        val groupName = plugin.serviceManager.inventoryService.getCurrentGroup(player)
-            ?: plugin.serviceManager.groupService.getGroupForWorld(player.world).name
-
-        // Create player data snapshot
-        val playerData = PlayerData.fromPlayer(player, groupName)
+        // Snapshot the player on their thread (callers may be on a storage or another player's thread)
+        val (playerData, world) = withContext(plugin.dispatcherFor(player)) {
+            val groupName = plugin.serviceManager.inventoryService.getCurrentGroup(player)
+                ?: plugin.serviceManager.groupService.getGroupForWorld(player.world).name
+            PlayerData.fromPlayer(player, groupName) to player.world.name
+        }
 
         // Build metadata
         val fullMetadata = mutableMapOf<String, String>()
-        fullMetadata["world"] = player.world.name
+        fullMetadata["world"] = world
         fullMetadata.putAll(metadata)
 
         // Create version
@@ -128,7 +129,7 @@ class VersioningService(
         lastVersionTime[player.uniqueId] = Instant.now()
 
         // Prune old versions for this player/group if needed
-        prunePlayerVersions(player.uniqueId, groupName)
+        prunePlayerVersions(player.uniqueId, playerData.group)
 
         Logging.debug { "Created version ${version.id} for ${player.name} (trigger: $trigger)" }
         return version
@@ -220,10 +221,12 @@ class VersioningService(
         val group = plugin.serviceManager.groupService.getGroup(version.group)
         val settings = group?.settings ?: sh.pcx.xinventories.api.model.GroupSettings()
 
-        // Apply the version data to the player
-        plugin.plugin.server.scheduler.runTask(plugin.plugin, Runnable {
-            version.data.applyToPlayer(player, settings)
-        })
+        // Apply the version data on the player's thread
+        val applied = withContext(plugin.dispatcherFor(player)) {
+            if (player.isOnline) version.data.applyToPlayer(player, settings)
+            player.isOnline
+        }
+        if (!applied) return Result.failure(IllegalStateException("${player.name} is no longer online"))
 
         Logging.info("Restored version $versionId for ${player.name}")
         return Result.success(Unit)

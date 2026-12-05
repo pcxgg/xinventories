@@ -42,6 +42,12 @@ class InventoryService(
     // Track current group for online players
     private val playerGroups = ConcurrentHashMap<UUID, String>()
 
+    // The gamemode of the slot whose inventory each online player holds. For a gamemode-separated
+    // group this, not the player's current gamemode, says which slot a save belongs to: the
+    // gamemode can change (another plugin, a command) while a switch is in flight, and an
+    // inventory saved under the new gamemode would then overwrite that slot with the old one's.
+    private val heldGameModes = ConcurrentHashMap<UUID, GameMode>()
+
     // Track active snapshots for online players
     private val activeSnapshots = ConcurrentHashMap<UUID, PlayerInventorySnapshot>()
 
@@ -167,6 +173,7 @@ class InventoryService(
             }
             plugin.serviceManager.sharedSlotService.cleanup(player.uniqueId)
             playerGroups.remove(player.uniqueId)
+            heldGameModes.remove(player.uniqueId)
             activeSnapshots.remove(player.uniqueId)
             unreadableOnJoin.remove(player.uniqueId)
             plugin.serviceManager.antiDupeService.onPlayerQuit(player)
@@ -224,14 +231,16 @@ class InventoryService(
         // Check if this group separates gamemode inventories
         if (storageService.isGameModeSeparated(groupName) != true) return
 
+        // An earlier switch may already have loaded the slot for the new gamemode (the gamemode
+        // changed while it was in flight), or our own apply set the gamemode of the loaded slot.
+        val held = heldGameModes[player.uniqueId] ?: oldGameMode
+        if (held == newGameMode) return
+
         val sharedSlots = plugin.serviceManager.sharedSlotService
         sharedSlots.preserveSharedSlots(player)
         if (config.features.saveOnGamemodeChange) {
-            // Save current inventory with old gamemode
-            val data = PlayerData.fromPlayer(player, groupName)
-            data.gameMode = oldGameMode
-            // Load extended data (statistics, advancements, recipes) if enabled
-            data.loadFromPlayerExtended(player, group.settings)
+            // Save the current inventory under the slot it was loaded from
+            val data = capture(player, group)
             sharedSlots.excludeSharedSlotsFromData(data)
             storageService.savePlayerData(data)
         }
@@ -246,7 +255,9 @@ class InventoryService(
         reportUnreadableItems(player, groupName, result)
         val newData = result.dataOrNull
 
-        onPlayerThread(player) { p ->
+        // Called from PlayerGameModeChangeEvent, this can get here before the server has changed
+        // the gamemode; apply on the next tick then, not from inside that event.
+        onPlayerThread(player, nextTick = player.gameMode != newGameMode) { p ->
             if (newData != null) {
                 newData.applyToPlayer(p, group.settings)
                 activeSnapshots[p.uniqueId] = newData.toSnapshot()
@@ -255,8 +266,21 @@ class InventoryService(
                 clearPlayerInventory(p, group.settings)
             }
             sharedSlots.restoreSharedSlots(p)
+            heldGameModes[p.uniqueId] = newGameMode
         }
     }
+
+    /**
+     * Snapshot of what [player] holds, for saving to [group]: tagged with the gamemode of the
+     * slot it was loaded from (see [heldGameModes]) when the group separates gamemodes.
+     */
+    private fun capture(player: Player, group: Group): PlayerData =
+        PlayerData.fromPlayer(player, group.name).also { data ->
+            data.loadFromPlayerExtended(player, group.settings)
+            if (storageService.isGameModeSeparated(group.name) != false) {
+                heldGameModes[player.uniqueId]?.let { data.gameMode = it }
+            }
+        }
 
     /**
      * Synchronously captures a player's current inventory for saving.
@@ -272,9 +296,7 @@ class InventoryService(
         // A player whose join load has not finished holds nothing known to belong to a group.
         val group = groupName ?: playerGroups[player.uniqueId] ?: return null
         val groupObj = groupService.getGroup(group) ?: return null
-        return PlayerData.fromPlayer(player, group).also {
-            it.loadFromPlayerExtended(player, groupObj.settings)
-        }
+        return capture(player, groupObj)
     }
 
     /**
@@ -299,10 +321,7 @@ class InventoryService(
             ?: groupService.getGroupForWorld(player.world).name
 
         val groupObj = groupService.getGroup(group) ?: return false
-        val data = preCaptured ?: PlayerData.fromPlayer(player, group).also {
-            // Load extended data (statistics, advancements, recipes) if enabled
-            it.loadFromPlayerExtended(player, groupObj.settings)
-        }
+        val data = preCaptured ?: capture(player, groupObj)
 
         // Fire event - always sync since we may be on main thread
         // Paper requires async events to be called from async threads
@@ -344,7 +363,8 @@ class InventoryService(
     ): LoadOutcome {
         // StorageService maps the gamemode to the group's slot (combined or per gamemode), the
         // same way it does for saves.
-        val result = storageService.loadPlayerDataResult(player.uniqueId, group.name, player.gameMode)
+        val gameMode = player.gameMode
+        val result = storageService.loadPlayerDataResult(player.uniqueId, group.name, gameMode)
         if (result is LoadResult.Failed) {
             // Unreadable is not empty: leave the player exactly as they are.
             reportLoadFailure(player, group.name, result)
@@ -379,6 +399,7 @@ class InventoryService(
             }
             activeSnapshots[p.uniqueId] = eventResult
             playerGroups[p.uniqueId] = group.name
+            heldGameModes[p.uniqueId] = gameMode
         } ?: return LoadOutcome.GONE
 
         Logging.debug { "Loaded inventory for ${player.name} in group ${group.name}" }
@@ -405,6 +426,7 @@ class InventoryService(
         if (!player.isOnline) return false
         val antiDupe = plugin.serviceManager.antiDupeService
         antiDupe.checkRapidSwitch(player, fromGroup.name, toGroup.name)
+
 
         val currentSnapshot = activeSnapshots[player.uniqueId]
             ?: PlayerInventorySnapshot.fromPlayer(player, fromGroup.name)
@@ -472,13 +494,21 @@ class InventoryService(
             }
         }
 
+        // Snapshot what the player holds now (after restrictions and switch listeners had their
+        // say), before the storage calls below suspend. The switch guard keeps the inventory
+        // still meanwhile, but the gamemode can change; the snapshot carries the slot it was
+        // loaded from either way, and the target slot is the gamemode the player is in now.
+        val sourceData = fromGroupInternal?.let { capture(player, it) }
+            ?: PlayerData.fromPlayer(player, fromGroup.name)
+        val targetGameMode = player.gameMode
+
         // Read the target group's inventory before touching anything: if it cannot be read the
         // switch does not happen, the player keeps the current group's inventory and stays
         // assigned to it, and nothing is saved over the unreadable record.
         val loadedData = if (switchEventResult.overrideSnapshot != null) {
             PlayerData.fromSnapshot(switchEventResult.overrideSnapshot!!)
         } else {
-            val result = storageService.loadPlayerDataResult(player.uniqueId, toGroup.name, player.gameMode)
+            val result = storageService.loadPlayerDataResult(player.uniqueId, toGroup.name, targetGameMode)
             if (result is LoadResult.Failed) {
                 reportLoadFailure(player, toGroup.name, result)
                 return false
@@ -492,9 +522,7 @@ class InventoryService(
 
         // Save current inventory
         if (config.features.saveOnWorldChange) {
-            val data = PlayerData.fromPlayer(player, fromGroup.name)
-            // Load extended data (statistics, advancements, recipes) if enabled
-            fromGroupInternal?.let { data.loadFromPlayerExtended(player, it.settings) }
+            val data = sourceData
             // Exclude shared slots from saved data
             plugin.serviceManager.sharedSlotService.excludeSharedSlotsFromData(data)
             antiDupe.recordGroupItemCount(player.uniqueId, fromGroup.name, data.itemCount())
@@ -542,6 +570,7 @@ class InventoryService(
             }
             plugin.serviceManager.sharedSlotService.restoreSharedSlots(p)
             playerGroups[p.uniqueId] = toGroup.name
+            heldGameModes[p.uniqueId] = targetGameMode
         } ?: return false
         // Far more items than the player left this group with: the stored data grew meanwhile.
         loadedData?.let { antiDupe.checkGroupItemCount(player, toGroup.name, it.itemCount()) }
@@ -615,12 +644,17 @@ class InventoryService(
 
     /**
      * Runs [block] on the thread that owns [player] (the main thread, or the player's region on
-     * Folia) and suspends until it has run, returning its result. Inline when already there.
+     * Folia) and suspends until it has run, returning its result. Inline when already there,
+     * unless [nextTick] asks for it to run as a scheduled task.
      * Returns null without running it when the player is gone (quit, removed) or the task cannot
      * be scheduled, so callers never apply anything to a player who has left.
      */
-    private suspend fun <T : Any> onPlayerThread(player: Player, block: (Player) -> T): T? {
-        if (!FoliaCompat.isFolia && plugin.plugin.server.isPrimaryThread) {
+    private suspend fun <T : Any> onPlayerThread(
+        player: Player,
+        nextTick: Boolean = false,
+        block: (Player) -> T
+    ): T? {
+        if (!nextTick && !FoliaCompat.isFolia && plugin.plugin.server.isPrimaryThread) {
             return if (player.isOnline) block(player) else null
         }
         return suspendCancellableCoroutine<T?> { cont ->

@@ -32,7 +32,7 @@ import kotlin.test.assertTrue
  * - Gamemode change handling with separate inventories
  * - Skipping when separate inventories is disabled
  * - Same gamemode edge case
- * - Delayed execution via scheduler
+ * - The switch starts within the event
  */
 @DisplayName("GameModeListener Tests")
 class GameModeListenerTest {
@@ -252,27 +252,20 @@ class GameModeListenerTest {
         }
 
         @Test
-        @DisplayName("should not call handleGameModeChange when group config is disabled")
-        fun shouldNotCallWhenGroupDisabled() {
+        @DisplayName("leaves the per-group decision to the service, which knows the group the player is tracked in")
+        fun delegatesGroupDecision() {
             val player = server.addPlayer()
             player.gameMode = GameMode.SURVIVAL
             val event = PlayerGameModeChangeEvent(player, GameMode.CREATIVE)
 
-            val mainConfig = MainConfig(
-                features = FeaturesConfig(separateGamemodeInventories = true)
-            )
-            every { configManager.mainConfig } returns mainConfig
-
-            val group = Group(
-                name = "survival",
-                settings = GroupSettings(separateGameModeInventories = false)
-            )
-            every { groupService.getGroupForWorld(any<World>()) } returns group
+            every { configManager.mainConfig } returns MainConfig(features = FeaturesConfig(separateGamemodeInventories = true))
+            every { groupService.getGroupForWorld(any<World>()) } returns
+                Group(name = "survival", settings = GroupSettings(separateGameModeInventories = false))
+            coEvery { inventoryService.handleGameModeChange(any(), any(), any()) } just Runs
 
             listener.onGameModeChange(event)
-            server.scheduler.performTicks(2)
 
-            coVerify(exactly = 0) { inventoryService.handleGameModeChange(any(), any(), any()) }
+            coVerify(exactly = 1) { inventoryService.handleGameModeChange(player, GameMode.SURVIVAL, GameMode.CREATIVE) }
         }
     }
 
@@ -310,44 +303,27 @@ class GameModeListenerTest {
     }
 
     // ============================================================
-    // Scheduler Delay Tests
+    // Timing Tests
     // ============================================================
 
     @Nested
-    @DisplayName("Scheduler Delay")
-    inner class SchedulerDelayTests {
+    @DisplayName("Timing")
+    inner class TimingTests {
 
         @Test
-        @DisplayName("should use scheduler to delay gamemode change handling")
-        fun shouldUseSchedulerToDelay() {
+        @DisplayName("starts the gamemode switch within the event, not a tick later")
+        fun startsWithinTheEvent() {
             val player = server.addPlayer()
             player.gameMode = GameMode.SURVIVAL
             val event = PlayerGameModeChangeEvent(player, GameMode.CREATIVE)
 
-            val mainConfig = MainConfig(
-                features = FeaturesConfig(separateGamemodeInventories = true)
-            )
-            every { configManager.mainConfig } returns mainConfig
-
-            val group = Group(
-                name = "survival",
-                settings = GroupSettings(separateGameModeInventories = true)
-            )
-            every { groupService.getGroupForWorld(any<World>()) } returns group
-
-            coEvery {
-                inventoryService.handleGameModeChange(any(), any(), any())
-            } just Runs
+            every { configManager.mainConfig } returns MainConfig(features = FeaturesConfig(separateGamemodeInventories = true))
+            coEvery { inventoryService.handleGameModeChange(any(), any(), any()) } just Runs
 
             listener.onGameModeChange(event)
 
-            // Before tick - should not have been called yet
-            coVerify(exactly = 0) { inventoryService.handleGameModeChange(any(), any(), any()) }
-
-            // After tick - should be called
-            server.scheduler.performTicks(2)
-
-            coVerify(exactly = 1) { inventoryService.handleGameModeChange(any(), any(), any()) }
+            // Queued behind any switch in flight by the service's switch guard, not by a delay.
+            coVerify(exactly = 1) { inventoryService.handleGameModeChange(player, GameMode.SURVIVAL, GameMode.CREATIVE) }
         }
     }
 

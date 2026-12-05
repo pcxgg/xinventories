@@ -366,4 +366,77 @@ class InventoryServiceStorageTest {
         assertFalse(after.isCancelled)
         assertEquals(5, stored(fx, player, "alpha")?.mainInventory?.get(0)?.amount)
     }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
+    @DisplayName("a gamemode change during a world switch: each inventory is saved under the slot it was loaded from")
+    fun gameModeChangeDuringSwitch(type: StorageType): Unit = runBlocking {
+        val fx = fixture(type, "mid-switch")
+        val player = player(worldA)
+        fx.storage.savePlayerData(PlayerData(player.uniqueId, player.name, "alpha", GameMode.CREATIVE).apply {
+            mainInventory[0] = ItemStack(Material.GOLD_INGOT, 2)
+        })
+        fx.storage.savePlayerData(PlayerData(player.uniqueId, player.name, "beta", GameMode.SURVIVAL).apply {
+            mainInventory[0] = ItemStack(Material.EMERALD, 3)
+        })
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        player.inventory.setItem(0, ItemStack(Material.DIAMOND, 5))
+
+        // The world switch is waiting on storage (nothing cached) when the gamemode changes.
+        fx.storage.clearCache()
+        player.teleport(worldB.spawnLocation)
+        val switch = launch(start = CoroutineStart.UNDISPATCHED) { fx.service.handleWorldChange(player, "world_a", "world_b") }
+        player.gameMode = GameMode.CREATIVE
+        val gameModeChange = launch(start = CoroutineStart.UNDISPATCHED) {
+            fx.service.handleGameModeChange(player, GameMode.SURVIVAL, GameMode.CREATIVE)
+        }
+        joinAll(switch, gameModeChange)
+        fx.tick()
+
+        fx.storage.clearCache()
+        fun slot(group: String, mode: GameMode) = runBlocking {
+            fx.storage.loadPlayerData(player.uniqueId, group, mode)?.mainInventory?.mapValues { it.value.type }
+        }
+        assertEquals(mapOf(0 to Material.DIAMOND), slot("alpha", GameMode.SURVIVAL), "alpha's survival inventory saved as survival")
+        assertEquals(mapOf(0 to Material.GOLD_INGOT), slot("alpha", GameMode.CREATIVE), "alpha's creative inventory untouched")
+        assertEquals(mapOf(0 to Material.EMERALD), slot("beta", GameMode.SURVIVAL))
+        assertEquals(emptyMap<Int, Material>(), player.items(), "the player ends in beta's (empty) creative slot")
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
+    @DisplayName("a quit after a gamemode change whose slot could not be loaded saves under the slot the inventory came from")
+    fun quitAfterRefusedGameModeSlot(type: StorageType): Unit = runBlocking {
+        val fx = fixture(type, "quit-tag")
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        player.inventory.setItem(0, ItemStack(Material.DIAMOND, 5))
+        fx.storage.savePlayerData(PlayerData(player.uniqueId, player.name, "alpha", GameMode.CREATIVE).apply {
+            mainInventory[0] = ItemStack(Material.GOLD_INGOT, 2)
+        })
+        val base = File(tempDir.toFile(), "quit-tag-$type")
+        if (type == StorageType.YAML) {
+            File(base, "data/players/${player.uniqueId}/alpha_CREATIVE.yml").writeText("uuid: [broken")
+        } else {
+            java.sql.DriverManager.getConnection("jdbc:sqlite:${File(base, "data/inventories.db").absolutePath}").use {
+                it.createStatement().executeUpdate("UPDATE xinventories_player_data SET main_inventory = 'not base64 %%%' WHERE gamemode = 'CREATIVE'")
+            }
+        }
+        fx.storage.clearCache()
+
+        player.gameMode = GameMode.CREATIVE
+        fx.service.handleGameModeChange(player, GameMode.SURVIVAL, GameMode.CREATIVE)
+        player.inventory.setItem(1, ItemStack(Material.STONE, 1))
+        fx.service.handlePlayerQuit(player, fx.service.capturePlayerData(player))
+
+        assertEquals(
+            mapOf(0 to Material.DIAMOND, 1 to Material.STONE),
+            stored(fx, player, "alpha")?.mainInventory?.mapValues { it.value.type },
+            "the survival inventory the player kept is saved as survival"
+        )
+        fx.storage.clearCache()
+        assertNull(fx.storage.loadPlayerData(player.uniqueId, "alpha", GameMode.CREATIVE), "the unreadable creative record is not overwritten")
+    }
 }

@@ -481,6 +481,8 @@ class InventoryServiceTest {
             coEvery { storageService.loadPlayerData(player.uniqueId, "survival", GameMode.CREATIVE) } returns null
             coEvery { storageService.savePlayerData(any()) } returns true
 
+            // The gamemode has changed by the time the switch applies (otherwise it waits a tick).
+            player.gameMode = GameMode.CREATIVE
             inventoryService.handleGameModeChange(player, GameMode.SURVIVAL, GameMode.CREATIVE)
             advanceUntilIdle()
 
@@ -558,6 +560,8 @@ class InventoryServiceTest {
             coEvery { storageService.loadPlayerData(player.uniqueId, "survival", GameMode.CREATIVE) } returns null
             coEvery { storageService.savePlayerData(any()) } returns true
 
+            // The gamemode has changed by the time the switch applies (otherwise it waits a tick).
+            player.gameMode = GameMode.CREATIVE
             inventoryService.handleGameModeChange(player, GameMode.SURVIVAL, GameMode.CREATIVE)
             advanceUntilIdle()
 

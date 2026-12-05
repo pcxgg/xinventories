@@ -4,6 +4,8 @@ main: sh.pcx.xinventories.loader.XInventoriesLoader
 api-version: '1.20'
 author: Reset65
 description: Advanced per-world inventory management
+# Folia: every player is handled on the thread of the region they are in (see PlatformScheduler)
+folia-supported: true
 
 # Dependencies are loaded at runtime by XInventoriesLoader
 # This provides compatibility with both Spigot and Paper servers

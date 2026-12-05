@@ -1,5 +1,7 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import sh.pcx.xinventories.PluginContext
@@ -113,29 +115,34 @@ class SyncCommand : Subcommand {
         }
     }
 
-    private fun showLocks(sender: CommandSender, syncService: sh.pcx.xinventories.internal.service.SyncService) {
+    // Lock lookups are Redis round trips; commands run on the main thread, so they go to IO.
+
+    private suspend fun showLocks(sender: CommandSender, syncService: sh.pcx.xinventories.internal.service.SyncService) {
         // Get locks from distributed lock manager if available
         sender.sendMessage("§6§l=== Active Player Locks ===")
         sender.sendMessage("")
 
         // Check online players for locks
-        val lockedPlayers = Bukkit.getOnlinePlayers()
-            .filter { syncService.isPlayerLocked(it.uniqueId) }
+        val online = Bukkit.getOnlinePlayers().map { it.uniqueId to it.name }
+        val lockedPlayers = withContext(Dispatchers.IO) {
+            online.mapNotNull { (uuid, name) ->
+                if (syncService.isPlayerLocked(uuid)) name to (syncService.getLockHolder(uuid) ?: "unknown") else null
+            }
+        }
 
         if (lockedPlayers.isEmpty()) {
             sender.sendMessage("§7No players are currently locked.")
             return
         }
 
-        lockedPlayers.forEach { player ->
-            val holder = syncService.getLockHolder(player.uniqueId) ?: "unknown"
+        lockedPlayers.forEach { (name, holder) ->
             val isOurs = holder == syncService.serverId
             val holderDisplay = if (isOurs) "§a$holder (this server)" else "§e$holder"
-            sender.sendMessage("§7• ${player.name} §7- locked by $holderDisplay")
+            sender.sendMessage("§7• $name §7- locked by $holderDisplay")
         }
     }
 
-    private fun checkLock(sender: CommandSender, syncService: sh.pcx.xinventories.internal.service.SyncService, playerName: String?) {
+    private suspend fun checkLock(sender: CommandSender, syncService: sh.pcx.xinventories.internal.service.SyncService, playerName: String?) {
         if (playerName == null) {
             sender.sendMessage("§cUsage: /xinv sync lock <player>")
             return
@@ -148,8 +155,9 @@ class SyncCommand : Subcommand {
             Bukkit.getOfflinePlayer(playerName).uniqueId
         }
 
-        val isLocked = syncService.isPlayerLocked(uuid)
-        val holder = syncService.getLockHolder(uuid)
+        val (isLocked, holder) = withContext(Dispatchers.IO) {
+            syncService.isPlayerLocked(uuid) to syncService.getLockHolder(uuid)
+        }
 
         sender.sendMessage("§6§l=== Lock Status: $playerName ===")
         sender.sendMessage("")
@@ -185,7 +193,7 @@ class SyncCommand : Subcommand {
             Bukkit.getOfflinePlayer(playerName).uniqueId
         }
 
-        if (!syncService.isPlayerLocked(uuid)) {
+        if (!withContext(Dispatchers.IO) { syncService.isPlayerLocked(uuid) }) {
             sender.sendMessage("§7Player $playerName is not locked.")
             return
         }

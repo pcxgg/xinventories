@@ -1,7 +1,11 @@
 package sh.pcx.xinventories.internal.service
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.model.ServerInfo
 import sh.pcx.xinventories.internal.model.SyncMessage
@@ -15,11 +19,24 @@ import java.util.concurrent.atomic.AtomicLong
 /**
  * Redis-based implementation of SyncService.
  * Uses Redis pub/sub for messaging and Redis keys for distributed locking.
+ *
+ * Every Redis call blocks on the network, so none runs on the caller's thread (often the main
+ * thread): suspending calls switch to [io], fire-and-forget publishes are launched on it.
  */
 class RedisSyncService(
     private val plugin: PluginContext,
     private val scope: CoroutineScope,
-    private val config: SyncConfig
+    private val config: SyncConfig,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val clientFactory: (SyncConfig, CoroutineScope) -> RedisClient = { cfg, sc ->
+        RedisClient(
+            host = cfg.redis.host,
+            port = cfg.redis.port,
+            password = cfg.redis.password.ifBlank { null },
+            timeout = cfg.redis.timeout,
+            scope = sc
+        )
+    }
 ) : SyncService {
 
     private var redisClient: RedisClient? = null
@@ -52,16 +69,10 @@ class RedisSyncService(
         Logging.info("Initializing Redis sync service...")
 
         // Create Redis client
-        redisClient = RedisClient(
-            host = config.redis.host,
-            port = config.redis.port,
-            password = config.redis.password.ifBlank { null },
-            timeout = config.redis.timeout,
-            scope = scope
-        )
+        redisClient = clientFactory(config, scope)
 
         // Connect to Redis
-        if (!redisClient!!.connect()) {
+        if (!withContext(io) { redisClient!!.connect() }) {
             Logging.error("Failed to connect to Redis - sync disabled")
             redisClient = null
             return false
@@ -101,25 +112,27 @@ class RedisSyncService(
     override suspend fun shutdown() {
         Logging.info("Shutting down Redis sync service...")
 
-        // Send shutdown notification
-        redisClient?.publish(
-            config.redis.channel,
-            SyncMessage.serverShutdown(config.serverId)
-        )
+        withContext(io) {
+            // Send shutdown notification
+            redisClient?.publish(
+                config.redis.channel,
+                SyncMessage.serverShutdown(config.serverId)
+            )
 
-        // Stop heartbeat
-        if (::heartbeatService.isInitialized) {
-            heartbeatService.stop()
+            // Stop heartbeat
+            if (::heartbeatService.isInitialized) {
+                heartbeatService.stop()
+            }
+
+            // Release all locks held by this server
+            if (::lockManager.isInitialized) {
+                lockManager.releaseAllLocks()
+            }
+
+            // Disconnect from Redis
+            redisClient?.disconnect()
+            redisClient = null
         }
-
-        // Release all locks held by this server
-        if (::lockManager.isInitialized) {
-            lockManager.releaseAllLocks()
-        }
-
-        // Disconnect from Redis
-        redisClient?.disconnect()
-        redisClient = null
 
         Logging.info("Redis sync service shut down")
     }
@@ -136,7 +149,11 @@ class RedisSyncService(
         return lockManager.getLockHolder(uuid)
     }
 
-    override suspend fun acquireLock(uuid: UUID, timeoutMillis: Long): Boolean {
+    override suspend fun acquireLock(uuid: UUID, timeoutMillis: Long): Boolean = withContext(io) {
+        acquireLockBlocking(uuid, timeoutMillis)
+    }
+
+    private suspend fun acquireLockBlocking(uuid: UUID, timeoutMillis: Long): Boolean {
         val startTime = System.currentTimeMillis()
         val pollInterval = 100L // Poll every 100ms
 
@@ -166,7 +183,7 @@ class RedisSyncService(
         return false
     }
 
-    override suspend fun releaseLock(uuid: UUID) {
+    override suspend fun releaseLock(uuid: UUID): Unit = withContext(io) {
         lockManager.releaseLock(uuid)
         locksReleased.incrementAndGet()
 
@@ -180,11 +197,11 @@ class RedisSyncService(
         Logging.debug { "Released lock for $uuid" }
     }
 
-    override suspend fun transferLock(uuid: UUID, toServer: String): Boolean {
+    override suspend fun transferLock(uuid: UUID, toServer: String): Boolean = withContext(io) {
         if (!config.transferLock.enabled) {
             // Just release the lock and let the other server acquire it
             releaseLock(uuid)
-            return true
+            return@withContext true
         }
 
         Logging.debug { "Transferring lock for $uuid to $toServer" }
@@ -200,23 +217,24 @@ class RedisSyncService(
         lockManager.releaseLock(uuid)
         locksReleased.incrementAndGet()
 
-        return true
+        true
     }
 
     override fun broadcastUpdate(uuid: UUID, group: String, version: Long) {
-        redisClient?.publish(
-            config.redis.channel,
-            SyncMessage.dataUpdate(uuid, group, version, serverId)
-        )
-        messagesPublished.incrementAndGet()
+        publishAsync(SyncMessage.dataUpdate(uuid, group, version, serverId))
     }
 
     override fun broadcastInvalidation(uuid: UUID, group: String?) {
-        redisClient?.publish(
-            config.redis.channel,
-            SyncMessage.cacheInvalidate(uuid, group)
-        )
+        publishAsync(SyncMessage.cacheInvalidate(uuid, group))
+    }
+
+    /** Publishes on [io] without waiting: callers of the broadcasts may be on the main thread. */
+    private fun publishAsync(message: SyncMessage) {
+        val client = redisClient ?: return
         messagesPublished.incrementAndGet()
+        scope.launch(io) {
+            client.publish(config.redis.channel, message)
+        }
     }
 
     override fun forceSyncPlayer(uuid: UUID): CompletableFuture<Result<Unit>> {

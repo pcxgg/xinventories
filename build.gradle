@@ -56,6 +56,26 @@ ext {
         [group: 'com.google.code.gson', artifact: 'gson', version: gsonVersion,
          sha256: '6+4T1ft0d81/HMAQ4MNW34yoBwlxUkjal/eeNcy0++w=']
     ]
+
+    // Adventure for servers that do not ship it (Spigot). Downloaded by XInventoriesLoader only when
+    // the server has no net.kyori.adventure classes; Paper always has them. Same version as the
+    // main source set compiles against.
+    adventureRuntimeDeps = [
+        [group: 'net.kyori', artifact: 'adventure-api', version: adventureVersion,
+         sha256: 'FcjC6xpp2LG8kU9VQ1PajufPB0wFyAdNqYmK7lxw0Ng='],
+        [group: 'net.kyori', artifact: 'adventure-key', version: adventureVersion,
+         sha256: 'jlz1cGEtbM7flDrBcWpEneLdWpAge33m9zwCNpNbdm4='],
+        [group: 'net.kyori', artifact: 'examination-api', version: '1.3.0',
+         sha256: 'ySN//ssFQo9u/4YhYkascM4LR7BMCOp8o1Ag/eV/hJI='],
+        [group: 'net.kyori', artifact: 'examination-string', version: '1.3.0',
+         sha256: 'fQH8JaS7OvDhZiaFRV9FQfv0YmIW6lhG5FXBSR4Va4w='],
+        [group: 'net.kyori', artifact: 'adventure-text-minimessage', version: adventureVersion,
+         sha256: 'g3Kp6bwMCuIdYObObihKgcbJbR7DmPgIglAVxvYCUvU='],
+        [group: 'net.kyori', artifact: 'adventure-text-serializer-legacy', version: adventureVersion,
+         sha256: 'nUlVVC5A61tB2+0XKygmrPHL40BeAC8zYOsupXjVNro='],
+        [group: 'net.kyori', artifact: 'adventure-text-serializer-plain', version: adventureVersion,
+         sha256: 'Im1KPSxCt3J98RoCppjGxkR1OEcF3RK/Asf2l0R5nC4=']
+    ]
 }
 
 repositories {
@@ -278,15 +298,21 @@ task generateDependencies {
     def outputFile = file("${outputDir}/sh/pcx/xinventories/loader/RuntimeDependencies.java")
 
     outputs.file(outputFile)
+    inputs.property('runtimeDeps', project.ext.runtimeDeps.toString())
+    inputs.property('adventureRuntimeDeps', project.ext.adventureRuntimeDeps.toString())
 
     doLast {
         outputDir.mkdirs()
         file("${outputDir}/sh/pcx/xinventories/loader").mkdirs()
 
+        def toArray = { deps ->
+            deps.collect { dep ->
+                """        {"${dep.group}", "${dep.artifact}", "${dep.version}", "${dep.sha256}"}"""
+            }.join(',\n')
+        }
         def deps = project.ext.runtimeDeps
-        def depsArray = deps.collect { dep ->
-            """        {"${dep.group}", "${dep.artifact}", "${dep.version}", "${dep.sha256}"}"""
-        }.join(',\n')
+        def depsArray = toArray(deps)
+        def adventureArray = toArray(project.ext.adventureRuntimeDeps)
 
         outputFile.text = """package sh.pcx.xinventories.loader;
 
@@ -304,6 +330,13 @@ public final class RuntimeDependencies {
      */
     public static final String[][] DEPENDENCIES = {
 ${depsArray}
+    };
+
+    /**
+     * Adventure, for servers without it (Spigot): {groupId, artifactId, version, sha256}
+     */
+    public static final String[][] ADVENTURE = {
+${adventureArray}
     };
 }
 """

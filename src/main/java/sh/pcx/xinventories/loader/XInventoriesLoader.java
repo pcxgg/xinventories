@@ -114,8 +114,18 @@ public class XInventoriesLoader extends JavaPlugin {
         Path librariesDir = getDataFolder().toPath().resolve("libraries");
         Files.createDirectories(librariesDir);
 
-        // Check if dependencies are provided by the server (Paper 1.21+)
-        if (areDependenciesAvailable()) {
+        // Kotlin and the other libraries, unless the server provides them, and Adventure, which
+        // Paper ships and Spigot does not.
+        List<String[]> needed = new ArrayList<>();
+        if (!areDependenciesAvailable()) {
+            needed.addAll(List.of(RuntimeDependencies.DEPENDENCIES));
+        }
+        if (!isAdventureAvailable()) {
+            getLogger().info("The server has no Adventure (Spigot): downloading it for chat and menu text");
+            needed.addAll(List.of(RuntimeDependencies.ADVENTURE));
+        }
+
+        if (needed.isEmpty()) {
             getLogger().info("Using server-provided dependencies");
             // Use the plugin's classloader directly
             Class<?> bootstrapClass = Class.forName(BOOTSTRAP_CLASS);
@@ -128,7 +138,7 @@ public class XInventoriesLoader extends JavaPlugin {
 
         // Download dependencies (defined in build.gradle, generated into RuntimeDependencies.java)
         List<URL> jarUrls = new ArrayList<>();
-        for (String[] dep : RuntimeDependencies.DEPENDENCIES) {
+        for (String[] dep : needed) {
             Path jarPath = downloadDependency(librariesDir, dep[0], dep[1], dep[2], dep[3]);
             jarUrls.add(jarPath.toUri().toURL());
         }
@@ -162,6 +172,21 @@ public class XInventoriesLoader extends JavaPlugin {
             Class.forName("kotlinx.coroutines.CoroutineScope");
             // Check for kotlinx.serialization
             Class.forName("kotlinx.serialization.json.Json");
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Checks if the server provides Adventure (Paper does; Spigot does not).
+     */
+    private boolean isAdventureAvailable() {
+        try {
+            Class.forName("net.kyori.adventure.text.Component");
+            Class.forName("net.kyori.adventure.text.minimessage.MiniMessage");
+            Class.forName("net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer");
+            Class.forName("net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer");
             return true;
         } catch (ClassNotFoundException e) {
             return false;

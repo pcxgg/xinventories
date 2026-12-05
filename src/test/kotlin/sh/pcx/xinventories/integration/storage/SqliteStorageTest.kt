@@ -2,6 +2,9 @@ package sh.pcx.xinventories.integration.storage
 
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.bukkit.GameMode
@@ -1302,6 +1305,54 @@ class SqliteStorageTest {
             assertTrue(dbFile.length() >= originalSize)
 
             storage2.shutdown()
+        }
+    }
+
+    @Nested
+    @DisplayName("Concurrent access")
+    inner class ConcurrencyTests {
+
+        @Test
+        @DisplayName("the database runs in WAL mode")
+        fun walMode(@TempDir tempDir: Path) = runTest {
+            val storage = SqliteStorage(createMockPlugin(tempDir.toFile()), "xinventories.db")
+            storage.initialize()
+
+            val url = "jdbc:sqlite:${tempDir.resolve("xinventories.db")}"
+            java.sql.DriverManager.getConnection(url).use { conn ->
+                conn.createStatement().use { stmt ->
+                    stmt.executeQuery("PRAGMA journal_mode").use { rs ->
+                        assertTrue(rs.next())
+                        assertEquals("wal", rs.getString(1).lowercase())
+                    }
+                }
+            }
+            storage.shutdown()
+        }
+
+        @Test
+        @DisplayName("single saves running during batch saves all reach the database")
+        fun concurrentSavesAndBatches(@TempDir tempDir: Path) = runBlocking {
+            val storage = SqliteStorage(createMockPlugin(tempDir.toFile()), "xinventories.db")
+            storage.initialize()
+
+            val singles = (0 until 60).map { i ->
+                async(Dispatchers.Default) {
+                    storage.savePlayerData(createEmptyPlayerData(uuid = UUID(1L, i.toLong()), group = "single"))
+                }
+            }
+            val batches = (0 until 6).map { b ->
+                async(Dispatchers.Default) {
+                    storage.savePlayerDataBatch(
+                        (0 until 10).map { i -> createEmptyPlayerData(uuid = UUID(2L, (b * 10 + i).toLong()), group = "batch") }
+                    )
+                }
+            }
+
+            assertTrue(singles.awaitAll().all { it })
+            assertEquals(60, batches.awaitAll().sum())
+            assertEquals(120, storage.getEntryCount())
+            storage.shutdown()
         }
     }
 }

@@ -11,6 +11,7 @@ import sh.pcx.xinventories.internal.storage.query.Tables
 import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.internal.util.PlayerDataSerializer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
 import org.bukkit.GameMode
 import org.bukkit.configuration.file.YamlConfiguration
@@ -34,8 +35,14 @@ class SqliteStorage(
     private var connection: Connection? = null
     private lateinit var databaseFile: File
 
+    // All access goes through the one connection, one call at a time: JDBC connections are not
+    // safe for concurrent use, and a batch save turns autocommit off for its transaction, which
+    // a concurrent single save would otherwise run inside of (and roll back with).
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val db = Dispatchers.IO.limitedParallelism(1)
+
     override suspend fun doInitialize() {
-        withContext(Dispatchers.IO) {
+        withContext(db) {
             // Create database file
             databaseFile = File(plugin.plugin.dataFolder, dbFile)
             databaseFile.parentFile?.mkdirs()
@@ -45,6 +52,7 @@ class SqliteStorage(
 
             // Create connection
             connection = DriverManager.getConnection("jdbc:sqlite:${databaseFile.absolutePath}")
+            configureConnection(connection!!)
 
             // Create tables
             connection?.createStatement()?.use { stmt ->
@@ -80,10 +88,25 @@ class SqliteStorage(
     }
 
     override suspend fun doShutdown() {
-        withContext(Dispatchers.IO) {
+        withContext(db) {
             connection?.close()
             connection = null
         }
+    }
+
+    /**
+     * WAL lets readers (other tools, a backup) work while the plugin writes, and the busy timeout
+     * makes a write wait for a lock held elsewhere instead of failing at once with SQLITE_BUSY.
+     */
+    private fun configureConnection(conn: Connection) {
+        conn.createStatement().use { stmt ->
+            stmt.execute("PRAGMA busy_timeout = $BUSY_TIMEOUT_MILLIS")
+            stmt.execute("PRAGMA journal_mode = WAL")
+        }
+    }
+
+    private companion object {
+        const val BUSY_TIMEOUT_MILLIS = 5000
     }
 
     /**
@@ -137,7 +160,7 @@ class SqliteStorage(
     }
 
     override suspend fun doSavePlayerData(data: PlayerData) {
-        withContext(Dispatchers.IO) {
+        withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
             val sqlData = PlayerDataSerializer.toSqlMap(data)
 
@@ -181,7 +204,7 @@ class SqliteStorage(
     }
 
     override suspend fun doLoadPlayerData(uuid: UUID, group: String, gameMode: GameMode?): PlayerData? {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             // A null gamemode is the group's combined slot, a row of its own keyed DEFAULT.
@@ -202,7 +225,7 @@ class SqliteStorage(
     }
 
     override suspend fun doLoadGroupEntries(uuid: UUID, group: String): List<PlayerData> {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
             val result = mutableListOf<PlayerData>()
 
@@ -222,7 +245,7 @@ class SqliteStorage(
     }
 
     override suspend fun doLoadAllPlayerData(uuid: UUID): Map<String, PlayerData> {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
             val result = mutableMapOf<String, PlayerData>()
 
@@ -245,7 +268,7 @@ class SqliteStorage(
     }
 
     override suspend fun doDeletePlayerData(uuid: UUID, group: String, gameMode: GameMode?): Boolean {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             val query = if (gameMode != null) {
@@ -267,7 +290,7 @@ class SqliteStorage(
     }
 
     override suspend fun doDeleteAllPlayerData(uuid: UUID): Int {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             conn.prepareStatement(Queries.DELETE_ALL_PLAYER_DATA).use { stmt ->
@@ -278,7 +301,7 @@ class SqliteStorage(
     }
 
     override suspend fun doHasPlayerData(uuid: UUID, group: String, gameMode: GameMode?): Boolean {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             val query = if (gameMode != null) {
@@ -302,7 +325,7 @@ class SqliteStorage(
     }
 
     override suspend fun doGetAllPlayerUUIDs(): Set<UUID> {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
             val result = mutableSetOf<UUID>()
 
@@ -323,7 +346,7 @@ class SqliteStorage(
     }
 
     override suspend fun doGetPlayerGroups(uuid: UUID): Set<String> {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
             val result = mutableSetOf<String>()
 
@@ -342,7 +365,7 @@ class SqliteStorage(
     }
 
     override suspend fun doGetEntryCount(): Int {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             conn.createStatement().use { stmt ->
@@ -354,7 +377,7 @@ class SqliteStorage(
     }
 
     override suspend fun doGetStorageSize(): Long {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             if (databaseFile.exists()) {
                 databaseFile.length()
             } else {
@@ -364,7 +387,7 @@ class SqliteStorage(
     }
 
     override suspend fun doIsHealthy(): Boolean {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             try {
                 connection?.isValid(5) == true
             } catch (e: Exception) {
@@ -374,7 +397,7 @@ class SqliteStorage(
     }
 
     override suspend fun doSavePlayerDataBatch(dataList: List<PlayerData>): Int {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             conn.autoCommit = false
@@ -500,7 +523,7 @@ class SqliteStorage(
     }
 
     override suspend fun doQuarantineRecord(uuid: UUID, group: String, gameMode: GameMode?, target: File): Boolean {
-        val row = withContext(Dispatchers.IO) {
+        val row = withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
             conn.prepareStatement(Queries.SELECT_PLAYER_DATA).use { stmt ->
                 stmt.setString(1, uuid.toString())
@@ -509,7 +532,7 @@ class SqliteStorage(
                 stmt.executeQuery().use { rs -> if (rs.next()) resultSetToRow(rs) else null }
             }
         } ?: return false
-        withContext(Dispatchers.IO) { writeQuarantineRow(row, target) }
+        withContext(db) { writeQuarantineRow(row, target) }
         return true
     }
 
@@ -551,7 +574,7 @@ class SqliteStorage(
     // ═══════════════════════════════════════════════════════════════════
 
     override suspend fun doSaveVersion(version: InventoryVersion) {
-        withContext(Dispatchers.IO) {
+        withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             // Serialize PlayerData to YAML string for storage
@@ -578,7 +601,7 @@ class SqliteStorage(
     }
 
     override suspend fun doLoadVersions(playerUuid: UUID, group: String?, limit: Int): List<InventoryVersion> {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
             val versions = mutableListOf<InventoryVersion>()
 
@@ -612,7 +635,7 @@ class SqliteStorage(
     }
 
     override suspend fun doLoadVersion(versionId: String): InventoryVersion? {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             conn.prepareStatement(Queries.SELECT_VERSION_BY_ID).use { stmt ->
@@ -630,7 +653,7 @@ class SqliteStorage(
     }
 
     override suspend fun doDeleteVersion(versionId: String): Boolean {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             conn.prepareStatement(Queries.DELETE_VERSION_BY_ID).use { stmt ->
@@ -641,7 +664,7 @@ class SqliteStorage(
     }
 
     override suspend fun doPruneVersions(olderThan: Instant): Int {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             conn.prepareStatement(Queries.DELETE_VERSIONS_OLDER_THAN).use { stmt ->
@@ -699,7 +722,7 @@ class SqliteStorage(
     // ═══════════════════════════════════════════════════════════════════
 
     override suspend fun doSaveDeathRecord(record: DeathRecord) {
-        withContext(Dispatchers.IO) {
+        withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             // Serialize PlayerData to YAML string for storage
@@ -728,7 +751,7 @@ class SqliteStorage(
     }
 
     override suspend fun doLoadDeathRecords(playerUuid: UUID, limit: Int): List<DeathRecord> {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
             val records = mutableListOf<DeathRecord>()
 
@@ -751,7 +774,7 @@ class SqliteStorage(
     }
 
     override suspend fun doLoadDeathRecord(deathId: String): DeathRecord? {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             conn.prepareStatement(Queries.SELECT_DEATH_BY_ID).use { stmt ->
@@ -769,7 +792,7 @@ class SqliteStorage(
     }
 
     override suspend fun doDeleteDeathRecord(deathId: String): Boolean {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             conn.prepareStatement(Queries.DELETE_DEATH_BY_ID).use { stmt ->
@@ -780,7 +803,7 @@ class SqliteStorage(
     }
 
     override suspend fun doPruneDeathRecords(olderThan: Instant): Int {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             conn.prepareStatement(Queries.DELETE_DEATHS_OLDER_THAN).use { stmt ->
@@ -827,7 +850,7 @@ class SqliteStorage(
     // ═══════════════════════════════════════════════════════════════════
 
     override suspend fun doSaveTempGroupAssignment(assignment: TemporaryGroupAssignment) {
-        withContext(Dispatchers.IO) {
+        withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             conn.prepareStatement(Queries.UPSERT_TEMP_GROUP_SQLITE).use { stmt ->
@@ -844,7 +867,7 @@ class SqliteStorage(
     }
 
     override suspend fun doLoadTempGroupAssignment(playerUuid: UUID): TemporaryGroupAssignment? {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             conn.prepareStatement(Queries.SELECT_TEMP_GROUP).use { stmt ->
@@ -861,7 +884,7 @@ class SqliteStorage(
     }
 
     override suspend fun doLoadAllTempGroupAssignments(): List<TemporaryGroupAssignment> {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
             val assignments = mutableListOf<TemporaryGroupAssignment>()
 
@@ -878,7 +901,7 @@ class SqliteStorage(
     }
 
     override suspend fun doDeleteTempGroupAssignment(playerUuid: UUID) {
-        withContext(Dispatchers.IO) {
+        withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             conn.prepareStatement(Queries.DELETE_TEMP_GROUP).use { stmt ->
@@ -889,7 +912,7 @@ class SqliteStorage(
     }
 
     override suspend fun doPruneExpiredTempGroups(): Int {
-        return withContext(Dispatchers.IO) {
+        return withContext(db) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
             conn.prepareStatement(Queries.DELETE_EXPIRED_TEMP_GROUPS).use { stmt ->

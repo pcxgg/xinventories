@@ -60,11 +60,14 @@ class RedisSyncLockTest {
 
         scope = CoroutineScope(SupervisorJob() + io)
         client = mockk(relaxed = true)
-        every { client.connect() } answers { callThreads += Thread.currentThread().name.substringBefore(" @"); true }
+        every { client.connect() } answers { callThreads += currentThreadName(); true }
         every { client.isConnected() } returns true
-        every { client.setNx(any(), any(), any()) } answers { callThreads += Thread.currentThread().name.substringBefore(" @"); true }
-        every { client.publish(any(), any()) } answers { callThreads += Thread.currentThread().name.substringBefore(" @"); true }
+        every { client.setNx(any(), any(), any()) } answers { callThreads += currentThreadName(); true }
+        every { client.publish(any(), any()) } answers { callThreads += currentThreadName(); true }
     }
+
+    /** The thread's name without the " @coroutine#n" suffix coroutine debug mode adds. */
+    private fun currentThreadName() = Thread.currentThread().name.substringBefore(" @")
 
     @AfterEach
     fun tearDown() {

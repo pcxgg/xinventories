@@ -125,12 +125,11 @@ class DistributedLockManager(
         val key = lockKey(playerUuid)
         val existingLock = getLockInfo(playerUuid)
 
-        if (existingLock?.serverId == serverId) {
-            if (redisClient.expire(key, lockTimeoutSeconds)) return true
-        }
-        if (existingLock == null || existingLock.serverId == serverId) {
-            // Expired between the read and the refresh, or before it: take it again.
-            if (redisClient.setNx(key, json.encodeToString(held), lockTimeoutSeconds)) return true
+        val ours = existingLock?.serverId == serverId
+        if (ours && redisClient.expire(key, lockTimeoutSeconds)) return true
+        // Expired between the read and the refresh, or before it: take it again.
+        if ((existingLock == null || ours) && redisClient.setNx(key, json.encodeToString(held), lockTimeoutSeconds)) {
+            return true
         }
 
         localLocks.remove(playerUuid)

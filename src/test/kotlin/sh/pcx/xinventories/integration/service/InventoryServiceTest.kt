@@ -196,7 +196,11 @@ class InventoryServiceTest {
         every { groupService.getGroupForPlayer(any(), any()) } answers {
             val player = firstArg<Player>()
             val world = secondArg<String>()
-            if (world == player.world.name) groupService.getGroupForWorld(player.world) else groupService.getGroupForWorld(world)
+            if (world == player.world.name) {
+                groupService.getGroupForWorld(player.world)
+            } else {
+                groupService.getGroupForWorld(world)
+            }
         }
 
         // Create the service

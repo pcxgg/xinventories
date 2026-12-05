@@ -265,9 +265,10 @@ class RedisSyncService(
     internal fun refreshLocksOnce() {
         if (!::lockManager.isInitialized) return
         lockManager.refreshAllLocks().forEach { uuid ->
+            val holder = lockManager.getLockHolder(uuid) ?: "another server"
             Logging.severe(
-                "The network lock for player $uuid was taken by ${lockManager.getLockHolder(uuid) ?: "another server"} " +
-                    "while this server held it; saves from both servers may now overwrite each other"
+                "The network lock for player $uuid was taken by $holder while this server held it; " +
+                    "saves from both servers may now overwrite each other"
             )
         }
     }

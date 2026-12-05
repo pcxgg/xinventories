@@ -1344,7 +1344,9 @@ class SqliteStorageTest {
             val batches = (0 until 6).map { b ->
                 async(Dispatchers.Default) {
                     storage.savePlayerDataBatch(
-                        (0 until 10).map { i -> createEmptyPlayerData(uuid = UUID(2L, (b * 10 + i).toLong()), group = "batch") }
+                        (0 until 10).map { i ->
+                            createEmptyPlayerData(uuid = UUID(2L, (b * 10 + i).toLong()), group = "batch")
+                        }
                     )
                 }
             }

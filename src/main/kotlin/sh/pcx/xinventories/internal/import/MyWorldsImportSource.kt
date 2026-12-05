@@ -338,6 +338,11 @@ class MyWorldsImportSource(private val plugin: PluginContext) : ImportSource {
                 issues = issues
             )
         }
+        if (!ServerPlatform.bridge.supportsItemBytes) {
+            // Items in player files are converted through Paper's ItemStack.deserializeBytes.
+            issues.add("Importing MyWorlds player files needs a Paper server (${ServerPlatform.kind.displayName} cannot read their items)")
+            return ImportValidationResult(isValid = false, issues = issues)
+        }
 
         val inventories = inventories()
         val files = inventories.flatMap { dataFiles(it.playerFolder) }

@@ -77,7 +77,7 @@ object SpigotBridge : PlatformBridge {
 
     override fun limitations(): List<String> = listOf(
         "Chat messages are sent as plain coloured text: click and hover actions are not available.",
-        "Importing Multiverse-Inventories data stored in Paper's byte item format, and MyWorlds " +
-            "player files, needs Paper; those importers skip such items here."
+        "Importing MyWorlds player files needs Paper; Multiverse-Inventories items stored in " +
+            "Paper's byte item format are skipped on import."
     )
 }

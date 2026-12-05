@@ -451,6 +451,13 @@ class MviImportSource(private val plugin: PluginContext) : ImportSource {
             warnings.add("No player data files found")
         }
 
+        if (!ServerPlatform.bridge.supportsItemBytes) {
+            warnings.add(
+                "Items Multiverse-Inventories stored in Paper's byte format cannot be read on " +
+                    "${ServerPlatform.kind.displayName} and are skipped; import on Paper to keep them"
+            )
+        }
+
         return ImportValidationResult(
             isValid = issues.isEmpty(),
             issues = issues,

@@ -383,6 +383,13 @@ class InventoryServiceTest {
 
         private lateinit var syncService: SyncService
 
+        @BeforeEach
+        fun initLogging() {
+            // tearDown's clearAllMocks drops the class-wide Logging stubs, so calls reach the real
+            // Logging; these paths log severe. Give it a logger instead of re-mocking it.
+            Logging.init(java.util.logging.Logger.getLogger("xinventories-test"))
+        }
+
         private fun enableSync(acquire: Boolean) {
             syncService = mockk(relaxed = true)
             every { plugin.serviceManager.syncService } returns syncService

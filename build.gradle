@@ -450,6 +450,17 @@ tasks.withType(io.gitlab.arturbosch.detekt.Detekt).configureEach {
     // against paper-api, so the lint CI job runs Gradle on JDK 21 (see lint.yml). Targeting 21 here
     // keeps it consistent.
     jvmTarget = "21"
+    // Without this the task dies with a bare "IllegalArgumentException: 25.0.5.1" from the Kotlin
+    // 2.0.21 compiler bundled in detekt, which cannot parse any JDK 25 version string.
+    doFirst {
+        if (Runtime.version().feature() >= 25) {
+            throw new GradleException(
+                "Detekt 1.23.8 cannot run in a JDK ${Runtime.version().feature()} Gradle JVM. Run Gradle " +
+                    "on JDK 21 (JAVA_HOME=<jdk21> ./gradlew detekt; the JDK 25 toolchain still compiles " +
+                    "the plugin), as the lint CI job does, or skip it locally with -x detekt."
+            )
+        }
+    }
     reports {
         // Enable SARIF for GitHub Security tab integration
         sarif.required = true

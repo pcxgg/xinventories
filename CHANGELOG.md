@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Redis calls on the main thread** - Lock acquire/release (including the up-to-10 s wait on join), broadcasts and `/xinv sync` lock lookups ran Jedis on the server thread. They run on an IO thread now.
 - **Unimplemented sync options looked active** - `sync.mode: PLUGIN_MESSAGING` and `MYSQL_NOTIFY` only logged "not yet implemented" and left sync half-configured; they now log an error and sync stays off. `sync.conflicts.strategy` values other than `LAST_WRITE_WINS` (and `merge-rules`) were parsed and ignored; they now log a warning. `config.yml` and the README say what is implemented.
 - **SQLite: concurrent access to one connection** - All SQLite storage calls shared one JDBC connection from any IO thread, and a batch save (the write-behind flush) turned autocommit off for its transaction, so a save running at the same time could land inside that transaction, or fail. Calls now run one at a time on that connection. The database also uses WAL journaling and a 5 s busy timeout.
+- **Max health crept up** - The saved max health was the attribute's current value, modifiers included (Health Boost, armor, other plugins), and was restored as the base value, so each save and restore added the modifiers again. The base value is saved now.
 
 ### Changed
 - New messages `inventory-unreadable`, `inventory-items-unreadable` and `inventory-locked-elsewhere` in `messages.yml`.

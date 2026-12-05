@@ -187,7 +187,9 @@ class PlayerData(
 
         // State
         health = player.health
-        maxHealth = AttributeCompat.getMaxHealth(player)?.value ?: 20.0
+        // The base value: modifiers (armor, effects, other plugins) are reapplied by their sources,
+        // and restoring a modified value as the base would add them again on every switch.
+        maxHealth = AttributeCompat.getMaxHealth(player)?.baseValue ?: 20.0
         foodLevel = player.foodLevel
         saturation = player.saturation
         exhaustion = player.exhaustion

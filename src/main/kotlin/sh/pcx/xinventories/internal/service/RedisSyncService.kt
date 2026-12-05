@@ -3,7 +3,9 @@ package sh.pcx.xinventories.internal.service
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sh.pcx.xinventories.PluginContext
@@ -42,6 +44,8 @@ class RedisSyncService(
     private var redisClient: RedisClient? = null
     private lateinit var lockManager: DistributedLockManager
     private lateinit var heartbeatService: HeartbeatService
+
+    private var lockRefreshJob: Job? = null
 
     private val messageHandlers = mutableListOf<(SyncMessage) -> Unit>()
     private val cacheInvalidateHandlers = mutableListOf<(UUID, String?) -> Unit>()
@@ -105,12 +109,17 @@ class RedisSyncService(
         // Start heartbeat
         heartbeatService.start()
 
+        startLockRefresh()
+
         Logging.info("Redis sync service initialized (server: ${config.serverId})")
         return true
     }
 
     override suspend fun shutdown() {
         Logging.info("Shutting down Redis sync service...")
+
+        lockRefreshJob?.cancel()
+        lockRefreshJob = null
 
         withContext(io) {
             // Send shutdown notification
@@ -234,6 +243,32 @@ class RedisSyncService(
         messagesPublished.incrementAndGet()
         scope.launch(io) {
             client.publish(config.redis.channel, message)
+        }
+    }
+
+    /**
+     * Keeps the locks of the players on this server alive. The lock's TTL is short so a crashed
+     * server's locks expire on their own, which means a live server must refresh them well
+     * within it, for as long as it holds the player.
+     */
+    private fun startLockRefresh() {
+        val interval = lockRefreshIntervalMillis(config.transferLock.timeoutSeconds)
+        lockRefreshJob = scope.launch(io) {
+            while (isActive) {
+                delay(interval)
+                refreshLocksOnce()
+            }
+        }
+    }
+
+    /** One pass of the lock refresh; see [startLockRefresh]. */
+    internal fun refreshLocksOnce() {
+        if (!::lockManager.isInitialized) return
+        lockManager.refreshAllLocks().forEach { uuid ->
+            Logging.severe(
+                "The network lock for player $uuid was taken by ${lockManager.getLockHolder(uuid) ?: "another server"} " +
+                    "while this server held it; saves from both servers may now overwrite each other"
+            )
         }
     }
 
@@ -405,6 +440,10 @@ data class ConflictConfig(
     val mergeRules: sh.pcx.xinventories.internal.model.MergeRules =
         sh.pcx.xinventories.internal.model.MergeRules()
 )
+
+/** How often held locks are refreshed: a third of their TTL, at least once a second. */
+fun lockRefreshIntervalMillis(lockTimeoutSeconds: Int): Long =
+    maxOf(1000L, lockTimeoutSeconds * 1000L / 3)
 
 data class TransferLockConfig(
     val enabled: Boolean = true,

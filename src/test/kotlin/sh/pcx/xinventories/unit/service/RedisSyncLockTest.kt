@@ -22,11 +22,13 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import sh.pcx.xinventories.XInventories
 import sh.pcx.xinventories.internal.model.SyncMessage
+import sh.pcx.xinventories.internal.service.DistributedLockManager
 import sh.pcx.xinventories.internal.service.HeartbeatConfig
 import sh.pcx.xinventories.internal.service.LockInfo
 import sh.pcx.xinventories.internal.service.RedisSyncService
 import sh.pcx.xinventories.internal.service.SyncConfig
 import sh.pcx.xinventories.internal.service.TransferLockConfig
+import sh.pcx.xinventories.internal.service.lockRefreshIntervalMillis
 import sh.pcx.xinventories.internal.sync.RedisClient
 import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.serialization.encodeToString
@@ -37,7 +39,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-@DisplayName("Redis sync: threading")
+@DisplayName("Redis sync: threading and lock refresh")
 class RedisSyncLockTest {
 
     private val uuid = UUID.fromString("00000000-0000-0000-0000-0000000000c2")
@@ -117,5 +119,53 @@ class RedisSyncLockTest {
         assertTrue(published.await(5, TimeUnit.SECONDS))
         assertEquals(listOf("test-redis-io"), updateThreads)
         sync.shutdown()
+    }
+
+    @Test
+    @DisplayName("the refresh pass extends the TTL of every lock this server holds")
+    fun refreshExtendsHeldLocks(): Unit = runBlocking {
+        val sync = service()
+        sync.initialize()
+        sync.acquireLock(uuid, 1000)
+        every { client.get("xinventories:lock:$uuid") } returns
+            Json.encodeToString(LockInfo("here", 0L, uuid.toString()))
+        every { client.expire(any(), any()) } returns true
+
+        sync.refreshLocksOnce()
+
+        verify { client.expire("xinventories:lock:$uuid", 30) }
+        sync.shutdown()
+    }
+
+    @Test
+    @DisplayName("refresh interval is a third of the TTL, at least a second")
+    fun refreshInterval() {
+        assertEquals(10_000L, lockRefreshIntervalMillis(30))
+        assertEquals(1000L, lockRefreshIntervalMillis(1))
+        assertTrue(lockRefreshIntervalMillis(10) < 10_000L)
+    }
+
+    @Test
+    @DisplayName("a held lock whose key expired is taken again on refresh")
+    fun refreshRetakesExpiredLock() {
+        val manager = DistributedLockManager(client, "here", 10)
+        assertTrue(manager.acquireLock(uuid))
+        every { client.get(any()) } returns null
+        every { client.expire(any(), any()) } returns false
+
+        assertTrue(manager.refreshLock(uuid))
+        assertTrue(manager.isLocallyLocked(uuid))
+    }
+
+    @Test
+    @DisplayName("a lock another server took is reported lost and forgotten locally")
+    fun refreshReportsLostLock() {
+        val manager = DistributedLockManager(client, "here", 10)
+        assertTrue(manager.acquireLock(uuid))
+        every { client.get(any()) } returns Json.encodeToString(LockInfo("elsewhere", 0L, uuid.toString()))
+
+        assertEquals(listOf(uuid), manager.refreshAllLocks())
+        assertFalse(manager.isLocallyLocked(uuid))
+        verify(exactly = 0) { client.expire(any(), any()) }
     }
 }

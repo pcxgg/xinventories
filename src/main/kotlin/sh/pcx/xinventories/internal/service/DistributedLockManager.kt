@@ -115,21 +115,40 @@ class DistributedLockManager(
     }
 
     /**
-     * Refreshes the TTL on a lock we hold.
+     * Refreshes the TTL on a lock we hold. A lock whose key expired meanwhile (a refresh came
+     * late) is taken again if nobody else took it. Returns false, and forgets the lock locally,
+     * when another server holds it now.
      */
     fun refreshLock(playerUuid: UUID): Boolean {
-        if (!localLocks.containsKey(playerUuid)) {
-            return false
-        }
+        val held = localLocks[playerUuid] ?: return false
 
         val key = lockKey(playerUuid)
         val existingLock = getLockInfo(playerUuid)
 
         if (existingLock?.serverId == serverId) {
-            return redisClient.expire(key, lockTimeoutSeconds)
+            if (redisClient.expire(key, lockTimeoutSeconds)) return true
+        }
+        if (existingLock == null || existingLock.serverId == serverId) {
+            // Expired between the read and the refresh, or before it: take it again.
+            if (redisClient.setNx(key, json.encodeToString(held), lockTimeoutSeconds)) return true
         }
 
+        localLocks.remove(playerUuid)
         return false
+    }
+
+    /**
+     * Refreshes every lock this server holds.
+     *
+     * @return the players whose lock was lost to another server
+     */
+    fun refreshAllLocks(): List<UUID> = localLocks.keys.filterNot { uuid ->
+        try {
+            refreshLock(uuid)
+        } catch (e: Exception) {
+            Logging.error("Failed to refresh lock for $uuid", e)
+            true // keep it; the next refresh retries
+        }
     }
 
     /**

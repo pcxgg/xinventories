@@ -10,6 +10,7 @@ import sh.pcx.xinventories.internal.storage.SqliteStorage
 import sh.pcx.xinventories.internal.storage.Storage
 import sh.pcx.xinventories.internal.storage.YamlStorage
 import sh.pcx.xinventories.internal.util.Logging
+import sh.pcx.xinventories.internal.util.PlayerDataSerializer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -152,6 +153,8 @@ class StorageService(
      * Saves player data.
      */
     suspend fun savePlayerData(data: PlayerData, useCache: Boolean = true): Boolean {
+        normalizeSlot(data)
+
         // Increment version for sync conflict detection
         data.version++
 
@@ -162,7 +165,7 @@ class StorageService(
             if (!plugin.configManager.mainConfig.features.asyncSaving) {
                 return storage.savePlayerData(data).also {
                     if (it) {
-                        cache.markClean(data.uuid, data.group, data.gameMode)
+                        cache.markClean(data)
                         // Broadcast update to other servers if sync is enabled
                         broadcastDataUpdate(data)
                     }
@@ -177,7 +180,7 @@ class StorageService(
                 scope.launch {
                     try {
                         if (storage.savePlayerData(data)) {
-                            cache.markClean(data.uuid, data.group, data.gameMode)
+                            cache.markClean(data)
                             broadcastDataUpdate(data)
                         }
                     } catch (e: Exception) {
@@ -212,6 +215,8 @@ class StorageService(
      * Saves player data immediately (bypasses write-behind).
      */
     suspend fun savePlayerDataImmediate(data: PlayerData): Boolean {
+        normalizeSlot(data)
+
         // Increment version for sync conflict detection
         data.version++
 
@@ -226,12 +231,63 @@ class StorageService(
         return success
     }
 
+    // ═══════════════════════════════════════════════════════════════════
+    // Storage slots
+    // ═══════════════════════════════════════════════════════════════════
+    //
+    // Every entry is keyed (uuid, group, slot). For a group that separates gamemode inventories
+    // the slot is the gamemode; for any other group it is the single combined slot (null here,
+    // `<group>_DEFAULT.yml` / a `DEFAULT` row in storage, `<uuid>_<group>` in the cache). Saves and
+    // loads both go through the two functions below, so they can never disagree about the key.
+
+    /**
+     * Whether [group] keeps one inventory per gamemode: the global
+     * `features.separate-gamemode-inventories` switch and the group's own setting must both be on.
+     * Null when the group is not (or no longer) configured, in which case callers keep whatever
+     * slot they were given.
+     */
+    fun isGameModeSeparated(group: String): Boolean? {
+        val settings = try {
+            plugin.serviceManager.groupService.getGroup(group)?.settings
+        } catch (e: Exception) {
+            null
+        } ?: return null
+        return plugin.configManager.mainConfig.features.separateGamemodeInventories &&
+            settings.separateGameModeInventories
+    }
+
+    /**
+     * The slot data for [group] in [gameMode] is stored in: [gameMode] for gamemode-separated
+     * groups, null (the combined slot) for the others.
+     */
+    fun storageGameMode(group: String, gameMode: GameMode?): GameMode? =
+        if (isGameModeSeparated(group) == false) null else gameMode
+
+    /** Points [data] at the slot its group's settings call for. */
+    private fun normalizeSlot(data: PlayerData) {
+        isGameModeSeparated(data.group)?.let { separated -> data.combined = !separated }
+    }
+
     /**
      * Loads player data.
+     *
+     * For a group that does not separate gamemode inventories [gameMode] is ignored. For a
+     * gamemode-separated group a null [gameMode] means "whichever of the player's entries in this
+     * group was saved last".
      */
     suspend fun loadPlayerData(uuid: UUID, group: String, gameMode: GameMode?): PlayerData? {
-        return cache.getOrLoad(uuid, group, gameMode) {
-            storage.loadPlayerData(uuid, group, gameMode)
+        val slot = storageGameMode(group, gameMode)
+
+        if (slot == null && isGameModeSeparated(group) != false) {
+            // No single slot to cache under: compare what is cached (possibly not yet flushed)
+            // with what storage reports and take the newest.
+            val cached = cache.getAllForPlayer(uuid).values.filter { it.group == group }
+            val stored = storage.loadPlayerData(uuid, group, null)
+            return (cached + listOfNotNull(stored)).maxByOrNull { it.timestamp }
+        }
+
+        return cache.getOrLoad(uuid, group, slot) {
+            storage.loadPlayerData(uuid, group, slot)
         }
     }
 
@@ -245,7 +301,8 @@ class StorageService(
             if (cached.isNotEmpty()) {
                 // Load any missing from storage and merge
                 val fromStorage = storage.loadAllPlayerData(uuid)
-                val merged = cached.toMutableMap()
+                // Cache keys carry the uuid; report entries under the same slot keys storage uses.
+                val merged = cached.values.associateByTo(mutableMapOf()) { PlayerDataSerializer.slotKey(it) }
 
                 fromStorage.forEach { (key, data) ->
                     if (!merged.containsKey(key)) {
@@ -273,8 +330,15 @@ class StorageService(
      * Deletes player data.
      */
     suspend fun deletePlayerData(uuid: UUID, group: String, gameMode: GameMode?): Boolean {
-        cache.invalidate(uuid, group, gameMode)
-        return storage.deletePlayerData(uuid, group, gameMode)
+        val slot = storageGameMode(group, gameMode)
+        if (slot == null) {
+            // Combined slot, or "every gamemode" of a separated group: storage removes all of the
+            // player's entries in the group, so the cache must too.
+            cache.invalidatePlayerGroup(uuid, group)
+        } else {
+            cache.invalidate(uuid, group, slot)
+        }
+        return storage.deletePlayerData(uuid, group, slot)
     }
 
     /**
@@ -289,10 +353,11 @@ class StorageService(
      * Checks if player data exists.
      */
     suspend fun hasPlayerData(uuid: UUID, group: String, gameMode: GameMode?): Boolean {
-        if (cache.contains(uuid, group, gameMode)) {
+        val slot = storageGameMode(group, gameMode)
+        if (cache.contains(uuid, group, slot)) {
             return true
         }
-        return storage.hasPlayerData(uuid, group, gameMode)
+        return storage.hasPlayerData(uuid, group, slot)
     }
 
     /**
@@ -333,6 +398,8 @@ class StorageService(
      * Saves multiple player data in a batch.
      */
     suspend fun savePlayerDataBatch(dataList: List<PlayerData>): Int {
+        dataList.forEach { normalizeSlot(it) }
+
         val count = storage.savePlayerDataBatch(dataList)
 
         // Update cache
@@ -356,7 +423,14 @@ class StorageService(
      * Invalidates specific cache entry.
      */
     fun invalidateCache(uuid: UUID, group: String, gameMode: GameMode?) {
-        cache.invalidate(uuid, group, gameMode)
+        cache.invalidate(uuid, group, storageGameMode(group, gameMode))
+    }
+
+    /**
+     * Invalidates every cache entry a player has in a group, whatever slot it is in.
+     */
+    fun invalidateCacheForGroup(uuid: UUID, group: String) {
+        cache.invalidatePlayerGroup(uuid, group)
     }
 
     /**
@@ -402,7 +476,7 @@ class StorageService(
         if (savedCount == dirty.size) {
             // Full success: mark clean and broadcast updates.
             dirty.forEach { data ->
-                cache.markClean(data.uuid, data.group, data.gameMode)
+                cache.markClean(data)
                 // Broadcast update to other servers if sync is enabled
                 broadcastDataUpdate(data)
             }

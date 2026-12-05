@@ -72,12 +72,42 @@ abstract class AbstractStorage(
 
         return try {
             val data = doLoadPlayerData(uuid, group, gameMode)
+                ?: if (gameMode == null) loadLegacyCombined(uuid, group) else null
             Logging.debug { "Loaded data for $uuid in group $group: ${data != null}" }
             data
         } catch (e: Exception) {
             Logging.error("Failed to load player data for $uuid", e)
             null
         }
+    }
+
+    /**
+     * Combined-slot fallback for data written before 1.2.2.
+     *
+     * Older versions saved a group that does not separate gamemode inventories under the player's
+     * gamemode at save time (`<group>_SURVIVAL.yml`, a SURVIVAL row, ...) but loaded it from the
+     * combined slot, which was never written. When the combined slot is empty, the group's
+     * per-gamemode entries are therefore the only copies of the player's inventory.
+     *
+     * Rule: the most recently saved entry wins (it is the inventory the player last held in the
+     * group); on equal timestamps SURVIVAL, CREATIVE, ADVENTURE, SPECTATOR in that order. The entry
+     * is returned as a combined entry, so the next save writes the combined slot, which from then
+     * on takes precedence. The per-gamemode entries are left in place untouched.
+     */
+    private suspend fun loadLegacyCombined(uuid: UUID, group: String): PlayerData? {
+        val legacy = doLoadGroupEntries(uuid, group).filter { !it.combined }
+        val chosen = legacy.sortedWith(
+            compareByDescending<PlayerData> { it.timestamp }
+                .thenBy { LEGACY_GAMEMODE_ORDER.indexOf(it.gameMode) }
+        ).firstOrNull() ?: return null
+
+        Logging.info(
+            "Group '$group' keeps one inventory for all gamemodes but $uuid only has data saved per " +
+                "gamemode (${legacy.joinToString { it.gameMode.name }}); using the most recent " +
+                "(${chosen.gameMode.name}, saved ${chosen.timestamp})"
+        )
+        chosen.combined = true
+        return chosen
     }
 
     override suspend fun loadAllPlayerData(uuid: UUID): Map<String, PlayerData> {
@@ -209,11 +239,19 @@ abstract class AbstractStorage(
         }
     }
 
+    private companion object {
+        val LEGACY_GAMEMODE_ORDER = listOf(
+            GameMode.SURVIVAL, GameMode.CREATIVE, GameMode.ADVENTURE, GameMode.SPECTATOR
+        )
+    }
+
     // Abstract methods to be implemented by subclasses
     protected abstract suspend fun doInitialize()
     protected abstract suspend fun doShutdown()
     protected abstract suspend fun doSavePlayerData(data: PlayerData)
     protected abstract suspend fun doLoadPlayerData(uuid: UUID, group: String, gameMode: GameMode?): PlayerData?
+    /** Every entry [uuid] has in [group]: the combined slot and any per-gamemode entries. */
+    protected abstract suspend fun doLoadGroupEntries(uuid: UUID, group: String): List<PlayerData>
     protected abstract suspend fun doLoadAllPlayerData(uuid: UUID): Map<String, PlayerData>
     protected abstract suspend fun doDeletePlayerData(uuid: UUID, group: String, gameMode: GameMode?): Boolean
     protected abstract suspend fun doDeleteAllPlayerData(uuid: UUID): Int

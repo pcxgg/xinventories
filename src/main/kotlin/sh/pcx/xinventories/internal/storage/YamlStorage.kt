@@ -26,7 +26,8 @@ import java.util.UUID
  * plugins/xInventories/data/
  *   players/
  *     <uuid>/
- *       <group>_<gamemode>.yml
+ *       <group>_<gamemode>.yml   groups with separate-gamemode-inventories: true
+ *       <group>_DEFAULT.yml      groups that keep one inventory for every gamemode
  */
 class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
 
@@ -68,7 +69,7 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
     }
 
     override suspend fun doSavePlayerData(data: PlayerData) {
-        val file = getPlayerFile(data.uuid, data.group, data.gameMode)
+        val file = getPlayerFile(data.uuid, data.group, data.storageGameMode)
 
         withContext(Dispatchers.IO) {
             fileMutex.withLock {
@@ -88,7 +89,22 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
 
             fileMutex.withLock {
                 val yaml = YamlConfiguration.loadConfiguration(file)
-                PlayerDataSerializer.fromYaml(yaml)
+                PlayerDataSerializer.fromYaml(yaml)?.also { it.combined = gameMode == null }
+            }
+        }
+    }
+
+    override suspend fun doLoadGroupEntries(uuid: UUID, group: String): List<PlayerData> {
+        val playerDir = getPlayerDirectory(uuid)
+
+        return withContext(Dispatchers.IO) {
+            if (!playerDir.exists()) return@withContext emptyList()
+
+            fileMutex.withLock {
+                playerDir.listFiles { file -> isGroupFile(file, group) }.orEmpty().mapNotNull { file ->
+                    val yaml = YamlConfiguration.loadConfiguration(file)
+                    PlayerDataSerializer.fromYaml(yaml)?.also { it.combined = isCombinedFile(file) }
+                }
             }
         }
     }
@@ -107,8 +123,8 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
                         val yaml = YamlConfiguration.loadConfiguration(file)
                         val data = PlayerDataSerializer.fromYaml(yaml)
                         if (data != null) {
-                            val key = "${data.group}_${data.gameMode.name}"
-                            result[key] = data
+                            data.combined = isCombinedFile(file)
+                            result[PlayerDataSerializer.slotKey(data)] = data
                         }
                     } catch (e: Exception) {
                         Logging.error("Failed to load player data from ${file.name}", e)
@@ -138,7 +154,7 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
 
                     var deleted = false
                     playerDir.listFiles { file ->
-                        file.name.startsWith("${group}_") && file.extension == "yml"
+                        isGroupFile(file, group)
                     }?.forEach { file ->
                         if (file.delete()) deleted = true
                     }
@@ -179,7 +195,7 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
                 if (!playerDir.exists()) return@withContext false
 
                 playerDir.listFiles { file ->
-                    file.name.startsWith("${group}_") && file.extension == "yml"
+                    isGroupFile(file, group)
                 }?.isNotEmpty() == true
             }
         }
@@ -254,7 +270,7 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
                 var count = 0
                 for (data in dataList) {
                     try {
-                        val file = getPlayerFile(data.uuid, data.group, data.gameMode)
+                        val file = getPlayerFile(data.uuid, data.group, data.storageGameMode)
                         val yaml = YamlConfiguration()
                         PlayerDataSerializer.toYaml(data, yaml)
                         file.parentFile?.mkdirs()
@@ -277,6 +293,24 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
         val playerDir = getPlayerDirectory(uuid)
         val filename = "${sanitizeFilename(group)}_${gameMode?.name ?: "DEFAULT"}.yml"
         return File(playerDir, filename)
+    }
+
+    /** Whether [file] is the combined-slot file (`<group>_DEFAULT.yml`) of some group. */
+    private fun isCombinedFile(file: File): Boolean =
+        file.nameWithoutExtension.endsWith("_${PlayerDataSerializer.COMBINED_SLOT}")
+
+    /**
+     * Whether [file] holds data of exactly [group]: `<group>_DEFAULT.yml` or `<group>_<GAMEMODE>.yml`.
+     * A plain prefix test would also match other groups that merely start with the same name
+     * (`creative` vs `creative_plots`).
+     */
+    private fun isGroupFile(file: File, group: String): Boolean {
+        if (file.extension != "yml") return false
+        val prefix = "${sanitizeFilename(group)}_"
+        val name = file.nameWithoutExtension
+        if (!name.startsWith(prefix)) return false
+        val slot = name.substring(prefix.length)
+        return slot == PlayerDataSerializer.COMBINED_SLOT || GameMode.entries.any { it.name == slot }
     }
 
     private fun sanitizeFilename(name: String): String {

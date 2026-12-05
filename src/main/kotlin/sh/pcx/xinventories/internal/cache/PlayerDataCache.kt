@@ -83,7 +83,7 @@ class PlayerDataCache(config: CacheConfig) {
     fun put(data: PlayerData, markDirty: Boolean = false) {
         if (!enabled) return
 
-        val key = makeKey(data.uuid, data.group, data.gameMode)
+        val key = makeKey(data.uuid, data.group, data.storageGameMode)
         cache.put(key, data)
 
         if (markDirty) {
@@ -138,12 +138,28 @@ class PlayerDataCache(config: CacheConfig) {
     fun invalidateGroup(group: String): Int {
         if (!enabled) return 0
 
-        val suffix = "_${group}_"
-        val count = cache.invalidateIf { key -> key.contains(suffix) }
+        val count = cache.invalidateIf { key -> isGroupKey(key, group) }
 
-        dirtyEntries.removeIf { it.contains(suffix) }
+        dirtyEntries.removeIf { isGroupKey(it, group) }
 
         Logging.debug { "Invalidated $count cache entries for group $group" }
+        return count
+    }
+
+    /**
+     * Invalidates every entry a player has in a group: the combined slot and each gamemode.
+     *
+     * @return Number of entries invalidated
+     */
+    fun invalidatePlayerGroup(uuid: UUID, group: String): Int {
+        if (!enabled) return 0
+
+        val prefix = "${uuid}_"
+        val matches = { key: String -> key.startsWith(prefix) && isGroupKey(key, group) }
+        val count = cache.invalidateIf(matches)
+        dirtyEntries.removeIf(matches)
+
+        Logging.debug { "Invalidated $count cache entries for $uuid in group $group" }
         return count
     }
 
@@ -186,6 +202,11 @@ class PlayerDataCache(config: CacheConfig) {
             cache.get(key)?.dirty = false
         }
     }
+
+    /**
+     * Marks the entry [data] is cached under as clean.
+     */
+    fun markClean(data: PlayerData) = markClean(data.uuid, data.group, data.storageGameMode)
 
     /**
      * Marks a specific entry as clean.
@@ -246,8 +267,26 @@ class PlayerDataCache(config: CacheConfig) {
      */
     fun isEnabled(): Boolean = enabled
 
+    /**
+     * Whether [key] (`<uuid>_<group>` or `<uuid>_<group>_<GAMEMODE>`) belongs to [group]. Group
+     * names may themselves contain underscores, so the key is matched from the known uuid length
+     * instead of being split.
+     */
+    private fun isGroupKey(key: String, group: String): Boolean {
+        if (key.length <= UUID_LENGTH + 1) return false
+        val rest = key.substring(UUID_LENGTH + 1)
+        if (rest == group) return true
+        if (!rest.startsWith("${group}_")) return false
+        val gameMode = rest.substring(group.length + 1)
+        return GameMode.entries.any { it.name == gameMode }
+    }
+
     private fun makeKey(uuid: UUID, group: String, gameMode: GameMode?): String {
         return PlayerDataSerializer.cacheKey(uuid, group, gameMode)
+    }
+
+    private companion object {
+        const val UUID_LENGTH = 36
     }
 
     /**

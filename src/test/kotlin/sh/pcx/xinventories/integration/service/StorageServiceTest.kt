@@ -90,6 +90,9 @@ class StorageServiceTest {
         mockStorage = mockk(relaxed = true)
 
         every { plugin.configManager } returns configManager
+        // No groups configured: slots are used exactly as the caller names them. (A relaxed mock
+        // would otherwise report every group as "does not separate gamemodes".)
+        every { plugin.serviceManager.groupService.getGroup(any()) } returns null
     }
 
     @AfterEach

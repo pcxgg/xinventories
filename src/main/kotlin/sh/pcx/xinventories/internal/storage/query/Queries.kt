@@ -17,8 +17,9 @@ object Queries {
             experience, level, total_experience,
             main_inventory, armor_inventory, offhand, ender_chest, potion_effects,
             balances, version, statistics, advancements, recipes,
-            is_flying, allow_flight, display_name, fall_distance, fire_ticks, maximum_air, remaining_air
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            is_flying, allow_flight, display_name, fall_distance, fire_ticks, maximum_air, remaining_air,
+            actual_gamemode
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(uuid, group_name, gamemode) DO UPDATE SET
             player_name = excluded.player_name,
             timestamp = excluded.timestamp,
@@ -46,7 +47,8 @@ object Queries {
             fall_distance = excluded.fall_distance,
             fire_ticks = excluded.fire_ticks,
             maximum_air = excluded.maximum_air,
-            remaining_air = excluded.remaining_air
+            remaining_air = excluded.remaining_air,
+            actual_gamemode = excluded.actual_gamemode
     """.trimIndent()
 
     /**
@@ -59,8 +61,9 @@ object Queries {
             experience, level, total_experience,
             main_inventory, armor_inventory, offhand, ender_chest, potion_effects,
             balances, version, statistics, advancements, recipes,
-            is_flying, allow_flight, display_name, fall_distance, fire_ticks, maximum_air, remaining_air
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            is_flying, allow_flight, display_name, fall_distance, fire_ticks, maximum_air, remaining_air,
+            actual_gamemode
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE
             player_name = VALUES(player_name),
             timestamp = VALUES(timestamp),
@@ -88,7 +91,8 @@ object Queries {
             fall_distance = VALUES(fall_distance),
             fire_ticks = VALUES(fire_ticks),
             maximum_air = VALUES(maximum_air),
-            remaining_air = VALUES(remaining_air)
+            remaining_air = VALUES(remaining_air),
+            actual_gamemode = VALUES(actual_gamemode)
     """.trimIndent()
 
     /**
@@ -100,11 +104,13 @@ object Queries {
     """.trimIndent()
 
     /**
-     * Select player data by UUID and group (any gamemode).
+     * Select every row a player has in a group (the combined slot and any per-gamemode rows),
+     * most recently saved first.
      */
     val SELECT_PLAYER_DATA_BY_GROUP = """
         SELECT * FROM $TABLE
         WHERE uuid = ? AND group_name = ?
+        ORDER BY timestamp DESC
     """.trimIndent()
 
     /**

@@ -46,6 +46,7 @@ class StorageBackendSwitchTest {
         plugin = mockk(relaxed = true)
         configManager = mockk(relaxed = true)
         every { plugin.configManager } returns configManager
+        every { plugin.serviceManager.groupService.getGroup(any()) } returns null
         every { configManager.mainConfig } answers { config }
         scope = CoroutineScope(SupervisorJob())
     }

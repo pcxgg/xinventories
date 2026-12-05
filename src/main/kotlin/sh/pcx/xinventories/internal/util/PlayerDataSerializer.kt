@@ -287,7 +287,10 @@ object PlayerDataSerializer {
             "uuid" to data.uuid.toString(),
             "player_name" to data.playerName,
             "group_name" to data.group,
-            "gamemode" to data.gameMode.name,
+            // The key column: the gamemode for gamemode-separated groups, COMBINED_SLOT otherwise.
+            "gamemode" to (data.storageGameMode?.name ?: COMBINED_SLOT),
+            // The gamemode the player was actually in (differs from the key for combined entries).
+            "actual_gamemode" to data.gameMode.name,
             "timestamp" to data.timestamp.toEpochMilli(),
             "health" to data.health,
             "max_health" to data.maxHealth,
@@ -347,11 +350,15 @@ object PlayerDataSerializer {
             val uuid = (row["uuid"] as? String)?.let { UUID.fromString(it) } ?: return null
             val playerName = row["player_name"] as? String ?: return null
             val group = row["group_name"] as? String ?: return null
-            val gameMode = (row["gamemode"] as? String)?.let {
+            val slot = row["gamemode"] as? String
+            val combined = slot == COMBINED_SLOT
+            val gameModeName = if (combined) row["actual_gamemode"] as? String else slot
+            val gameMode = gameModeName?.let {
                 try { GameMode.valueOf(it) } catch (e: Exception) { GameMode.SURVIVAL }
             } ?: GameMode.SURVIVAL
 
             val data = PlayerData(uuid, playerName, group, gameMode)
+            data.combined = combined
 
             data.timestamp = (row["timestamp"] as? Number)?.toLong()
                 ?.let { Instant.ofEpochMilli(it) } ?: Instant.now()
@@ -444,7 +451,19 @@ object PlayerDataSerializer {
     }
 
     /**
-     * Creates a cache key for player data.
+     * Name of the storage slot shared by every gamemode of a group that does not separate
+     * gamemode inventories: the `<group>_DEFAULT.yml` file and the SQL `gamemode` key column.
+     */
+    const val COMBINED_SLOT = "DEFAULT"
+
+    /**
+     * The key under which loadAllPlayerData reports an entry: `<group>_<GAMEMODE>`, or
+     * `<group>_DEFAULT` for the combined slot.
+     */
+    fun slotKey(data: PlayerData): String = "${data.group}_${data.storageGameMode?.name ?: COMBINED_SLOT}"
+
+    /**
+     * Creates a cache key for player data. A null gamemode is the group's combined slot.
      */
     fun cacheKey(uuid: UUID, group: String, gameMode: GameMode?): String {
         return if (gameMode != null) {

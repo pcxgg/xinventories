@@ -164,7 +164,7 @@ class InventoryService(
         val group = groupService.getGroup(groupName) ?: return
 
         // Check if this group separates gamemode inventories
-        if (!group.settings.separateGameModeInventories) return
+        if (storageService.isGameModeSeparated(groupName) != true) return
 
         if (config.features.saveOnGamemodeChange) {
             // Save current inventory with old gamemode
@@ -251,13 +251,9 @@ class InventoryService(
         group: InventoryGroup,
         reason: InventoryLoadEvent.LoadReason
     ): Boolean {
-        val gameMode = if (group.settings.separateGameModeInventories) {
-            player.gameMode
-        } else {
-            null
-        }
-
-        val data = storageService.loadPlayerData(player.uniqueId, group.name, gameMode)
+        // StorageService maps the gamemode to the group's slot (combined or per gamemode), the
+        // same way it does for saves.
+        val data = storageService.loadPlayerData(player.uniqueId, group.name, player.gameMode)
 
         // Create empty data if none exists
         val snapshot = data?.toSnapshot()
@@ -395,8 +391,7 @@ class InventoryService(
         val loadedData = if (switchEventResult.overrideSnapshot != null) {
             PlayerData.fromSnapshot(switchEventResult.overrideSnapshot!!)
         } else {
-            val gameMode = if (toGroup.settings.separateGameModeInventories) player.gameMode else null
-            storageService.loadPlayerData(player.uniqueId, toGroup.name, gameMode)
+            storageService.loadPlayerData(player.uniqueId, toGroup.name, player.gameMode)
         }
 
         // Apply new inventory

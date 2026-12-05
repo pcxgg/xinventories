@@ -453,7 +453,7 @@ class InventoryListenerTest {
         }
 
         @Test
-        @DisplayName("should pass null gameMode when separateGameModeInventories is disabled")
+        @DisplayName("should pass the player's gameMode even when separateGameModeInventories is disabled (the storage layer picks the slot)")
         fun shouldPassNullGameModeWhenSeparateDisabled() {
             val player = server.addPlayer()
             player.gameMode = GameMode.CREATIVE
@@ -486,7 +486,7 @@ class InventoryListenerTest {
             listener.onPlayerDeath(event)
 
             assertTrue(wasInvoked)
-            assertEquals(null, capturedGameMode)
+            assertEquals(GameMode.CREATIVE, capturedGameMode)
         }
 
         @Test

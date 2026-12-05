@@ -117,6 +117,23 @@ class SqliteStorage(
             }
             Logging.info("Database migration completed.")
         }
+
+        addColumnIfMissing(conn, "actual_gamemode", Tables.MIGRATE_ADD_ACTUAL_GAMEMODE_SQLITE)
+    }
+
+    private fun addColumnIfMissing(conn: Connection, column: String, ddl: String) {
+        val exists = try {
+            conn.createStatement().use { stmt ->
+                stmt.executeQuery("SELECT $column FROM ${Tables.PLAYER_DATA} LIMIT 1").close()
+                true
+            }
+        } catch (e: Exception) {
+            false
+        }
+        if (exists) return
+
+        Logging.info("Running database migration: adding column $column...")
+        conn.createStatement().use { stmt -> stmt.execute(ddl) }
     }
 
     override suspend fun doSavePlayerData(data: PlayerData) {
@@ -156,6 +173,7 @@ class SqliteStorage(
                 stmt.setInt(28, sqlData["fire_ticks"] as Int)
                 stmt.setInt(29, sqlData["maximum_air"] as Int)
                 stmt.setInt(30, sqlData["remaining_air"] as Int)
+                stmt.setString(31, sqlData["actual_gamemode"] as String)
 
                 stmt.executeUpdate()
             }
@@ -166,35 +184,40 @@ class SqliteStorage(
         return withContext(Dispatchers.IO) {
             val conn = connection ?: throw IllegalStateException("Database not connected")
 
-            if (gameMode != null) {
-                conn.prepareStatement(Queries.SELECT_PLAYER_DATA).use { stmt ->
-                    stmt.setString(1, uuid.toString())
-                    stmt.setString(2, group)
-                    stmt.setString(3, gameMode.name)
+            // A null gamemode is the group's combined slot, a row of its own keyed DEFAULT.
+            conn.prepareStatement(Queries.SELECT_PLAYER_DATA).use { stmt ->
+                stmt.setString(1, uuid.toString())
+                stmt.setString(2, group)
+                stmt.setString(3, gameMode?.name ?: PlayerDataSerializer.COMBINED_SLOT)
 
-                    stmt.executeQuery().use { rs ->
-                        if (rs.next()) {
-                            resultSetToPlayerData(rs)
-                        } else {
-                            null
-                        }
-                    }
-                }
-            } else {
-                // Load first match for group (any gamemode)
-                conn.prepareStatement(Queries.SELECT_PLAYER_DATA_BY_GROUP).use { stmt ->
-                    stmt.setString(1, uuid.toString())
-                    stmt.setString(2, group)
-
-                    stmt.executeQuery().use { rs ->
-                        if (rs.next()) {
-                            resultSetToPlayerData(rs)
-                        } else {
-                            null
-                        }
+                stmt.executeQuery().use { rs ->
+                    if (rs.next()) {
+                        resultSetToPlayerData(rs)
+                    } else {
+                        null
                     }
                 }
             }
+        }
+    }
+
+    override suspend fun doLoadGroupEntries(uuid: UUID, group: String): List<PlayerData> {
+        return withContext(Dispatchers.IO) {
+            val conn = connection ?: throw IllegalStateException("Database not connected")
+            val result = mutableListOf<PlayerData>()
+
+            conn.prepareStatement(Queries.SELECT_PLAYER_DATA_BY_GROUP).use { stmt ->
+                stmt.setString(1, uuid.toString())
+                stmt.setString(2, group)
+
+                stmt.executeQuery().use { rs ->
+                    while (rs.next()) {
+                        resultSetToPlayerData(rs)?.let { result.add(it) }
+                    }
+                }
+            }
+
+            result
         }
     }
 
@@ -210,7 +233,7 @@ class SqliteStorage(
                     while (rs.next()) {
                         val data = resultSetToPlayerData(rs)
                         if (data != null) {
-                            val key = "${data.group}_${data.gameMode.name}"
+                            val key = PlayerDataSerializer.slotKey(data)
                             result[key] = data
                         }
                     }
@@ -393,6 +416,7 @@ class SqliteStorage(
                         stmt.setInt(28, sqlData["fire_ticks"] as Int)
                         stmt.setInt(29, sqlData["maximum_air"] as Int)
                         stmt.setInt(30, sqlData["remaining_air"] as Int)
+                        stmt.setString(31, sqlData["actual_gamemode"] as String)
 
                         stmt.addBatch()
                         count++
@@ -419,6 +443,7 @@ class SqliteStorage(
                 "player_name" to rs.getString("player_name"),
                 "group_name" to rs.getString("group_name"),
                 "gamemode" to rs.getString("gamemode"),
+                "actual_gamemode" to getStringOrNull(rs, "actual_gamemode"),
                 "timestamp" to rs.getLong("timestamp"),
                 "health" to rs.getDouble("health"),
                 "max_health" to rs.getDouble("max_health"),

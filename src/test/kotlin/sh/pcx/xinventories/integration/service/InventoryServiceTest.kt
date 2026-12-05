@@ -153,6 +153,9 @@ class InventoryServiceTest {
 
         every { plugin.configManager } returns configManager
         every { configManager.mainConfig } returns mainConfig
+        every { storageService.isGameModeSeparated(any()) } answers {
+            groupService.getGroup(firstArg<String>())?.settings?.separateGameModeInventories
+        }
         every { configManager.groupsConfig } returns groupsConfig
         every { plugin.mainThreadDispatcher } returns testDispatcher
         every { plugin.plugin } returns plugin

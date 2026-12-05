@@ -59,15 +59,11 @@ class InventoryListener(private val plugin: PluginContext) : Listener {
         val group = groupService.getGroupForWorld(player.world)
 
         if (group.settings.clearOnDeath) {
+            // Read on the main thread; the storage layer maps it to the group's slot.
+            val gameMode = player.gameMode
             plugin.launch {
                 try {
                     // Clear the player's stored inventory for this group
-                    val gameMode = if (group.settings.separateGameModeInventories) {
-                        player.gameMode
-                    } else {
-                        null
-                    }
-
                     inventoryService.clearPlayerData(player.uniqueId, group.name, gameMode)
                     Logging.debug { "Cleared stored inventory for ${player.name} on death" }
                 } catch (e: Exception) {

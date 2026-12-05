@@ -125,6 +125,25 @@ class MySqlStorage(
             }
             Logging.info("Database migration completed.")
         }
+
+        addColumnIfMissing("actual_gamemode", Tables.MIGRATE_ADD_ACTUAL_GAMEMODE_MYSQL)
+    }
+
+    private fun addColumnIfMissing(column: String, ddl: String) {
+        getConnection().use { conn ->
+            val exists = try {
+                conn.createStatement().use { stmt ->
+                    stmt.executeQuery("SELECT $column FROM ${Tables.PLAYER_DATA} LIMIT 1").close()
+                    true
+                }
+            } catch (e: Exception) {
+                false
+            }
+            if (exists) return
+
+            Logging.info("Running database migration: adding column $column...")
+            conn.createStatement().use { stmt -> stmt.execute(ddl) }
+        }
     }
 
     override suspend fun doSavePlayerData(data: PlayerData) {
@@ -164,6 +183,7 @@ class MySqlStorage(
                     stmt.setInt(28, sqlData["fire_ticks"] as Int)
                     stmt.setInt(29, sqlData["maximum_air"] as Int)
                     stmt.setInt(30, sqlData["remaining_air"] as Int)
+                    stmt.setString(31, sqlData["actual_gamemode"] as String)
 
                     stmt.executeUpdate()
                 }
@@ -174,35 +194,42 @@ class MySqlStorage(
     override suspend fun doLoadPlayerData(uuid: UUID, group: String, gameMode: GameMode?): PlayerData? {
         return withContext(Dispatchers.IO) {
             getConnection().use { conn ->
-                if (gameMode != null) {
-                    conn.prepareStatement(Queries.SELECT_PLAYER_DATA).use { stmt ->
-                        stmt.setString(1, uuid.toString())
-                        stmt.setString(2, group)
-                        stmt.setString(3, gameMode.name)
+                // A null gamemode is the group's combined slot, a row of its own keyed DEFAULT.
+                conn.prepareStatement(Queries.SELECT_PLAYER_DATA).use { stmt ->
+                    stmt.setString(1, uuid.toString())
+                    stmt.setString(2, group)
+                    stmt.setString(3, gameMode?.name ?: PlayerDataSerializer.COMBINED_SLOT)
 
-                        stmt.executeQuery().use { rs ->
-                            if (rs.next()) {
-                                resultSetToPlayerData(rs)
-                            } else {
-                                null
-                            }
-                        }
-                    }
-                } else {
-                    conn.prepareStatement(Queries.SELECT_PLAYER_DATA_BY_GROUP).use { stmt ->
-                        stmt.setString(1, uuid.toString())
-                        stmt.setString(2, group)
-
-                        stmt.executeQuery().use { rs ->
-                            if (rs.next()) {
-                                resultSetToPlayerData(rs)
-                            } else {
-                                null
-                            }
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) {
+                            resultSetToPlayerData(rs)
+                        } else {
+                            null
                         }
                     }
                 }
             }
+        }
+    }
+
+    override suspend fun doLoadGroupEntries(uuid: UUID, group: String): List<PlayerData> {
+        return withContext(Dispatchers.IO) {
+            val result = mutableListOf<PlayerData>()
+
+            getConnection().use { conn ->
+                conn.prepareStatement(Queries.SELECT_PLAYER_DATA_BY_GROUP).use { stmt ->
+                    stmt.setString(1, uuid.toString())
+                    stmt.setString(2, group)
+
+                    stmt.executeQuery().use { rs ->
+                        while (rs.next()) {
+                            resultSetToPlayerData(rs)?.let { result.add(it) }
+                        }
+                    }
+                }
+            }
+
+            result
         }
     }
 
@@ -218,7 +245,7 @@ class MySqlStorage(
                         while (rs.next()) {
                             val data = resultSetToPlayerData(rs)
                             if (data != null) {
-                                val key = "${data.group}_${data.gameMode.name}"
+                                val key = PlayerDataSerializer.slotKey(data)
                                 result[key] = data
                             }
                         }
@@ -415,6 +442,7 @@ class MySqlStorage(
                             stmt.setInt(28, sqlData["fire_ticks"] as Int)
                             stmt.setInt(29, sqlData["maximum_air"] as Int)
                             stmt.setInt(30, sqlData["remaining_air"] as Int)
+                            stmt.setString(31, sqlData["actual_gamemode"] as String)
 
                             stmt.addBatch()
                             count++
@@ -442,6 +470,7 @@ class MySqlStorage(
                 "player_name" to rs.getString("player_name"),
                 "group_name" to rs.getString("group_name"),
                 "gamemode" to rs.getString("gamemode"),
+                "actual_gamemode" to getStringOrNull(rs, "actual_gamemode"),
                 "timestamp" to rs.getLong("timestamp"),
                 "health" to rs.getDouble("health"),
                 "max_health" to rs.getDouble("max_health"),

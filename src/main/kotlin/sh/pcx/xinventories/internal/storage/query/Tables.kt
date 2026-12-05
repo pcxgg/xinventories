@@ -43,6 +43,7 @@ object Tables {
             fire_ticks INTEGER NOT NULL DEFAULT 0,
             maximum_air INTEGER NOT NULL DEFAULT 300,
             remaining_air INTEGER NOT NULL DEFAULT 300,
+            actual_gamemode TEXT,
             UNIQUE(uuid, group_name, gamemode)
         )
     """.trimIndent()
@@ -83,6 +84,7 @@ object Tables {
             fire_ticks INT NOT NULL DEFAULT 0,
             maximum_air INT NOT NULL DEFAULT 300,
             remaining_air INT NOT NULL DEFAULT 300,
+            actual_gamemode VARCHAR(16),
             UNIQUE KEY unique_player_group (uuid, group_name, gamemode),
             INDEX idx_uuid (uuid),
             INDEX idx_group (group_name)
@@ -281,4 +283,15 @@ object Tables {
         "ALTER TABLE $PLAYER_DATA ADD COLUMN maximum_air INT NOT NULL DEFAULT 300",
         "ALTER TABLE $PLAYER_DATA ADD COLUMN remaining_air INT NOT NULL DEFAULT 300"
     )
+
+    /**
+     * Migration: the gamemode a combined-slot row was captured in. The `gamemode` key column holds
+     * `DEFAULT` for groups that do not separate gamemode inventories, so the real gamemode needs
+     * its own column. NULL on rows written before 1.2.2.
+     */
+    const val MIGRATE_ADD_ACTUAL_GAMEMODE_SQLITE =
+        "ALTER TABLE $PLAYER_DATA ADD COLUMN actual_gamemode TEXT"
+
+    const val MIGRATE_ADD_ACTUAL_GAMEMODE_MYSQL =
+        "ALTER TABLE $PLAYER_DATA ADD COLUMN actual_gamemode VARCHAR(16)"
 }

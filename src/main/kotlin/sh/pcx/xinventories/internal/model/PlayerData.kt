@@ -49,6 +49,18 @@ class PlayerData(
     var maximumAir: Int = 300
     var remainingAir: Int = 300
 
+    /**
+     * True when this entry occupies the group's single combined slot, i.e. the group does not keep
+     * one inventory per gamemode. [gameMode] then only records the gamemode the player was in when
+     * the data was captured; it is not part of the storage key. Set by StorageService on every save
+     * and by the storage backends on load.
+     */
+    var combined: Boolean = false
+
+    /** The gamemode component of this entry's storage and cache key; null is the combined slot. */
+    val storageGameMode: GameMode?
+        get() = if (combined) null else gameMode
+
     // Metadata
     var timestamp: Instant = Instant.now()
     var dirty: Boolean = false

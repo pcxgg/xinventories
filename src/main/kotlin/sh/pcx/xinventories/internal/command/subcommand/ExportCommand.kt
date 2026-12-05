@@ -7,6 +7,7 @@ import org.bukkit.command.CommandSender
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Command for exporting player inventory data to JSON.

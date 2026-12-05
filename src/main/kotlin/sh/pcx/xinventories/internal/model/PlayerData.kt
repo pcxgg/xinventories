@@ -256,7 +256,7 @@ class PlayerData(
             armorInventory.forEach { (slot, item) ->
                 armorContents[slot] = item.clone()
             }
-            player.inventory.armorContents = armorContents
+            player.inventory.setArmorContents(armorContents)
 
             // Apply offhand
             player.inventory.setItemInOffHand(offhand?.clone())

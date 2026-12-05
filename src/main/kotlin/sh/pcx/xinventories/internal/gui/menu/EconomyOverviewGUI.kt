@@ -15,6 +15,7 @@ import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import java.text.NumberFormat
 import java.util.Locale
 import java.util.UUID
+import sh.pcx.xinventories.internal.platform.lore
 
 /**
  * Economy overview GUI showing per-group balance totals and leaderboards.

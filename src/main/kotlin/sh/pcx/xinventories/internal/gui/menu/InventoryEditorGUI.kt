@@ -23,6 +23,9 @@ import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.util.Logging
 import java.util.*
+import sh.pcx.xinventories.internal.platform.displayName
+import sh.pcx.xinventories.internal.platform.lore
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * GUI for editing a player's stored inventory.
@@ -274,7 +277,7 @@ class InventoryEditorGUI(
 
     private fun createArmorPlaceholder(name: String, material: Material): GUIItem {
         val item = ItemStack(material)
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
         meta.displayName(
             Component.text("$name (View Only)")
                 .color(NamedTextColor.DARK_GRAY)

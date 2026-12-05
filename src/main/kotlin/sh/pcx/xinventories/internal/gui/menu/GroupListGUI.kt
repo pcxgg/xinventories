@@ -11,6 +11,7 @@ import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
+import sh.pcx.xinventories.internal.platform.lore
 
 /**
  * GUI for listing and managing groups.

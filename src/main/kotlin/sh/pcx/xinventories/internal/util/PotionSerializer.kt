@@ -63,7 +63,7 @@ object PotionSerializer {
                 org.bukkit.NamespacedKey.minecraft(key.lowercase())
             }
 
-            namespacedKey?.let { Registry.POTION_EFFECT_TYPE.get(it) }
+            namespacedKey?.let { org.bukkit.Bukkit.getRegistry(PotionEffectType::class.java)?.get(it) }
         } catch (e: Exception) {
             Logging.debug { "Failed to parse potion effect type: $key" }
             null

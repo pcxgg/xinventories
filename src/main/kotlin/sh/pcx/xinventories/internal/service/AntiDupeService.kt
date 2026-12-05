@@ -12,6 +12,7 @@ import sh.pcx.xinventories.internal.util.Logging
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Information about a potential dupe detection.

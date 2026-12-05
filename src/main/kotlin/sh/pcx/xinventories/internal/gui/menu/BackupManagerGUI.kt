@@ -16,6 +16,8 @@ import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.util.toReadableSize
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import sh.pcx.xinventories.internal.platform.lore
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Backup manager GUI for viewing and managing backups.

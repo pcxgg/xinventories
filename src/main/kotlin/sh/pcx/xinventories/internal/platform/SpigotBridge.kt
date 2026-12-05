@@ -1,0 +1,83 @@
+package sh.pcx.xinventories.internal.platform
+
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
+import net.md_5.bungee.api.ChatMessageType
+import net.md_5.bungee.api.chat.TextComponent
+import org.bukkit.Bukkit
+import org.bukkit.Location
+import org.bukkit.OfflinePlayer
+import org.bukkit.command.CommandSender
+import org.bukkit.entity.Entity
+import org.bukkit.entity.Player
+import org.bukkit.inventory.Inventory
+import org.bukkit.inventory.InventoryHolder
+import org.bukkit.inventory.ItemStack
+import org.bukkit.inventory.meta.ItemMeta
+import java.util.concurrent.CompletableFuture
+
+/**
+ * The Bukkit-API implementation, for Spigot and anything else without Paper's API. Components are
+ * turned into legacy section-sign text (with hex colours), which the Bukkit API takes everywhere.
+ * Click and hover actions in chat are dropped; the text itself is kept.
+ */
+object SpigotBridge : PlatformBridge {
+
+    /** Section-sign text with hex colours in the `§x§r§r§g§g§b§b` form Bukkit reads. */
+    val legacy: LegacyComponentSerializer = LegacyComponentSerializer.builder()
+        .character(LegacyComponentSerializer.SECTION_CHAR)
+        .hexColors()
+        .useUnusualXRepeatedCharacterHexFormat()
+        .build()
+
+    override val kind: PlatformKind = PlatformKind.SPIGOT
+
+    override fun sendMessage(sender: CommandSender, message: Component) {
+        sender.sendMessage(legacy.serialize(message))
+    }
+
+    override fun sendActionBar(player: Player, message: Component) {
+        @Suppress("DEPRECATION") // fromLegacyText: the form every supported Spigot has
+        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, *TextComponent.fromLegacyText(legacy.serialize(message)))
+    }
+
+    override fun displayName(meta: ItemMeta): Component? =
+        if (meta.hasDisplayName()) legacy.deserialize(meta.displayName) else null
+
+    override fun displayName(meta: ItemMeta, name: Component?) {
+        meta.setDisplayName(name?.let { legacy.serialize(it) })
+    }
+
+    override fun lore(meta: ItemMeta): List<Component>? =
+        if (meta.hasLore()) meta.lore?.map { legacy.deserialize(it) } else null
+
+    override fun lore(meta: ItemMeta, lines: List<Component>?) {
+        meta.lore = lines?.map { legacy.serialize(it) }
+    }
+
+    override fun createInventory(holder: InventoryHolder?, size: Int, title: Component): Inventory =
+        Bukkit.createInventory(holder, size, legacy.serialize(title))
+
+    override fun kick(player: Player, reason: Component) {
+        player.kickPlayer(legacy.serialize(reason))
+    }
+
+    override val supportsItemBytes: Boolean = false
+
+    override fun itemFromBytes(bytes: ByteArray): ItemStack =
+        throw UnsupportedOperationException("Reading Paper's byte item format needs a Paper server")
+
+    override fun cachedOfflinePlayer(name: String): OfflinePlayer? =
+        Bukkit.getOfflinePlayers().firstOrNull { it.name.equals(name, ignoreCase = true) }
+
+    override fun minecraftVersion(): String = Bukkit.getBukkitVersion().substringBefore('-')
+
+    override fun teleport(entity: Entity, location: Location): CompletableFuture<Boolean> =
+        CompletableFuture.completedFuture(entity.teleport(location))
+
+    override fun limitations(): List<String> = listOf(
+        "Chat messages are sent as plain coloured text: click and hover actions are not available.",
+        "Importing Multiverse-Inventories data stored in Paper's byte item format, and MyWorlds " +
+            "player files, needs Paper; those importers skip such items here."
+    )
+}

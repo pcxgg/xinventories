@@ -6,6 +6,7 @@ import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Bukkit
 import java.util.logging.Level
 import java.util.logging.Logger
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Centralized logging utility for xInventories.

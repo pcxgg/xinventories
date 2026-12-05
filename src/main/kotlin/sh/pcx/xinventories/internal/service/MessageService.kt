@@ -6,6 +6,7 @@ import sh.pcx.xinventories.internal.util.toComponent
 import net.kyori.adventure.text.Component
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Service for handling message formatting and sending using MiniMessage.

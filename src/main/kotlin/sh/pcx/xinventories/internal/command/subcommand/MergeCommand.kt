@@ -6,6 +6,7 @@ import sh.pcx.xinventories.internal.service.MergeStrategy
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Command for merging inventories between groups.

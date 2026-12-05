@@ -3,6 +3,7 @@ package sh.pcx.xinventories.internal.command.subcommand
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.model.StorageType
 import org.bukkit.command.CommandSender
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Converts/migrates data between storage backends.

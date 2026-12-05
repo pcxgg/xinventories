@@ -11,6 +11,8 @@ import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
+import sh.pcx.xinventories.internal.platform.lore
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * GUI for managing patterns in a group.

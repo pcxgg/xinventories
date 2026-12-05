@@ -15,6 +15,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Command for viewing and searching audit logs.

@@ -14,6 +14,8 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.SkullMeta
 import java.util.*
+import sh.pcx.xinventories.internal.platform.displayName
+import sh.pcx.xinventories.internal.platform.lore
 
 /**
  * GUI for listing players with stored inventory data.

@@ -14,6 +14,8 @@ import sh.pcx.xinventories.internal.gui.GUIItem
 import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.model.Group
 import java.util.UUID
+import sh.pcx.xinventories.internal.platform.lore
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Export tool GUI for exporting player inventory data.

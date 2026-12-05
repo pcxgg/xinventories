@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.import
 
+import sh.pcx.xinventories.internal.platform.ServerPlatform
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.model.*
 import sh.pcx.xinventories.internal.util.Logging
@@ -173,8 +174,7 @@ class MviImportSource(private val plugin: PluginContext) : ImportSource {
     private fun resolvePlayerFile(baseName: String, namesToUuid: Map<String, UUID>): UUID? {
         parseUuid(baseName)?.let { return it }
         namesToUuid[baseName.lowercase()]?.let { return it }
-        @Suppress("DEPRECATION")
-        return Bukkit.getOfflinePlayerIfCached(baseName)?.uniqueId
+        return ServerPlatform.bridge.cachedOfflinePlayer(baseName)?.uniqueId
     }
 
     private fun profileFiles(): List<File> {
@@ -389,7 +389,7 @@ class MviImportSource(private val plugin: PluginContext) : ImportSource {
         val item = when (value) {
             is ItemStack -> value
             is String -> try {
-                ItemStack.deserializeBytes(Base64.getDecoder().decode(value))
+                ServerPlatform.bridge.itemFromBytes(Base64.getDecoder().decode(value))
             } catch (e: Exception) {
                 Logging.warning("Could not decode a byte-serialized MVI item: ${e.message}")
                 null

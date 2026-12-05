@@ -17,6 +17,8 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.ItemMeta
 import java.util.concurrent.ConcurrentHashMap
+import sh.pcx.xinventories.internal.platform.displayName
+import sh.pcx.xinventories.internal.platform.lore
 
 /**
  * Service for managing NBT-based item filters.
@@ -341,7 +343,7 @@ class NBTFilterService(
             slot in 36..39 -> {
                 val armor = player.inventory.armorContents
                 armor[slot - 36] = null
-                player.inventory.armorContents = armor
+                player.inventory.setArmorContents(armor)
             }
             slot == 40 -> player.inventory.setItemInOffHand(null)
         }

@@ -14,6 +14,7 @@ import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import java.util.*
+import sh.pcx.xinventories.internal.platform.lore
 
 /**
  * GUI for viewing a player's stored ender chest contents.

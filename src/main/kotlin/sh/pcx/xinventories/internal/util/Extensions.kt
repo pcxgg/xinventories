@@ -13,6 +13,7 @@ import org.bukkit.inventory.ItemStack
 import java.util.concurrent.CompletableFuture
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * MiniMessage instance for text parsing.

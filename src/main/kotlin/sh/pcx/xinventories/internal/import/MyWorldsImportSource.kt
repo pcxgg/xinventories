@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.import
 
+import sh.pcx.xinventories.internal.platform.ServerPlatform
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.compat.PotionEffectCompat
 import sh.pcx.xinventories.internal.model.*
@@ -307,7 +308,7 @@ class MyWorldsImportSource(private val plugin: PluginContext) : ImportSource {
         item.remove("Slot")
         item["DataVersion"] = dataVersion
         return try {
-            ItemStack.deserializeBytes(writeNbt(item)).takeUnless { it.type == Material.AIR || it.amount <= 0 }
+            ServerPlatform.bridge.itemFromBytes(writeNbt(item)).takeUnless { it.type == Material.AIR || it.amount <= 0 }
         } catch (e: Throwable) {
             Logging.warning("Could not convert a MyWorlds item (${tag["id"]}): ${e.message}")
             null

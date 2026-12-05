@@ -20,6 +20,9 @@ import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.model.Group
 import java.io.File
 import java.util.UUID
+import sh.pcx.xinventories.internal.platform.displayName
+import sh.pcx.xinventories.internal.platform.lore
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * GUI for searching player inventories.

@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.compat
 
+import org.bukkit.Bukkit
 import org.bukkit.NamespacedKey
 import org.bukkit.Registry
 import org.bukkit.potion.PotionEffectType
@@ -68,7 +69,7 @@ object PotionEffectCompat {
     private fun getFromRegistry(name: String): PotionEffectType? {
         val namespacedKey = parseNamespacedKey(name) ?: return null
         return try {
-            Registry.POTION_EFFECT_TYPE.get(namespacedKey)
+            Bukkit.getRegistry(PotionEffectType::class.java)?.get(namespacedKey)
         } catch (e: Exception) {
             // Registry lookup failed, will fall back to legacy
             null

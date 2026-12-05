@@ -53,7 +53,7 @@ class WorldChangeListener(private val plugin: PluginContext) : Listener {
     fun onTeleport(event: PlayerTeleportEvent) {
         val player = event.player
         val from = event.from
-        val to = event.to
+        val to = event.to ?: return
 
         // Only handle cross-world teleports
         if (from.world == to.world) return

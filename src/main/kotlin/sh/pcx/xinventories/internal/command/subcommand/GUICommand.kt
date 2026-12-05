@@ -22,6 +22,7 @@ import sh.pcx.xinventories.internal.gui.menu.SearchScopeSelectGUI
 import sh.pcx.xinventories.internal.gui.menu.SearchType
 import sh.pcx.xinventories.internal.gui.menu.TemplateManagerGUI
 import sh.pcx.xinventories.internal.gui.menu.VersionBrowserGUI
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Opens the admin GUI.

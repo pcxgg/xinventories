@@ -5,6 +5,7 @@ import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.command.CommandSender
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Command for viewing plugin statistics and metrics.

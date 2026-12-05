@@ -21,6 +21,9 @@ import sh.pcx.xinventories.internal.util.Logging
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.*
+import sh.pcx.xinventories.internal.platform.displayName
+import sh.pcx.xinventories.internal.platform.lore
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * GUI for viewing and recovering player death records.
@@ -162,7 +165,7 @@ class DeathRecoveryGUI(
         }
 
         val item = ItemStack(material)
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
 
         meta.displayName(
             Component.text("Death #$displayNumber")
@@ -524,7 +527,7 @@ class DeathPreviewGUI(
 
     private fun createArmorPlaceholder(name: String, material: Material): GUIItem {
         val item = ItemStack(material)
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
         meta.displayName(
             Component.text("Empty $name Slot")
                 .color(NamedTextColor.DARK_GRAY)

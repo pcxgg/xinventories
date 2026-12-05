@@ -21,6 +21,9 @@ import sh.pcx.xinventories.internal.util.Logging
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.*
+import sh.pcx.xinventories.internal.platform.displayName
+import sh.pcx.xinventories.internal.platform.lore
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * GUI for browsing and restoring inventory versions.
@@ -167,7 +170,7 @@ class VersionBrowserGUI(
         }
 
         val item = ItemStack(material)
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
 
         meta.displayName(
             Component.text("Version #$displayNumber")
@@ -623,7 +626,7 @@ class VersionPreviewGUI(
 
     private fun createPreviewItem(item: ItemStack, isDifferent: Boolean, currentItem: ItemStack?): GUIItem {
         val displayItem = item.clone()
-        val meta = displayItem.itemMeta
+        val meta = displayItem.itemMeta!!
 
         val existingLore = meta.lore()?.toMutableList() ?: mutableListOf()
         existingLore.add(Component.empty())
@@ -664,7 +667,7 @@ class VersionPreviewGUI(
 
     private fun createRemovedIndicator(currentItem: ItemStack): GUIItem {
         val item = ItemStack(Material.RED_STAINED_GLASS_PANE)
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
         meta.displayName(
             Component.text("Item Added Since")
                 .color(NamedTextColor.RED)
@@ -685,7 +688,7 @@ class VersionPreviewGUI(
 
     private fun createArmorPlaceholder(name: String, material: Material): GUIItem {
         val item = ItemStack(material)
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
         meta.displayName(
             Component.text("Empty $name Slot")
                 .color(NamedTextColor.DARK_GRAY)

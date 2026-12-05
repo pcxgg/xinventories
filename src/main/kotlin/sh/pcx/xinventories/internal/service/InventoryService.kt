@@ -698,7 +698,7 @@ class InventoryService(
             // Only clear inventory if save-inventory is enabled
             if (settings.saveInventory) {
                 p.inventory.clear()
-                p.inventory.armorContents = arrayOfNulls(4)
+                p.inventory.setArmorContents(arrayOfNulls(4))
                 p.inventory.setItemInOffHand(null)
             }
 

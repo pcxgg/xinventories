@@ -29,6 +29,8 @@ ext {
     slf4jVersion = '2.0.16'
     commonsPool2Version = '2.12.0'
     gsonVersion = '2.12.1'
+    // Adventure as Paper 1.20.5 ships it; see the main compileOnly dependencies.
+    adventureVersion = '4.17.0'
 
     // Runtime dependencies with SHA-256 checksums (Base64 encoded)
     // These are downloaded by XInventoriesLoader on servers without Paper's library loader
@@ -66,14 +68,50 @@ repositories {
         content { includeGroup 'org.mockbukkit.mockbukkit' }
     }
     maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+    // spigot-api for the main source set (see dependencies)
+    maven {
+        url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/'
+        content { includeGroup 'org.spigotmc' }
+    }
     maven { url = 'https://repo.extendedclip.com/content/repositories/placeholderapi/' }
     maven { url = 'https://jitpack.io' }
     // MyWorlds / BKCommonLib
     maven { url = 'https://ci.mg-dev.eu/plugin/repository/everything' }
 }
 
+// Paper-only implementations of the platform layer (internal/platform). Compiled against paper-api
+// and the main classes; main code never references these classes directly, so the jar still loads
+// on Spigot. They are packed into the same jar and used only when the server has Paper's API.
+sourceSets {
+    paper {
+        kotlin.srcDir 'src/paper/kotlin'
+        java.srcDirs = []
+        compileClasspath += sourceSets.main.output
+    }
+    test {
+        compileClasspath += sourceSets.paper.output
+        runtimeClasspath += sourceSets.paper.output
+    }
+}
+
 dependencies {
-    // Paper API for the MAIN source set: the OLDEST 26.x API, on purpose. The jar must run on every
+    // The MAIN source set (everything that runs on every server) compiles against the SPIGOT API
+    // plus Adventure, not Paper. That is the guard that keeps shared code off Paper-only API: a
+    // Paper-only call does not compile here. Paper-only code lives in the `paper` source set
+    // (src/paper/kotlin, compiled against paper-api below) and is reached only through
+    // sh.pcx.xinventories.internal.platform.ServerPlatform, which loads it when the server has it.
+    // Spigot 26.1.2 is the Bukkit API of the same release as the Paper API used for the paper source
+    // set, so the shared bytecode binds to the same Bukkit descriptors as before.
+    compileOnly 'org.spigotmc:spigot-api:26.1.2-R0.1-SNAPSHOT'
+    // Adventure as Paper 1.20.5 ships it (4.17.0), the oldest server the jar supports: shared code
+    // that compiles against it does not call Adventure API newer than every supported Paper has.
+    // On Spigot, which has no Adventure, XInventoriesLoader downloads these jars (runtimeDeps).
+    compileOnly "net.kyori:adventure-api:${adventureVersion}"
+    compileOnly "net.kyori:adventure-text-minimessage:${adventureVersion}"
+    compileOnly "net.kyori:adventure-text-serializer-legacy:${adventureVersion}"
+    compileOnly "net.kyori:adventure-text-serializer-plain:${adventureVersion}"
+
+    // Paper API for the PAPER source set: the OLDEST 26.x API, on purpose. The jar must run on every
     // server from 1.20.5 to the current 26.3. Paper 26.3 ships Adventure 5, and a jar compiled against
     // it binds TextComponent.Builder.build() to the Adventure-5 descriptor, which throws
     // NoSuchMethodError on 26.1/26.2 (Adventure 4) and breaks every command. Adventure 5 keeps the
@@ -82,7 +120,9 @@ dependencies {
     // newest server is exercised (MockBukkit 26.3 + the plugwright suite on Paper 26.3).
     // Note: Paper switched to year-based versioning at 26.1; the coordinate format changed from
     // "{VERSION}-R0.1-SNAPSHOT" to "{VERSION}.build.{N}-stable" (no more -SNAPSHOT).
-    compileOnly 'io.papermc.paper:paper-api:26.1.2.build.71-stable'
+    paperCompileOnly 'io.papermc.paper:paper-api:26.1.2.build.71-stable'
+    paperCompileOnly 'org.jetbrains.kotlin:kotlin-stdlib'
+    paperCompileOnly "org.jetbrains.kotlinx:kotlinx-coroutines-core:${coroutinesVersion}"
 
     // Kotlin - provided by Paper 1.21+, loaded via plugin.yml libraries for 1.20.5-1.20.6
     compileOnly 'org.jetbrains.kotlin:kotlin-stdlib'
@@ -183,7 +223,7 @@ tasks.withType(JavaCompile).configureEach {
 // Downtargeting to Java 21 (above) makes Gradle advertise this consumer as JVM 21, which would
 // reject paper-api 26.x (published for JVM 25). Override the target-JVM attribute on the compile
 // and test classpaths so the Java-25 paper-api variant resolves while our own bytecode stays at 21.
-['compileClasspath', 'testCompileClasspath', 'testRuntimeClasspath'].each { cfgName ->
+['compileClasspath', 'paperCompileClasspath', 'testCompileClasspath', 'testRuntimeClasspath'].each { cfgName ->
     configurations.named(cfgName).configure {
         attributes {
             attribute(org.gradle.api.attributes.java.TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 25)
@@ -209,6 +249,9 @@ processResources {
 
 shadowJar {
     archiveClassifier.set('')
+
+    // The Paper-only platform classes (see sourceSets.paper) ship in the same jar.
+    from(sourceSets.paper.output)
 
     // Relocate bStats to avoid conflicts with other plugins
     relocate 'org.bstats', 'sh.pcx.xinventories.lib.bstats'

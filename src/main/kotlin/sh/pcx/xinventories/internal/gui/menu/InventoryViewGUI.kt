@@ -16,6 +16,8 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 import java.util.*
+import sh.pcx.xinventories.internal.platform.displayName
+import sh.pcx.xinventories.internal.platform.lore
 
 /**
  * GUI for viewing a player's stored inventory contents.
@@ -179,7 +181,7 @@ class InventoryViewGUI(
 
     private fun createArmorPlaceholder(name: String, material: Material): GUIItem {
         val item = ItemStack(material)
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
         meta.displayName(
             Component.text("Empty $name Slot")
                 .color(NamedTextColor.DARK_GRAY)

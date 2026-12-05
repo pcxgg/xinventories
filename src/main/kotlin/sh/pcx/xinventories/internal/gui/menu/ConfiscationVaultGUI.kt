@@ -17,6 +17,8 @@ import sh.pcx.xinventories.internal.model.ConfiscatedItem
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import sh.pcx.xinventories.internal.platform.lore
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * GUI for viewing and claiming confiscated items from the player vault.
@@ -175,7 +177,7 @@ class ConfiscationVaultGUI(
         // Try to create a display item from the stored data
         val displayItem = confiscatedItem.toItemStack()?.clone() ?: ItemStack(Material.BARRIER)
 
-        val meta = displayItem.itemMeta
+        val meta = displayItem.itemMeta!!
         val existingLore = meta.lore() ?: mutableListOf()
         val newLore = mutableListOf<Component>()
 

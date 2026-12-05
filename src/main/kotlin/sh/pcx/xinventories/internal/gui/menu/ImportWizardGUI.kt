@@ -18,6 +18,8 @@ import sh.pcx.xinventories.internal.model.ImportPreview
 import sh.pcx.xinventories.internal.model.ImportResult
 import sh.pcx.xinventories.internal.model.ImportGroup
 import sh.pcx.xinventories.internal.model.ImportSource
+import sh.pcx.xinventories.internal.platform.lore
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Multi-step import wizard GUI for importing data from other inventory plugins.

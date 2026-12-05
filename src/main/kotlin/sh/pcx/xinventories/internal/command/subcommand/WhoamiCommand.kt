@@ -6,6 +6,7 @@ import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Command to show which group a player is in and why.

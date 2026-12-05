@@ -16,6 +16,7 @@ import sh.pcx.xinventories.internal.gui.GUIItem
 import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.model.PlayerData
 import java.util.UUID
+import sh.pcx.xinventories.internal.platform.lore
 
 /**
  * View mode for inventory comparison.
@@ -275,7 +276,7 @@ class InventoryComparisonGUI(
 
         // Has item
         val itemClone = thisItem.clone()
-        val meta = itemClone.itemMeta
+        val meta = itemClone.itemMeta!!
 
         val lore = meta.lore()?.toMutableList() ?: mutableListOf()
         lore.add(Component.empty())
@@ -324,7 +325,7 @@ class InventoryComparisonGUI(
         }
 
         val item = thisItem.clone()
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
         val lore = meta.lore()?.toMutableList() ?: mutableListOf()
         lore.add(Component.empty())
 

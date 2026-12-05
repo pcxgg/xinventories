@@ -8,6 +8,7 @@ import sh.pcx.xinventories.internal.service.BulkOperationStatus
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Command for performing bulk operations on player inventories.

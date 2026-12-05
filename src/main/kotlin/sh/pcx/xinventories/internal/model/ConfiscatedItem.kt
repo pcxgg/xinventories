@@ -3,6 +3,7 @@ package sh.pcx.xinventories.internal.model
 import org.bukkit.inventory.ItemStack
 import java.time.Instant
 import java.util.UUID
+import sh.pcx.xinventories.internal.platform.displayName
 
 /**
  * Represents a confiscated item stored in the player vault.

@@ -20,6 +20,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import org.yaml.snakeyaml.DumperOptions
 import org.yaml.snakeyaml.Yaml
+import sh.pcx.xinventories.internal.platform.sendActionBar
 
 /**
  * Service for managing inventory locks.

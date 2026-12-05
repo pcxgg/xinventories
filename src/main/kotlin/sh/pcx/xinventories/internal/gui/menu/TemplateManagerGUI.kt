@@ -17,6 +17,9 @@ import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.model.InventoryTemplate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import sh.pcx.xinventories.internal.platform.displayName
+import sh.pcx.xinventories.internal.platform.lore
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * GUI for managing inventory templates.
@@ -780,7 +783,7 @@ class TemplateEditorGUI(
         }
 
         val item = ItemStack(material)
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
         meta.displayName(
             Component.text("Empty $name Slot")
                 .color(NamedTextColor.DARK_GRAY)

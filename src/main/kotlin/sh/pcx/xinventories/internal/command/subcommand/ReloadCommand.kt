@@ -5,6 +5,7 @@ import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.bukkit.command.CommandSender
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Reloads the plugin configuration.

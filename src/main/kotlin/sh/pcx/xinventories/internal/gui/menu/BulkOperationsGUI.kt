@@ -16,6 +16,8 @@ import sh.pcx.xinventories.internal.model.InventoryTemplate
 import sh.pcx.xinventories.internal.service.BulkOperationProgress
 import sh.pcx.xinventories.internal.service.BulkOperationType
 import java.io.File
+import sh.pcx.xinventories.internal.platform.lore
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * GUI for performing bulk operations on player inventories.

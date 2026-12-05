@@ -5,6 +5,8 @@ import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Material
 import org.bukkit.inventory.ItemStack
+import sh.pcx.xinventories.internal.platform.displayName
+import sh.pcx.xinventories.internal.platform.lore
 
 /**
  * Common GUI components and item builders.
@@ -16,7 +18,7 @@ object GUIComponents {
      */
     fun filler(material: Material = Material.GRAY_STAINED_GLASS_PANE): GUIItem {
         val item = ItemStack(material)
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
         meta.displayName(Component.empty())
         item.itemMeta = meta
         return GUIItem(item)
@@ -27,7 +29,7 @@ object GUIComponents {
      */
     fun backButton(onClick: () -> Unit): GUIItem {
         val item = ItemStack(Material.ARROW)
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
         meta.displayName(
             Component.text("Back")
                 .color(NamedTextColor.RED)
@@ -42,7 +44,7 @@ object GUIComponents {
      */
     fun closeButton(): GUIItem {
         val item = ItemStack(Material.BARRIER)
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
         meta.displayName(
             Component.text("Close")
                 .color(NamedTextColor.RED)
@@ -59,7 +61,7 @@ object GUIComponents {
      */
     fun previousPageButton(currentPage: Int, onClick: () -> Unit): GUIItem {
         val item = ItemStack(Material.ARROW)
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
         meta.displayName(
             Component.text("Previous Page")
                 .color(NamedTextColor.YELLOW)
@@ -79,7 +81,7 @@ object GUIComponents {
      */
     fun nextPageButton(currentPage: Int, onClick: () -> Unit): GUIItem {
         val item = ItemStack(Material.ARROW)
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
         meta.displayName(
             Component.text("Next Page")
                 .color(NamedTextColor.YELLOW)
@@ -99,7 +101,7 @@ object GUIComponents {
      */
     fun confirmButton(onClick: () -> Unit): GUIItem {
         val item = ItemStack(Material.LIME_WOOL)
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
         meta.displayName(
             Component.text("Confirm")
                 .color(NamedTextColor.GREEN)
@@ -114,7 +116,7 @@ object GUIComponents {
      */
     fun cancelButton(onClick: () -> Unit): GUIItem {
         val item = ItemStack(Material.RED_WOOL)
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
         meta.displayName(
             Component.text("Cancel")
                 .color(NamedTextColor.RED)
@@ -129,7 +131,7 @@ object GUIComponents {
      */
     fun infoItem(name: Component, vararg lore: Component): GUIItem {
         val item = ItemStack(Material.PAPER)
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
         meta.displayName(name.decoration(TextDecoration.ITALIC, false))
         meta.lore(lore.map { it.decoration(TextDecoration.ITALIC, false) })
         item.itemMeta = meta
@@ -173,7 +175,7 @@ class GUIItemBuilder(private var material: Material = Material.STONE) {
 
     fun build(): GUIItem {
         val item = ItemStack(material, amount)
-        val meta = item.itemMeta
+        val meta = item.itemMeta!!
 
         displayName?.let { meta.displayName(it.decoration(TextDecoration.ITALIC, false)) }
 

@@ -261,7 +261,7 @@ class RestrictionService(
                             slot in 36..39 -> {
                                 val armor = player.inventory.armorContents
                                 armor[slot - 36] = null
-                                player.inventory.armorContents = armor
+                                player.inventory.setArmorContents(armor)
                             }
                             slot == 40 -> player.inventory.setItemInOffHand(null)
                         }

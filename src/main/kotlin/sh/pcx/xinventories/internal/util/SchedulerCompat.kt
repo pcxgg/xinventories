@@ -7,6 +7,7 @@ import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 import org.bukkit.scheduler.BukkitTask
 import java.util.concurrent.TimeUnit
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Compatibility layer for scheduling tasks that works on both

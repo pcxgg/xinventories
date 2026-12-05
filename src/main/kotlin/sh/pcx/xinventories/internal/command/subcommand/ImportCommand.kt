@@ -5,6 +5,7 @@ import sh.pcx.xinventories.internal.import.ImportService
 import sh.pcx.xinventories.internal.model.ImportMapping
 import sh.pcx.xinventories.internal.model.ImportOptions
 import org.bukkit.command.CommandSender
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Command for importing data from other inventory plugins.

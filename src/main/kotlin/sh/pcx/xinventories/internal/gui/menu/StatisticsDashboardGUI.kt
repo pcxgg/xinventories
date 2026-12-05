@@ -15,6 +15,7 @@ import sh.pcx.xinventories.internal.service.CacheMetrics
 import sh.pcx.xinventories.internal.service.PerformanceMetrics
 import sh.pcx.xinventories.internal.service.PluginMetrics
 import sh.pcx.xinventories.internal.service.StorageMetrics
+import sh.pcx.xinventories.internal.platform.lore
 
 /**
  * Statistics dashboard GUI showing plugin health and performance metrics.

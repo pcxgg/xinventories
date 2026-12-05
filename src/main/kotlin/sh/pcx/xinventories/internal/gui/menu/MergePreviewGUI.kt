@@ -17,6 +17,7 @@ import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
+import sh.pcx.xinventories.internal.platform.lore
 
 /**
  * GUI for previewing and resolving merge conflicts.
@@ -283,7 +284,7 @@ class MergePreviewGUI(
 
     private fun createConflictSourceItem(item: ItemStack, slot: Int): GUIItem {
         val displayItem = item.clone()
-        val meta = displayItem.itemMeta
+        val meta = displayItem.itemMeta!!
         val existingLore = meta.lore() ?: mutableListOf()
         existingLore.add(Component.empty())
         existingLore.add(Component.text("CONFLICT - Slot $slot", NamedTextColor.RED).decoration(TextDecoration.ITALIC, false))
@@ -300,7 +301,7 @@ class MergePreviewGUI(
 
     private fun createConflictTargetItem(item: ItemStack, slot: Int): GUIItem {
         val displayItem = item.clone()
-        val meta = displayItem.itemMeta
+        val meta = displayItem.itemMeta!!
         val existingLore = meta.lore() ?: mutableListOf()
         existingLore.add(Component.empty())
         existingLore.add(Component.text("CONFLICT - Slot $slot", NamedTextColor.RED).decoration(TextDecoration.ITALIC, false))

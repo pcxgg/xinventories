@@ -5,12 +5,13 @@ import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.coroutines.launch
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
-import org.bukkit.Bukkit
+import sh.pcx.xinventories.internal.platform.createInventory
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Abstract base class for GUI implementations.
@@ -29,7 +30,7 @@ abstract class AbstractGUI(
         // recognize our GUIs via the holder instead of a side tracking map, which prevents clicks
         // from slipping through uncancelled when that map is out of sync (reload/navigation).
         val holder = XInvGuiHolder(this)
-        val inv = Bukkit.createInventory(holder, size, title)
+        val inv = createInventory(holder, size, title)
         holder.attach(inv)
 
         // Populate with items from the items map

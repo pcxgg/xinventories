@@ -7,6 +7,7 @@ import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.gui.menu.ConfiscationVaultGUI
+import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Command for accessing the confiscation vault.

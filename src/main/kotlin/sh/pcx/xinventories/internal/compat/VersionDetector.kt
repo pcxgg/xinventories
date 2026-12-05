@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.compat
 
+import sh.pcx.xinventories.internal.platform.ServerPlatform
 import org.bukkit.Bukkit
 
 /**
@@ -137,11 +138,9 @@ object VersionDetector {
      */
     private fun getServerVersion(): String {
         return try {
-            // Paper/modern servers have getMinecraftVersion()
-            Bukkit.getMinecraftVersion()
-        } catch (_: NoSuchMethodError) {
-            // Fallback for older implementations
-            // getBukkitVersion() returns something like "1.20.6-R0.1-SNAPSHOT"
+            // Paper's getMinecraftVersion(), or the Bukkit version ("1.20.6-R0.1-SNAPSHOT") on Spigot
+            ServerPlatform.bridge.minecraftVersion()
+        } catch (_: LinkageError) {
             Bukkit.getBukkitVersion().substringBefore("-")
         }
     }

@@ -189,13 +189,17 @@ economy:
 # ============================================================
 # Cross-Server Synchronization (Network Sync)
 # ============================================================
-# Enable this for multi-server networks using BungeeCord/Velocity.
-# Requires Redis for real-time synchronization.
+# Enable this for multi-server networks using BungeeCord/Velocity whose servers share one
+# MySQL database. Requires Redis: it carries the per-player lock (only the server a player is
+# on may load and save them) and tells the other servers to drop their cached copies.
+# A player who joins while another server still holds their lock (it has not finished saving
+# them) is disconnected with a message to rejoin; nothing is loaded or saved for them.
 sync:
   # Enable cross-server sync
   enabled: false
 
-  # Sync mode: REDIS (recommended), PLUGIN_MESSAGING, MYSQL_NOTIFY
+  # Sync mode. Only REDIS is implemented. PLUGIN_MESSAGING and MYSQL_NOTIFY are not: with
+  # either of them sync stays OFF and an error is logged at startup.
   mode: REDIS
 
   # Unique identifier for this server (must be different on each server)
@@ -211,12 +215,15 @@ sync:
     # Connection timeout in milliseconds
     timeout: 5000
 
-  # Conflict resolution when the same player is modified on multiple servers
+  # Conflict resolution when the same player is modified on multiple servers.
+  # NOT IMPLEMENTED YET: saves are always last-write-wins (the lock above is what keeps two
+  # servers from saving the same player). MERGE and PROMPT_ADMIN only log a warning at startup,
+  # and merge-rules are ignored.
   conflicts:
-    # Strategy: LAST_WRITE_WINS, MERGE, PROMPT_ADMIN
+    # Strategy: LAST_WRITE_WINS (the only one that is implemented)
     strategy: LAST_WRITE_WINS
 
-    # Merge rules (only used when strategy is MERGE)
+    # Merge rules (would be used by MERGE; currently ignored)
     merge-rules:
       # How to merge inventory: NEWER, OLDER, CURRENT_SERVER
       inventory: NEWER
@@ -227,11 +234,13 @@ sync:
       # How to merge potion effects: UNION, INTERSECTION, NEWER
       potion-effects: UNION
 
-  # Lock transfer for seamless server switches
+  # Per-player lock
   transfer-lock:
-    # Enable lock transfer during server transfers
+    # Announce lock hand-overs to the other servers (no effect on normal joins and quits)
     enabled: true
-    # Timeout in seconds to wait for lock during transfer
+    # How long a joining player waits for another server to release their lock, and the lock's
+    # lifetime in Redis. A server refreshes the locks of its players every third of this, so a
+    # crashed server's locks expire after it.
     timeout-seconds: 10
 
   # Heartbeat for server health monitoring

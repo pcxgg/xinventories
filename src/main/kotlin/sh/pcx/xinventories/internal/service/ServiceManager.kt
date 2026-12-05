@@ -264,6 +264,12 @@ class ServiceManager(
             return
         }
 
+        SyncSupport.modeError(mainConfig.mode)?.let { error ->
+            Logging.severe(error)
+            return
+        }
+        SyncSupport.conflictWarning(mainConfig.conflicts.strategy)?.let { Logging.warning(it) }
+
         // Convert config to internal sync config
         // Use fully qualified names due to SyncMode enum existing in both config and service packages
         val internalSyncConfig = sh.pcx.xinventories.internal.service.SyncConfig(
@@ -313,12 +319,9 @@ class ServiceManager(
                     Logging.error("Failed to initialize Redis sync service")
                 }
             }
-            sh.pcx.xinventories.internal.config.SyncMode.PLUGIN_MESSAGING -> {
-                Logging.warning("Plugin messaging sync mode is not yet implemented")
-            }
-            sh.pcx.xinventories.internal.config.SyncMode.MYSQL_NOTIFY -> {
-                Logging.warning("MySQL notify sync mode is not yet implemented")
-            }
+            // Rejected above (SyncSupport.modeError).
+            sh.pcx.xinventories.internal.config.SyncMode.PLUGIN_MESSAGING,
+            sh.pcx.xinventories.internal.config.SyncMode.MYSQL_NOTIFY -> Unit
         }
     }
 

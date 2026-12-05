@@ -83,8 +83,8 @@ A powerful per-world inventory management plugin for Paper and Spigot servers (1
 - **Plugin Import** - Import from PerWorldInventory, MultiVerse-Inventories, MyWorlds
 
 #### Network Sync
-- **Cross-Server Sync** - Redis-based sync for BungeeCord/Velocity networks
-- **Distributed Locking** - Prevent data conflicts across servers
+- **Cross-Server Sync** - Redis-based sync for BungeeCord/Velocity networks sharing one MySQL database (Redis is the only implemented `sync.mode`; conflict strategies other than last-write-wins are not implemented)
+- **Distributed Locking** - Only the server a player is on loads and saves them; their saves are written before the lock is released, and a player whose lock another server still holds is asked to rejoin
 
 #### Quality of Life
 - **Inventory Merge** - Merge two groups' inventories with conflict resolution
@@ -587,7 +587,7 @@ In CI, every job runs `.github/actions/bootstrap-forks` before its first Gradle 
 A: Yes! As of v1.1.0, xInventories supports both Paper and Spigot 1.20.5+. On Spigot or older Paper versions, the plugin automatically downloads required libraries (Kotlin, coroutines, etc.) from Maven Central on first startup. Paper 1.21+ is still recommended for best performance as it provides these libraries natively.
 
 **Q: How do I share inventories between servers?**
-A: For BungeeCord/Velocity networks, enable Redis sync in config.yml. This provides real-time synchronization with distributed locking to prevent conflicts. Alternatively, use MySQL storage with all servers pointing to the same database.
+A: Point every server at the same MySQL database and enable `sync` with `mode: REDIS` in config.yml. Redis holds a per-player lock, so only the server a player is on loads and saves them, and a server writes a leaving player's inventory to MySQL before it releases the lock. A player who arrives before the previous server has finished is disconnected with a message to rejoin. Without Redis sync, two servers sharing a database can overwrite each other's saves. `PLUGIN_MESSAGING` and `MYSQL_NOTIFY` modes are not implemented, and neither are the `MERGE`/`PROMPT_ADMIN` conflict strategies. The sync code is unit-tested but has not been run across two real servers.
 
 **Q: Can I have different inventories for Creative and Survival in the same world?**
 A: Yes! Enable `separateGameModeInventories: true` in the group settings.

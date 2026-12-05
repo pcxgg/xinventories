@@ -10,6 +10,8 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.coroutines.CoroutineContext
 import org.bukkit.GameMode
@@ -358,6 +360,31 @@ class InventoryServiceTest {
 
             Assertions.assertNull(inventoryService.getCurrentGroup(player))
             Assertions.assertNull(inventoryService.getActiveSnapshot(player))
+        }
+
+        @Test
+        @DisplayName("a join load that finishes after a quick quit leaves nothing behind (L3)")
+        fun joinFinishingAfterQuit() = testScope.runTest {
+            val player = server.addPlayer()
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            coEvery { storageService.loadPlayerDataResult(player.uniqueId, any(), any()) } coAnswers {
+                gate.await()
+                LoadResult.Found(PlayerData.fromPlayer(player, "survival"))
+            }
+
+            val join = launch { inventoryService.handlePlayerJoin(player) }
+            runCurrent()
+            player.disconnect()
+            val quit = launch { inventoryService.handlePlayerQuit(player) }
+            runCurrent()
+            gate.complete(Unit)
+            join.join()
+            quit.join()
+
+            Assertions.assertNull(inventoryService.getCurrentGroup(player))
+            Assertions.assertNull(inventoryService.getActiveSnapshot(player))
+            assertFalse(inventoryService.isSwitching(player.uniqueId))
+            coVerify(exactly = 0) { storageService.savePlayerData(any()) }
         }
 
         @Test

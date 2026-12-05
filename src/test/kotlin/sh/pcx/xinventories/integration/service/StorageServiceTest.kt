@@ -16,6 +16,7 @@ import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Assertions
 import sh.pcx.xinventories.XInventories
+import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.api.model.CacheStatistics
 import sh.pcx.xinventories.api.model.StorageType
 import sh.pcx.xinventories.internal.cache.PlayerDataCache
@@ -88,6 +89,11 @@ class StorageServiceTest {
         plugin = mockk(relaxed = true)
         configManager = mockk(relaxed = true)
         mockStorage = mockk(relaxed = true)
+        // StorageService reads through loadPlayerDataResult; route it to the loadPlayerData stubs.
+        coEvery { mockStorage.loadPlayerDataResult(any(), any(), any()) } coAnswers {
+            mockStorage.loadPlayerData(firstArg(), secondArg(), thirdArg())
+                ?.let { LoadResult.Found(it) } ?: LoadResult.Missing
+        }
 
         every { plugin.configManager } returns configManager
         // No groups configured: slots are used exactly as the caller names them. (A relaxed mock

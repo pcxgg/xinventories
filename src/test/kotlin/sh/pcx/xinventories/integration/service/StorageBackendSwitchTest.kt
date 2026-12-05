@@ -9,6 +9,7 @@ import org.bukkit.GameMode
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import sh.pcx.xinventories.XInventories
+import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.api.model.StorageType
 import sh.pcx.xinventories.internal.config.*
 import sh.pcx.xinventories.internal.model.PlayerData
@@ -67,6 +68,9 @@ class StorageBackendSwitchTest {
     private fun backend(name: String): Storage = mockk(relaxed = true) {
         every { this@mockk.name } returns name
         coEvery { savePlayerDataBatch(any()) } answers { firstArg<List<PlayerData>>().size }
+        coEvery { loadPlayerDataResult(any(), any(), any()) } coAnswers {
+            loadPlayerData(firstArg(), secondArg(), thirdArg())?.let { LoadResult.Found(it) } ?: LoadResult.Missing
+        }
     }
 
     private suspend fun service(vararg backends: Storage): StorageService {

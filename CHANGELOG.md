@@ -5,6 +5,22 @@ All notable changes to xInventories will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - Unreleased
+
+### Added
+- **Folia support** - `folia-supported: true`. A platform scheduler (global, region by location, per entity, async) uses Folia's region schedulers on Folia and the Bukkit scheduler on Paper and Spigot. Everything that reads or changes a player runs on the thread that owns them: inventory loads, switches and saves and their events, listener work, `/xinv` subcommands (on the sender's thread), menu actions (on the viewer's thread), template, version and death-inventory restores. Teleports to a death location are asynchronous. The plugin coroutine scope runs on the global region. Implemented and unit-tested, not run on a real Folia server.
+- **Startup platform report** - The log names the platform (Spigot, Paper or Folia) and warns about what works differently there.
+
+### Fixed
+- **Spigot support did not work** - Messages, menu titles and item names went through Paper-only Adventure methods, Adventure itself is not on Spigot, and `InventorySaveEvent` used a constructor Spigot does not allow, so commands, menus and saves failed on Spigot. Shared code now compiles against spigot-api and reaches Paper-only API through a platform bridge (legacy colour text on Spigot, so chat loses click and hover actions); the loader downloads Adventure 4.17.0 (SHA-256 checked) when the server has none. Importing MyWorlds player files needs Paper and is refused with that reason on Spigot; Multiverse-Inventories items in Paper's byte format are skipped there with a warning. Not run on a real Spigot server.
+- **Menus and some features failed on 1.20.5/1.20.6** - Code compiled against the 26.x API called `InventoryView`, `Sound` and `Attribute` as interfaces, which they are not on 1.20.x (IncompatibleClassChangeError): every menu click, the switch sound, menu sounds, max-health detection, the attribute NBT filter and the shared-slot drag check. These now work on both shapes, and a unit test checks the compiled classes against the 1.20.6 and 26.3 APIs.
+- **Death-inventory and version restores reported success for players who had left** - They now apply on the player's thread, wait for it, and fail when the player is gone. Template application no longer blocks a worker thread waiting for the main thread.
+
+### Changed
+- `InventorySaveEvent` is always synchronous (fired on the player's thread); the `async` constructor parameter is ignored.
+- Lock expiry runs on the global region; the unlock event fires on the player's thread.
+- Developers: `PluginContext.mainThreadDispatcher` is replaced by `globalDispatcher` and `dispatcherFor(entity)`; `SchedulerCompat` and `FoliaCompat` are replaced by `PlatformScheduler` and `ServerPlatform`.
+
 ## [1.2.2] - Unreleased
 
 ### Fixed

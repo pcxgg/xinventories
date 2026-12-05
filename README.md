@@ -94,10 +94,23 @@ A powerful per-world inventory management plugin for Paper and Spigot servers (1
 
 ## Requirements
 
-- **Paper 1.20.5+** or **Spigot 1.20.5+** (1.20.5 - 26.3 supported; compiled against the 26.1.2 API so one jar runs everywhere, tested on 26.3)
-- **Java 21+** — the plugin jar targets Java 21 and runs on Java 21 servers (1.20.5 - 1.21.x). Minecraft 26.1+ servers require Java 25 per Mojang; the same jar runs there too.
+- **Paper**, **Folia** or **Spigot**, 1.20.5 through 26.3, one jar.
+- **Java 21+** — see below.
 
-> **Note:** While both Paper and Spigot are supported, Paper is recommended for optimal performance and access to all features.
+| Platform | Status |
+|----------|--------|
+| Paper 26.3 | Tested: unit tests (MockBukkit 26.3) and the plugwright end-to-end suite on a real server |
+| Paper 1.20.5 - 26.2 | Compiled classes checked against the Paper 1.20.6 and 26.3 APIs (`ApiCompatibilityTest`); not run on those servers |
+| Spigot 1.20.5 - 26.3 | Shared code compiles against spigot-api and is checked against Spigot 1.20.6; Adventure is downloaded on first start. Implemented, not run on a real Spigot server |
+| Folia | Region schedulers and per-player threads (see below). Implemented, not run on a real Folia server |
+
+What differs by platform (also logged at startup):
+- **Spigot**: chat messages are plain coloured text (no click or hover actions); importing MyWorlds player files needs Paper, and Multiverse-Inventories items stored in Paper's byte format are skipped.
+- **Folia**: everything that touches a player runs on the thread of the region they are in, and teleports are asynchronous. Cancellable lock events (`InventoryLockEvent`) for a player in another region fire on the caller's thread.
+
+- Java: the plugin jar targets Java 21 and runs on Java 21 servers (1.20.5 - 1.21.x). Minecraft 26.1+ servers require Java 25 per Mojang; the same jar runs there too.
+
+> **Note:** Paper is recommended: Spigot lacks click/hover chat and Paper's item format (see above).
 >
 > Mojang switched to year-based versioning at 26.1 (e.g. `26.1.2` = year 2026, drop 1, hotfix 2).
 
@@ -116,7 +129,7 @@ A powerful per-world inventory management plugin for Paper and Spigot servers (1
 4. Configure `plugins/xInventories/config.yml` as needed
 5. Set up world groups in `plugins/xInventories/groups.yml`
 
-> **Note:** On Paper 1.21+, dependencies are provided by the server. On Spigot or older Paper versions, xInventories automatically downloads required libraries from Maven Central on first startup (with SHA-256 verification). This keeps the jar small while ensuring broad compatibility.
+> **Note:** When the server does not provide them, xInventories downloads its libraries (Kotlin, coroutines, serialization, Caffeine, HikariCP, Jedis) from Maven Central on first startup, with SHA-256 verification; on Spigot, which has no Adventure, it downloads Adventure 4.17.0 as well. This keeps the jar small.
 
 ## Commands
 
@@ -515,6 +528,13 @@ xInventories includes a comprehensive test suite to ensure reliability and preve
 | **Integration Tests** | 950+ | Storage backends, services, API, economy, templates |
 | **Total** | **3880 passing** | 40 skipped (MockBukkit limitations) |
 
+### Platform layer and build layout
+
+- `src/main/kotlin` is the code every server runs. It compiles against **spigot-api 26.1.2 and Adventure 4.17.0** (what Paper 1.20.5 ships), so a Paper-only call there does not compile. Component calls such as `sender.sendMessage(component)` or `meta.displayName(component)` resolve to extension functions in `internal/platform/PlatformText.kt` (import them) and go through `ServerPlatform.bridge`.
+- `src/paper/kotlin` (the `paper` source set, compiled against paper-api 26.1.2) holds the Paper and Folia implementations (`PaperBridge`, `RegionPlatformScheduler`). Main code never names them; `ServerPlatform` and `PlatformScheduler.create` load them by class name when the server has Paper's API (Folia: its regionised server). Both source sets go into the one jar.
+- `ApiCompatibilityTest` reads the compiled main classes and checks every Bukkit/Adventure member they use against Spigot 1.20.6, Paper 1.20.6 and Paper 26.3, including whether a type is an interface on that version (Sound, Attribute and InventoryView changed; see `ApiShapeCompat`).
+- Threads: anything that touches a player runs on `plugin.dispatcherFor(player)` / `plugin.scheduler.runForEntity` (their region on Folia, the main thread elsewhere); server-wide work on `plugin.globalDispatcher` / `runGlobal`. See `PlatformScheduler`.
+
 ### Running Tests
 
 > **Note:** Building/testing from source requires **JDK 25** (paper-api 26.1.2 is compiled against Java 25). The produced jar is Java 21 bytecode and still runs on Java 21 servers.
@@ -607,8 +627,8 @@ In CI, every job runs `.github/actions/bootstrap-forks` before its first Gradle 
 
 ## FAQ
 
-**Q: Does this work with Spigot?**
-A: Yes! As of v1.1.0, xInventories supports both Paper and Spigot 1.20.5+. On Spigot or older Paper versions, the plugin automatically downloads required libraries (Kotlin, coroutines, etc.) from Maven Central on first startup. Paper 1.21+ is still recommended for best performance as it provides these libraries natively.
+**Q: Does this work with Spigot and Folia?**
+A: The jar is built for both (see Requirements for what differs), but neither has been run on a real Spigot or Folia server yet; Paper 26.3 is what the end-to-end tests run on. Before 1.3.0 the Spigot claim did not hold: messages and menus used Paper-only methods and failed on Spigot.
 
 **Q: How do I share inventories between servers?**
 A: Point every server at the same MySQL database and enable `sync` with `mode: REDIS` in config.yml. Redis holds a per-player lock, so only the server a player is on loads and saves them, and a server writes a leaving player's inventory to MySQL before it releases the lock. A player who arrives before the previous server has finished is disconnected with a message to rejoin. Without Redis sync, two servers sharing a database can overwrite each other's saves. `PLUGIN_MESSAGING` and `MYSQL_NOTIFY` modes are not implemented, and neither are the `MERGE`/`PROMPT_ADMIN` conflict strategies. The sync code is unit-tested but has not been run across two real servers.

@@ -237,6 +237,39 @@ class ServerStorageTest {
 
     @ParameterizedTest
     @EnumSource(SqlServer::class)
+    @DisplayName("item format conversion: the table is copied, and a row is rewritten only if unchanged")
+    fun backupAndRewrite(server: SqlServer) = runBlocking {
+        val storage = storage(server)
+        storage.savePlayerData(fullData())
+        storage.savePlayerData(fullData(id = other))
+
+        val backup = storage.backupPlayerData().removePrefix("table ")
+        try {
+            connect(server).use { conn ->
+                conn.createStatement().executeQuery("SELECT COUNT(*) FROM $backup").use { rs ->
+                    rs.next()
+                    assertEquals(2, rs.getInt(1))
+                }
+            }
+
+            val read = storage.loadPlayerData(uuid, "survival", GameMode.SURVIVAL)!!
+            assertTrue(storage.rewriteItemFormat(read, ItemFormat.PAPER_BYTES))
+            val converted = storage.loadPlayerData(uuid, "survival", GameMode.SURVIVAL)!!
+            assertEquals(ItemFormat.PAPER_BYTES, converted.storedItemFormat)
+            assertEquals(64, converted.mainInventory[35]?.amount)
+            assertEquals(25, converted.level, "nothing but the items changes")
+
+            val stale = storage.loadPlayerData(other, "survival", GameMode.SURVIVAL)!!
+            storage.savePlayerData(fullData(id = other).apply { version = stale.version + 1; level = 99 })
+            assertFalse(storage.rewriteItemFormat(stale, ItemFormat.PAPER_BYTES))
+            assertEquals(99, storage.loadPlayerData(other, "survival", GameMode.SURVIVAL)?.level)
+        } finally {
+            connect(server).use { conn -> conn.createStatement().use { it.execute("DROP TABLE IF EXISTS $backup") } }
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(SqlServer::class)
     @DisplayName("saving again updates the row; slots, groups and players are kept apart")
     fun upsertAndQueries(server: SqlServer) = runBlocking {
         val storage = storage(server)

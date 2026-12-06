@@ -135,6 +135,20 @@ class SqlSchema(val dialect: SqlDialect, prefix: String = DEFAULT_PREFIX) {
 
     val selectPlayerData = "SELECT * FROM $playerData WHERE uuid = ? AND group_name = ? AND gamemode = ?"
 
+    /**
+     * Rewrites a row's items ([REWRITTEN_COLUMNS], in order) if it is still the one that was read:
+     * key, then version and timestamp.
+     */
+    val rewriteItems = "UPDATE $playerData SET " + REWRITTEN_COLUMNS.joinToString(", ") { "$it = ?" } +
+        " WHERE uuid = ? AND group_name = ? AND gamemode = ? AND version = ? AND timestamp = ?"
+
+    /** A copy of the player data table under a new name, data included; one statement per entry. */
+    fun copyPlayerData(target: String): List<String> = when (dialect) {
+        // CREATE TABLE ... SELECT is refused by MySQL servers that enforce GTID consistency.
+        SqlDialect.MYSQL -> listOf("CREATE TABLE $target LIKE $playerData", "INSERT INTO $target SELECT * FROM $playerData")
+        SqlDialect.SQLITE, SqlDialect.POSTGRESQL -> listOf("CREATE TABLE $target AS SELECT * FROM $playerData")
+    }
+
     /** Every row a player has in a group (combined slot and per-gamemode rows), newest first. */
     val selectPlayerDataByGroup = "SELECT * FROM $playerData WHERE uuid = ? AND group_name = ? ORDER BY timestamp DESC"
 
@@ -195,6 +209,11 @@ class SqlSchema(val dialect: SqlDialect, prefix: String = DEFAULT_PREFIX) {
     }
 
     companion object {
+        /** The columns [rewriteItems] sets: the item values and the record's format marker. */
+        val REWRITTEN_COLUMNS = listOf(
+            "main_inventory", "armor_inventory", "offhand", "ender_chest", "item_format", "format_version"
+        )
+
         /** The prefix every release before 1.3.0 used (and the default). */
         const val DEFAULT_PREFIX = "xinventories_"
 

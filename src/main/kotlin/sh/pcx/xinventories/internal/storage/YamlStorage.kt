@@ -6,6 +6,7 @@ import sh.pcx.xinventories.internal.model.InventoryVersion
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.model.TemporaryGroupAssignment
 import sh.pcx.xinventories.internal.model.VersionTrigger
+import sh.pcx.xinventories.internal.util.ItemFormat
 import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.internal.util.PlayerDataSerializer
 import kotlinx.coroutines.Dispatchers
@@ -317,6 +318,33 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
             Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         } catch (e: AtomicMoveNotSupportedException) {
             Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+
+    override suspend fun doBackupPlayerData(stamp: String): String = withContext(Dispatchers.IO) {
+        fileMutex.withLock {
+            val target = File(backupFolder("item-format", stamp), "players")
+            if (playersDir.exists()) playersDir.copyRecursively(target, overwrite = false)
+            target.mkdirs()
+            target.absolutePath
+        }
+    }
+
+    override suspend fun doRewriteItemFormat(data: PlayerData, format: ItemFormat): Boolean {
+        val file = getPlayerFile(data.uuid, data.group, data.storageGameMode)
+        return withContext(Dispatchers.IO) {
+            fileMutex.withLock {
+                if (!file.exists()) return@withLock false
+                val current = YamlConfiguration()
+                current.load(file)
+                val unchanged = current.getLong("version", 0) == data.version &&
+                    current.getLong("timestamp", -1) == data.timestamp.toEpochMilli()
+                if (!unchanged) return@withLock false
+                val yaml = YamlConfiguration()
+                PlayerDataSerializer.toYaml(data, yaml, format)
+                writeAtomically(file, yaml.saveToString())
+                true
+            }
         }
     }
 

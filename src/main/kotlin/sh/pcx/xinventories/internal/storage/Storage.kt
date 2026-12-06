@@ -3,6 +3,7 @@ package sh.pcx.xinventories.internal.storage
 import sh.pcx.xinventories.internal.model.DeathRecord
 import sh.pcx.xinventories.internal.model.InventoryVersion
 import sh.pcx.xinventories.internal.model.PlayerData
+import sh.pcx.xinventories.internal.util.ItemFormat
 import sh.pcx.xinventories.internal.model.TemporaryGroupAssignment
 import org.bukkit.GameMode
 import java.time.Instant
@@ -142,6 +143,25 @@ interface Storage {
      * Gets the name of this storage type.
      */
     val name: String
+
+    /**
+     * Copies every player data record, as stored, to a place of its own (a folder, a database
+     * file, a table) and returns where. Used before rewriting records in bulk.
+     *
+     * @throws Exception when the copy cannot be made; nothing must be rewritten then
+     */
+    suspend fun backupPlayerData(): String =
+        throw UnsupportedOperationException("$name storage cannot back up its records")
+
+    /**
+     * Writes the items of [data], a record as loaded, again in [format], only if the stored record
+     * is still the one [data] was read from (same version and timestamp): a save that came in
+     * meanwhile is newer and is kept. Nothing else in the record changes.
+     *
+     * @return true if the record was rewritten, false if it changed or is gone
+     */
+    suspend fun rewriteItemFormat(data: PlayerData, format: ItemFormat): Boolean =
+        throw UnsupportedOperationException("$name storage cannot rewrite records")
 
     // ═══════════════════════════════════════════════════════════════════
     // Inventory Version Storage

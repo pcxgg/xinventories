@@ -6,6 +6,7 @@ import sh.pcx.xinventories.internal.model.InventoryVersion
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.model.TemporaryGroupAssignment
 import sh.pcx.xinventories.internal.model.VersionTrigger
+import sh.pcx.xinventories.internal.util.ItemFormat
 import sh.pcx.xinventories.internal.storage.query.SqlSchema
 import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.internal.util.PlayerDataSerializer
@@ -204,6 +205,22 @@ abstract class SqlStorage(
     override suspend fun doGetEntryCount(): Int = db { conn ->
         conn.createStatement().use { stmt ->
             stmt.executeQuery(schema.countEntries).use { rs -> if (rs.next()) rs.getInt(1) else 0 }
+        }
+    }
+
+    override suspend fun doRewriteItemFormat(data: PlayerData, format: ItemFormat): Boolean {
+        val row = PlayerDataSerializer.toSqlMap(data, format)
+        return db { conn ->
+            conn.prepareStatement(schema.rewriteItems).use { stmt ->
+                SqlSchema.REWRITTEN_COLUMNS.forEachIndexed { i, column -> stmt.setObject(i + 1, row[column]) }
+                var index = SqlSchema.REWRITTEN_COLUMNS.size
+                stmt.setString(++index, data.uuid.toString())
+                stmt.setString(++index, data.group)
+                stmt.setString(++index, data.storageGameMode?.name ?: PlayerDataSerializer.COMBINED_SLOT)
+                stmt.setLong(++index, data.version)
+                stmt.setLong(++index, data.timestamp.toEpochMilli())
+                stmt.executeUpdate() == 1
+            }
         }
     }
 

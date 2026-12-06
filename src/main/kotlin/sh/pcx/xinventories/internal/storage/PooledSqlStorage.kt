@@ -151,6 +151,13 @@ class PooledSqlStorage(
         }
     }
 
+    /** A copy of the player data table next to it: `<prefix>player_data_bak_<stamp>`. */
+    override suspend fun doBackupPlayerData(stamp: String): String {
+        val target = "${schema.playerData}_bak_$stamp"
+        db { conn -> conn.createStatement().use { stmt -> schema.copyPlayerData(target).forEach { stmt.execute(it) } } }
+        return "table $target"
+    }
+
     override suspend fun doGetStorageSize(): Long = db { conn ->
         val query = when (server.dialect) {
             SqlDialect.POSTGRESQL -> "SELECT pg_total_relation_size(CAST(? AS regclass)) AS size"

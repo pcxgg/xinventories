@@ -48,6 +48,7 @@ permissions:
       xinventories.command.cache: true
       xinventories.command.backup: true
       xinventories.command.convert: true
+      xinventories.command.itemformat: true
       xinventories.command.debug: true
       xinventories.command.balance: true
       xinventories.command.balance.set: true
@@ -221,6 +222,10 @@ permissions:
 
   xinventories.command.convert:
     description: Convert from other plugins
+    default: op
+
+  xinventories.command.itemformat:
+    description: Show, verify and convert the item format of stored inventories
     default: op
 
   xinventories.command.debug:

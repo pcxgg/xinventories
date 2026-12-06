@@ -31,6 +31,9 @@ class ServiceManager(
     lateinit var migrationService: MigrationService
         private set
 
+    lateinit var itemFormatService: ItemFormatService
+        private set
+
     lateinit var conditionEvaluator: ConditionEvaluator
         private set
 
@@ -127,6 +130,12 @@ class ServiceManager(
         storageService = StorageService(plugin, scope)
         storageService.initialize()
         Logging.debug { "StorageService initialized" }
+
+        // Item format: what new records are written in, and the one-off conversion of the stored
+        // ones after storage.item-format changed (before any player is loaded).
+        itemFormatService = ItemFormatService(plugin, storageService)
+        itemFormatService.applyConfig()
+        itemFormatService.migrateOnStartup()
 
         // Inventory service (depends on storage, group, message)
         inventoryService = InventoryService(
@@ -506,6 +515,10 @@ class ServiceManager(
 
         // Reload expiration service
         expirationService.reload()
+
+        // New records use a changed storage.item-format at once; stored ones are converted at the
+        // next start or with /xinv itemformat migrate.
+        if (::itemFormatService.isInitialized) itemFormatService.applyConfig()
 
         // Storage backend changes are applied by ReloadCommand through
         // StorageService.switchToConfiguredBackend() (suspending, off the main thread).

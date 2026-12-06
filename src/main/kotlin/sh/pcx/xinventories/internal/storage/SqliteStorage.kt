@@ -68,6 +68,15 @@ class SqliteStorage(
         }
     }
 
+    /** A consistent copy of the whole database file (VACUUM INTO works while the file is in use). */
+    override suspend fun doBackupPlayerData(stamp: String): String {
+        val target = File(backupFolder("item-format", stamp), databaseFile.name)
+        db { conn ->
+            conn.createStatement().use { it.execute("VACUUM INTO '${target.absolutePath.replace("'", "''")}'") }
+        }
+        return target.absolutePath
+    }
+
     override suspend fun doGetStorageSize(): Long = withContext(dispatcher) {
         if (databaseFile.exists()) databaseFile.length() else 0L
     }

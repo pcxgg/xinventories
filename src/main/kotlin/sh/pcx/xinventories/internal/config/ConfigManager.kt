@@ -1,6 +1,7 @@
 package sh.pcx.xinventories.internal.config
 
 import sh.pcx.xinventories.internal.storage.query.SqlSchema
+import sh.pcx.xinventories.internal.util.ItemFormat
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.model.GroupSettings
 import sh.pcx.xinventories.api.model.StorageType
@@ -210,6 +211,13 @@ class ConfigManager(private val plugin: PluginContext) {
         properties = config.getString("$path.properties", defaults.properties)!!
     )
 
+    private fun itemFormat(value: String): ItemFormat = ItemFormat.fromId(value) ?: run {
+        Logging.warning(
+            "storage.item-format: unknown format '$value' (${ItemFormat.entries.joinToString { it.id }}); using bukkit"
+        )
+        ItemFormat.BUKKIT
+    }
+
     /** The configured table prefix, or the default (with a warning) when it is not usable in SQL. */
     private fun tablePrefix(value: String): String = try {
         SqlSchema.validatePrefix(value)
@@ -236,7 +244,9 @@ class ConfigManager(private val plugin: PluginContext) {
                 ),
                 mysql = sqlServerConfig(config, "storage.mysql", SqlServerConfig()),
                 postgresql = sqlServerConfig(config, "storage.postgresql", StorageConfig().postgresql),
-                tablePrefix = tablePrefix(config.getString("storage.table-prefix", SqlSchema.DEFAULT_PREFIX)!!)
+                tablePrefix = tablePrefix(config.getString("storage.table-prefix", SqlSchema.DEFAULT_PREFIX)!!),
+                itemFormat = itemFormat(config.getString("storage.item-format", ItemFormat.BUKKIT.id)!!),
+                migrateItemFormat = config.getBoolean("storage.migrate-item-format", true)
             ),
             cache = CacheConfig(
                 enabled = config.getBoolean("cache.enabled", true),

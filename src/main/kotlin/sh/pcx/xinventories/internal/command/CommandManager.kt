@@ -23,6 +23,7 @@ class CommandManager(private val plugin: PluginContext) {
         registerSubcommand(CacheCommand())
         registerSubcommand(BackupCommand())
         registerSubcommand(ConvertCommand())
+        registerSubcommand(ItemFormatCommand())
         registerSubcommand(DebugCommand())
         registerSubcommand(GUICommand())
         registerSubcommand(SyncCommand())

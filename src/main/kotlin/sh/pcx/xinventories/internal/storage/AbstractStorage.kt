@@ -5,6 +5,7 @@ import sh.pcx.xinventories.internal.model.DeathRecord
 import sh.pcx.xinventories.internal.model.InventoryVersion
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.model.TemporaryGroupAssignment
+import sh.pcx.xinventories.internal.util.ItemFormat
 import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.coroutines.CancellationException
 import org.bukkit.GameMode
@@ -318,7 +319,31 @@ abstract class AbstractStorage(
         }
     }
 
+    override suspend fun backupPlayerData(): String {
+        check(initialized) { "$name storage is not initialized" }
+        val where = doBackupPlayerData(BACKUP_STAMP.format(LocalDateTime.now()))
+        Logging.info("Backed up the $name player data to $where")
+        return where
+    }
+
+    override suspend fun rewriteItemFormat(data: PlayerData, format: ItemFormat): Boolean {
+        check(initialized) { "$name storage is not initialized" }
+        check(data.unreadableItems == 0) { "a record with unreadable items must not be rewritten" }
+        return doRewriteItemFormat(data, format)
+    }
+
+    /** Copies the player data records as stored; [stamp] (yyyyMMddHHmmss) names the copy. */
+    protected abstract suspend fun doBackupPlayerData(stamp: String): String
+
+    /** See [Storage.rewriteItemFormat]. */
+    protected abstract suspend fun doRewriteItemFormat(data: PlayerData, format: ItemFormat): Boolean
+
+    /** The plugin's backup folder for [what] made at [stamp], created. */
+    protected fun backupFolder(what: String, stamp: String): File =
+        File(File(plugin.plugin.dataFolder, "backups"), "$what-$stamp").apply { mkdirs() }
+
     private companion object {
+        val BACKUP_STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
         val QUARANTINE_STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS")
         val LEGACY_GAMEMODE_ORDER = listOf(
             GameMode.SURVIVAL, GameMode.CREATIVE, GameMode.ADVENTURE, GameMode.SPECTATOR

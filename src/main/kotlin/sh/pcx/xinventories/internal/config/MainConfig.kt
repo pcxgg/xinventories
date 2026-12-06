@@ -2,6 +2,7 @@ package sh.pcx.xinventories.internal.config
 
 import sh.pcx.xinventories.api.model.StorageType
 import sh.pcx.xinventories.internal.storage.query.SqlSchema
+import sh.pcx.xinventories.internal.util.ItemFormat
 import sh.pcx.xinventories.internal.model.ConflictStrategy
 import sh.pcx.xinventories.internal.model.ItemConfig
 import sh.pcx.xinventories.internal.model.MergeRule
@@ -107,7 +108,11 @@ data class StorageConfig(
     val mysql: SqlServerConfig = SqlServerConfig(),
     val postgresql: SqlServerConfig = SqlServerConfig(port = 5432, username = "postgres"),
     /** Prepended to every SQL table name; validated by SqlSchema.validatePrefix. */
-    val tablePrefix: String = SqlSchema.DEFAULT_PREFIX
+    val tablePrefix: String = SqlSchema.DEFAULT_PREFIX,
+    /** The item format records are written in (on Spigot always bukkit, see ItemCodec.effectiveFormat). */
+    val itemFormat: ItemFormat = ItemFormat.BUKKIT,
+    /** Rewrite the records in other formats once at startup after [itemFormat] changed, after a backup. */
+    val migrateItemFormat: Boolean = true
 )
 
 data class SqliteConfig(

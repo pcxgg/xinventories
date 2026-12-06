@@ -1335,13 +1335,15 @@ class StorageTypeTest {
     }
 
     @Test
-    @DisplayName("StorageType should have exactly 3 values")
+    @DisplayName("StorageType should have exactly 5 values")
     fun storageTypeValues() {
         val values = StorageType.entries
-        assertEquals(3, values.size)
+        assertEquals(5, values.size)
         assertTrue(values.contains(StorageType.YAML))
         assertTrue(values.contains(StorageType.SQLITE))
         assertTrue(values.contains(StorageType.MYSQL))
+        assertTrue(values.contains(StorageType.MARIADB))
+        assertTrue(values.contains(StorageType.POSTGRESQL))
     }
 }
 

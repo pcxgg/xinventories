@@ -4,10 +4,8 @@ import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.model.MigrationError
 import sh.pcx.xinventories.api.model.MigrationReport
 import sh.pcx.xinventories.api.model.StorageType
-import sh.pcx.xinventories.internal.storage.MySqlStorage
-import sh.pcx.xinventories.internal.storage.SqliteStorage
+import sh.pcx.xinventories.internal.storage.StorageFactory
 import sh.pcx.xinventories.internal.storage.Storage
-import sh.pcx.xinventories.internal.storage.YamlStorage
 import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -135,11 +133,7 @@ class MigrationService(
     private fun createStorage(type: StorageType): Storage {
         val config = plugin.configManager.mainConfig
 
-        return when (type) {
-            StorageType.YAML -> YamlStorage(plugin)
-            StorageType.SQLITE -> SqliteStorage(plugin, config.storage.sqlite.file)
-            StorageType.MYSQL -> MySqlStorage(plugin, config.storage.mysql)
-        }
+        return StorageFactory.create(plugin, config.storage, type)
     }
 
     /**

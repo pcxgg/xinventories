@@ -121,6 +121,30 @@ class ConfigManagerTest {
     }
 
     @Test
+    @DisplayName("Should parse the table prefix, keeping the old one by default")
+    fun parseTablePrefix() {
+        configManager = ConfigManager(plugin)
+        configManager.loadAll()
+        assertEquals("xinventories_", configManager.mainConfig.storage.tablePrefix)
+
+        mockConfig.set("storage.table-prefix", "Lobby_")
+        configManager.loadAll()
+        assertEquals("lobby_", configManager.mainConfig.storage.tablePrefix)
+    }
+
+    @Test
+    @DisplayName("Should fall back to the default for a table prefix that is not an identifier")
+    fun invalidTablePrefix() {
+        mockConfig.set("storage.table-prefix", "x; DROP TABLE y")
+
+        configManager = ConfigManager(plugin)
+        configManager.loadAll()
+
+        assertEquals("xinventories_", configManager.mainConfig.storage.tablePrefix)
+        verify { Logging.warning(match { it.startsWith("storage.table-prefix") }) }
+    }
+
+    @Test
     @DisplayName("Should default to YAML for invalid storage type")
     fun defaultToYamlForInvalidStorageType() {
         mockConfig.set("storage.type", "INVALID")

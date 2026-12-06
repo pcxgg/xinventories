@@ -12,6 +12,11 @@ storage:
   # Type: yaml, sqlite, mysql
   type: yaml
 
+  # Prefix of every table name in an SQL database (sqlite, mysql). Letters, digits and "_" only.
+  # Lets several servers or plugin instances share one database with tables of their own.
+  # Changing it on a running database starts with empty tables: the old ones are not renamed.
+  table-prefix: "xinventories_"
+
   # SQLite settings (only if type: sqlite)
   sqlite:
     file: "data/inventories.db"

@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.config
 
+import sh.pcx.xinventories.internal.storage.query.SqlSchema
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.model.GroupSettings
 import sh.pcx.xinventories.api.model.StorageType
@@ -191,6 +192,14 @@ class ConfigManager(private val plugin: PluginContext) {
         }
     }
 
+    /** The configured table prefix, or the default (with a warning) when it is not usable in SQL. */
+    private fun tablePrefix(value: String): String = try {
+        SqlSchema.validatePrefix(value)
+    } catch (e: IllegalArgumentException) {
+        Logging.warning("storage.table-prefix: ${e.message}; using '${SqlSchema.DEFAULT_PREFIX}'")
+        SqlSchema.DEFAULT_PREFIX
+    }
+
     private fun loadMainConfig() {
         val config = plugin.plugin.config
 
@@ -222,7 +231,8 @@ class ConfigManager(private val plugin: PluginContext) {
                     ),
                     useSsl = config.getBoolean("storage.mysql.use-ssl", false),
                     properties = config.getString("storage.mysql.properties", "")!!
-                )
+                ),
+                tablePrefix = tablePrefix(config.getString("storage.table-prefix", SqlSchema.DEFAULT_PREFIX)!!)
             ),
             cache = CacheConfig(
                 enabled = config.getBoolean("cache.enabled", true),

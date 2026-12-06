@@ -39,7 +39,6 @@ import sh.pcx.xinventories.internal.service.StorageService
 import sh.pcx.xinventories.internal.storage.Storage
 import sh.pcx.xinventories.internal.storage.SqliteStorage
 import sh.pcx.xinventories.internal.storage.YamlStorage
-import sh.pcx.xinventories.internal.storage.query.Tables
 import sh.pcx.xinventories.internal.util.Logging
 import java.io.File
 import java.nio.file.Path
@@ -285,9 +284,9 @@ class CombinedSlotStorageTest {
         DriverManager.getConnection("jdbc:sqlite:${dbFile.absolutePath}").use { conn ->
             conn.createStatement().use { stmt ->
                 // The 1.2.1 schema: no actual_gamemode column.
-                stmt.execute(Tables.CREATE_PLAYER_DATA_SQLITE.replace(Regex("\\s*actual_gamemode TEXT,"), ""))
+                stmt.execute(SCHEMA_1_2_1)
                 stmt.execute(
-                    "INSERT INTO ${Tables.PLAYER_DATA} (uuid, player_name, group_name, gamemode, timestamp) " +
+                    "INSERT INTO xinventories_player_data (uuid, player_name, group_name, gamemode, timestamp) " +
                         "VALUES ('$uuid', 'Tester', 'creative', 'CREATIVE', 5000)"
                 )
             }
@@ -300,5 +299,45 @@ class CombinedSlotStorageTest {
         assertEquals(GameMode.CREATIVE, loaded!!.gameMode)
         assertTrue(service.savePlayerData(loaded), "saving must work against the migrated schema")
         assertEquals(2, service.storage.getEntryCount())
+    }
+
+    private companion object {
+        /** The player data table as 1.2.1 created it in SQLite. */
+        val SCHEMA_1_2_1 = """
+            CREATE TABLE IF NOT EXISTS xinventories_player_data (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                uuid TEXT NOT NULL,
+                player_name TEXT NOT NULL,
+                group_name TEXT NOT NULL,
+                gamemode TEXT NOT NULL,
+                timestamp INTEGER NOT NULL,
+                health REAL NOT NULL DEFAULT 20.0,
+                max_health REAL NOT NULL DEFAULT 20.0,
+                food_level INTEGER NOT NULL DEFAULT 20,
+                saturation REAL NOT NULL DEFAULT 5.0,
+                exhaustion REAL NOT NULL DEFAULT 0.0,
+                experience REAL NOT NULL DEFAULT 0.0,
+                level INTEGER NOT NULL DEFAULT 0,
+                total_experience INTEGER NOT NULL DEFAULT 0,
+                main_inventory TEXT,
+                armor_inventory TEXT,
+                offhand TEXT,
+                ender_chest TEXT,
+                potion_effects TEXT,
+                balances TEXT,
+                version INTEGER NOT NULL DEFAULT 0,
+                statistics TEXT,
+                advancements TEXT,
+                recipes TEXT,
+                is_flying INTEGER NOT NULL DEFAULT 0,
+                allow_flight INTEGER NOT NULL DEFAULT 0,
+                display_name TEXT,
+                fall_distance REAL NOT NULL DEFAULT 0.0,
+                fire_ticks INTEGER NOT NULL DEFAULT 0,
+                maximum_air INTEGER NOT NULL DEFAULT 300,
+                remaining_air INTEGER NOT NULL DEFAULT 300,
+                UNIQUE(uuid, group_name, gamemode)
+            )
+        """.trimIndent()
     }
 }

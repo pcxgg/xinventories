@@ -1,6 +1,7 @@
 package sh.pcx.xinventories.internal.config
 
 import sh.pcx.xinventories.api.model.StorageType
+import sh.pcx.xinventories.internal.storage.query.SqlSchema
 import sh.pcx.xinventories.internal.model.ConflictStrategy
 import sh.pcx.xinventories.internal.model.ItemConfig
 import sh.pcx.xinventories.internal.model.MergeRule
@@ -102,7 +103,9 @@ data class EconomyConfig(
 data class StorageConfig(
     val type: StorageType = StorageType.YAML,
     val sqlite: SqliteConfig = SqliteConfig(),
-    val mysql: MysqlConfig = MysqlConfig()
+    val mysql: MysqlConfig = MysqlConfig(),
+    /** Prepended to every SQL table name (SQLite, MySQL); validated by SqlSchema.validatePrefix. */
+    val tablePrefix: String = SqlSchema.DEFAULT_PREFIX
 )
 
 data class SqliteConfig(

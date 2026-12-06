@@ -40,7 +40,6 @@ import sh.pcx.xinventories.internal.model.Group
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.service.StorageService
 import sh.pcx.xinventories.internal.storage.LoadResult
-import sh.pcx.xinventories.internal.storage.query.Tables
 import sh.pcx.xinventories.internal.util.Logging
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -138,7 +137,7 @@ class UnreadableDataStorageTest {
             )
             else -> sqlite(
                 folder,
-                "UPDATE ${Tables.PLAYER_DATA} SET main_inventory = ? WHERE uuid = ?",
+                "UPDATE xinventories_player_data SET main_inventory = ? WHERE uuid = ?",
                 "this is not base64 %%%", uuid.toString()
             )
         }
@@ -228,7 +227,7 @@ class UnreadableDataStorageTest {
                 }.toByteArray()
                 sqlite(
                     folder,
-                    "UPDATE ${Tables.PLAYER_DATA} SET main_inventory = ? WHERE uuid = ?",
+                    "UPDATE xinventories_player_data SET main_inventory = ? WHERE uuid = ?",
                     Base64Coder.encodeLines(bytes), uuid.toString()
                 )
             }

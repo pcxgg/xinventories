@@ -6,10 +6,8 @@ import sh.pcx.xinventories.internal.cache.PlayerDataCache
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.config.StorageConfig
 import sh.pcx.xinventories.internal.storage.LoadResult
-import sh.pcx.xinventories.internal.storage.MySqlStorage
-import sh.pcx.xinventories.internal.storage.SqliteStorage
 import sh.pcx.xinventories.internal.storage.Storage
-import sh.pcx.xinventories.internal.storage.YamlStorage
+import sh.pcx.xinventories.internal.storage.StorageFactory
 import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.internal.util.PlayerDataSerializer
 import kotlinx.coroutines.CoroutineScope
@@ -71,17 +69,9 @@ class StorageService(
     private var activeBackend: Any? = null
     private var activeType: StorageType = StorageType.YAML
 
-    private fun backendKey(config: StorageConfig): Any = when (config.type) {
-        StorageType.YAML -> StorageType.YAML
-        StorageType.SQLITE -> StorageType.SQLITE to config.sqlite
-        StorageType.MYSQL -> StorageType.MYSQL to config.mysql
-    }
+    private fun backendKey(config: StorageConfig): Any = StorageFactory.backendKey(config)
 
-    private fun createStorage(config: StorageConfig): Storage = when (config.type) {
-        StorageType.YAML -> YamlStorage(plugin)
-        StorageType.SQLITE -> SqliteStorage(plugin, config.sqlite.file)
-        StorageType.MYSQL -> MySqlStorage(plugin, config.mysql)
-    }
+    private fun createStorage(config: StorageConfig): Storage = StorageFactory.create(plugin, config)
 
     /**
      * Switches to the backend in the (reloaded) configuration when it differs from the running one,

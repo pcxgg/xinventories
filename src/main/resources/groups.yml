@@ -47,6 +47,19 @@ groups:
       # save-maximum-air: true      # Max air level
       # save-remaining-air: true    # Current air level
       # save-display-name: false    # Player display name (opt-in)
+      # Player state kept per group (1.3.0), all off by default; see the README:
+      # save-absorption: false      # Absorption hearts
+      # save-held-slot: false       # Selected hotbar slot
+      # save-freeze-ticks: false    # Freeze ticks (powder snow)
+      # save-attributes: false      # Attribute base values and plugin-added modifiers
+      # save-persistent-data: false # Persistent data container, filtered by namespace:
+      # persistent-data-namespaces:
+      #   allow: []                 # Empty: every namespace not denied
+      #   deny: []
+      # save-respawn-point: false   # Respawn point (bed/anchor) per group; respawn inside the group
+      # save-location: false        # Last location in the group (/xinv return)
+      # restore-location: never     # never | at-spawn | always: back to the last location on entry
+      # enforce-gamemode: none      # e.g. CREATIVE; xinventories.gamemode.bypass keeps your own
 
   # Creative group
   creative:

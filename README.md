@@ -160,6 +160,7 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `/xinv vault [player\|claim]` | View/claim confiscated items | `xinventories.command.vault` (others: `.others`) |
 | `/xinv conditions <group>` | View group conditions | `xinventories.command.group` |
 | `/xinv whoami` | Show current group and match reason | `xinventories.command` |
+| `/xinv return [group]` | Teleport back to your last location in a group (default: the group you were in before this one; needs `save-location`) | `xinventories.command.return` |
 | `/xinv lock <player> [reason] [duration]` | Lock player inventory | `xinventories.command.lock` |
 | `/xinv unlock <player>` | Unlock player inventory | `xinventories.command.lock` |
 | `/xinv import <detect\|plugin> [args]` | Import from other plugins | `xinventories.command.import` |
@@ -214,6 +215,7 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `xinventories.command.import` | Import from plugins | op |
 | `xinventories.command.sync` | Network sync | op |
 | `xinventories.command.sync.unlock` | Force-release a network lock | op |
+| `xinventories.command.return` | `/xinv return` (grant it to players who should use it) | op |
 | `xinventories.reset` | `/xinv reset` | true |
 
 ### Admin Tool Permissions
@@ -235,6 +237,7 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `xinventories.bypass` | Bypass all inventory switching | false |
 | `xinventories.bypass.<group>` | Bypass switching for specific group | false |
 | `xinventories.lock.bypass` | Bypass inventory locks | op |
+| `xinventories.gamemode.bypass` | Keep your gamemode when entering a group with `enforce-gamemode` | false |
 
 ## Configuration
 
@@ -375,6 +378,66 @@ minigames:
 | `separateGameModeInventories` | Separate inventories per gamemode | `true` |
 | `clearOnDeath` | Clear inventory on death | `false` |
 | `clearOnJoin` | Clear inventory when entering group | `false` |
+
+The settings below (1.3.0) are written in `groups.yml` in their kebab-case form (`save-location`,
+`enforce-gamemode`, ...). All are off by default.
+
+| Setting (groups.yml) | Description | Default |
+|---------|-------------|---------|
+| `save-absorption` | Save/restore absorption hearts | `false` |
+| `save-held-slot` | Save/restore the selected hotbar slot | `false` |
+| `save-freeze-ticks` | Save/restore freeze ticks (powder snow) | `false` |
+| `save-attributes` | Save/restore attribute base values and the attribute modifiers plugins or commands added | `false` |
+| `save-persistent-data` | Save/restore the player's persistent data container, filtered by `persistent-data-namespaces` | `false` |
+| `persistent-data-namespaces.allow` / `.deny` | Namespaces kept per group (empty `allow`: all) and never kept | `[]` / `[]` |
+| `save-respawn-point` | Keep a respawn point (bed, anchor, `/spawnpoint`) per group, and respawn inside the group | `false` |
+| `save-location` | Remember the player's last location in the group (used by `restore-location` and `/xinv return`) | `false` |
+| `restore-location` | `never`, `at-spawn` or `always`: put the player back at that location on entering the group | `never` |
+| `enforce-gamemode` | Gamemode set on entering the group (`SURVIVAL`, `CREATIVE`, `ADVENTURE`, `SPECTATOR`) | none |
+
+Fire ticks, remaining air and maximum air were already kept per group (`save-fire-ticks`,
+`save-remaining-air`, `save-maximum-air`).
+
+What these do exactly:
+
+- **Where it is stored.** Everything above is stored with the group's inventory record (in its
+  `extra` state), so in a group with `separate-gamemode-inventories` each gamemode's record carries
+  its own copy. Saves keep what the player cannot supply at that moment (a location in a world they
+  have left) and state written by newer versions.
+- **Last location.** Stored on saves and quit (where the player stands, when that is in the group)
+  and on leaving the group (where they were just before the teleport or portal that took them out).
+  A respawn into another group's world does not update it.
+- **Restore rule.** A restore never fights the teleport that caused the switch: it happens only on a
+  world change into the group, never on join, a gamemode change or a respawn. With `at-spawn` it
+  only replaces an arrival at the destination world's spawn point (within 3 blocks across: a plain
+  "go to that world" such as a world-spawn teleport); a teleport to coordinates, a portal or a
+  player teleport is left alone. `always` replaces every arrival. A location whose world is not
+  loaded or no longer in the group is ignored, and an unsafe one (no solid ground, a block or lava
+  where the player would stand) is not used; the player is told and stays where they arrived.
+- **`/xinv return [group]`** teleports to the last location stored for that group (default: the
+  group the player was in before the current one), after the same safety check; the switch into
+  the group then happens as for any world change.
+- **Respawn point.** The point is stored when it lies in the group and given back on entering the
+  group as a forced point (so it holds even if the bed or anchor is gone). Entering a group with no
+  stored point clears a point from another group. When the player would respawn outside the group
+  (no point in it), they respawn at the spawn of the world they died in, or of the group's first
+  loaded world, instead. A plugin listening at `HIGHEST` on `PlayerRespawnEvent` still has the last
+  word.
+- **Enforced gamemode.** On join and on a switch into the group, the inventory of the enforced
+  gamemode's slot is loaded and the player is put in that gamemode as it is applied; the inventory
+  they leave with was saved (and, with versioning on, versioned) before. Later gamemode changes
+  inside the group are not blocked. Players with `xinventories.gamemode.bypass` keep their own.
+- **Attributes.** Base values of every attribute, and modifiers whose key is outside Minecraft's
+  namespace and not from a worn or held item. Modifiers carry keys only from Minecraft 1.21, so on
+  1.20.5/1.20.6 only base values are kept. A group entered for the first time keeps the current base
+  values (there is no reliable fresh value per attribute) and drops the plugin modifiers.
+- **Persistent data.** Byte, short, int, long, float, double, string, byte/int/long array and
+  nested container values; list and container-array values are left on the player. Keys outside the
+  allowed namespaces are never touched. A group entered for the first time starts without the kept
+  keys.
+- **Testing.** These settings are unit-tested against MockBukkit (over YAML and SQLite storage); they
+  have not been run on a real Paper, Spigot or Folia server yet. On Folia, the last location relies
+  on the teleport and portal events firing for cross-world moves, which has not been checked.
 
 ### messages.yml
 

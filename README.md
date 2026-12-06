@@ -63,7 +63,8 @@ A powerful per-world inventory management plugin for Paper and Spigot servers (1
 - **Shared Slots** - Share specific slots across all groups
 
 #### Advanced Groups
-- **Conditional Groups** - Dynamic groups based on permissions, time, cron schedules, or PlaceholderAPI
+- **Conditional Groups** - Dynamic groups based on permissions, time, cron schedules, or PlaceholderAPI; optionally rechecked on a timer (see [Region groups and live checks](#region-groups-and-live-checks))
+- **Region Groups** - With WorldGuard, a group can be bound to regions; crossing a region border switches inventories
 - **World Group Inheritance** - Groups inherit settings from parent groups
 - **Temporary Groups** - Time-limited group assignments for events/minigames
 - **Inventory Locking** - Temporarily lock inventories with bypass permissions
@@ -91,6 +92,9 @@ A powerful per-world inventory management plugin for Paper and Spigot servers (1
 
 #### Quality of Life
 - **Inventory Merge** - Merge two groups' inventories with conflict resolution
+- **Player Self-Service** - Players can look at their own inventories in other groups and get back what they lost at their last death (see [Player self-service](#player-self-service))
+- **Discord Webhooks** - Audit entries and dupe detections posted to a Discord channel (see [Discord webhooks](#discord-webhooks))
+- **Per-Player Language** - Messages in each player's client language; German, Spanish and French ship with the plugin (see [Languages](#languages))
 - **Export/Import JSON** - Export inventories for external tools or backup
 - **Config Versioning** - Automatic config migration on updates
 - **20+ GUI Screens** - Comprehensive admin interface for all features
@@ -162,6 +166,8 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `/xinv vault [player\|claim]` | View/claim confiscated items | `xinventories.command.vault` (others: `.others`) |
 | `/xinv conditions <group>` | View group conditions | `xinventories.command.group` |
 | `/xinv whoami` | Show current group and match reason | `xinventories.command` |
+| `/xinv mine view <group>` | Look at your own stored inventory in another group (read-only; `self-service.view`) | `xinventories.command.mine` |
+| `/xinv mine death` | Get back what you lost at your last death (`self-service.death-restore`) | `xinventories.command.mine.death` |
 | `/xinv return [group]` | Teleport back to your last location in a group (default: the group you were in before this one; needs `save-location`) | `xinventories.command.return` |
 | `/xinv lock <player> [reason] [duration]` | Lock player inventory | `xinventories.command.lock` |
 | `/xinv unlock <player>` | Unlock player inventory | `xinventories.command.lock` |
@@ -218,6 +224,8 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `xinventories.command.sync` | Network sync | op |
 | `xinventories.command.sync.unlock` | Force-release a network lock | op |
 | `xinventories.command.return` | `/xinv return` (grant it to players who should use it) | op |
+| `xinventories.command.mine` | `/xinv mine view` (also needs `self-service.view.enabled`) | false |
+| `xinventories.command.mine.death` | `/xinv mine death` (also needs `self-service.death-restore.enabled`; only deaths while the player had it count) | false |
 | `xinventories.reset` | `/xinv reset` | true |
 
 ### Admin Tool Permissions
@@ -443,7 +451,8 @@ What these do exactly:
 
 ### messages.yml
 
-Customize all plugin messages using MiniMessage format for colors and formatting.
+Customize all plugin messages using MiniMessage format for colors and formatting. messages.yml is
+English; translations live next to it (see [Languages](#languages)).
 
 ```yaml
 prefix: "<gray>[<aqua>xInventories</aqua>]</gray> "
@@ -540,6 +549,95 @@ On the backends, set `sync.proxy-companion: true` (off by default; only with the
 - a server a player switches to while sync is off logs an error once, since servers sharing a database without sync overwrite each other's saves.
 
 The handoff above does not depend on the companion; xInventories works the same without it. The companion and the handoff are unit-tested only; they have not been run on a real proxy with two servers.
+
+## Region groups and live checks
+
+With [WorldGuard](https://enginehub.org/worldguard) installed (optional; a soft dependency), a group
+in groups.yml can list `regions`: a region id (any world) or `world:region_id`. A player standing in
+one of them is in that group, before conditional and world groups are considered; when several
+region groups match, the highest `priority` wins, and a region group with `conditions` only applies
+to players who meet them. A region group normally lists no worlds.
+
+```yaml
+groups:
+  arena:
+    regions:
+      - "world:pvp_arena"
+    priority: 50
+```
+
+Crossing a region border switches the inventory through the same guarded switch a world change
+uses (items cannot be moved while it runs). The group is checked once the player has stayed on the
+new side for `group-checks.region-debounce-ticks` (default 10 ticks), so stepping back and forth
+over a border switches nothing. Region switches do not teleport: the player stays where they are,
+and `restore-location` only applies to world changes. Movement in vehicles is not followed (no
+move event fires); the group is checked again on the next step on foot, teleport or world change.
+`group-checks.regions: false` turns region groups off.
+
+`group-checks.condition-recheck-seconds` (default 0, off) rechecks every online player's group on
+a timer, so a conditional group takes effect when a permission is granted or a schedule starts,
+without a world change. Without it, conditions are checked on join and world change only.
+
+Region lookups use WorldGuard's region query on the player's thread (their region on Folia).
+**Testing:** unit-tested with a stand-in for WorldGuard; not run with WorldGuard on a real server.
+
+## Player self-service
+
+Both parts are off by default and each also needs a permission (default false).
+
+- **`/xinv mine view <group>`** (`self-service.view.enabled`, `xinventories.command.mine`) opens a
+  read-only copy of the player's stored inventory in another group (for their current gamemode).
+  Every click, drag, shift-click, number-key swap, drop, double-click and middle-click in it is
+  cancelled, and it is refused in creative mode, so nothing can be taken out or copied.
+- **`/xinv mine death`** (`self-service.death-restore`, `xinventories.command.mine.death`) gives back
+  what the player dropped at their last death and nobody picked up: items that despawned, burned or
+  fell out of the world. At the death, each dropped stack is marked; a stack picked up by anyone
+  (a player, a mob, a hopper) is left out of the restore, and once a death is restored its marked
+  stacks still on the ground vanish when something tries to pick them up, so nothing is duplicated.
+  The mark comes off as soon as a player holds the stack. Rules: only the player's last death
+  since the server started, only within `max-age-seconds` (default 600), only in the group they
+  died in, enough free slots, `cooldown-seconds` (default 600) between restores, and an optional
+  `cost` taken through Vault (refused when no economy plugin is installed). Which deaths were
+  restored is kept in `data/restored-deaths.txt` for 30 days, so their marked stacks stay blocked
+  across restarts; a marked stack lying in an unloaded chunk for longer than that becomes an
+  ordinary item again.
+
+**Testing:** unit-tested with MockBukkit (marking, pickups, restores, cooldown, cost, menu clicks);
+not run on a real server.
+
+## Discord webhooks
+
+`webhooks` in config.yml (off by default) posts audit entries and anti-dupe detections to a Discord
+channel. Messages are sent on a thread of their own with a bounded queue, at most `max-per-minute`
+(default 20; the next message sent says how many were dropped), with one retry when Discord rate
+limits. Values are escaped so a player name cannot format a message, and mentions are off.
+
+- `webhooks.audit`: audit entries (needs `audit.enabled`); `actions` lists which (default: the
+  destructive ones: clears, bulk clears and operations, stat resets).
+- `webhooks.dupe`: anti-dupe detections of at least `min-severity` (default MEDIUM).
+
+Each has a `title`, `description` and `color` with placeholders (listed in config.yml).
+**Testing:** unit-tested with a stand-in HTTP transport; not sent to a real Discord channel.
+
+## Languages
+
+`language` in config.yml picks the language of player messages: `en` (messages.yml) or the code of
+a `messages_<code>.yml` in the plugin folder. With `per-player-language: true` each player gets the
+file for their own client language (`de_de`, then `de`) when there is one, otherwise `language`.
+A key a translation lacks is taken from messages.yml, and console messages stay in English. Add a
+language by copying messages.yml to `messages_<code>.yml` and translating the values.
+
+| File | Language | Status |
+|------|----------|--------|
+| `messages.yml` | English | Written by hand |
+| `messages_de.yml` | German | **Machine-drafted** (by an AI model), not yet checked by a native speaker |
+| `messages_es.yml` | Spanish | **Machine-drafted** (by an AI model), not yet checked by a native speaker |
+| `messages_fr.yml` | French | **Machine-drafted** (by an AI model), not yet checked by a native speaker |
+
+The bundled files are written to the plugin folder when missing and never over an edited copy;
+delete one to get the version of a newer release. Some text is not in messages.yml yet and stays
+English in every language: menu item names and lore, and some command output written directly in
+the code.
 
 ## Importing from other plugins
 
@@ -810,7 +908,7 @@ A: Yes! Enable Vault economy integration in config.yml with `economy.separateByG
 A: Run `/xinv import detect` to check for compatible plugins, then `/xinv import pwi` to start the import.
 
 **Q: How do I set up conditional groups?**
-A: In groups.yml, add a `conditions` section with permission, schedule, cron, or placeholder requirements. Conditions are checked when a player joins and when they change worlds; a player whose conditions change while they stay in one world (a permission granted, a schedule starting) is moved on their next world change or rejoin, not immediately.
+A: In groups.yml, add a `conditions` section with permission, schedule, cron, or placeholder requirements. Conditions are checked when a player joins and when they change worlds. A player whose conditions change while they stay in one world (a permission granted, a schedule starting) is moved on their next world change or rejoin, or within `group-checks.condition-recheck-seconds` when that is set (see [Region groups and live checks](#region-groups-and-live-checks)).
 
 ## Support
 

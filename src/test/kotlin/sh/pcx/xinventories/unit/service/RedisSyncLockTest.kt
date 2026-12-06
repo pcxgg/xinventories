@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test
 import sh.pcx.xinventories.XInventories
 import sh.pcx.xinventories.internal.model.SyncMessage
 import sh.pcx.xinventories.internal.service.DistributedLockManager
+import sh.pcx.xinventories.internal.service.HANDOFF_TTL_SECONDS
 import sh.pcx.xinventories.internal.service.HeartbeatConfig
 import sh.pcx.xinventories.internal.service.LockInfo
 import sh.pcx.xinventories.internal.service.RedisSyncService
@@ -170,5 +171,39 @@ class RedisSyncLockTest {
         assertEquals(listOf(uuid), manager.refreshAllLocks())
         assertFalse(manager.isLocallyLocked(uuid))
         verify(exactly = 0) { client.expire(any(), any()) }
+    }
+
+    @Test
+    @DisplayName("the handoff record is stored with a TTL under the player's key and read back")
+    fun handoffRecordRoundTrip(): Unit = runBlocking {
+        val sync = service()
+        sync.initialize()
+        val stored = mutableMapOf<String, String>()
+        every { client.set(any(), any(), any()) } answers {
+            stored[firstArg()] = secondArg()
+            true
+        }
+        every { client.get(any()) } answers { stored[firstArg()] }
+
+        sync.publishHandoff(uuid, mapOf("survival_SURVIVAL" to 12L))
+        val record = sync.readHandoff(uuid)
+
+        verify { client.set("xinventories:handoff:$uuid", any(), HANDOFF_TTL_SECONDS) }
+        assertEquals("here", record?.serverId)
+        assertEquals(mapOf("survival_SURVIVAL" to 12L), record?.versions)
+        sync.shutdown()
+    }
+
+    @Test
+    @DisplayName("a handoff record Redis refused to store is an error, an unreadable one is ignored")
+    fun handoffRecordFailures(): Unit = runBlocking {
+        val sync = service()
+        sync.initialize()
+        every { client.set(any(), any(), any()) } returns false
+        every { client.get(any()) } returns "not json"
+
+        assertTrue(runCatching { sync.publishHandoff(uuid, emptyMap()) }.isFailure)
+        assertEquals(null, sync.readHandoff(uuid))
+        sync.shutdown()
     }
 }

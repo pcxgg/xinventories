@@ -474,7 +474,86 @@ class InventoryServiceTest {
             every { plugin.serviceManager.syncService } returns syncService
             every { syncService.isEnabled } returns true
             coEvery { syncService.acquireLock(any(), any()) } returns acquire
+            every { syncService.serverId } returns "here"
+            coEvery { syncService.readHandoff(any()) } returns null
             every { groupService.getGroup("survival") } returns Group(name = "survival", isDefault = true)
+        }
+
+        @Test
+        @DisplayName("after taking the lock, a join makes its loads wait for the versions the previous server wrote")
+        fun joinExpectsHandoffVersions() = testScope.runTest {
+            enableSync(acquire = true)
+            val versions = mapOf("survival_SURVIVAL" to 42L)
+            coEvery { syncService.readHandoff(any()) } returns
+                sh.pcx.xinventories.internal.model.HandoffRecord("there", 1L, versions)
+            val player = server.addPlayer()
+
+            inventoryService.handlePlayerJoin(player)
+            advanceUntilIdle()
+
+            coVerifyOrder {
+                syncService.acquireLock(player.uniqueId, any())
+                syncService.readHandoff(player.uniqueId)
+                storageService.expectVersions(player.uniqueId, versions)
+                storageService.loadPlayerDataResult(player.uniqueId, any(), any())
+            }
+        }
+
+        @Test
+        @DisplayName("a handoff record this server wrote itself is not waited for")
+        fun ownHandoffIgnored() = testScope.runTest {
+            enableSync(acquire = true)
+            coEvery { syncService.readHandoff(any()) } returns
+                sh.pcx.xinventories.internal.model.HandoffRecord("here", 1L, mapOf("survival_SURVIVAL" to 42L))
+            val player = server.addPlayer()
+
+            inventoryService.handlePlayerJoin(player)
+            advanceUntilIdle()
+
+            verify(exactly = 0) { storageService.expectVersions(any(), any()) }
+        }
+
+        @Test
+        @DisplayName("quit stores the versions it wrote for the next server after the flush and before the release")
+        fun quitPublishesHandoff() = testScope.runTest {
+            enableSync(acquire = true)
+            val versions = mapOf("survival_SURVIVAL" to 7L)
+            coEvery { storageService.savePlayerData(any()) } returns true
+            coEvery { storageService.flushPlayer(any()) } returns true
+            every { storageService.savedVersions(any()) } returns versions
+            val player = server.addPlayer()
+
+            inventoryService.handlePlayerJoin(player)
+            inventoryService.handlePlayerQuit(player)
+            advanceUntilIdle()
+
+            coVerifyOrder {
+                storageService.flushPlayer(player.uniqueId)
+                syncService.publishHandoff(player.uniqueId, versions)
+                storageService.forgetPlayer(player.uniqueId)
+                syncService.releaseLock(player.uniqueId)
+            }
+        }
+
+        @Test
+        @DisplayName("a handoff record that cannot be stored keeps the lock and is retried")
+        fun handoffFailureKeepsLock() = testScope.runTest {
+            enableSync(acquire = true)
+            coEvery { storageService.savePlayerData(any()) } returns true
+            coEvery { storageService.flushPlayer(any()) } returns true
+            coEvery { syncService.publishHandoff(any(), any()) } throws IllegalStateException("redis down")
+            val player = server.addPlayer()
+            inventoryService.handlePlayerJoin(player)
+            player.disconnect()
+
+            inventoryService.handlePlayerQuit(player)
+            advanceTimeBy(6_000)
+            coVerify(exactly = 0) { syncService.releaseLock(any()) }
+            verify(exactly = 0) { storageService.forgetPlayer(any()) }
+
+            coEvery { syncService.publishHandoff(any(), any()) } returns Unit
+            advanceTimeBy(6_000)
+            coVerify(exactly = 1) { syncService.releaseLock(player.uniqueId) }
         }
 
         @Test

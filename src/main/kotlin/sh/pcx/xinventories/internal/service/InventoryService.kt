@@ -152,6 +152,9 @@ class InventoryService(
                 }
                 heldSyncLocks += player.uniqueId
             }
+            // The lock is ours, so the previous server has written everything; any load older
+            // than what it says it wrote is a stale read (StorageService retries those).
+            expectHandoff(player.uniqueId, syncService)
         }
 
         // Conditional groups (permission, schedule, placeholder) take precedence over world groups.
@@ -226,6 +229,8 @@ class InventoryService(
             // Always release the distributed lock and clean up - even if saving threw - otherwise a
             // failed save would leave the player's data locked across the network indefinitely.
             releaseNetworkLock(player.uniqueId, player.name)
+            // Kept while a lock release (and its handoff record) is still being retried.
+            if (!heldSyncLocks.contains(player.uniqueId)) storageService.forgetPlayer(player.uniqueId)
             plugin.serviceManager.sharedSlotService.cleanup(player.uniqueId)
             playerGroups.remove(player.uniqueId)
             heldGameModes.remove(player.uniqueId)
@@ -1149,13 +1154,39 @@ class InventoryService(
             false
         }
         if (!flushed) return false
+        try {
+            // Before the release: the next server reads it as soon as it has the lock.
+            syncService.publishHandoff(uuid, storageService.savedVersions(uuid))
+        } catch (e: Exception) {
+            Logging.error("Failed to store the handoff record for $uuid; keeping their lock and retrying", e)
+            return false
+        }
         heldSyncLocks.remove(uuid)
+        storageService.forgetPlayer(uuid)
         try {
             syncService.releaseLock(uuid)
         } catch (e: Exception) {
             Logging.error("Failed to release the network lock for $uuid; it expires on its own", e)
         }
         return true
+    }
+
+    /**
+     * Reads what the server that last held [uuid]'s lock wrote, and makes loads wait for those
+     * versions. Without a record (first join, record expired, Redis error) loads go ahead as they
+     * are: the lock alone still keeps the previous server from writing while this one reads.
+     */
+    private suspend fun expectHandoff(uuid: UUID, syncService: SyncService) {
+        val record = try {
+            syncService.readHandoff(uuid)
+        } catch (e: Exception) {
+            Logging.warning("Could not read the handoff record for $uuid: ${e.message}")
+            null
+        } ?: return
+        // Our own record: this server already knows the versions it wrote.
+        if (record.serverId == syncService.serverId) return
+        storageService.expectVersions(uuid, record.versions)
+        Logging.debug { "Handoff of $uuid from ${record.serverId}: expecting ${record.versions}" }
     }
 
     private fun reportLoadFailure(player: Player, group: String, result: LoadResult.Failed) {

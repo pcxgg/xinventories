@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.service
 
+import sh.pcx.xinventories.internal.model.HandoffRecord
 import sh.pcx.xinventories.internal.model.ServerInfo
 import sh.pcx.xinventories.internal.model.SyncMessage
 import java.util.UUID
@@ -7,7 +8,7 @@ import java.util.concurrent.CompletableFuture
 
 /**
  * Interface for cross-server synchronization operations.
- * Implementations may use Redis, plugin messaging, or other sync mechanisms.
+ * Redis is the only implementation.
  */
 interface SyncService {
 
@@ -61,6 +62,16 @@ interface SyncService {
      * Transfers a lock to another server (for server transfers).
      */
     suspend fun transferLock(uuid: UUID, toServer: String): Boolean
+
+    /**
+     * Leaves, for the next server that takes [uuid]'s lock, the versions of their records this
+     * server wrote ([versions], slot key to version). Called after their saves are written and
+     * before the lock is released. Throws when it could not be stored.
+     */
+    suspend fun publishHandoff(uuid: UUID, versions: Map<String, Long>) {}
+
+    /** What the server that last released [uuid]'s lock wrote for them, or null. */
+    suspend fun readHandoff(uuid: UUID): HandoffRecord? = null
 
     /**
      * Broadcasts a data update notification to other servers.

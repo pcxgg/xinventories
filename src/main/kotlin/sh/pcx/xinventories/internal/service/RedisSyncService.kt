@@ -9,6 +9,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.model.HandoffRecord
 import sh.pcx.xinventories.internal.model.ServerInfo
 import sh.pcx.xinventories.internal.model.SyncMessage
 import sh.pcx.xinventories.internal.sync.RedisClient
@@ -229,6 +230,27 @@ class RedisSyncService(
         true
     }
 
+    override suspend fun publishHandoff(uuid: UUID, versions: Map<String, Long>): Unit = withContext(io) {
+        val client = checkNotNull(redisClient) { "not connected to Redis" }
+        val record = HandoffRecord(serverId, System.currentTimeMillis(), versions)
+        check(client.set(handoffKey(uuid), record.encode(), HANDOFF_TTL_SECONDS)) {
+            "Redis did not store the handoff record"
+        }
+        Logging.debug { "Handoff record for $uuid: $versions" }
+    }
+
+    override suspend fun readHandoff(uuid: UUID): HandoffRecord? = withContext(io) {
+        val text = redisClient?.get(handoffKey(uuid)) ?: return@withContext null
+        try {
+            HandoffRecord.decode(text)
+        } catch (e: Exception) {
+            Logging.warning("Ignoring an unreadable handoff record for $uuid: ${e.message}")
+            null
+        }
+    }
+
+    private fun handoffKey(uuid: UUID) = "$HANDOFF_KEY_PREFIX$uuid"
+
     override fun broadcastUpdate(uuid: UUID, group: String, version: Long) {
         publishAsync(SyncMessage.dataUpdate(uuid, group, version, serverId))
     }
@@ -441,6 +463,15 @@ data class ConflictConfig(
     val mergeRules: sh.pcx.xinventories.internal.model.MergeRules =
         sh.pcx.xinventories.internal.model.MergeRules()
 )
+
+/** Redis key of a player's handoff record (see [HandoffRecord]). */
+const val HANDOFF_KEY_PREFIX = "xinventories:handoff:"
+
+/**
+ * How long a handoff record is kept: as long as the default cache TTL, the window in which another
+ * server may still hold an older cached copy of the player's records.
+ */
+const val HANDOFF_TTL_SECONDS = 1800
 
 /** How often held locks are refreshed: a third of their TTL, at least once a second. */
 fun lockRefreshIntervalMillis(lockTimeoutSeconds: Int): Long =

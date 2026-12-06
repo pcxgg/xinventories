@@ -44,6 +44,9 @@ import java.util.concurrent.TimeUnit
 
 @DisplayName("Redis sync: threading and lock refresh")
 class RedisSyncLockTest {
+    // Every stub is set up before the service starts: initialize() starts a heartbeat on another
+    // thread at once, and re-stubbing a mock while another thread calls it can leave that call with
+    // no answer (an uncaught exception that fails whichever coroutine test runs next).
 
     private val uuid = UUID.fromString("00000000-0000-0000-0000-0000000000c2")
     private val ioExecutor = Executors.newSingleThreadExecutor { Thread(it, "test-redis-io") }
@@ -110,8 +113,6 @@ class RedisSyncLockTest {
     @Test
     @DisplayName("broadcasts return at once and publish on the IO dispatcher")
     fun broadcastIsAsync(): Unit = runBlocking {
-        val sync = service()
-        sync.initialize()
         val updateThreads = Collections.synchronizedList(mutableListOf<String>())
         val published = CountDownLatch(1)
         every { client.publish(any(), any()) } answers {
@@ -121,6 +122,8 @@ class RedisSyncLockTest {
             }
             true
         }
+        val sync = service()
+        sync.initialize()
 
         sync.broadcastUpdate(uuid, "survival", 3)
 
@@ -132,12 +135,12 @@ class RedisSyncLockTest {
     @Test
     @DisplayName("the refresh pass extends the TTL of every lock this server holds")
     fun refreshExtendsHeldLocks(): Unit = runBlocking {
-        val sync = service()
-        sync.initialize()
-        sync.acquireLock(uuid, 1000)
         every { client.get("xinventories:lock:$uuid") } returns
             Json.encodeToString(LockInfo("here", 0L, uuid.toString()))
         every { client.expire(any(), any()) } returns true
+        val sync = service()
+        sync.initialize()
+        sync.acquireLock(uuid, 1000)
 
         sync.refreshLocksOnce()
 
@@ -180,14 +183,14 @@ class RedisSyncLockTest {
     @Test
     @DisplayName("the handoff record is stored with a TTL under the player's key and read back")
     fun handoffRecordRoundTrip(): Unit = runBlocking {
-        val sync = service()
-        sync.initialize()
-        val stored = mutableMapOf<String, String>()
+        val stored = java.util.concurrent.ConcurrentHashMap<String, String>()
         every { client.set(any(), any(), any()) } answers {
             stored[firstArg()] = secondArg()
             true
         }
         every { client.get(any()) } answers { stored[firstArg()] }
+        val sync = service()
+        sync.initialize()
 
         sync.publishHandoff(uuid, mapOf("survival_SURVIVAL" to 12L))
         val record = sync.readHandoff(uuid)
@@ -201,10 +204,10 @@ class RedisSyncLockTest {
     @Test
     @DisplayName("a handoff record Redis refused to store is an error, an unreadable one is ignored")
     fun handoffRecordFailures(): Unit = runBlocking {
-        val sync = service()
-        sync.initialize()
         every { client.set(any(), any(), any()) } returns false
         every { client.get(any()) } returns "not json"
+        val sync = service()
+        sync.initialize()
 
         assertTrue(runCatching { sync.publishHandoff(uuid, emptyMap()) }.isFailure)
         assertEquals(null, sync.readHandoff(uuid))

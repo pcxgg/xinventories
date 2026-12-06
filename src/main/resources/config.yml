@@ -371,7 +371,9 @@ anti-dupe:
   # MEDIUM: Balanced detection (recommended)
   # HIGH: Aggressive detection, may have false positives
   sensitivity: MEDIUM
-  # Minimum milliseconds between group switches (faster is suspicious)
+  # Minimum milliseconds between group switches the player's own movement causes (faster is
+  # suspicious). Switches by commands, the API or plugins are not checked, and stored inventories
+  # changed by staff (editor, bulk operations, imports, merges) are not compared on return.
   min-switch-interval-ms: 500
   # Block item drops, pickups, clicks and use for a player after a high-severity detection,
   # until they log out

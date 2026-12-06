@@ -190,6 +190,14 @@ class AntiDupeService(
         return checkItemAnomaly(player, previous, count)
     }
 
+    /**
+     * Forgets what [uuid] left [group] with: staff (an editor, a bulk operation, an import or
+     * merge) changed the stored record, so more items there on re-entry are expected.
+     */
+    fun forgetGroupItemCount(uuid: UUID, group: String) {
+        itemCounts.remove(groupKey(uuid, group))
+    }
+
     private fun groupKey(uuid: UUID, group: String) = "$uuid:$group"
 
     /**

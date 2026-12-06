@@ -170,6 +170,27 @@ class InventoryServiceStorageTest {
 
     @ParameterizedTest
     @EnumSource(StorageType::class, names = ["YAML"])
+    @DisplayName("only switches the player's movement causes are checked for rapid switching")
+    fun rapidSwitchOnlyForPlayerMovement(type: StorageType): Unit = runBlocking {
+        val fx = fixture(type, "rapid-check")
+        val antiDupe = fx.plugin.serviceManager.antiDupeService
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+
+        fx.service.switchInventory(
+            player, groups.getValue("alpha").toApiModel(), groups.getValue("beta").toApiModel(),
+            sh.pcx.xinventories.api.event.InventorySwitchEvent.SwitchReason.API
+        )
+        io.mockk.verify(exactly = 0) { antiDupe.checkRapidSwitch(any(), any(), any()) }
+
+        player.teleport(worldA.spawnLocation)
+        fx.service.handleWorldChange(player, "world_b", "world_a")
+        io.mockk.verify(exactly = 1) { antiDupe.checkRapidSwitch(player, "beta", "alpha") }
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML"])
     @DisplayName("a child group runs with the settings it inherits: the parent's enforced gamemode applies")
     fun childInheritsEnforcedGameMode(type: StorageType): Unit = runBlocking {
         val worldC = server.addSimpleWorld("world_c")

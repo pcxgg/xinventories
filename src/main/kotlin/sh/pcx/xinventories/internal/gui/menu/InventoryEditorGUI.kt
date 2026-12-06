@@ -397,6 +397,8 @@ class InventoryEditorGUI(
 
                 // Save to storage
                 plugin.serviceManager.storageService.savePlayerData(updatedData)
+                // A staff edit: more items on the player's return is no dupe.
+                plugin.serviceManager.antiDupeService.forgetGroupItemCount(targetUUID, groupName)
 
                 // Log to audit
                 plugin.serviceManager.auditService?.logAdminEdit(

@@ -317,6 +317,7 @@ class BulkOperationService(
 
                         // Save
                         storageService.savePlayerDataImmediate(data)
+                        plugin.serviceManager.antiDupeService.forgetGroupItemCount(uuid, groupName)
                         progress.markSuccess()
                     } catch (e: Exception) {
                         Logging.error("Failed to apply template to $uuid in $groupName", e)

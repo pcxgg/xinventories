@@ -258,7 +258,21 @@ backup:
   maxBackups: 10
   autoBackup: false
   autoBackupIntervalHours: 24
+
+# Anti-dupe checks (on by default; they only report, freezing is off)
+anti-dupe:
+  enabled: true
+  sensitivity: MEDIUM
+  min-switch-interval-ms: 500
+  freeze-on-detection: false
+  notify-admins: true
+  log-detections: true
 ```
+
+Anti-dupe reports a player whose own movement switches groups faster than `min-switch-interval-ms`,
+and a group whose stored inventory holds far more items on re-entry than the player left it with.
+Switches by commands, the API or plugins and staff changes to stored inventories (editor, bulk
+operations, imports, merges) are not reported.
 
 ### groups.yml
 

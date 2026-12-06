@@ -542,7 +542,11 @@ class InventoryService(
     ): Boolean {
         if (!player.isOnline) return false
         val antiDupe = plugin.serviceManager.antiDupeService
-        antiDupe.checkRapidSwitch(player, fromGroup.name, toGroup.name)
+        // Only switches the player's own movement causes count: a command, API call or plugin
+        // (staff moving them, a temporary group) may switch them right after one.
+        if (reason == InventorySwitchEvent.SwitchReason.WORLD_CHANGE || reason == InventorySwitchEvent.SwitchReason.REGION) {
+            antiDupe.checkRapidSwitch(player, fromGroup.name, toGroup.name)
+        }
 
 
         val currentSnapshot = activeSnapshots[player.uniqueId]

@@ -655,6 +655,7 @@ class ExportService(
 
         val playerData = exportToPlayerData(export, group)
         val success = storageService.savePlayerData(playerData)
+        if (success) plugin.serviceManager.antiDupeService.forgetGroupItemCount(uuid, group)
 
         if (success) {
             Logging.info("Imported player ${export.player.name} to group $group")
@@ -703,6 +704,7 @@ class ExportService(
 
                 val playerData = exportToPlayerData(playerExport, group)
                 val success = storageService.savePlayerData(playerData)
+                if (success) plugin.serviceManager.antiDupeService.forgetGroupItemCount(uuid, group)
 
                 if (success) {
                     imported++

@@ -307,6 +307,7 @@ class ImportService(
                 if (!mapping.options.dryRun) {
                     try {
                         storageService.savePlayerData(playerData)
+                        plugin.serviceManager.antiDupeService.forgetGroupItemCount(uuid, targetGroup)
 
                         // Import balance if configured
                         if (mapping.options.importBalances && importedData.balance != null) {

@@ -260,6 +260,9 @@ class MergeService(
                 )
             }
 
+            // A staff merge grew the target record; that is no dupe on the player's return.
+            plugin.serviceManager.antiDupeService.forgetGroupItemCount(targetPlayerUUID, targetGroup)
+
             // Clear pending merge
             pendingMerges.remove(adminUUID)
 

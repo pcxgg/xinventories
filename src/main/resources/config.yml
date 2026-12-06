@@ -420,6 +420,30 @@ webhooks:
     color: "#E74C3C"
 
 # ============================================================
+# Player Self-Service (/xinv mine)
+# ============================================================
+# What players may do with their own inventories. Each part also needs its permission
+# (xinventories.command.mine, xinventories.command.mine.death; both default to false).
+self-service:
+  # /xinv mine view <group>: look at what you have stored in another group, in a menu nothing can
+  # be taken out of. Not in creative mode.
+  view:
+    enabled: false
+  # /xinv mine death: get back what you dropped at your last death and nobody picked up (items
+  # that despawned, burned or fell out of the world). Only in the group you died in, only your last
+  # death since the server started, and only for players who had the permission when they died.
+  # Once restored, your dropped items still lying around vanish when picked up, so nothing is
+  # duplicated.
+  death-restore:
+    enabled: false
+    # Seconds between two restores of one player
+    cooldown-seconds: 600
+    # Seconds after the death during which it can be restored
+    max-age-seconds: 600
+    # Money a restore costs (Vault and an economy plugin needed when above 0)
+    cost: 0.0
+
+# ============================================================
 # Group Checks While Players Stay In One World
 # ============================================================
 group-checks:

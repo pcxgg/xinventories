@@ -64,6 +64,26 @@ messages:
   return-no-previous: "<red>You have not been in another group since you joined. Use <aqua>/xinv return <group></aqua>."
   return-failed: "<red>Could not take you back to <aqua>{group}</aqua>."
 
+  # Self-service (/xinv mine)
+  self-service-disabled: "<red>This is turned off on this server."
+  self-view-usage: "<gray>Use <aqua>/xinv mine view <group></aqua> to look at your inventory in another group, or <aqua>/xinv mine death</aqua> to get back what you lost at your last death."
+  self-view-groups: "<gray>Your other groups: <white>{groups}</white>"
+  self-view-current: "<red>You are in <aqua>{group}</aqua>: that inventory is the one you are carrying."
+  self-view-creative: "<red>Leave creative mode to look at your inventories in other groups."
+  self-view-title: "<dark_aqua>Your {group} inventory"
+  self-view-empty: "<gray>You have nothing stored in <aqua>{group}</aqua>."
+  self-view-unreadable: "<red>Your <aqua>{group}</aqua> inventory could not be read. Staff can see why in the console."
+  self-death-restored: "<green>{count} item stack(s) you lost at your last death are back in your inventory."
+  self-death-paid: "<gray>That cost <aqua>{cost}</aqua>."
+  self-death-none: "<red>There is nothing to restore from your last death."
+  self-death-too-old: "<red>Your last death was too long ago to restore."
+  self-death-other-group: "<red>You died in <aqua>{group}</aqua>; go back there to restore what you lost."
+  self-death-cooldown: "<red>You can restore a death again in <aqua>{seconds}</aqua> seconds."
+  self-death-no-space: "<red>Make room for <aqua>{count}</aqua> item stack(s) in your inventory first."
+  self-death-no-economy: "<red>Restoring costs money, but there is no economy plugin to pay with. Please tell the staff."
+  self-death-cannot-pay: "<red>Restoring costs <aqua>{cost}</aqua>, which you cannot pay."
+  self-death-nothing-left: "<gray>Everything you dropped was picked up again; there is nothing to restore."
+
   # ═══════════════════════════════════════
   # Group Management
   # ═══════════════════════════════════════

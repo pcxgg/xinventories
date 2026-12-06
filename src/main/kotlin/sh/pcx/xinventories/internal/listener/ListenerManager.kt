@@ -31,6 +31,7 @@ class ListenerManager(private val context: PluginContext) {
         listeners.add(InventoryLockListener(context))
         listeners.add(SwitchGuardListener(context))
         listeners.add(GroupCheckListener(context))
+        listeners.add(DeathRestoreListener(context))
 
         // Register with Bukkit
         listeners.forEach { listener ->

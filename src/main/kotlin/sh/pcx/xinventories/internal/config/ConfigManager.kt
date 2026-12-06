@@ -334,6 +334,13 @@ class ConfigManager(private val plugin: PluginContext) {
                 conditionRecheckSeconds = config.getInt("group-checks.condition-recheck-seconds", 0).coerceAtLeast(0)
             ),
             webhooks = loadWebhookConfig(config),
+            selfService = SelfServiceConfig(
+                viewEnabled = config.getBoolean("self-service.view.enabled", false),
+                deathRestoreEnabled = config.getBoolean("self-service.death-restore.enabled", false),
+                deathRestoreCooldownSeconds = config.getLong("self-service.death-restore.cooldown-seconds", 600).coerceAtLeast(0),
+                deathRestoreMaxAgeSeconds = config.getLong("self-service.death-restore.max-age-seconds", 600).coerceAtLeast(1),
+                deathRestoreCost = config.getDouble("self-service.death-restore.cost", 0.0).coerceAtLeast(0.0)
+            ),
             language = MessagesConfig.normalize(config.getString("language", MessagesConfig.ENGLISH)!!),
             perPlayerLanguage = config.getBoolean("per-player-language", false),
             configVersion = config.getInt("config-version", 1),

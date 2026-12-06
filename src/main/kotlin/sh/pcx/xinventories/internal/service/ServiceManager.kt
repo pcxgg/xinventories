@@ -97,6 +97,9 @@ class ServiceManager(
     lateinit var groupCheckService: GroupCheckService
         private set
 
+    lateinit var deathRestoreService: DeathRestoreService
+        private set
+
     lateinit var webhookService: sh.pcx.xinventories.internal.webhook.WebhookService
         private set
 
@@ -267,6 +270,10 @@ class ServiceManager(
         )
         temporaryGroupService.initialize()
         Logging.debug { "TemporaryGroupService initialized" }
+
+        // Self-service death restores (/xinv mine death)
+        deathRestoreService = DeathRestoreService(plugin)
+        deathRestoreService.initialize()
 
         // Group checks while players stay in one world (regions, condition rechecks)
         groupCheckService = GroupCheckService(plugin)

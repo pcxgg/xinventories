@@ -85,6 +85,26 @@ data class MessagesConfig(
             "return-no-previous" to "<red>You have not been in another group since you joined. Use <aqua>/xinv return <group></aqua>.",
             "return-failed" to "<red>Could not take you back to <aqua>{group}</aqua>.",
 
+            // Self-service (/xinv mine)
+            "self-service-disabled" to "<red>This is turned off on this server.",
+            "self-view-usage" to "<gray>Use <aqua>/xinv mine view <group></aqua> to look at your inventory in another group, or <aqua>/xinv mine death</aqua> to get back what you lost at your last death.",
+            "self-view-groups" to "<gray>Your other groups: <white>{groups}</white>",
+            "self-view-current" to "<red>You are in <aqua>{group}</aqua>: that inventory is the one you are carrying.",
+            "self-view-creative" to "<red>Leave creative mode to look at your inventories in other groups.",
+            "self-view-title" to "<dark_aqua>Your {group} inventory",
+            "self-view-empty" to "<gray>You have nothing stored in <aqua>{group}</aqua>.",
+            "self-view-unreadable" to "<red>Your <aqua>{group}</aqua> inventory could not be read. Staff can see why in the console.",
+            "self-death-restored" to "<green>{count} item stack(s) you lost at your last death are back in your inventory.",
+            "self-death-paid" to "<gray>That cost <aqua>{cost}</aqua>.",
+            "self-death-none" to "<red>There is nothing to restore from your last death.",
+            "self-death-too-old" to "<red>Your last death was too long ago to restore.",
+            "self-death-other-group" to "<red>You died in <aqua>{group}</aqua>; go back there to restore what you lost.",
+            "self-death-cooldown" to "<red>You can restore a death again in <aqua>{seconds}</aqua> seconds.",
+            "self-death-no-space" to "<red>Make room for <aqua>{count}</aqua> item stack(s) in your inventory first.",
+            "self-death-no-economy" to "<red>Restoring costs money, but there is no economy plugin to pay with. Please tell the staff.",
+            "self-death-cannot-pay" to "<red>Restoring costs <aqua>{cost}</aqua>, which you cannot pay.",
+            "self-death-nothing-left" to "<gray>Everything you dropped was picked up again; there is nothing to restore.",
+
             // Group Management
             "group-created" to "<green>Group <aqua>{group}</aqua> created successfully.",
             "group-deleted" to "<green>Group <aqua>{group}</aqua> deleted.",

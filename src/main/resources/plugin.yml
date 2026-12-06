@@ -51,6 +51,8 @@ permissions:
       xinventories.command.convert: true
       xinventories.command.itemformat: true
       xinventories.command.return: true
+      xinventories.command.mine: true
+      xinventories.command.mine.death: true
       xinventories.command.debug: true
       xinventories.command.balance: true
       xinventories.command.balance.set: true
@@ -237,6 +239,14 @@ permissions:
   xinventories.command.return:
     description: Teleport back to your last location in another group (/xinv return)
     default: op
+
+  xinventories.command.mine:
+    description: Look at your own inventories in other groups (/xinv mine view; self-service.view)
+    default: false
+
+  xinventories.command.mine.death:
+    description: Get back what you lost at your last death (/xinv mine death; self-service.death-restore)
+    default: false
 
   xinventories.command.balance:
     description: View economy balances

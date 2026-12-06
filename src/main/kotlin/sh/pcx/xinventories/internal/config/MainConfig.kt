@@ -33,6 +33,7 @@ data class MainConfig(
     val antiDupe: AntiDupeConfig = AntiDupeConfig(),
     val groupChecks: GroupChecksConfig = GroupChecksConfig(),
     val webhooks: WebhookConfig = WebhookConfig(),
+    val selfService: SelfServiceConfig = SelfServiceConfig(),
     /** Language of player messages: "en" (messages.yml) or the code of a messages_<code>.yml. */
     val language: String = MessagesConfig.ENGLISH,
     /** Show each player messages in their client's language when there is a file for it. */
@@ -462,4 +463,21 @@ data class GroupChecksConfig(
     val regionDebounceTicks: Int = 10,
     /** Seconds between checks of conditional groups for every online player; 0 = only on join and world change. */
     val conditionRecheckSeconds: Int = 0
+)
+
+/**
+ * What players may do with their own inventories (`self-service`), on top of the permissions.
+ * Both parts are off by default.
+ */
+data class SelfServiceConfig(
+    /** /xinv mine view: read-only view of their stored inventories in other groups. */
+    val viewEnabled: Boolean = false,
+    /** /xinv mine death: get back what they dropped at their last death and nobody picked up. */
+    val deathRestoreEnabled: Boolean = false,
+    /** Seconds between two death restores of one player. */
+    val deathRestoreCooldownSeconds: Long = 600,
+    /** Seconds after the death during which it can be restored. */
+    val deathRestoreMaxAgeSeconds: Long = 600,
+    /** Vault money a restore costs; 0 = free. */
+    val deathRestoreCost: Double = 0.0
 )

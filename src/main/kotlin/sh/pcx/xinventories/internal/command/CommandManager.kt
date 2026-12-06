@@ -44,6 +44,7 @@ class CommandManager(private val plugin: PluginContext) {
         registerSubcommand(ConditionsCommand())
         registerSubcommand(WhoamiCommand())
         registerSubcommand(ReturnCommand())
+        registerSubcommand(MineCommand())
         registerSubcommand(LockCommand())
         registerSubcommand(UnlockCommand())
 

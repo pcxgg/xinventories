@@ -280,7 +280,10 @@ abstract class SqlStorage(
             "fall_distance" to read("fall_distance", rs::getFloat),
             "fire_ticks" to read("fire_ticks", rs::getInt),
             "maximum_air" to read("maximum_air", rs::getInt),
-            "remaining_air" to read("remaining_air", rs::getInt)
+            "remaining_air" to read("remaining_air", rs::getInt),
+            "format_version" to read("format_version", rs::getInt),
+            "item_format" to read("item_format", rs::getString),
+            "extra" to read("extra", rs::getString)
         )
     }
 

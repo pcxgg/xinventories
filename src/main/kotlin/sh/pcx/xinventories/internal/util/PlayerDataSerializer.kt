@@ -11,6 +11,7 @@ import sh.pcx.xinventories.internal.serializer.StatisticsSerializer
 import org.bukkit.GameMode
 import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.configuration.file.YamlConfiguration
+import org.bukkit.inventory.ItemStack
 import java.time.Instant
 import java.util.UUID
 
@@ -20,9 +21,11 @@ import java.util.UUID
 object PlayerDataSerializer {
 
     /**
-     * Serializes PlayerData to a YAML configuration section.
+     * Serializes PlayerData to a YAML configuration section, its items in [itemFormat].
      */
-    fun toYaml(data: PlayerData, section: ConfigurationSection) {
+    fun toYaml(data: PlayerData, section: ConfigurationSection, itemFormat: ItemFormat = ItemCodec.writeFormat) {
+        section.set("format-version", RECORD_FORMAT_VERSION)
+        section.set("item-format", itemFormat.id)
         section.set("uuid", data.uuid.toString())
         section.set("player-name", data.playerName)
         section.set("group", data.group)
@@ -39,11 +42,20 @@ object PlayerDataSerializer {
         section.set("level", data.level)
         section.set("total-experience", data.totalExperience)
 
-        // Inventories
-        section.set("inventory.main", InventorySerializer.inventoryToYamlMap(data.mainInventory))
-        section.set("inventory.armor", InventorySerializer.inventoryToYamlMap(data.armorInventory))
-        section.set("inventory.offhand", data.offhand?.serialize())
-        section.set("inventory.ender-chest", InventorySerializer.inventoryToYamlMap(data.enderChest))
+        // Inventories: item maps, or one byte-format string per section
+        if (itemFormat == ItemFormat.PAPER_BYTES) {
+            fun bytes(items: Map<Int, ItemStack>) =
+                InventorySerializer.serializeInventoryMap(items, strict = true, format = itemFormat).ifEmpty { null }
+            section.set("inventory.main", bytes(data.mainInventory))
+            section.set("inventory.armor", bytes(data.armorInventory))
+            section.set("inventory.offhand", data.offhand?.let { bytes(mapOf(0 to it)) })
+            section.set("inventory.ender-chest", bytes(data.enderChest))
+        } else {
+            section.set("inventory.main", InventorySerializer.inventoryToYamlMap(data.mainInventory))
+            section.set("inventory.armor", InventorySerializer.inventoryToYamlMap(data.armorInventory))
+            section.set("inventory.offhand", data.offhand?.serialize())
+            section.set("inventory.ender-chest", InventorySerializer.inventoryToYamlMap(data.enderChest))
+        }
 
         // Potion effects
         section.set("potion-effects", PotionSerializer.serializeEffects(data.potionEffects))
@@ -91,6 +103,8 @@ object PlayerDataSerializer {
         section.set("fire-ticks", data.fireTicks)
         section.set("maximum-air", data.maximumAir)
         section.set("remaining-air", data.remainingAir)
+
+        if (data.extra.isNotEmpty()) section.set("extra", data.extra)
     }
 
     /**
@@ -154,6 +168,8 @@ object PlayerDataSerializer {
     /** Fills [data] from [section]; shared by every YAML entry point. Throws on malformed data. */
     @Suppress("UNCHECKED_CAST")
     private fun readYaml(section: ConfigurationSection, data: PlayerData): PlayerData {
+        data.formatVersion = section.getInt("format-version", 1)
+        data.storedItemFormat = itemFormatOf(section.getString("item-format"))
         data.timestamp = section.getLong("timestamp", System.currentTimeMillis())
             .let { Instant.ofEpochMilli(it) }
 
@@ -167,19 +183,21 @@ object PlayerDataSerializer {
         data.level = section.getInt("level", 0)
         data.totalExperience = section.getInt("total-experience", 0)
 
-        // Inventories. A key that is present but is not a section is corrupt, not empty.
+        // Inventories. A key that is present but is not a section (or a byte-format string) is
+        // corrupt, not empty.
         val unreadable: (Exception) -> Unit = { data.unreadableItems++ }
-        data.mainInventory.putAll(
-            InventorySerializer.yamlMapToInventory(inventorySection(section, "inventory.main"), unreadable)
-        )
-        data.armorInventory.putAll(
-            InventorySerializer.yamlMapToInventory(inventorySection(section, "inventory.armor"), unreadable)
-        )
-        data.enderChest.putAll(
-            InventorySerializer.yamlMapToInventory(inventorySection(section, "inventory.ender-chest"), unreadable)
-        )
+        data.mainInventory.putAll(readInventory(section, "inventory.main", unreadable))
+        data.armorInventory.putAll(readInventory(section, "inventory.armor", unreadable))
+        data.enderChest.putAll(readInventory(section, "inventory.ender-chest", unreadable))
         try {
-            data.offhand = InventorySerializer.mapToItemStack(inventorySection(section, "inventory.offhand"))
+            val offhand = section.get("inventory.offhand")
+            data.offhand = if (offhand is String) {
+                InventorySerializer.deserializeItemStack(offhand, strict = true)
+            } else {
+                InventorySerializer.mapToItemStack(inventorySection(section, "inventory.offhand"))
+            }
+        } catch (e: ItemFormatUnavailableException) {
+            throw e
         } catch (e: Exception) {
             Logging.error("Failed to deserialize the offhand item (slot dropped)", e)
             data.unreadableItems++
@@ -228,7 +246,63 @@ object PlayerDataSerializer {
         data.maximumAir = section.getInt("maximum-air", 300)
         data.remainingAir = section.getInt("remaining-air", 300)
 
+        // A section once saved and re-read; a plain map when set in memory.
+        (section.get("extra")?.let { plain(it) } as? Map<*, *>)?.forEach { (key, value) ->
+            if (key != null && value != null) data.extra[key.toString()] = value
+        }
+
         return data
+    }
+
+    /** An inventory section: item maps, or a byte-format string. */
+    private fun readInventory(
+        section: ConfigurationSection,
+        path: String,
+        unreadable: (Exception) -> Unit
+    ): Map<Int, ItemStack> {
+        val raw = section.get(path)
+        if (raw is String) return InventorySerializer.deserializeInventoryMap(raw, strict = true, unreadable)
+        return InventorySerializer.yamlMapToInventory(inventorySection(section, path), unreadable)
+    }
+
+    /**
+     * The item format a record names; BUKKIT when it names none (before 1.3.0). A format this
+     * version does not know means items it cannot read: the record is not readable here.
+     */
+    private fun itemFormatOf(id: String?): ItemFormat {
+        if (id.isNullOrBlank()) return ItemFormat.BUKKIT
+        return ItemFormat.fromId(id)
+            ?: throw IllegalStateException("record uses item format '$id', which this version of xInventories does not know")
+    }
+
+    /** A section's values as plain maps and lists, all the way down. */
+    private fun plainValues(section: ConfigurationSection): Map<String, Any> =
+        section.getValues(false).mapValues { (_, value) -> plain(value) }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun plain(value: Any): Any = when (value) {
+        is ConfigurationSection -> plainValues(value)
+        is Map<*, *> -> (value as Map<Any?, Any?>).entries
+            .filter { it.value != null }
+            .associate { it.key.toString() to plain(it.value!!) }
+        is List<*> -> value.filterNotNull().map { plain(it) }
+        else -> value
+    }
+
+    /** [extra] as a YAML document for the SQL `extra` column; "" when empty. */
+    fun extraToString(extra: Map<String, Any>): String {
+        if (extra.isEmpty()) return ""
+        val yaml = YamlConfiguration()
+        extra.forEach { (key, value) -> yaml.set(key, value) }
+        return yaml.saveToString()
+    }
+
+    /** The `extra` column back as a map. */
+    fun extraFromString(value: String?): Map<String, Any> {
+        if (value.isNullOrBlank()) return emptyMap()
+        val yaml = YamlConfiguration()
+        yaml.loadFromString(value)
+        return plainValues(yaml)
     }
 
     /**
@@ -247,9 +321,9 @@ object PlayerDataSerializer {
     }
 
     /**
-     * Serializes PlayerData to a map for SQL storage (Base64 encoded).
+     * Serializes PlayerData to a map for SQL storage, its items in [itemFormat].
      */
-    fun toSqlMap(data: PlayerData): Map<String, Any?> {
+    fun toSqlMap(data: PlayerData, itemFormat: ItemFormat = ItemCodec.writeFormat): Map<String, Any?> {
         return mapOf(
             "uuid" to data.uuid.toString(),
             "player_name" to data.playerName,
@@ -268,10 +342,10 @@ object PlayerDataSerializer {
             "level" to data.level,
             "total_experience" to data.totalExperience,
             // Strict: a failed serialization must fail the save, never store an empty inventory.
-            "main_inventory" to InventorySerializer.serializeInventoryMap(data.mainInventory, strict = true),
-            "armor_inventory" to InventorySerializer.serializeInventoryMap(data.armorInventory, strict = true),
-            "offhand" to InventorySerializer.serializeItemStack(data.offhand, strict = true),
-            "ender_chest" to InventorySerializer.serializeInventoryMap(data.enderChest, strict = true),
+            "main_inventory" to InventorySerializer.serializeInventoryMap(data.mainInventory, strict = true, itemFormat),
+            "armor_inventory" to InventorySerializer.serializeInventoryMap(data.armorInventory, strict = true, itemFormat),
+            "offhand" to InventorySerializer.serializeItemStack(data.offhand, strict = true, itemFormat),
+            "ender_chest" to InventorySerializer.serializeInventoryMap(data.enderChest, strict = true, itemFormat),
             "potion_effects" to PotionSerializer.serializeEffectsToString(data.potionEffects),
             "balances" to serializeBalancesMap(data.balances),
             "version" to data.version,
@@ -285,7 +359,10 @@ object PlayerDataSerializer {
             "fall_distance" to data.fallDistance,
             "fire_ticks" to data.fireTicks,
             "maximum_air" to data.maximumAir,
-            "remaining_air" to data.remainingAir
+            "remaining_air" to data.remainingAir,
+            "format_version" to RECORD_FORMAT_VERSION,
+            "item_format" to itemFormat.id,
+            "extra" to extraToString(data.extra)
         )
     }
 
@@ -345,6 +422,8 @@ object PlayerDataSerializer {
 
             val data = PlayerData(uuid, playerName, group, gameMode)
             data.combined = combined
+            data.formatVersion = (row["format_version"] as? Number)?.toInt() ?: 1
+            data.storedItemFormat = itemFormatOf(row["item_format"] as? String)
 
             data.timestamp = (row["timestamp"] as? Number)?.toLong()
                 ?.let { Instant.ofEpochMilli(it) } ?: Instant.now()
@@ -369,6 +448,8 @@ object PlayerDataSerializer {
             data.armorInventory.putAll(InventorySerializer.deserializeInventoryMap(armorInv, strict = true, unreadable))
             data.offhand = try {
                 InventorySerializer.deserializeItemStack(offhandStr, strict = true)
+            } catch (e: ItemFormatUnavailableException) {
+                throw e
             } catch (e: Exception) {
                 Logging.error("Failed to deserialize the offhand item (slot dropped)", e)
                 data.unreadableItems++
@@ -412,6 +493,8 @@ object PlayerDataSerializer {
             data.maximumAir = (row["maximum_air"] as? Number)?.toInt() ?: 300
             data.remainingAir = (row["remaining_air"] as? Number)?.toInt() ?: 300
 
+            data.extra.putAll(extraFromString(row["extra"] as? String))
+
             return data
         }
     }
@@ -449,6 +532,16 @@ object PlayerDataSerializer {
             null
         }
     }
+
+    /**
+     * Layout version written with every record (`format-version` / `format_version`).
+     *
+     * 1: every release before 1.3.0 (no marker). 2: 1.3.0, which added the record's item format
+     * (`item-format`) and the open-ended `extra` map. New per-record state goes into `extra` (or
+     * into a new column with a default) and does not change this number; it changes only when the
+     * meaning of something already stored changes, and a reader then knows which rule applies.
+     */
+    const val RECORD_FORMAT_VERSION = 2
 
     /**
      * Name of the storage slot shared by every gamemode of a group that does not separate

@@ -40,6 +40,8 @@ class PaperBridge(override val kind: PlatformKind) : PlatformBridge {
 
     override val supportsItemBytes: Boolean = true
 
+    override fun itemToBytes(item: ItemStack): ByteArray = item.serializeAsBytes()
+
     override fun itemFromBytes(bytes: ByteArray): ItemStack = ItemStack.deserializeBytes(bytes)
 
     override fun cachedOfflinePlayer(name: String): OfflinePlayer? = Bukkit.getOfflinePlayerIfCached(name)

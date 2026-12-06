@@ -266,7 +266,12 @@ class SqlSchema(val dialect: SqlDialect, prefix: String = DEFAULT_PREFIX) {
             int("fire_ticks", 0),
             int("maximum_air", 300),
             int("remaining_air", 300),
-            varchar("actual_gamemode", 16, notNull = false)
+            varchar("actual_gamemode", 16, notNull = false),
+            // 1.3.0: record layout and item format (rows from before have neither: 1, bukkit),
+            // and further per-record state as a YAML map.
+            int("format_version", 1),
+            col("item_format", "TEXT NOT NULL DEFAULT 'bukkit'", "VARCHAR(16) NOT NULL DEFAULT 'bukkit'"),
+            text("extra", big = true)
         )
 
         private val VERSION_COLUMNS = listOf(

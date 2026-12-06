@@ -43,8 +43,15 @@ interface PlatformBridge {
     fun createInventory(holder: InventoryHolder?, size: Int, title: Component): Inventory
     fun kick(player: Player, reason: Component)
 
-    /** Whether [itemFromBytes] works here (Paper's `ItemStack.deserializeBytes`). */
+    /** Whether [itemToBytes] and [itemFromBytes] work here (Paper's byte item format). */
     val supportsItemBytes: Boolean
+
+    /**
+     * Writes [item] with Paper's `ItemStack.serializeAsBytes`: the item's components plus the data
+     * version, so a newer server upgrades it when it reads it back.
+     * @throws UnsupportedOperationException where [supportsItemBytes] is false
+     */
+    fun itemToBytes(item: ItemStack): ByteArray
 
     /**
      * Reads an item written by Paper's `ItemStack.serializeAsBytes`.

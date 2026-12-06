@@ -6,6 +6,8 @@ import sh.pcx.xinventories.internal.compat.AttributeCompat
 import sh.pcx.xinventories.internal.serializer.AdvancementSerializer
 import sh.pcx.xinventories.internal.serializer.RecipeSerializer
 import sh.pcx.xinventories.internal.serializer.StatisticsSerializer
+import sh.pcx.xinventories.internal.util.ItemFormat
+import sh.pcx.xinventories.internal.util.PlayerDataSerializer
 import org.bukkit.GameMode
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
@@ -72,6 +74,25 @@ class PlayerData(
     // Metadata
     var timestamp: Instant = Instant.now()
     var dirty: Boolean = false
+
+    /**
+     * Record layout this entry was read with (PlayerDataSerializer.RECORD_FORMAT_VERSION when it
+     * was created here; 1 for records written before 1.3.0). Saving always writes the current one.
+     */
+    var formatVersion: Int = PlayerDataSerializer.RECORD_FORMAT_VERSION
+
+    /**
+     * Item format of the stored record this entry was read from; null for an entry that has not
+     * been stored. Saving writes the configured format (ItemCodec.writeFormat), whatever this is.
+     */
+    var storedItemFormat: ItemFormat? = null
+
+    /**
+     * Further state kept per group and gamemode, by key, stored with the record without a schema
+     * change: values are strings, numbers, booleans, lists and maps of those (YAML types). Keys
+     * this version does not know are kept as they are and written back.
+     */
+    val extra: MutableMap<String, Any> = linkedMapOf()
 
     // Version tracking for cross-server sync conflict detection
     // Increment on each save for conflict resolution

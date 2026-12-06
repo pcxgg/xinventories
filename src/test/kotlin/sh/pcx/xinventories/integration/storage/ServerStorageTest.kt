@@ -33,7 +33,10 @@ import sh.pcx.xinventories.internal.model.TemporaryGroupAssignment
 import sh.pcx.xinventories.internal.model.VersionTrigger
 import sh.pcx.xinventories.internal.storage.PooledSqlStorage
 import sh.pcx.xinventories.internal.storage.SqlServer
+import sh.pcx.xinventories.internal.util.ItemCodec
+import sh.pcx.xinventories.internal.util.ItemFormat
 import sh.pcx.xinventories.internal.util.Logging
+import sh.pcx.xinventories.internal.util.PlayerDataSerializer
 import java.io.File
 import java.net.URLClassLoader
 import java.nio.file.Path
@@ -208,6 +211,28 @@ class ServerStorageTest {
         assertEquals(100, loaded.remainingAir)
         assertEquals(7L, loaded.version)
         assertEquals(1_700_000_000_000L, loaded.timestamp.toEpochMilli())
+    }
+
+    @ParameterizedTest
+    @EnumSource(SqlServer::class)
+    @DisplayName("a record in Paper's byte item format, with extra state, round-trips")
+    fun byteFormat(server: SqlServer) = runBlocking {
+        val storage = storage(server)
+        val source = fullData().apply { extra["last-location"] = mapOf("world" to "world", "x" to 1.5) }
+        ItemCodec.writeFormat = ItemFormat.PAPER_BYTES
+        try {
+            assertTrue(storage.savePlayerData(source))
+        } finally {
+            ItemCodec.writeFormat = ItemFormat.BUKKIT
+        }
+
+        val loaded = storage.loadPlayerData(uuid, "survival", GameMode.SURVIVAL)!!
+
+        assertEquals(ItemFormat.PAPER_BYTES, loaded.storedItemFormat)
+        assertEquals(PlayerDataSerializer.RECORD_FORMAT_VERSION, loaded.formatVersion)
+        assertEquals(64, loaded.mainInventory[35]?.amount)
+        assertEquals(Material.STICK, loaded.offhand?.type)
+        assertEquals(source.extra, loaded.extra)
     }
 
     @ParameterizedTest

@@ -65,6 +65,9 @@ object SpigotBridge : PlatformBridge {
 
     override val supportsItemBytes: Boolean = false
 
+    override fun itemToBytes(item: ItemStack): ByteArray =
+        throw UnsupportedOperationException("Writing Paper's byte item format needs a Paper server")
+
     override fun itemFromBytes(bytes: ByteArray): ItemStack =
         throw UnsupportedOperationException("Reading Paper's byte item format needs a Paper server")
 
@@ -79,6 +82,9 @@ object SpigotBridge : PlatformBridge {
     override fun limitations(): List<String> = listOf(
         "Chat messages are sent as plain coloured text: click and hover actions are not available.",
         "Importing MyWorlds player files needs Paper; Multiverse-Inventories items stored in " +
-            "Paper's byte item format are skipped on import."
+            "Paper's byte item format are skipped on import.",
+        "storage.item-format paper-bytes is not available: items are stored in the bukkit format, and " +
+            "records stored in Paper's byte format (by this plugin on a Paper server) cannot be read here; " +
+            "they are left untouched."
     )
 }

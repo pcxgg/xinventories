@@ -75,9 +75,11 @@ object InventorySerializer {
      *
      * @param strict rethrow instead of returning "". A storage save must use this: an empty string
      *   reads back as "no item", so a swallowed failure would overwrite the stored item with nothing.
+     * @param format [ItemFormat.PAPER_BYTES] writes the byte format (one slot, slot 0)
      */
-    fun serializeItemStack(item: ItemStack?, strict: Boolean = false): String {
+    fun serializeItemStack(item: ItemStack?, strict: Boolean = false, format: ItemFormat = ItemFormat.BUKKIT): String {
         if (item == null) return ""
+        if (format == ItemFormat.PAPER_BYTES) return bytesOrFail(strict) { ItemCodec.encode(mapOf(0 to item)) }
 
         return try {
             ByteArrayOutputStream().use { outputStream ->
@@ -102,6 +104,12 @@ object InventorySerializer {
         if (data.isBlank()) return null
 
         return try {
+            if (ItemCodec.isBytes(data)) {
+                var unreadable: Exception? = null
+                val item = ItemCodec.decode(data) { unreadable = it }[0]
+                unreadable?.let { throw it }
+                return item
+            }
             val bytes = Base64Coder.decodeLines(data)
             ByteArrayInputStream(bytes).use { inputStream ->
                 BukkitObjectInputStream(inputStream).use { dataInput ->
@@ -109,6 +117,7 @@ object InventorySerializer {
                 }
             }
         } catch (e: Exception) {
+            if (strict && e is ItemFormatUnavailableException) throw e
             if (strict) throw IllegalStateException("Failed to deserialize item", e)
             Logging.error("Failed to deserialize item", e)
             null
@@ -120,8 +129,13 @@ object InventorySerializer {
      *
      * @param strict rethrow instead of returning "" (see [serializeItemStack]).
      */
-    fun serializeInventoryMap(items: Map<Int, ItemStack>, strict: Boolean = false): String {
+    fun serializeInventoryMap(
+        items: Map<Int, ItemStack>,
+        strict: Boolean = false,
+        format: ItemFormat = ItemFormat.BUKKIT
+    ): String {
         if (items.isEmpty()) return ""
+        if (format == ItemFormat.PAPER_BYTES) return bytesOrFail(strict) { ItemCodec.encode(items) }
 
         return try {
             ByteArrayOutputStream().use { outputStream ->
@@ -157,6 +171,9 @@ object InventorySerializer {
         if (data.isBlank()) return emptyMap()
 
         return try {
+            if (ItemCodec.isBytes(data)) {
+                return ItemCodec.decode(data) { e -> onUnreadable?.invoke(e) }
+            }
             val bytes = Base64Coder.decodeLines(data)
             ByteArrayInputStream(bytes).use { inputStream ->
                 BukkitObjectInputStream(inputStream).use { dataInput ->
@@ -186,10 +203,20 @@ object InventorySerializer {
                 }
             }
         } catch (e: Exception) {
+            if (strict && e is ItemFormatUnavailableException) throw e
             if (strict) throw IllegalStateException("Failed to deserialize inventory", e)
             Logging.error("Failed to deserialize inventory map", e)
             emptyMap()
         }
+    }
+
+    /** [encode] in the byte format; a failure is rethrown when [strict], else logged and "". */
+    private inline fun bytesOrFail(strict: Boolean, encode: () -> String): String = try {
+        encode()
+    } catch (e: Exception) {
+        if (strict) throw IllegalStateException("Failed to serialize items in the byte format", e)
+        Logging.error("Failed to serialize items in the byte format", e)
+        ""
     }
 
     /**

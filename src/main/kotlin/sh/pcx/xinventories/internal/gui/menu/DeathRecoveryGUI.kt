@@ -1,7 +1,6 @@
 package sh.pcx.xinventories.internal.gui.menu
 
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
@@ -46,13 +45,14 @@ class DeathRecoveryGUI(
     private val itemsPerPage = 28 // 4 rows x 7 columns
     private var deathRecords: List<DeathRecord> = emptyList()
 
-    init {
+    // Read before the menu opens, without blocking the server thread (see openAfterLoading).
+    override fun open(player: Player) = openAfterLoading(player) {
         loadDeathRecords()
         setupItems()
     }
 
-    private fun loadDeathRecords() {
-        deathRecords = runBlocking {
+    private suspend fun loadDeathRecords() {
+        deathRecords = offThread {
             plugin.serviceManager.deathRecoveryService.getDeathRecords(targetUUID, 100)
         }
     }

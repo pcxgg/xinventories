@@ -1,6 +1,6 @@
 package sh.pcx.xinventories.internal.gui.menu
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
@@ -39,35 +39,34 @@ class GroupBrowserGUI(
 ) {
 
     private val itemsPerPage = 36
-    private val groups: List<Group>
-    private val playerCountsPerGroup: Map<String, Int>
+    private var groups: List<Group> = emptyList()
+    private var playerCountsPerGroup: Map<String, Int> = emptyMap()
 
-    init {
+    // Read before the menu opens, without blocking the server thread (see openAfterLoading).
+    override fun open(player: Player) = openAfterLoading(player) {
         groups = plugin.serviceManager.groupService.getAllGroups().sortedBy { it.name }
-        playerCountsPerGroup = calculatePlayerCounts()
+        playerCountsPerGroup = offThread { calculatePlayerCounts() }
         setupItems()
     }
 
     /**
      * Calculates the number of players with data in each group.
      */
-    private fun calculatePlayerCounts(): Map<String, Int> {
+    private suspend fun calculatePlayerCounts(): Map<String, Int> {
         val counts = mutableMapOf<String, Int>()
 
-        runBlocking {
-            val storageService = plugin.serviceManager.storageService
-            val allUuids = storageService.getAllPlayerUUIDs()
+        val storageService = plugin.serviceManager.storageService
+        val allUuids = storageService.getAllPlayerUUIDs()
 
-            for (group in groups) {
-                var count = 0
-                for (uuid in allUuids) {
-                    val playerGroups = storageService.getPlayerGroups(uuid)
-                    if (group.name in playerGroups) {
-                        count++
-                    }
+        for (group in groups) {
+            var count = 0
+            for (uuid in allUuids) {
+                val playerGroups = storageService.getPlayerGroups(uuid)
+                if (group.name in playerGroups) {
+                    count++
                 }
-                counts[group.name] = count
             }
+            counts[group.name] = count
         }
 
         return counts
@@ -393,8 +392,8 @@ class GroupClearConfirmGUI(
                 player.sendMessage(Component.text("Starting bulk clear operation...", NamedTextColor.YELLOW))
                 player.closeInventory()
 
-                // Execute bulk clear
-                runBlocking {
+                // Execute bulk clear in the background; report on the player's thread
+                plugin.scope.launch(plugin.dispatcherFor(player)) {
                     val result = plugin.serviceManager.bulkOperationService.clearGroup(player, group.name)
                     player.sendMessage(Component.text(
                         "Cleared ${result.successCount}/${result.totalPlayers} player inventories in group '${group.name}'",
@@ -606,8 +605,8 @@ class GroupTemplateConfirmGUI(
                 player.sendMessage(Component.text("Starting bulk template apply...", NamedTextColor.YELLOW))
                 player.closeInventory()
 
-                // Execute bulk apply
-                runBlocking {
+                // Execute bulk apply in the background; report on the player's thread
+                plugin.scope.launch(plugin.dispatcherFor(player)) {
                     val result = plugin.serviceManager.bulkOperationService.applyTemplateToGroup(
                         player, group.name, template.name
                     )

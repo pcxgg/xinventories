@@ -9,7 +9,7 @@ import sh.pcx.xinventories.internal.service.ConflictResolution
 import sh.pcx.xinventories.internal.service.MergeConflict
 import sh.pcx.xinventories.internal.service.PendingMerge
 import sh.pcx.xinventories.internal.service.SlotType
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
@@ -207,8 +207,8 @@ class MergePreviewGUI(
                     val player = event.whoClicked as Player
                     player.closeInventory()
 
-                    runBlocking {
-                        val result = plugin.serviceManager.mergeService.confirmMerge(player.uniqueId)
+                    plugin.scope.launch(plugin.dispatcherFor(player)) {
+                        val result = offThread { plugin.serviceManager.mergeService.confirmMerge(player.uniqueId) }
                         if (result.success) {
                             plugin.serviceManager.messageService.sendRaw(player, "merge-confirmed",
                                 "player" to pendingMerge.sourceData.playerName,

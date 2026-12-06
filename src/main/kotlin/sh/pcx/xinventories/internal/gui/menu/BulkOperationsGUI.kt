@@ -1,6 +1,6 @@
 package sh.pcx.xinventories.internal.gui.menu
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
@@ -174,7 +174,11 @@ class BulkOperationGroupSelectGUI(
     private val groups = plugin.serviceManager.groupService.getAllGroups()
         .sortedBy { it.name.lowercase() }
 
-    init {
+    // Players with data per group, read before the menu opens.
+    private var playerCounts: Map<String, Int> = emptyMap()
+
+    override fun open(player: Player) = openAfterLoading(player) {
+        playerCounts = offThread { playerCountsByGroup(plugin) }
         setupItems()
     }
 
@@ -250,7 +254,7 @@ class BulkOperationGroupSelectGUI(
             val group = groups[i]
             val slot = i - startIndex
 
-            val playerCount = countPlayersInGroup(group.name)
+            val playerCount = playerCounts[group.name] ?: 0
             val material = if (group.isDefault) Material.ENDER_CHEST else Material.CHEST
             val color = if (group.isDefault) NamedTextColor.LIGHT_PURPLE else NamedTextColor.AQUA
 
@@ -277,20 +281,6 @@ class BulkOperationGroupSelectGUI(
         }
     }
 
-    private fun countPlayersInGroup(groupName: String): Int {
-        return runBlocking {
-            val storageService = plugin.serviceManager.storageService
-            val allUuids = storageService.getAllPlayerUUIDs()
-            var count = 0
-            for (uuid in allUuids) {
-                val playerGroups = storageService.getPlayerGroups(uuid)
-                if (groupName in playerGroups) {
-                    count++
-                }
-            }
-            count
-        }
-    }
 
     override fun fillEmptySlots(inventory: Inventory) {
         val filler = GUIComponents.filler()
@@ -452,27 +442,13 @@ class BulkOperationConfirmGUI(
     27
 ) {
 
-    private val playerCount: Int
+    private var playerCount: Int = 0
 
-    init {
-        playerCount = countPlayersInGroup(group.name)
+    override fun open(player: Player) = openAfterLoading(player) {
+        playerCount = offThread { playerCountsByGroup(plugin)[group.name] ?: 0 }
         setupItems()
     }
 
-    private fun countPlayersInGroup(groupName: String): Int {
-        return runBlocking {
-            val storageService = plugin.serviceManager.storageService
-            val allUuids = storageService.getAllPlayerUUIDs()
-            var count = 0
-            for (uuid in allUuids) {
-                val playerGroups = storageService.getPlayerGroups(uuid)
-                if (groupName in playerGroups) {
-                    count++
-                }
-            }
-            count
-        }
-    }
 
     private fun setupItems() {
         val warningColor = when (operationType) {
@@ -568,7 +544,8 @@ class BulkOperationConfirmGUI(
         player.closeInventory()
         player.sendMessage(Component.text("Starting ${getOperationName().lowercase()}...", NamedTextColor.YELLOW))
 
-        runBlocking {
+        // The operation runs in the background; its report comes back on the player's thread.
+        plugin.scope.launch(plugin.dispatcherFor(player)) {
             val result = when (operationType) {
                 BulkOperationType.CLEAR -> {
                     plugin.serviceManager.bulkOperationService.clearGroup(player, group.name)
@@ -708,15 +685,15 @@ class BulkOperationStatusGUI(
         .lore("Click to cancel")
         .onClick { event ->
             val player = event.whoClicked as Player
-            runBlocking {
+            plugin.scope.launch(plugin.dispatcherFor(player)) {
                 val cancelled = plugin.serviceManager.bulkOperationService.cancelOperation(progress.operationId)
                 if (cancelled) {
                     player.sendMessage(Component.text("Operation cancelled", NamedTextColor.YELLOW))
                 } else {
                     player.sendMessage(Component.text("Could not cancel operation", NamedTextColor.RED))
                 }
+                BulkOperationStatusGUI(plugin).open(player)
             }
-            BulkOperationStatusGUI(plugin).open(player)
         }
         .build()
 
@@ -729,4 +706,14 @@ class BulkOperationStatusGUI(
             }
         }
     }
+}
+
+/** How many stored players have data in each group (reads every stored player: call off-thread). */
+private suspend fun playerCountsByGroup(plugin: PluginContext): Map<String, Int> {
+    val storageService = plugin.serviceManager.storageService
+    val counts = mutableMapOf<String, Int>()
+    for (uuid in storageService.getAllPlayerUUIDs()) {
+        storageService.getPlayerGroups(uuid).forEach { counts[it] = (counts[it] ?: 0) + 1 }
+    }
+    return counts
 }

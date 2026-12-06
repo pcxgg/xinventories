@@ -1,6 +1,7 @@
 package sh.pcx.xinventories.internal.gui.menu
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
@@ -37,12 +38,13 @@ class ConfiscationVaultGUI(
 ) {
 
     private val itemsPerPage = 36
-    private val confiscatedItems: List<ConfiscatedItem>
+    private var confiscatedItems: List<ConfiscatedItem> = emptyList()
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
         .withZone(ZoneId.systemDefault())
 
-    init {
-        confiscatedItems = runBlocking {
+    // Read before the menu opens, without blocking the server thread (see openAfterLoading).
+    override fun open(player: Player) = openAfterLoading(player) {
+        confiscatedItems = offThread {
             plugin.serviceManager.restrictionService.getConfiscatedItems(targetUuid)
         }
         setupItems()
@@ -89,11 +91,13 @@ class ConfiscationVaultGUI(
                         return@onClick
                     }
 
-                    runBlocking {
-                        val claimed = plugin.serviceManager.restrictionService.claimAllConfiscatedItems(targetPlayer)
-                        player.sendMessage(Component.text("Claimed $claimed confiscated items", NamedTextColor.GREEN))
+                    plugin.scope.launch(plugin.dispatcherFor(player)) {
+                        val claimed = offThread { plugin.serviceManager.restrictionService.claimAllConfiscatedItems(targetPlayer) }
+                        withContext(plugin.dispatcherFor(player)) {
+                            player.sendMessage(Component.text("Claimed $claimed confiscated items", NamedTextColor.GREEN))
+                            ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, 0).open(player)
+                        }
                     }
-                    ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, 0).open(player)
                 }
                 .build()
             )
@@ -216,11 +220,11 @@ class ConfiscationVaultGUI(
 
             if (event.isRightClick && isAdmin) {
                 // Delete the item
-                runBlocking {
-                    plugin.serviceManager.restrictionService.deleteConfiscatedItem(confiscatedItem.id)
+                plugin.scope.launch(plugin.dispatcherFor(player)) {
+                    offThread { plugin.serviceManager.restrictionService.deleteConfiscatedItem(confiscatedItem.id) }
+                    player.sendMessage(Component.text("Deleted confiscated item", NamedTextColor.YELLOW))
+                    ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, page).open(player)
                 }
-                player.sendMessage(Component.text("Deleted confiscated item", NamedTextColor.YELLOW))
-                ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, page).open(player)
             } else {
                 // Claim the item
                 if (!isAdmin && player.uniqueId != targetUuid) {
@@ -234,15 +238,17 @@ class ConfiscationVaultGUI(
                     return@GUIItem
                 }
 
-                runBlocking {
-                    val claimed = plugin.serviceManager.restrictionService.claimConfiscatedItem(targetPlayer, confiscatedItem.id)
-                    if (claimed != null) {
-                        player.sendMessage(Component.text("Claimed ${claimed.itemType} x${claimed.amount}", NamedTextColor.GREEN))
-                    } else {
-                        player.sendMessage(Component.text("Failed to claim item", NamedTextColor.RED))
+                plugin.scope.launch(plugin.dispatcherFor(player)) {
+                    val claimed = offThread { plugin.serviceManager.restrictionService.claimConfiscatedItem(targetPlayer, confiscatedItem.id) }
+                    withContext(plugin.dispatcherFor(player)) {
+                        if (claimed != null) {
+                            player.sendMessage(Component.text("Claimed ${claimed.itemType} x${claimed.amount}", NamedTextColor.GREEN))
+                        } else {
+                            player.sendMessage(Component.text("Failed to claim item", NamedTextColor.RED))
+                        }
+                        ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, page).open(player)
                     }
                 }
-                ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, page).open(player)
             }
         }
     }

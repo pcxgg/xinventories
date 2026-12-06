@@ -1,6 +1,5 @@
 package sh.pcx.xinventories.internal.gui.menu
 
-import kotlinx.coroutines.runBlocking
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
@@ -50,13 +49,14 @@ class InventoryComparisonGUI(
     private var player1Data: PlayerData? = null
     private var player2Data: PlayerData? = null
 
-    init {
+    // Read before the menu opens, without blocking the server thread (see openAfterLoading).
+    override fun open(player: Player) = openAfterLoading(player) {
         loadData()
         setupItems()
     }
 
-    private fun loadData() {
-        runBlocking {
+    private suspend fun loadData() {
+        offThread {
             player1Data = plugin.serviceManager.storageService.load(player1Uuid, groupName, gameMode)
             player2Data = plugin.serviceManager.storageService.load(player2Uuid, groupName, gameMode)
         }

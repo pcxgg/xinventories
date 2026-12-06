@@ -6,7 +6,6 @@ import sh.pcx.xinventories.internal.gui.GUIComponents
 import sh.pcx.xinventories.internal.gui.GUIItem
 import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.model.PlayerData
-import kotlinx.coroutines.runBlocking
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.GameMode
@@ -33,13 +32,14 @@ class EnderChestViewGUI(
 
     private var playerData: PlayerData? = null
 
-    init {
+    // Read before the menu opens, without blocking the server thread (see openAfterLoading).
+    override fun open(player: Player) = openAfterLoading(player) {
         loadData()
         setupItems()
     }
 
-    private fun loadData() {
-        playerData = runBlocking {
+    private suspend fun loadData() {
+        playerData = offThread {
             plugin.serviceManager.storageService.load(targetUUID, groupName, gameMode)
         }
     }

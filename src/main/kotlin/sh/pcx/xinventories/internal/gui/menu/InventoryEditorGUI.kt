@@ -1,7 +1,7 @@
 package sh.pcx.xinventories.internal.gui.menu
 
+import sh.pcx.xinventories.internal.storage.LoadResult
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
@@ -52,6 +52,9 @@ class InventoryEditorGUI(
     // Stored data the editor was opened with; armor, offhand, ender chest and stats are kept from it.
     private var originalData: PlayerData? = null
 
+    // The stored record exists but could not be read: nothing may be edited or saved over it.
+    private var unreadable: LoadResult.Failed? = null
+
     // Set by the GUI manager once a vanilla click/drag changed an editable slot.
     private var hasUnsavedChanges = false
 
@@ -61,15 +64,18 @@ class InventoryEditorGUI(
     // Editable slots (main inventory: 0-35)
     private val editableSlots = (0..35).toSet()
 
-    init {
+    // Read before the menu opens, without blocking the server thread (see openAfterLoading).
+    override fun open(player: Player) = openAfterLoading(player) {
         loadData()
         setupItems()
     }
 
-    private fun loadData() {
-        originalData = runBlocking {
-            plugin.serviceManager.storageService.load(targetUUID, groupName, gameMode)
+    private suspend fun loadData() {
+        val result = offThread {
+            plugin.serviceManager.storageService.loadPlayerDataResult(targetUUID, groupName, gameMode)
         }
+        originalData = result.dataOrNull
+        unreadable = result as? LoadResult.Failed
     }
 
     override fun editableSlots(): Set<Int> = if (originalData != null) editableSlots else emptySet()
@@ -83,14 +89,23 @@ class InventoryEditorGUI(
         val data = originalData
 
         if (data == null) {
-            // No data - show error
-            setItem(22, GUIItemBuilder()
-                .material(Material.BARRIER)
-                .name("No Data", NamedTextColor.RED)
-                .lore("No inventory data found for this group")
-                .lore("Cannot edit non-existent data")
-                .build()
-            )
+            // No data, or data that cannot be read - show error
+            val failed = unreadable
+            setItem(22, if (failed != null) {
+                GUIItemBuilder()
+                    .material(Material.BARRIER)
+                    .name("Unreadable Data", NamedTextColor.RED)
+                    .lore("The stored inventory could not be read")
+                    .lore("and is left as it is. See the console.")
+                    .build()
+            } else {
+                GUIItemBuilder()
+                    .material(Material.BARRIER)
+                    .name("No Data", NamedTextColor.RED)
+                    .lore("No inventory data found for this group")
+                    .lore("Cannot edit non-existent data")
+                    .build()
+            })
 
             setItem(49, GUIItemBuilder()
                 .material(Material.ARROW)
@@ -364,6 +379,21 @@ class InventoryEditorGUI(
                 updatedData.level = original.level
                 updatedData.totalExperience = original.totalExperience
                 updatedData.potionEffects.addAll(original.potionEffects)
+                // Everything else the record holds, so an edit of the items does not drop it
+                updatedData.isFlying = original.isFlying
+                updatedData.allowFlight = original.allowFlight
+                updatedData.displayName = original.displayName
+                updatedData.fallDistance = original.fallDistance
+                updatedData.fireTicks = original.fireTicks
+                updatedData.maximumAir = original.maximumAir
+                updatedData.remainingAir = original.remainingAir
+                updatedData.combined = original.combined
+                updatedData.version = original.version
+                updatedData.extra.putAll(original.extra)
+                updatedData.balances.putAll(original.balances)
+                updatedData.statistics = original.statistics
+                updatedData.advancements = original.advancements
+                updatedData.recipes = original.recipes
 
                 // Save to storage
                 plugin.serviceManager.storageService.savePlayerData(updatedData)

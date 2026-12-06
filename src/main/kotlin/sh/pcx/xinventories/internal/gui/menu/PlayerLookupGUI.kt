@@ -1,7 +1,6 @@
 package sh.pcx.xinventories.internal.gui.menu
 
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
@@ -68,14 +67,24 @@ class PlayerLookupGUI(
     private val itemsPerPage = 21 // 3 rows x 7 columns for search results
     private var searchResults: List<PlayerEntry> = emptyList()
 
+    // The admin whose recently viewed players are shown (setupForAdmin), shown again after a search.
+    private var recentFor: UUID? = null
+
     init {
-        if (searchQuery.isNotEmpty()) {
-            searchResults = searchPlayers(searchQuery)
-        }
-        setupItems()
+        // A search reads storage: its results are filled in open, before the menu opens.
+        if (searchQuery.isEmpty()) setupItems()
     }
 
-    private fun searchPlayers(query: String): List<PlayerEntry> {
+    override fun open(player: Player) {
+        if (searchQuery.isEmpty()) return super.open(player)
+        openAfterLoading(player) {
+            searchResults = offThread { searchPlayers(searchQuery) }
+            setupItems()
+            recentFor?.let { setupForAdmin(it) }
+        }
+    }
+
+    private suspend fun searchPlayers(query: String): List<PlayerEntry> {
         val lowerQuery = query.lowercase()
         val results = mutableListOf<PlayerEntry>()
 
@@ -87,9 +96,7 @@ class PlayerLookupGUI(
         }
 
         // Search offline players with stored data
-        val storedUUIDs = runBlocking {
-            plugin.serviceManager.storageService.getAllPlayerUUIDs()
-        }
+        val storedUUIDs = plugin.serviceManager.storageService.getAllPlayerUUIDs()
 
         for (uuid in storedUUIDs) {
             // Skip if already added (online)
@@ -191,6 +198,7 @@ class PlayerLookupGUI(
      * Sets up the GUI with recent players for a specific admin.
      */
     fun setupForAdmin(adminUuid: UUID) {
+        recentFor = adminUuid
         val recent = getRecentPlayers(adminUuid).take(9)
         val recentSlots = listOf(10, 11, 12, 19, 20, 21, 28, 29, 30)
 

@@ -152,4 +152,25 @@ class AsyncMenuLoadTest {
             targetThread.shutdownNow()
         }
     }
+
+    @Test
+    @DisplayName("the inventory editor reads the record before opening, and an unreadable one cannot be edited")
+    fun editorUnreadableRecord() {
+        val admin = server.addPlayer()
+        every { plugin.storageDispatcher } returns sh.pcx.xinventories.internal.util.AsyncStorageDispatcher(1)
+        val result = CompletableDeferred<sh.pcx.xinventories.internal.storage.LoadResult>()
+        coEvery { plugin.serviceManager.storageService.loadPlayerDataResult(any(), "survival", any()) } coAnswers { result.await() }
+        val opened = java.util.concurrent.CountDownLatch(1)
+        every { guiManager.open(admin, any()) } answers { opened.countDown() }
+
+        val gui = sh.pcx.xinventories.internal.gui.menu.InventoryEditorGUI(plugin, UUID.randomUUID(), "Target", "survival")
+        gui.open(admin)
+
+        org.junit.jupiter.api.Assertions.assertFalse(opened.await(200, java.util.concurrent.TimeUnit.MILLISECONDS))
+        result.complete(sh.pcx.xinventories.internal.storage.LoadResult.Failed(IllegalStateException("corrupt")))
+        org.junit.jupiter.api.Assertions.assertTrue(opened.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        org.junit.jupiter.api.Assertions.assertEquals(emptySet<Int>(), gui.editableSlots())
+        val inventory = gui.createInventory(admin)
+        org.junit.jupiter.api.Assertions.assertEquals(org.bukkit.Material.BARRIER, inventory.getItem(22)?.type)
+    }
 }

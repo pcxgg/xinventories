@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.service
 
+import kotlinx.coroutines.withContext
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.event.ItemRestrictionEvent
 import sh.pcx.xinventories.api.model.InventoryGroup
@@ -385,19 +386,26 @@ class RestrictionService(
             return null
         }
 
-        // Give item to player (or drop if inventory full)
-        val leftover = player.inventory.addItem(itemStack)
-        if (leftover.isNotEmpty()) {
-            leftover.values.forEach { leftoverItem ->
-                player.world.dropItemNaturally(player.location, leftoverItem)
-            }
-        }
+        // Take it out of storage first: a claim that ran twice must not hand it out twice.
+        if (!confiscationStorage.deleteItem(id)) return null
 
-        // Delete from storage
-        confiscationStorage.deleteItem(id)
+        // Give item to player (or drop if inventory full), on their thread
+        give(player, listOf(itemStack))
 
         Logging.debug { "Player ${player.name} claimed confiscated item $id (${item.itemType})" }
         return item
+    }
+
+    /** Puts [stacks] into [player]'s inventory, dropping what does not fit, on the player's thread. */
+    private suspend fun give(player: Player, stacks: List<ItemStack>) {
+        if (stacks.isEmpty()) return
+        withContext(plugin.dispatcherFor(player)) {
+            for (stack in stacks) {
+                player.inventory.addItem(stack).values.forEach { leftoverItem ->
+                    player.world.dropItemNaturally(player.location, leftoverItem)
+                }
+            }
+        }
     }
 
     /**
@@ -408,19 +416,15 @@ class RestrictionService(
         val items = confiscationStorage.getItemsForPlayer(player.uniqueId)
         var claimed = 0
 
+        val stacks = mutableListOf<ItemStack>()
         for (item in items) {
             val itemStack = item.toItemStack() ?: continue
-
-            val leftover = player.inventory.addItem(itemStack)
-            if (leftover.isNotEmpty()) {
-                leftover.values.forEach { leftoverItem ->
-                    player.world.dropItemNaturally(player.location, leftoverItem)
-                }
-            }
-
-            confiscationStorage.deleteItem(item.id)
+            // Out of storage before it is handed out (see claimConfiscatedItem).
+            if (!confiscationStorage.deleteItem(item.id)) continue
+            stacks += itemStack
             claimed++
         }
+        give(player, stacks)
 
         if (claimed > 0) {
             Logging.debug { "Player ${player.name} claimed $claimed confiscated items" }

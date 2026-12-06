@@ -85,6 +85,8 @@ class RestrictionServiceTest {
     fun setUp() {
         server = MockBukkit.mock()
         plugin = mockk(relaxed = true)
+        // Claims hand items out on the player's thread; run that in place here.
+        every { plugin.dispatcherFor(any()) } returns Dispatchers.Unconfined
         messageService = mockk(relaxed = true)
         confiscationStorage = mockk(relaxed = true)
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -1177,6 +1179,27 @@ class RestrictionServiceTest {
             val result = serviceWithStorage.claimConfiscatedItem(player, 1L)
 
             assertTrue(result == null, "Should not claim item owned by different player")
+        }
+
+        @Test
+        @DisplayName("A claim whose item could not be taken out of storage hands nothing out")
+        fun claimNotHandedOutTwice() = runTest {
+            val player = mockk<Player>(relaxed = true)
+            val inventory = mockk<PlayerInventory>(relaxed = true)
+            every { player.uniqueId } returns playerUUID
+            every { player.inventory } returns inventory
+            coEvery { confiscationStorage.getItemById(1L) } returns ConfiscatedItem(
+                id = 1L, playerUuid = playerUUID, itemData = "data", itemType = "DIAMOND", itemName = "Diamond",
+                amount = 1, confiscatedAt = Instant.now(), reason = "Restricted item", groupName = "survival", worldName = "world"
+            )
+            coEvery { confiscationStorage.deleteItem(1L) } returns false // already claimed elsewhere
+            mockkObject(sh.pcx.xinventories.internal.util.InventorySerializer)
+            every { sh.pcx.xinventories.internal.util.InventorySerializer.deserializeItemStack(any()) } returns createItem(Material.DIAMOND)
+
+            assertNull(serviceWithStorage.claimConfiscatedItem(player, 1L))
+            verify(exactly = 0) { inventory.addItem(any()) }
+
+            unmockkObject(sh.pcx.xinventories.internal.util.InventorySerializer)
         }
 
         @Test

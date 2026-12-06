@@ -1,6 +1,7 @@
 package sh.pcx.xinventories.internal.gui.menu
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
@@ -95,10 +96,10 @@ class TemplateManagerGUI(
             .lore("Reload templates from disk")
             .onClick { event ->
                 val player = event.whoClicked as Player
-                runBlocking {
-                    plugin.serviceManager.templateService.reload()
+                plugin.scope.launch(plugin.dispatcherFor(player)) {
+                    offThread { plugin.serviceManager.templateService.reload() }
+                    TemplateManagerGUI(plugin, page).open(player)
                 }
-                TemplateManagerGUI(plugin, page).open(player)
             }
             .build()
         )
@@ -545,9 +546,12 @@ class TemplateApplyConfirmGUI(
             .lore("Apply the template")
             .onClick { event ->
                 val player = event.whoClicked as Player
-                val group = plugin.serviceManager.groupService.getGroupForPlayer(targetPlayer)
+                player.closeInventory()
 
-                runBlocking {
+                // The target's group is read, and the template applied, on the target's thread.
+                plugin.scope.launch(plugin.dispatcherFor(targetPlayer)) {
+                    if (!targetPlayer.isOnline) return@launch
+                    val group = plugin.serviceManager.groupService.getGroupForPlayer(targetPlayer)
                     plugin.serviceManager.templateService.applyTemplate(
                         targetPlayer,
                         template,
@@ -555,10 +559,10 @@ class TemplateApplyConfirmGUI(
                         sh.pcx.xinventories.internal.model.TemplateApplyTrigger.MANUAL,
                         true
                     )
+                    withContext(plugin.dispatcherFor(player)) {
+                        player.sendMessage(Component.text("Template '${template.name}' applied to ${targetPlayer.name}", NamedTextColor.GREEN))
+                    }
                 }
-
-                player.sendMessage(Component.text("Template '${template.name}' applied to ${targetPlayer.name}", NamedTextColor.GREEN))
-                player.closeInventory()
             }
             .build()
         )
@@ -625,12 +629,11 @@ class TemplateDeleteConfirmGUI(
             .onClick { event ->
                 val player = event.whoClicked as Player
 
-                runBlocking {
-                    plugin.serviceManager.templateService.deleteTemplate(template.name)
+                plugin.scope.launch(plugin.dispatcherFor(player)) {
+                    offThread { plugin.serviceManager.templateService.deleteTemplate(template.name) }
+                    player.sendMessage(Component.text("Template '${template.name}' deleted", NamedTextColor.RED))
+                    TemplateManagerGUI(plugin).open(player)
                 }
-
-                player.sendMessage(Component.text("Template '${template.name}' deleted", NamedTextColor.RED))
-                TemplateManagerGUI(plugin).open(player)
             }
             .build()
         )

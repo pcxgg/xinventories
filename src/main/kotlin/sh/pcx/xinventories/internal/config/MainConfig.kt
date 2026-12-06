@@ -270,7 +270,9 @@ data class NetworkSyncConfig(
     val redis: RedisSyncConfig = RedisSyncConfig(),
     val conflicts: ConflictSyncConfig = ConflictSyncConfig(),
     val transferLock: TransferLockSyncConfig = TransferLockSyncConfig(),
-    val heartbeat: HeartbeatSyncConfig = HeartbeatSyncConfig()
+    val heartbeat: HeartbeatSyncConfig = HeartbeatSyncConfig(),
+    /** Listen for the Velocity companion's server switch notices. */
+    val proxyCompanion: Boolean = false
 )
 
 /**

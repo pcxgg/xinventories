@@ -3,6 +3,7 @@ package sh.pcx.xinventories.internal.listener
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.util.Logging
 import org.bukkit.event.HandlerList
+import sh.pcx.xinventories.internal.sync.SwitchNotice
 
 /**
  * Manages registration and unregistration of all event listeners.
@@ -10,6 +11,7 @@ import org.bukkit.event.HandlerList
 class ListenerManager(private val context: PluginContext) {
 
     private val listeners = mutableListOf<org.bukkit.event.Listener>()
+    private var proxyHandoff: ProxyHandoffListener? = null
     private var registered = false
 
     /**
@@ -34,6 +36,14 @@ class ListenerManager(private val context: PluginContext) {
             context.plugin.server.pluginManager.registerEvents(listener, context.plugin)
         }
 
+        // Switch notices from the optional Velocity companion
+        if (context.configManager.mainConfig.sync.proxyCompanion) {
+            proxyHandoff = ProxyHandoffListener(context).also {
+                context.plugin.server.messenger.registerIncomingPluginChannel(context.plugin, SwitchNotice.CHANNEL, it)
+            }
+            Logging.info("Listening for server switch notices from the Velocity companion")
+        }
+
         registered = true
         Logging.debug { "Registered ${listeners.size} event listeners" }
     }
@@ -46,6 +56,10 @@ class ListenerManager(private val context: PluginContext) {
 
         // Unregister all handlers for this plugin
         HandlerList.unregisterAll(context.plugin)
+        proxyHandoff?.let {
+            context.plugin.server.messenger.unregisterIncomingPluginChannel(context.plugin, SwitchNotice.CHANNEL, it)
+        }
+        proxyHandoff = null
 
         listeners.clear()
         registered = false

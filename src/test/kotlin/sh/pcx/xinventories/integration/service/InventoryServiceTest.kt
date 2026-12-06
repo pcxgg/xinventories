@@ -332,6 +332,34 @@ class InventoryServiceTest {
         }
 
         @Test
+        @DisplayName("a switch announced by the Velocity companion saves and writes the player at once")
+        fun saveForHandoffSavesAndFlushes() = testScope.runTest {
+            val player = server.addPlayer()
+            val group = Group(name = "survival", isDefault = true)
+            every { groupService.getGroup("survival") } returns group
+            coEvery { storageService.savePlayerData(any()) } returns true
+            coEvery { storageService.flushPlayer(any()) } returns true
+            inventoryService.handlePlayerJoin(player)
+            advanceUntilIdle()
+
+            assertTrue(inventoryService.saveForHandoff(player))
+
+            coVerifyOrder {
+                storageService.savePlayerData(match { it.group == "survival" })
+                storageService.flushPlayer(player.uniqueId)
+            }
+        }
+
+        @Test
+        @DisplayName("an announced switch saves nothing for a player whose join load did not finish")
+        fun saveForHandoffSkipsUnloaded() = testScope.runTest {
+            val player = server.addPlayer()
+
+            assertFalse(inventoryService.saveForHandoff(player))
+            coVerify(exactly = 0) { storageService.savePlayerData(any()) }
+        }
+
+        @Test
         @DisplayName("should skip inventory save when player has bypass")
         fun skipSaveWithBypass() = testScope.runTest {
             val player = mockk<PlayerMock>(relaxed = true)

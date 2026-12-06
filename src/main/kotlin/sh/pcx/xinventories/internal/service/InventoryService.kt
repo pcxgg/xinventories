@@ -415,6 +415,21 @@ class InventoryService(
     }
 
     /**
+     * Saves [player] and writes the save to storage now, not when write-behind gets to it: the
+     * Velocity companion announced that they are about to switch servers. Their quit still saves
+     * and hands over as usual. False when nothing was saved (bypass, not loaded, save failed).
+     */
+    suspend fun saveForHandoff(player: Player): Boolean = onPlayer(player) {
+        switchGuard.withLock(player.uniqueId) {
+            if (!player.isOnline || hasBypass(player) || notLoadedOnJoin.containsKey(player.uniqueId)) {
+                return@withLock false
+            }
+            val groupName = playerGroups[player.uniqueId] ?: return@withLock false
+            saveLocked(player, groupName) && storageService.flushPlayer(player.uniqueId)
+        }
+    }
+
+    /**
      * Loads inventory for a player.
      */
     suspend fun loadInventory(

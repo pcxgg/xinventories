@@ -300,6 +300,14 @@ sync:
     # Timeout in seconds before considering a server dead
     timeout-seconds: 90
 
+  # Listen for the optional Velocity companion (xInventories-Velocity jar, installed on the proxy),
+  # which announces server switches. With it, the server a player is leaving saves and writes
+  # their inventory as the switch starts, and a server warns when players switch to it while sync
+  # is off. Only turn this on when the companion is installed: it drops players' own messages on
+  # its channel, so without it a client could send fake notices (each costs at most one save).
+  # Works with sync on or off; the handoff itself does not depend on it.
+  proxy-companion: false
+
 # ============================================================
 # Audit Logging
 # ============================================================

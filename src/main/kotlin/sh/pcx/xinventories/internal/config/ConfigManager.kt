@@ -698,7 +698,8 @@ class ConfigManager(private val plugin: PluginContext) {
             heartbeat = HeartbeatSyncConfig(
                 intervalSeconds = config.getInt("sync.heartbeat.interval-seconds", 30),
                 timeoutSeconds = config.getInt("sync.heartbeat.timeout-seconds", 90)
-            )
+            ),
+            proxyCompanion = config.getBoolean("sync.proxy-companion", false)
         )
     }
 

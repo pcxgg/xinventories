@@ -47,6 +47,7 @@ groups:
       # save-maximum-air: true      # Max air level
       # save-remaining-air: true    # Current air level
       # save-display-name: false    # Player display name (opt-in)
+      # separate-economy: true      # Own Vault balance in this group (economy.separate-by-group)
       # Player state kept per group (1.3.0), all off by default; see the README:
       # save-absorption: false      # Absorption hearts
       # save-held-slot: false       # Selected hotbar slot

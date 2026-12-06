@@ -483,6 +483,7 @@ class ConfigManager(private val plugin: PluginContext) {
             separateGameModeInventories = section.getBoolean("separate-gamemode-inventories", true),
             clearOnDeath = section.getBoolean("clear-on-death", false),
             clearOnJoin = section.getBoolean("clear-on-join", false),
+            separateEconomy = section.getBoolean("separate-economy", true),
             saveStatistics = section.getBoolean("save-statistics", false),
             saveAdvancements = section.getBoolean("save-advancements", false),
             saveRecipes = section.getBoolean("save-recipes", false),
@@ -561,6 +562,7 @@ class ConfigManager(private val plugin: PluginContext) {
         section.set("separate-gamemode-inventories", settings.separateGameModeInventories)
         section.set("clear-on-death", settings.clearOnDeath)
         section.set("clear-on-join", settings.clearOnJoin)
+        section.set("separate-economy", settings.separateEconomy)
         section.set("save-statistics", settings.saveStatistics)
         section.set("save-advancements", settings.saveAdvancements)
         section.set("save-recipes", settings.saveRecipes)

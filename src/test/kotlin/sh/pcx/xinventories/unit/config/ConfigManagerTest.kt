@@ -405,6 +405,30 @@ class ConfigManagerTest {
     }
 
     @Test
+    @DisplayName("Should read a group's separate-economy setting")
+    fun parseSeparateEconomy() {
+        val groupsFile = tempDir.resolve("plugin/groups.yml").toFile()
+        groupsFile.parentFile.mkdirs()
+        groupsFile.writeText("""
+            groups:
+              shared:
+                worlds: ["world"]
+                settings:
+                  separate-economy: false
+              own:
+                worlds: ["other"]
+            default-group: shared
+        """.trimIndent())
+
+        configManager = ConfigManager(plugin)
+        configManager.loadAll()
+
+        assertFalse(configManager.groupsConfig.groups["shared"]!!.settings.separateEconomy)
+        assertTrue("separateEconomy" in configManager.groupsConfig.groups["shared"]!!.explicitSettings)
+        assertTrue(configManager.groupsConfig.groups["own"]!!.settings.separateEconomy)
+    }
+
+    @Test
     @DisplayName("Should parse group parent")
     fun parseGroupParent() {
         val groupsFile = tempDir.resolve("plugin/groups.yml").toFile()

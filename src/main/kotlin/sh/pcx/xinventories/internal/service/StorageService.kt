@@ -6,6 +6,7 @@ import sh.pcx.xinventories.internal.cache.PlayerDataCache
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.config.StorageConfig
 import sh.pcx.xinventories.internal.storage.LoadResult
+import sh.pcx.xinventories.internal.storage.StaleRecordException
 import sh.pcx.xinventories.internal.storage.Storage
 import sh.pcx.xinventories.internal.storage.StorageFactory
 import sh.pcx.xinventories.internal.util.Logging
@@ -18,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bukkit.GameMode
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Service orchestrating storage operations with caching.
@@ -34,6 +36,16 @@ class StorageService(
 
     private var writeBehindJob: Job? = null
     private var initialized = false
+
+    /** The clock record versions are taken from; replaced in tests. */
+    internal var clock: () -> Long = System::currentTimeMillis
+
+    // The highest version this server has seen for each slot (cache key), loaded or saved.
+    private val knownVersions = ConcurrentHashMap<String, Long>()
+
+    // The version of each slot (PlayerDataSerializer.slotKey) this server saved per player since
+    // they arrived: what the next server must find when it loads them (network handoff).
+    private val savedVersions = ConcurrentHashMap<UUID, ConcurrentHashMap<String, Long>>()
 
     val storageType: StorageType
         get() = plugin.configManager.mainConfig.storage.type
@@ -145,9 +157,7 @@ class StorageService(
      */
     suspend fun savePlayerData(data: PlayerData, useCache: Boolean = true): Boolean {
         normalizeSlot(data)
-
-        // Increment version for sync conflict detection
-        data.version++
+        stampVersion(data)
 
         if (useCache && cache.isEnabled()) {
             cache.put(data, markDirty = true)
@@ -191,6 +201,52 @@ class StorageService(
         return success
     }
 
+    // ═══════════════════════════════════════════════════════════════════
+    // Record versions
+    // ═══════════════════════════════════════════════════════════════════
+    //
+    // Every save gives the record a version higher than any this server has seen for that slot,
+    // and at least the current time in milliseconds. Saves of a slot on one server therefore
+    // count up, a server that loaded a record always writes a higher version than it read, and a
+    // server that never loaded the slot still writes a version above older records (clocks of a
+    // network are close enough; the per-slot maximum wins when they are not). A captured inventory
+    // starts at version 0, so before this every save wrote version 1.
+
+    private fun versionKey(data: PlayerData): String =
+        PlayerDataSerializer.cacheKey(data.uuid, data.group, data.storageGameMode)
+
+    /** Gives [data] the next version of its slot (see above) and remembers it. */
+    private fun stampVersion(data: PlayerData) {
+        val key = versionKey(data)
+        val next = maxOf(maxOf(knownVersions[key] ?: 0L, data.version) + 1, clock())
+        data.version = next
+        knownVersions.merge(key, next, ::maxOf)
+        savedVersions.getOrPut(data.uuid) { ConcurrentHashMap() }
+            .merge(PlayerDataSerializer.slotKey(data), next, ::maxOf)
+    }
+
+    /** Remembers the version of a record that was read, so the next save of it goes above it. */
+    private fun noteLoaded(data: PlayerData) {
+        knownVersions.merge(versionKey(data), data.version, ::maxOf)
+    }
+
+    /**
+     * The version of every slot of [uuid] this server saved since [forgetPlayer] was last called
+     * for them, by slot key (`<group>_<GAMEMODE|DEFAULT>`).
+     */
+    fun savedVersions(uuid: UUID): Map<String, Long> = savedVersions[uuid]?.toMap().orEmpty()
+
+    /**
+     * Drops what is remembered about [uuid]'s versions and expected versions, once they have left
+     * and their saves are written.
+     */
+    fun forgetPlayer(uuid: UUID) {
+        val prefix = "${uuid}_"
+        knownVersions.keys.removeIf { it.startsWith(prefix) }
+        savedVersions.remove(uuid)
+        expectedVersions.remove(uuid)
+    }
+
     /**
      * Broadcasts a data update notification to other servers via sync service.
      */
@@ -207,9 +263,7 @@ class StorageService(
      */
     suspend fun savePlayerDataImmediate(data: PlayerData): Boolean {
         normalizeSlot(data)
-
-        // Increment version for sync conflict detection
-        data.version++
+        stampVersion(data)
 
         val success = storage.savePlayerData(data)
         if (success) {
@@ -276,7 +330,33 @@ class StorageService(
      */
     suspend fun loadPlayerDataResult(uuid: UUID, group: String, gameMode: GameMode?): LoadResult {
         val slot = storageGameMode(group, gameMode)
+        val expected = expectedFor(uuid, group, slot)
+        if (expected.isEmpty()) return loadOnce(uuid, group, slot)
 
+        // Another server handed this player over (network sync) and said which versions it wrote.
+        // A read that comes back older came from somewhere that has not caught up yet (this
+        // server's cache, a lagging replica): read again until the record shows up or time is up.
+        val attempts = maxOf(1L, staleTimeoutMillis() / staleRetryDelayMillis)
+        var attempt = 0L
+        while (true) {
+            val result = loadOnce(uuid, group, slot)
+            val stale = staleness(result, expected) ?: return result
+            if (++attempt >= attempts) {
+                Logging.severe("Gave up loading $uuid's '$group' inventory: $stale after ${attempt} reads")
+                return LoadResult.Failed(StaleRecordException(stale))
+            }
+            Logging.debug { "Stale read of $uuid's '$group' inventory ($stale); reading again" }
+            cache.invalidateWrittenEntries(uuid, group)
+            delay(staleRetryDelayMillis)
+        }
+    }
+
+    private suspend fun loadOnce(uuid: UUID, group: String, slot: GameMode?): LoadResult =
+        loadFromCacheOrStorage(uuid, group, slot).also { result ->
+            if (result is LoadResult.Found) noteLoaded(result.data)
+        }
+
+    private suspend fun loadFromCacheOrStorage(uuid: UUID, group: String, slot: GameMode?): LoadResult {
         if (slot == null && isGameModeSeparated(group) != false) {
             // No single slot to cache under: compare what is cached (possibly not yet flushed)
             // with what storage reports and take the newest.
@@ -297,6 +377,48 @@ class StorageService(
             cache.put(result.data)
         }
         return result
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    // Network handoff: versions the previous server wrote
+    // ═══════════════════════════════════════════════════════════════════
+
+    // Per player, the version of each slot (slot key) the server they came from wrote last.
+    private val expectedVersions = ConcurrentHashMap<UUID, Map<String, Long>>()
+
+    /** How long between reads of a record that came back older than expected. */
+    internal var staleRetryDelayMillis = 250L
+
+    private fun staleTimeoutMillis(): Long =
+        plugin.configManager.mainConfig.sync.transferLock.timeoutSeconds * 1000L
+
+    /**
+     * Loads of [uuid]'s records must find at least these versions (slot key to version): the
+     * previous server wrote them before it gave up the player's network lock. Replaces earlier
+     * expectations; an empty map clears them.
+     */
+    fun expectVersions(uuid: UUID, versions: Map<String, Long>) {
+        if (versions.isEmpty()) expectedVersions.remove(uuid) else expectedVersions[uuid] = versions.toMap()
+    }
+
+    /** The expected versions that apply to a load of [group] in [slot] (null: any slot of it). */
+    private fun expectedFor(uuid: UUID, group: String, slot: GameMode?): Map<String, Long> {
+        val all = expectedVersions[uuid] ?: return emptyMap()
+        return if (slot == null && isGameModeSeparated(group) != false) {
+            all.filterKeys { it.startsWith("${group}_") }
+        } else {
+            val key = "${group}_${slot?.name ?: PlayerDataSerializer.COMBINED_SLOT}"
+            all[key]?.let { mapOf(key to it) }.orEmpty()
+        }
+    }
+
+    /** Why [result] is older than [expected], or null when it is not (or failed outright). */
+    private fun staleness(result: LoadResult, expected: Map<String, Long>): String? = when (result) {
+        is LoadResult.Failed -> null
+        LoadResult.Missing -> "no record, expected version ${expected.values.max()}"
+        is LoadResult.Found -> expected[PlayerDataSerializer.slotKey(result.data)]
+            ?.takeIf { result.data.version < it }
+            ?.let { "version ${result.data.version}, expected $it" }
     }
 
     /**
@@ -346,6 +468,10 @@ class StorageService(
         } else {
             cache.invalidate(uuid, group, slot)
         }
+        // A deleted record is not stale: stop expecting the handoff's versions for the group.
+        expectedVersions.computeIfPresent(uuid) { _, versions ->
+            versions.filterKeys { !it.startsWith("${group}_") }.takeIf { it.isNotEmpty() }
+        }
         return storage.deletePlayerData(uuid, group, slot)
     }
 
@@ -354,6 +480,7 @@ class StorageService(
      */
     suspend fun deleteAllPlayerData(uuid: UUID): Int {
         cache.invalidatePlayer(uuid)
+        expectedVersions.remove(uuid)
         return storage.deleteAllPlayerData(uuid)
     }
 

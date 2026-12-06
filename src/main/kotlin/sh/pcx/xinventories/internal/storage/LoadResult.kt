@@ -37,3 +37,9 @@ sealed interface LoadResult {
  * opposed to the backend itself failing (I/O, connection). Corrupt records are quarantined.
  */
 class CorruptRecordException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
+ * A record read back older than the version the previous server said it wrote (network handoff),
+ * and it stayed that way for as long as the load waited.
+ */
+class StaleRecordException(message: String) : Exception(message)

@@ -49,6 +49,11 @@ class InventoryService(
     // inventory saved under the new gamemode would then overwrite that slot with the old one's.
     private val heldGameModes = ConcurrentHashMap<UUID, GameMode>()
 
+    // The extra state (PlayerData.extra) of the record each online player holds. A save starts from
+    // it, so what the player cannot supply right now (a location in a world they have left, keys
+    // this version does not know) is written back instead of being dropped.
+    private val heldExtra = ConcurrentHashMap<UUID, Map<String, Any>>()
+
     // Track active snapshots for online players
     private val activeSnapshots = ConcurrentHashMap<UUID, PlayerInventorySnapshot>()
 
@@ -204,6 +209,7 @@ class InventoryService(
             plugin.serviceManager.sharedSlotService.cleanup(player.uniqueId)
             playerGroups.remove(player.uniqueId)
             heldGameModes.remove(player.uniqueId)
+            heldExtra.remove(player.uniqueId)
             activeSnapshots.remove(player.uniqueId)
             notLoadedOnJoin.remove(player.uniqueId)
             plugin.serviceManager.antiDupeService.onPlayerQuit(player)
@@ -297,6 +303,7 @@ class InventoryService(
             }
             sharedSlots.restoreSharedSlots(p)
             heldGameModes[p.uniqueId] = newGameMode
+            heldExtra[p.uniqueId] = newData?.extra?.toMap().orEmpty()
         }
     }
 
@@ -306,6 +313,9 @@ class InventoryService(
      */
     private fun capture(player: Player, group: Group): PlayerData =
         PlayerData.fromPlayer(player, group.name).also { data ->
+            if (playerGroups[player.uniqueId] == group.name) {
+                heldExtra[player.uniqueId]?.let { data.extra.putAll(it) }
+            }
             data.loadFromPlayerExtended(player, group.settings)
             if (storageService.isGameModeSeparated(group.name) != false) {
                 heldGameModes[player.uniqueId]?.let { data.gameMode = it }
@@ -424,6 +434,7 @@ class InventoryService(
             activeSnapshots[p.uniqueId] = eventResult
             playerGroups[p.uniqueId] = group.name
             heldGameModes[p.uniqueId] = gameMode
+            heldExtra[p.uniqueId] = data?.extra?.toMap().orEmpty()
         } ?: return LoadOutcome.GONE
 
         Logging.debug { "Loaded inventory for ${player.name} in group ${group.name}" }
@@ -600,6 +611,7 @@ class InventoryService(
             plugin.serviceManager.sharedSlotService.restoreSharedSlots(p)
             playerGroups[p.uniqueId] = toGroup.name
             heldGameModes[p.uniqueId] = targetGameMode
+            heldExtra[p.uniqueId] = loadedData?.extra?.toMap().orEmpty()
         } ?: return false
         // Far more items than the player left this group with: the stored data grew meanwhile.
         loadedData?.let { antiDupe.checkGroupItemCount(player, toGroup.name, it.itemCount()) }

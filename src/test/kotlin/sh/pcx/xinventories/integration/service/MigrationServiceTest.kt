@@ -18,7 +18,7 @@ import sh.pcx.xinventories.internal.config.*
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.service.MigrationService
 import sh.pcx.xinventories.internal.service.StorageService
-import sh.pcx.xinventories.internal.storage.MySqlStorage
+import sh.pcx.xinventories.internal.storage.PooledSqlStorage
 import sh.pcx.xinventories.internal.storage.Storage
 import sh.pcx.xinventories.internal.util.Logging
 import java.nio.file.Path
@@ -1108,7 +1108,7 @@ class MigrationServiceTest {
     }
 
     private fun createMockMySqlStorage(): Storage {
-        val storage = mockk<MySqlStorage>(relaxed = true)
+        val storage = mockk<PooledSqlStorage>(relaxed = true)
         every { storage.name } returns "MySQL"
         return storage
     }

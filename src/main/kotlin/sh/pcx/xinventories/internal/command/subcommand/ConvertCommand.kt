@@ -22,7 +22,7 @@ class ConvertCommand : Subcommand {
 
         if (args.size < 2) {
             messages.send(sender, "invalid-syntax", "usage" to usage)
-            sender.sendMessage("Available types: yaml, sqlite, mysql")
+            sender.sendMessage("Available types: ${TYPES.joinToString()}")
             return true
         }
 
@@ -35,14 +35,14 @@ class ConvertCommand : Subcommand {
         val from = try {
             StorageType.valueOf(args[0].uppercase())
         } catch (e: Exception) {
-            messages.send(sender, "invalid-syntax", "usage" to "$usage (types: yaml, sqlite, mysql)")
+            messages.send(sender, "invalid-syntax", "usage" to "$usage (types: ${TYPES.joinToString()})")
             return true
         }
 
         val to = try {
             StorageType.valueOf(args[1].uppercase())
         } catch (e: Exception) {
-            messages.send(sender, "invalid-syntax", "usage" to "$usage (types: yaml, sqlite, mysql)")
+            messages.send(sender, "invalid-syntax", "usage" to "$usage (types: ${TYPES.joinToString()})")
             return true
         }
 
@@ -84,12 +84,16 @@ class ConvertCommand : Subcommand {
     }
 
     override fun tabComplete(plugin: PluginContext, sender: CommandSender, args: Array<String>): List<String> {
-        val types = listOf("yaml", "sqlite", "mysql")
+        val types = TYPES
 
         return when (args.size) {
             1 -> types.filter { it.startsWith(args[0].lowercase()) }
             2 -> types.filter { it.startsWith(args[1].lowercase()) && it != args[0].lowercase() }
             else -> emptyList()
         }
+    }
+
+    private companion object {
+        val TYPES = StorageType.entries.map { it.name.lowercase() }
     }
 }

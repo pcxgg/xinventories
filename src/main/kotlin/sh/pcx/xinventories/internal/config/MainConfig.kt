@@ -103,8 +103,10 @@ data class EconomyConfig(
 data class StorageConfig(
     val type: StorageType = StorageType.YAML,
     val sqlite: SqliteConfig = SqliteConfig(),
-    val mysql: MysqlConfig = MysqlConfig(),
-    /** Prepended to every SQL table name (SQLite, MySQL); validated by SqlSchema.validatePrefix. */
+    /** The `mysql` section; also used for MariaDB. */
+    val mysql: SqlServerConfig = SqlServerConfig(),
+    val postgresql: SqlServerConfig = SqlServerConfig(port = 5432, username = "postgres"),
+    /** Prepended to every SQL table name; validated by SqlSchema.validatePrefix. */
     val tablePrefix: String = SqlSchema.DEFAULT_PREFIX
 )
 
@@ -112,18 +114,22 @@ data class SqliteConfig(
     val file: String = "data/inventories.db"
 )
 
-data class MysqlConfig(
+/** Connection settings of a database server (MySQL, MariaDB, PostgreSQL). */
+data class SqlServerConfig(
     val host: String = "localhost",
     val port: Int = 3306,
     val database: String = "xinventories",
     val username: String = "root",
     val password: String = "",
     val pool: PoolConfig = PoolConfig(),
-    /** Encrypt the connection (sslMode=REQUIRED). Off: useSSL=false, as before. */
+    /** Encrypt the connection (without checking the certificate unless `properties` say so). */
     val useSsl: Boolean = false,
     /** Extra JDBC URL parameters, `key=value&key=value`; they override the plugin's own. */
     val properties: String = ""
 )
+
+/** The MySQL settings: the name the class had before PostgreSQL and MariaDB used it too. */
+typealias MysqlConfig = SqlServerConfig
 
 data class PoolConfig(
     val maximumPoolSize: Int = 10,

@@ -192,6 +192,24 @@ class ConfigManager(private val plugin: PluginContext) {
         }
     }
 
+    /** A database server section (`storage.mysql`, `storage.postgresql`) over [defaults]. */
+    private fun sqlServerConfig(config: ConfigurationSection, path: String, defaults: SqlServerConfig) = SqlServerConfig(
+        host = config.getString("$path.host", defaults.host)!!,
+        port = config.getInt("$path.port", defaults.port),
+        database = config.getString("$path.database", defaults.database)!!,
+        username = config.getString("$path.username", defaults.username)!!,
+        password = config.getString("$path.password", defaults.password)!!,
+        pool = PoolConfig(
+            maximumPoolSize = config.getInt("$path.pool.maximum-pool-size", defaults.pool.maximumPoolSize),
+            minimumIdle = config.getInt("$path.pool.minimum-idle", defaults.pool.minimumIdle),
+            connectionTimeout = config.getLong("$path.pool.connection-timeout", defaults.pool.connectionTimeout),
+            idleTimeout = config.getLong("$path.pool.idle-timeout", defaults.pool.idleTimeout),
+            maxLifetime = config.getLong("$path.pool.max-lifetime", defaults.pool.maxLifetime)
+        ),
+        useSsl = config.getBoolean("$path.use-ssl", defaults.useSsl),
+        properties = config.getString("$path.properties", defaults.properties)!!
+    )
+
     /** The configured table prefix, or the default (with a warning) when it is not usable in SQL. */
     private fun tablePrefix(value: String): String = try {
         SqlSchema.validatePrefix(value)
@@ -216,22 +234,8 @@ class ConfigManager(private val plugin: PluginContext) {
                 sqlite = SqliteConfig(
                     file = config.getString("storage.sqlite.file", "data/inventories.db")!!
                 ),
-                mysql = MysqlConfig(
-                    host = config.getString("storage.mysql.host", "localhost")!!,
-                    port = config.getInt("storage.mysql.port", 3306),
-                    database = config.getString("storage.mysql.database", "xinventories")!!,
-                    username = config.getString("storage.mysql.username", "root")!!,
-                    password = config.getString("storage.mysql.password", "")!!,
-                    pool = PoolConfig(
-                        maximumPoolSize = config.getInt("storage.mysql.pool.maximum-pool-size", 10),
-                        minimumIdle = config.getInt("storage.mysql.pool.minimum-idle", 2),
-                        connectionTimeout = config.getLong("storage.mysql.pool.connection-timeout", 30000),
-                        idleTimeout = config.getLong("storage.mysql.pool.idle-timeout", 600000),
-                        maxLifetime = config.getLong("storage.mysql.pool.max-lifetime", 1800000)
-                    ),
-                    useSsl = config.getBoolean("storage.mysql.use-ssl", false),
-                    properties = config.getString("storage.mysql.properties", "")!!
-                ),
+                mysql = sqlServerConfig(config, "storage.mysql", SqlServerConfig()),
+                postgresql = sqlServerConfig(config, "storage.postgresql", StorageConfig().postgresql),
                 tablePrefix = tablePrefix(config.getString("storage.table-prefix", SqlSchema.DEFAULT_PREFIX)!!)
             ),
             cache = CacheConfig(

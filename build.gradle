@@ -106,6 +106,10 @@ configurations {
     apiCheckPaperOldest { transitive = false }
     apiCheckSpigotOldest { transitive = false }
     apiCheckPaperNewest { transitive = false }
+    // The JDBC drivers the plugin downloads at runtime (loader.Dependency.JDBC_DRIVERS), for the
+    // tests that check their checksums and load them the way the plugin does. Not on the test
+    // classpath, so those tests see them only through the plugin's own class loader.
+    jdbcDriverJars { transitive = false }
 }
 
 // Paper-only implementations of the platform layer (internal/platform). Compiled against paper-api
@@ -217,6 +221,9 @@ dependencies {
         exclude group: 'org.jetbrains.kotlinx'
     }
     testImplementation 'org.xerial:sqlite-jdbc:3.53.2.0'
+    // MySQL's driver, which Spigot and Paper ship, for the MySQL tests against a real server
+    // (ServerStorageTest, skipped unless one is configured).
+    testRuntimeOnly 'com.mysql:mysql-connector-j:9.7.0'
     // Vault API for economy tests
     testImplementation('com.github.MilkBowl:VaultAPI:1.7.1') {
         exclude group: 'org.bukkit', module: 'bukkit'
@@ -474,6 +481,9 @@ dependencies {
         apiCheckSpigotOldest it
     }
     apiCheckPaperNewest 'io.papermc.paper:paper-api:26.3.build.181-stable'
+    // Keep in sync with loader/Dependency.kt (JdbcDriverChecksumTest fails otherwise).
+    jdbcDriverJars 'org.mariadb.jdbc:mariadb-java-client:3.5.11'
+    jdbcDriverJars 'org.postgresql:postgresql:42.7.14'
 }
 
 test {
@@ -484,9 +494,12 @@ test {
         'apiCheck.paperNewest': configurations.apiCheckPaperNewest,
     ]
     apiChecks.each { name, cfg -> inputs.files(cfg).withPropertyName(name).withNormalizer(ClasspathNormalizer) }
+    def driverJars = configurations.jdbcDriverJars
+    inputs.files(driverJars).withPropertyName('jdbcDriverJars').withNormalizer(ClasspathNormalizer)
     def mainClasses = sourceSets.main.output.classesDirs
     doFirst {
         apiChecks.each { name, cfg -> systemProperty name, cfg.asPath }
+        systemProperty 'jdbcDrivers.jars', driverJars.asPath
         systemProperty 'apiCheck.mainClasses', mainClasses.asPath
     }
     // MockK inline mocks retransform classes thousands of times. On JDK 25 that intermittently

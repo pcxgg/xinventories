@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.storage.StorageFactory
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.util.toReadableSize
 import org.bukkit.Bukkit
@@ -119,11 +120,15 @@ class DebugCommand : Subcommand {
             }
             sh.pcx.xinventories.api.model.StorageType.SQLITE -> {
                 sender.sendMessage("§7File: §f${config.storage.sqlite.file}")
+                sender.sendMessage("§7Table prefix: §f${config.storage.tablePrefix}")
             }
-            sh.pcx.xinventories.api.model.StorageType.MYSQL -> {
-                sender.sendMessage("§7Host: §f${config.storage.mysql.host}:${config.storage.mysql.port}")
-                sender.sendMessage("§7Database: §f${config.storage.mysql.database}")
-                sender.sendMessage("§7Pool Size: §f${config.storage.mysql.pool.maximumPoolSize}")
+            else -> {
+                val server = StorageFactory.sqlServer(config.storage.type)!!
+                val settings = StorageFactory.serverConfig(config.storage, server)
+                sender.sendMessage("§7Host: §f${settings.host}:${settings.port}")
+                sender.sendMessage("§7Database: §f${settings.database}")
+                sender.sendMessage("§7Pool Size: §f${settings.pool.maximumPoolSize}")
+                sender.sendMessage("§7Table prefix: §f${config.storage.tablePrefix}")
             }
         }
 

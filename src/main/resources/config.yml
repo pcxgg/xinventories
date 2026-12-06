@@ -9,10 +9,14 @@
 
 # Storage backend configuration
 storage:
-  # Type: yaml, sqlite, mysql
+  # Type: yaml, sqlite, mysql, mariadb, postgresql
+  # mariadb uses the "mysql" settings below with MariaDB's own driver; postgresql uses "postgresql".
+  # The MariaDB and PostgreSQL drivers are downloaded from Maven Central into plugins/xInventories/
+  # libraries the first time they are needed and checked against a SHA-256 checksum. MySQL's and
+  # SQLite's drivers come with the server.
   type: yaml
 
-  # Prefix of every table name in an SQL database (sqlite, mysql). Letters, digits and "_" only.
+  # Prefix of every table name in an SQL database (all types but yaml). Letters, digits and "_" only.
   # Lets several servers or plugin instances share one database with tables of their own.
   # Changing it on a running database starts with empty tables: the old ones are not renamed.
   table-prefix: "xinventories_"
@@ -21,20 +25,40 @@ storage:
   sqlite:
     file: "data/inventories.db"
 
-  # MySQL settings (only if type: mysql)
+  # MySQL settings (type: mysql, and type: mariadb)
   mysql:
     host: "localhost"
     port: 3306
     database: "xinventories"
     username: "root"
     password: ""
-    # Encrypt the connection to the database (sslMode=REQUIRED). Turn on when the database is
-    # on another machine. false keeps the old behaviour (useSSL=false).
+    # Encrypt the connection to the database (MySQL: sslMode=REQUIRED, MariaDB: sslMode=trust).
+    # Turn on when the database is on another machine. false keeps the old behaviour
+    # (MySQL: useSSL=false).
     use-ssl: false
     # Extra JDBC URL parameters, "key=value&key=value". They override the plugin's own, e.g.
-    # "sslMode=VERIFY_IDENTITY" to also check the server certificate.
+    # "sslMode=VERIFY_IDENTITY" (MySQL) or "sslMode=verify-full" (MariaDB) to also check the
+    # server certificate.
     properties: ""
     # HikariCP pool settings
+    pool:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  # PostgreSQL settings (only if type: postgresql)
+  postgresql:
+    host: "localhost"
+    port: 5432
+    database: "xinventories"
+    username: "postgres"
+    password: ""
+    # Encrypt the connection (sslmode=require); off is sslmode=disable.
+    use-ssl: false
+    # Extra JDBC URL parameters, e.g. "sslmode=verify-full" or "currentSchema=minecraft".
+    properties: ""
     pool:
       maximum-pool-size: 10
       minimum-idle: 2

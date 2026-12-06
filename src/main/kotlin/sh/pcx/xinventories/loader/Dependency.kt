@@ -88,6 +88,23 @@ enum class Dependency(
         "gson",
         "2.12.1",
         "6+4T1ft0d81/HMAQ4MNW34yoBwlxUkjal/eeNcy0++w="
+    ),
+
+    // JDBC drivers the server does not ship (it ships MySQL's and SQLite's). Downloaded by
+    // JdbcDrivers when storage.type selects the database, not at startup.
+
+    MARIADB_JDBC(
+        "org.mariadb.jdbc",
+        "mariadb-java-client",
+        "3.5.11",
+        "QmBBeLnlfsCO4ANQeZYVFvCG5FXQFB8LIsbv8p+y//Q="
+    ),
+
+    POSTGRESQL_JDBC(
+        "org.postgresql",
+        "postgresql",
+        "42.7.14",
+        "c5FFJzBaQMzlBLDT2QsjyvVlE2kS1geuiufFiVUSMyw="
     );
 
     val mavenPath: String
@@ -117,5 +134,8 @@ enum class Dependency(
         )
 
         val ALL_DEPENDENCIES = CORE_DEPENDENCIES + REDIS_DEPENDENCIES
+
+        /** Database drivers, each loaded on its own when its database is used. */
+        val JDBC_DRIVERS = listOf(MARIADB_JDBC, POSTGRESQL_JDBC)
     }
 }

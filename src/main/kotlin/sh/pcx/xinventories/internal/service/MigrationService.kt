@@ -154,11 +154,13 @@ class MigrationService(
                 }
             }
 
-            StorageType.MYSQL -> {
-                val mysql = config.storage.mysql
+            StorageType.MYSQL, StorageType.MARIADB, StorageType.POSTGRESQL -> {
+                val server = StorageFactory.sqlServer(type)!!
+                val settings = StorageFactory.serverConfig(config.storage, server)
+                val name = server.displayName
                 when {
-                    mysql.host.isBlank() -> Result.failure(IllegalArgumentException("MySQL host not configured"))
-                    mysql.database.isBlank() -> Result.failure(IllegalArgumentException("MySQL database not configured"))
+                    settings.host.isBlank() -> Result.failure(IllegalArgumentException("$name host not configured"))
+                    settings.database.isBlank() -> Result.failure(IllegalArgumentException("$name database not configured"))
                     else -> Result.success(Unit)
                 }
             }

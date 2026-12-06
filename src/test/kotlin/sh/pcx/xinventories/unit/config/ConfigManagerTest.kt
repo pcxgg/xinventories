@@ -121,6 +121,30 @@ class ConfigManagerTest {
     }
 
     @Test
+    @DisplayName("Should parse the MariaDB and PostgreSQL storage types and the postgresql section")
+    fun parseServerTypes() {
+        mockConfig.set("storage.type", "mariadb")
+        configManager = ConfigManager(plugin)
+        configManager.loadAll()
+        assertEquals(StorageType.MARIADB, configManager.mainConfig.storage.type)
+
+        mockConfig.set("storage.type", "postgresql")
+        mockConfig.set("storage.postgresql.host", "pg.example.com")
+        mockConfig.set("storage.postgresql.use-ssl", true)
+        mockConfig.set("storage.postgresql.pool.maximum-pool-size", 4)
+        configManager.loadAll()
+
+        val pg = configManager.mainConfig.storage.postgresql
+        assertEquals(StorageType.POSTGRESQL, configManager.mainConfig.storage.type)
+        assertEquals("pg.example.com", pg.host)
+        assertEquals(5432, pg.port, "PostgreSQL's port by default")
+        assertEquals("postgres", pg.username)
+        assertTrue(pg.useSsl)
+        assertEquals(4, pg.pool.maximumPoolSize)
+        assertEquals("localhost", configManager.mainConfig.storage.mysql.host, "the mysql section is separate")
+    }
+
+    @Test
     @DisplayName("Should parse the table prefix, keeping the old one by default")
     fun parseTablePrefix() {
         configManager = ConfigManager(plugin)

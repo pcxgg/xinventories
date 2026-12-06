@@ -3,6 +3,8 @@ package sh.pcx.xinventories.internal.listener
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.util.Logging
 import org.bukkit.event.HandlerList
+import sh.pcx.xinventories.internal.platform.PlatformKind
+import sh.pcx.xinventories.internal.platform.ServerPlatform
 import sh.pcx.xinventories.internal.sync.SwitchNotice
 
 /**
@@ -12,6 +14,7 @@ class ListenerManager(private val context: PluginContext) {
 
     private val listeners = mutableListOf<org.bukkit.event.Listener>()
     private var proxyHandoff: ProxyHandoffListener? = null
+    private var watcher: WorldChangeWatcher? = null
     private var registered = false
 
     /**
@@ -24,19 +27,33 @@ class ListenerManager(private val context: PluginContext) {
         }
 
         // Create listeners
+        // Folia never fires PlayerChangedWorldEvent; WorldChangeWatcher stands in for it there.
+        val watched = ServerPlatform.kind == PlatformKind.FOLIA
+        val worldChange = WorldChangeListener(context, watched)
+        val groupCheck = GroupCheckListener(context, watched)
         listeners.add(ConnectionListener(context))
-        listeners.add(WorldChangeListener(context))
+        listeners.add(worldChange)
         listeners.add(GameModeListener(context))
         listeners.add(InventoryListener(context))
         listeners.add(InventoryLockListener(context))
         listeners.add(SwitchGuardListener(context))
-        listeners.add(GroupCheckListener(context))
+        listeners.add(groupCheck)
         listeners.add(DeathRestoreListener(context))
+
+        if (watched) {
+            watcher = WorldChangeWatcher({ context.scheduler }) { player, from, last ->
+                worldChange.departed(player, last)
+                worldChange.changedWorld(player, from)
+                groupCheck.arrived(player)
+            }.also { listeners.add(it) }
+        }
 
         // Register with Bukkit
         listeners.forEach { listener ->
             context.plugin.server.pluginManager.registerEvents(listener, context.plugin)
         }
+        // Players already online (a reload) are watched from the next tick.
+        watcher?.let { w -> context.plugin.server.onlinePlayers.forEach { w.start(it) } }
 
         // Switch notices from the optional Velocity companion
         if (context.configManager.mainConfig.sync.proxyCompanion) {
@@ -58,6 +75,8 @@ class ListenerManager(private val context: PluginContext) {
 
         // Unregister all handlers for this plugin
         HandlerList.unregisterAll(context.plugin)
+        watcher?.stopAll()
+        watcher = null
         proxyHandoff?.let {
             context.plugin.server.messenger.unregisterIncomingPluginChannel(context.plugin, SwitchNotice.CHANNEL, it)
         }

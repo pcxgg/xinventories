@@ -119,6 +119,24 @@ class WorldChangeListenerTest {
     inner class WorldChangeHandlingTests {
 
         @Test
+        @DisplayName("when world changes are watched (Folia), the event is ignored and changedWorld switches")
+        fun watchedIgnoresEvent() {
+            val watchedListener = WorldChangeListener(plugin, watched = true)
+            val player = server.addPlayer()
+            player.teleport(Location(world2, 0.0, 64.0, 0.0))
+            coEvery { inventoryService.handleWorldChange(any(), any(), any()) } just Runs
+
+            watchedListener.onWorldChange(PlayerChangedWorldEvent(player, world1))
+            coVerify(exactly = 0) { inventoryService.handleWorldChange(any(), any(), any()) }
+
+            val departure = Location(world1, 3.0, 64.0, 4.0)
+            watchedListener.departed(player, departure)
+            watchedListener.changedWorld(player, world1)
+            verify { inventoryService.recordDeparture(player, departure) }
+            coVerify(exactly = 1) { inventoryService.handleWorldChange(player, "world", "creative") }
+        }
+
+        @Test
         @DisplayName("should call handleWorldChange when player changes world")
         fun shouldCallHandleWorldChange() {
             val player = server.addPlayer()

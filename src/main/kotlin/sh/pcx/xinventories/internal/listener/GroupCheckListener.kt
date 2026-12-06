@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.listener
 
+import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
@@ -16,7 +17,11 @@ import sh.pcx.xinventories.PluginContext
  * service returns at once. World changes are left to WorldChangeListener, whose switch already
  * takes the player's regions in the new world into account.
  */
-class GroupCheckListener(private val plugin: PluginContext) : Listener {
+class GroupCheckListener(
+    private val plugin: PluginContext,
+    /** Folia: world changes come from [WorldChangeWatcher] through [arrived], not the event. */
+    private val watched: Boolean = false
+) : Listener {
 
     private val checks get() = plugin.serviceManager.groupCheckService
 
@@ -41,7 +46,12 @@ class GroupCheckListener(private val plugin: PluginContext) : Listener {
     fun onJoin(event: PlayerJoinEvent) = checks.onArrived(event.player)
 
     @EventHandler(priority = EventPriority.MONITOR)
-    fun onWorldChange(event: PlayerChangedWorldEvent) = checks.onArrived(event.player)
+    fun onWorldChange(event: PlayerChangedWorldEvent) {
+        if (!watched) arrived(event.player)
+    }
+
+    /** [player] arrived in another world. */
+    fun arrived(player: Player) = checks.onArrived(player)
 
     @EventHandler(priority = EventPriority.MONITOR)
     fun onQuit(event: PlayerQuitEvent) = checks.forget(event.player.uniqueId)

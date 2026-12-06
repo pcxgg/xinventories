@@ -3,6 +3,9 @@ package sh.pcx.xinventories.internal.listener
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.coroutines.launch
+import org.bukkit.Location
+import org.bukkit.World
+import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
@@ -12,8 +15,14 @@ import org.bukkit.event.player.PlayerTeleportEvent
 
 /**
  * Handles world change events for inventory switching.
+ *
+ * With [watched] set (Folia, which never fires PlayerChangedWorldEvent) the event is ignored and
+ * [WorldChangeWatcher] calls [departed] and [changedWorld] instead.
  */
-class WorldChangeListener(private val plugin: PluginContext) : Listener {
+class WorldChangeListener(
+    private val plugin: PluginContext,
+    private val watched: Boolean = false
+) : Listener {
 
     private val inventoryService get() = plugin.serviceManager.inventoryService
 
@@ -29,8 +38,13 @@ class WorldChangeListener(private val plugin: PluginContext) : Listener {
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onWorldChange(event: PlayerChangedWorldEvent) {
-        val player = event.player
-        val fromWorld = event.from.name
+        if (watched) return
+        changedWorld(event.player, event.from)
+    }
+
+    /** Starts the switch for [player], who just left [from]; on their own thread. */
+    fun changedWorld(player: Player, from: World) {
+        val fromWorld = from.name
         val toWorld = player.world.name
 
         // Same world (shouldn't happen, but check anyway)
@@ -64,6 +78,9 @@ class WorldChangeListener(private val plugin: PluginContext) : Listener {
         val to = event.to ?: return
         if (from.world == null || from.world == to.world) return
         Logging.debug { "Player ${event.player.name} teleporting from ${from.world?.name} to ${to.world?.name}" }
-        inventoryService.recordDeparture(event.player, from)
+        departed(event.player, from)
     }
+
+    /** Notes [from] as [player]'s last location before they left its world (save-location). */
+    fun departed(player: Player, from: Location) = inventoryService.recordDeparture(player, from)
 }

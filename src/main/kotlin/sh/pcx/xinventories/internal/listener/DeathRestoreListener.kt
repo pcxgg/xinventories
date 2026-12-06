@@ -1,6 +1,5 @@
 package sh.pcx.xinventories.internal.listener
 
-import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
@@ -26,23 +25,44 @@ class DeathRestoreListener(private val plugin: PluginContext) : Listener {
         service.onDeath(event.entity, event.drops)
     }
 
+    /** Blocks the pickup of a restored death's stack early, before other plugins act on it. */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    fun onEntityPickupCheck(event: EntityPickupItemEvent) {
+        if (service.check(event.item.itemStack) != Pickup.BLOCKED) return
+        event.isCancelled = true
+        event.item.remove()
+    }
+
+    /**
+     * Counts a pickup that goes ahead (nothing cancelled it) as claimed, and takes the mark off
+     * the stack once the picker holds it: a player, or a mob whose equipment it ends up in.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onEntityPickup(event: EntityPickupItemEvent) {
         when (service.onPickup(event.item.itemStack)) {
             Pickup.UNMARKED -> Unit
             Pickup.BLOCKED -> {
+                // Restored on another thread since the check above (Folia): the restore gave
+                // this stack back already.
                 event.isCancelled = true
                 event.item.remove()
             }
             Pickup.ALLOWED -> {
-                val player = event.entity as? Player ?: return
-                // The stack goes into the inventory after this event; take the mark off then.
-                plugin.scheduler.runForEntityLater(player, 1, null) { service.unmark(player.inventory) }
+                val entity = event.entity
+                // The stack reaches the picker after this event; take the mark off then.
+                plugin.scheduler.runForEntityLater(entity, 1, null) { service.unmarkHeldBy(entity) }
             }
         }
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    fun onHopperPickupCheck(event: InventoryPickupItemEvent) {
+        if (service.check(event.item.itemStack) != Pickup.BLOCKED) return
+        event.isCancelled = true
+        event.item.remove()
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onHopperPickup(event: InventoryPickupItemEvent) {
         when (service.onPickup(event.item.itemStack)) {
             Pickup.UNMARKED -> Unit

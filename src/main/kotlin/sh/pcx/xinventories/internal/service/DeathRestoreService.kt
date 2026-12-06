@@ -1,8 +1,12 @@
 package sh.pcx.xinventories.internal.service
 
 import org.bukkit.NamespacedKey
+import org.bukkit.entity.Entity
+import org.bukkit.entity.LivingEntity
 import org.bukkit.entity.Player
+import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.inventory.Inventory
+import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataType
 import sh.pcx.xinventories.PluginContext
@@ -18,11 +22,12 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * A restore gives back only what was dropped and is still lost: at the death, each dropped stack
  * of a player who may restore is marked with the death and its place in the drop list. Picking a
- * marked stack up (player, mob, hopper) counts it as claimed, and a restore leaves claimed stacks
- * out. Once a death is restored, its marked stacks still lying around can no longer be picked up:
+ * marked stack up (player, mob, hopper), once no plugin cancelled the pickup, counts it as
+ * claimed, and a restore leaves claimed stacks out. Once a death is restored, its marked stacks still lying around can no longer be picked up:
  * they vanish when something tries. Stacks that despawned, burned or fell into the void were never
- * claimed, so they are what a restore gives back. The mark is taken off a stack once a player
- * holds it, so it stacks with unmarked items again.
+ * claimed, so they are what a restore gives back. The mark is taken off a stack once a player,
+ * a mob or a container holds it, so it stacks with unmarked items again and is never deleted
+ * later when it is dropped back on the ground.
  *
  * Deaths are remembered in memory, so only the last death since the server started can be
  * restored, within `max-age-seconds`, in the group the player died in. Which deaths were restored
@@ -108,7 +113,23 @@ class DeathRestoreService(
         lastDeath[player.uniqueId] = token
     }
 
-    /** Something picks up [stack] (from an item on the ground). On the item's thread. */
+    /**
+     * Whether [stack] may be picked up, without counting anything: [Pickup.BLOCKED] for a stack of
+     * a death that was restored. On the item's thread.
+     */
+    fun check(stack: ItemStack): Pickup {
+        val mark = markOf(stack) ?: return Pickup.UNMARKED
+        val token = mark.substringBefore(':')
+        if (restoredTokens.containsKey(token)) return Pickup.BLOCKED
+        val death = deaths[token] ?: return Pickup.ALLOWED
+        return if (synchronized(death) { death.restored }) Pickup.BLOCKED else Pickup.ALLOWED
+    }
+
+    /**
+     * Something picked up [stack] (from an item on the ground) and the pickup is going ahead: counts
+     * it as claimed. [Pickup.BLOCKED] when its death was restored meanwhile; the pickup must then
+     * not happen. Call only for pickups that were not cancelled. On the item's thread.
+     */
     fun onPickup(stack: ItemStack): Pickup {
         val mark = markOf(stack) ?: return Pickup.UNMARKED
         val token = mark.substringBefore(':')
@@ -131,6 +152,27 @@ class DeathRestoreService(
             meta.persistentDataContainer.remove(markKey)
             stack.itemMeta = meta
             inventory.setItem(slot, stack)
+        }
+    }
+
+    /**
+     * Takes the death mark off every stack [entity] holds: its inventory (a player, a villager, a
+     * piglin) and its equipment (any mob that picks items up). On the entity's thread.
+     */
+    fun unmarkHeldBy(entity: Entity) {
+        (entity as? InventoryHolder)?.inventory?.let { unmark(it) }
+        val equipment = (entity as? LivingEntity)?.equipment ?: return
+        for (slot in EquipmentSlot.entries) {
+            try {
+                val stack = equipment.getItem(slot)
+                if (markOf(stack) == null) continue
+                val meta = stack.itemMeta ?: continue
+                meta.persistentDataContainer.remove(markKey)
+                stack.itemMeta = meta
+                equipment.setItem(slot, stack)
+            } catch (e: IllegalArgumentException) {
+                // A slot this kind of entity does not have.
+            }
         }
     }
 

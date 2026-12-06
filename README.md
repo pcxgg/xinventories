@@ -541,9 +541,10 @@ Both parts are off by default and each also needs a permission (default false).
 - **`/xinv mine death`** (`self-service.death-restore`, `xinventories.command.mine.death`) gives back
   what the player dropped at their last death and nobody picked up: items that despawned, burned or
   fell out of the world. At the death, each dropped stack is marked; a stack picked up by anyone
-  (a player, a mob, a hopper) is left out of the restore, and once a death is restored its marked
-  stacks still on the ground vanish when something tries to pick them up, so nothing is duplicated.
-  The mark comes off as soon as a player holds the stack. Rules: only the player's last death
+  (a player, a mob, a hopper; a pickup another plugin cancels does not count) is left out of the
+  restore, and once a death is restored its marked stacks still on the ground vanish when something
+  tries to pick them up, so nothing is duplicated. The mark comes off as soon as a player, mob or
+  hopper holds the stack. Rules: only the player's last death
   since the server started, only within `max-age-seconds` (default 600), only in the group they
   died in, enough free slots, `cooldown-seconds` (default 600) between restores, and an optional
   `cost` taken through Vault (refused when no economy plugin is installed). Which deaths were

@@ -186,17 +186,25 @@ class ItemFormatService(
         return VerifyReport(total, byFormat, partly, (total - read).coerceAtLeast(0))
     }
 
-    /** Calls [each] with every readable record; returns (records stored, records read). */
+    /**
+     * Calls [each] with every readable record; returns (records stored, records read). Records that
+     * exist but cannot be read are logged by the storage (and counted as stored, not read).
+     */
     private suspend fun scan(storage: Storage, each: suspend (PlayerData) -> Unit): Pair<Int, Int> {
         val total = storage.getEntryCount()
         var read = 0
+        var failed = 0
         for (uuid in storage.getAllPlayerUUIDs()) {
-            for (data in storage.loadAllPlayerData(uuid).values) {
+            val loaded = storage.loadAllPlayerDataResult(uuid)
+            failed += loaded.failures.size
+            for (data in loaded.data.values) {
                 read++
                 each(data)
             }
         }
-        return total to read
+        // The entry count may be cheaper and coarser than a read; never report fewer unreadable
+        // records than were seen failing.
+        return maxOf(total, read + failed) to read
     }
 
     fun log(report: MigrationReport) {

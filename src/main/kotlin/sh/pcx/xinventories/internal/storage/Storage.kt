@@ -61,6 +61,13 @@ interface Storage {
     suspend fun loadAllPlayerData(uuid: UUID): Map<String, PlayerData>
 
     /**
+     * Loads every record of a player like [loadAllPlayerData], also naming the records that exist
+     * but could not be read. Anything that copies, converts or reports on all records must use this.
+     */
+    suspend fun loadAllPlayerDataResult(uuid: UUID): AllPlayerDataResult =
+        AllPlayerDataResult(loadAllPlayerData(uuid))
+
+    /**
      * Deletes player data for a specific group and gamemode.
      *
      * @param uuid Player UUID

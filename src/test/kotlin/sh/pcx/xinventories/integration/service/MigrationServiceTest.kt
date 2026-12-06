@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.integration.service
 
+import sh.pcx.xinventories.internal.storage.AllPlayerDataResult
 import io.mockk.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
@@ -493,6 +494,31 @@ class MigrationServiceTest {
             assertFalse(report.success) // Report should indicate failure due to errors
             assertEquals(uuid1, report.errors.first().uuid)
             assertTrue(report.errors.first().message.contains("Load failed"))
+        }
+
+        @Test
+        @DisplayName("Should report a corrupt record instead of skipping it")
+        fun reportCorruptRecord() = runTest {
+            val sourceStorage = createMockStorage("YAML")
+            val targetStorage = createMockStorage("SQLite")
+
+            coEvery { sourceStorage.getAllPlayerUUIDs() } returns setOf(uuid1)
+            coEvery { sourceStorage.loadAllPlayerDataResult(uuid1) } returns AllPlayerDataResult(
+                mapOf("survival_SURVIVAL" to PlayerData(uuid1, "Player1", "survival", GameMode.SURVIVAL)),
+                mapOf("creative_CREATIVE.yml" to RuntimeException("not valid YAML"))
+            )
+            coEvery { targetStorage.savePlayerDataBatch(any()) } returns 1
+            setupStorageInitShutdown(sourceStorage)
+            setupStorageInitShutdown(targetStorage)
+
+            val report = createMigrationServiceWithMockedStorages(sourceStorage, targetStorage)
+                .migrate(StorageType.YAML, StorageType.SQLITE).getOrNull()!!
+
+            assertEquals(1, report.entriesMigrated, "the readable record is still migrated")
+            assertFalse(report.success)
+            assertEquals(1, report.errors.size)
+            assertEquals("creative_CREATIVE.yml", report.errors.first().group)
+            assertTrue(report.errors.first().message.contains("not valid YAML"))
         }
 
         @Test
@@ -1104,12 +1130,14 @@ class MigrationServiceTest {
     private fun createMockStorage(name: String): Storage {
         val storage = mockk<Storage>(relaxed = true)
         every { storage.name } returns name
+        coEvery { storage.loadAllPlayerDataResult(any()) } coAnswers { AllPlayerDataResult(storage.loadAllPlayerData(firstArg())) }
         return storage
     }
 
     private fun createMockMySqlStorage(): Storage {
         val storage = mockk<PooledSqlStorage>(relaxed = true)
         every { storage.name } returns "MySQL"
+        coEvery { storage.loadAllPlayerDataResult(any()) } coAnswers { AllPlayerDataResult(storage.loadAllPlayerData(firstArg())) }
         return storage
     }
 

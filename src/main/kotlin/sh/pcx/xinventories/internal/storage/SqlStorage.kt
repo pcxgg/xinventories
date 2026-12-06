@@ -136,17 +136,23 @@ abstract class SqlStorage(
         }
     }
 
-    override suspend fun doLoadAllPlayerData(uuid: UUID): Map<String, PlayerData> = db { conn ->
+    override suspend fun doLoadAllPlayerData(uuid: UUID): AllPlayerDataResult = db { conn ->
         val result = mutableMapOf<String, PlayerData>()
+        val failures = mutableMapOf<String, Throwable>()
         conn.prepareStatement(schema.selectAllPlayerData).use { stmt ->
             stmt.setString(1, uuid.toString())
             stmt.executeQuery().use { rs ->
                 while (rs.next()) {
-                    resultSetToPlayerData(rs)?.let { result[PlayerDataSerializer.slotKey(it)] = it }
+                    try {
+                        val data = resultSetToPlayerDataStrict(rs)
+                        result[PlayerDataSerializer.slotKey(data)] = data
+                    } catch (e: CorruptRecordException) {
+                        failures["${rs.getString("group_name")}_${rs.getString("gamemode")}"] = e
+                    }
                 }
             }
         }
-        result
+        AllPlayerDataResult(result, failures)
     }
 
     override suspend fun doDeletePlayerData(uuid: UUID, group: String, gameMode: GameMode?): Boolean = db { conn ->
@@ -235,15 +241,6 @@ abstract class SqlStorage(
         } ?: return false
         db { writeQuarantineRow(row, target) }
         return true
-    }
-
-    private fun resultSetToPlayerData(rs: ResultSet): PlayerData? {
-        return try {
-            PlayerDataSerializer.fromSqlMap(resultSetToRow(rs))
-        } catch (e: Exception) {
-            Logging.error("Failed to parse player data from result set", e)
-            null
-        }
     }
 
     /**

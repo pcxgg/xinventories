@@ -73,7 +73,18 @@ class MigrationService(
                 for (uuid in playerUUIDs) {
                     try {
                         // Load all data for player
-                        val playerData = sourceStorage.loadAllPlayerData(uuid)
+                        val loaded = sourceStorage.loadAllPlayerDataResult(uuid)
+                        val playerData = loaded.data
+                        // Records that exist but cannot be read are not copied; report each one
+                        // rather than letting the conversion look complete.
+                        loaded.failures.forEach { (record, error) ->
+                            errors.add(MigrationError(
+                                uuid = uuid,
+                                group = record.takeIf { it != "*" },
+                                message = "Could not read the record $record, not migrated: ${error.message}",
+                                exception = error
+                            ))
+                        }
 
                         if (playerData.isNotEmpty()) {
                             // Save to target

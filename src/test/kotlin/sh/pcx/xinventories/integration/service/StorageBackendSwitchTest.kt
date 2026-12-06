@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.integration.service
 
+import sh.pcx.xinventories.internal.storage.AllPlayerDataResult
 import io.mockk.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -71,6 +72,7 @@ class StorageBackendSwitchTest {
         coEvery { loadPlayerDataResult(any(), any(), any()) } coAnswers {
             loadPlayerData(firstArg(), secondArg(), thirdArg())?.let { LoadResult.Found(it) } ?: LoadResult.Missing
         }
+        coEvery { loadAllPlayerDataResult(any()) } coAnswers { AllPlayerDataResult(loadAllPlayerData(firstArg())) }
     }
 
     private suspend fun service(vararg backends: Storage): StorageService {

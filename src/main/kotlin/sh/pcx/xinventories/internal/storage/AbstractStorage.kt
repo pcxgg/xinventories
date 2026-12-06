@@ -203,20 +203,28 @@ abstract class AbstractStorage(
         return chosen
     }
 
-    override suspend fun loadAllPlayerData(uuid: UUID): Map<String, PlayerData> {
+    override suspend fun loadAllPlayerData(uuid: UUID): Map<String, PlayerData> =
+        loadAllPlayerDataResult(uuid).data
+
+    override suspend fun loadAllPlayerDataResult(uuid: UUID): AllPlayerDataResult {
         if (!initialized) {
             Logging.warning("Cannot load: storage not initialized")
-            return emptyMap()
+            return AllPlayerDataResult(emptyMap(), mapOf("*" to IllegalStateException("$name storage is not initialized")))
         }
 
-        return try {
-            val data = doLoadAllPlayerData(uuid)
-            Logging.debug { "Loaded ${data.size} groups for $uuid" }
-            data
+        val result = try {
+            doLoadAllPlayerData(uuid)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Logging.error("Failed to load all player data for $uuid", e)
-            emptyMap()
+            return AllPlayerDataResult(emptyMap(), mapOf("*" to e))
         }
+        result.failures.forEach { (record, error) ->
+            Logging.severe("Could not read the record $record of $uuid from $name storage: ${error.message}")
+        }
+        Logging.debug { "Loaded ${result.data.size} groups for $uuid" }
+        return result
     }
 
     override suspend fun deletePlayerData(uuid: UUID, group: String, gameMode: GameMode?): Boolean {
@@ -370,7 +378,11 @@ abstract class AbstractStorage(
     protected abstract suspend fun doLoadPlayerData(uuid: UUID, group: String, gameMode: GameMode?): PlayerData?
     /** Every entry [uuid] has in [group]: the combined slot and any per-gamemode entries. */
     protected abstract suspend fun doLoadGroupEntries(uuid: UUID, group: String): List<PlayerData>
-    protected abstract suspend fun doLoadAllPlayerData(uuid: UUID): Map<String, PlayerData>
+    /**
+     * Reads every record of [uuid]. A record that exists but cannot be read goes into
+     * [AllPlayerDataResult.failures], not silently left out.
+     */
+    protected abstract suspend fun doLoadAllPlayerData(uuid: UUID): AllPlayerDataResult
     protected abstract suspend fun doDeletePlayerData(uuid: UUID, group: String, gameMode: GameMode?): Boolean
     protected abstract suspend fun doDeleteAllPlayerData(uuid: UUID): Int
     protected abstract suspend fun doHasPlayerData(uuid: UUID, group: String, gameMode: GameMode?): Boolean

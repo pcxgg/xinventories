@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.integration.service
 
+import sh.pcx.xinventories.internal.storage.AllPlayerDataResult
 import io.mockk.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -93,6 +94,9 @@ class StorageServiceTest {
         coEvery { mockStorage.loadPlayerDataResult(any(), any(), any()) } coAnswers {
             mockStorage.loadPlayerData(firstArg(), secondArg(), thirdArg())
                 ?.let { LoadResult.Found(it) } ?: LoadResult.Missing
+        }
+        coEvery { mockStorage.loadAllPlayerDataResult(any()) } coAnswers {
+            AllPlayerDataResult(mockStorage.loadAllPlayerData(firstArg()))
         }
 
         every { plugin.configManager } returns configManager

@@ -5,6 +5,7 @@ import sh.pcx.xinventories.api.model.StorageType
 import sh.pcx.xinventories.internal.cache.PlayerDataCache
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.config.StorageConfig
+import sh.pcx.xinventories.internal.storage.AllPlayerDataResult
 import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.internal.storage.StaleRecordException
 import sh.pcx.xinventories.internal.storage.Storage
@@ -424,36 +425,42 @@ class StorageService(
     /**
      * Loads all player data for a player.
      */
-    suspend fun loadAllPlayerData(uuid: UUID): Map<String, PlayerData> {
+    suspend fun loadAllPlayerData(uuid: UUID): Map<String, PlayerData> = loadAllPlayerDataResult(uuid).data
+
+    /**
+     * Loads all player data like [loadAllPlayerData], also naming the stored records that could not
+     * be read.
+     */
+    suspend fun loadAllPlayerDataResult(uuid: UUID): AllPlayerDataResult {
         // Check cache first
         if (cache.isEnabled()) {
             val cached = cache.getAllForPlayer(uuid)
             if (cached.isNotEmpty()) {
                 // Load any missing from storage and merge
-                val fromStorage = storage.loadAllPlayerData(uuid)
+                val fromStorage = storage.loadAllPlayerDataResult(uuid)
                 // Cache keys carry the uuid; report entries under the same slot keys storage uses.
                 val merged = cached.values.associateByTo(mutableMapOf()) { PlayerDataSerializer.slotKey(it) }
 
-                fromStorage.forEach { (key, data) ->
+                fromStorage.data.forEach { (key, data) ->
                     if (!merged.containsKey(key)) {
                         merged[key] = data
                         cache.put(data)
                     }
                 }
 
-                return merged
+                return AllPlayerDataResult(merged, fromStorage.failures)
             }
         }
 
         // Load from storage
-        val data = storage.loadAllPlayerData(uuid)
+        val result = storage.loadAllPlayerDataResult(uuid)
 
         // Populate cache
         if (cache.isEnabled()) {
-            data.values.forEach { cache.put(it) }
+            result.data.values.forEach { cache.put(it) }
         }
 
-        return data
+        return result
     }
 
     /**

@@ -137,7 +137,7 @@ class UnreadableDataStorageTest {
             )
             else -> sqlite(
                 folder,
-                "UPDATE xinventories_player_data SET main_inventory = ? WHERE uuid = ?",
+                "UPDATE xinventories_player_data SET main_inventory = ? WHERE uuid = ? AND gamemode = 'SURVIVAL'",
                 "this is not base64 %%%", uuid.toString()
             )
         }
@@ -245,6 +245,41 @@ class UnreadableDataStorageTest {
         if (type == StorageType.YAML) {
             assertTrue(found.quarantinedTo!!.readText().contains("minecraft:not_a_real_item"))
         }
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
+    @DisplayName("loading all records names a corrupt record instead of skipping it")
+    fun loadAllReportsCorruptRecords(type: StorageType): Unit = runBlocking {
+        val folder = dataFolder("load-all-$type")
+        val first = service(folder, type)
+        assertTrue(first.savePlayerData(data(0 to Material.DIAMOND)))
+        assertTrue(
+            first.savePlayerData(
+                PlayerData(uuid, "Tester", "survival", GameMode.CREATIVE).apply { mainInventory[0] = ItemStack(Material.STONE) }
+            )
+        )
+        services.removeAt(0).shutdown()
+        corruptMainInventory(folder, type)
+
+        val result = service(folder, type).storage.loadAllPlayerDataResult(uuid)
+
+        assertEquals(1, result.failures.size, "the corrupt SURVIVAL record is reported: ${result.failures}")
+        assertEquals(listOf(GameMode.CREATIVE), result.data.values.map { it.gameMode }, "the readable record is read")
+    }
+
+    @Test
+    @DisplayName("a YAML file that does not parse is reported by load-all")
+    fun loadAllReportsUnparsableYaml(): Unit = runBlocking {
+        val folder = dataFolder("load-all-unparsable")
+        service(folder, StorageType.YAML).savePlayerData(data(0 to Material.DIAMOND))
+        services.removeAt(0).shutdown()
+        yamlFile(folder).writeText("inventory:\n  main:\n    '0': {id: \"minecraft:dia")
+
+        val result = service(folder, StorageType.YAML).loadAllPlayerDataResult(uuid)
+
+        assertTrue(result.data.isEmpty())
+        assertEquals(setOf("survival_SURVIVAL.yml"), result.failures.keys)
     }
 
     @Test

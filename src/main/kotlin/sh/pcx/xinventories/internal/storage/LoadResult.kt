@@ -44,3 +44,15 @@ class CorruptRecordException(message: String, cause: Throwable? = null) : Except
  * and it stayed that way for as long as the load waited.
  */
 class StaleRecordException(message: String) : Exception(message)
+
+/**
+ * Every stored record of one player: the ones that were read ([data], keyed like
+ * [Storage.loadAllPlayerData]) and the ones that exist but could not be read ([failures], keyed by
+ * record name, a file or `group_GAMEMODE`; the key `*` when the backend could not be read at all).
+ * Bulk readers (storage conversion, backups, the item format scan) report [failures] instead of
+ * treating those records as absent.
+ */
+data class AllPlayerDataResult(
+    val data: Map<String, PlayerData>,
+    val failures: Map<String, Throwable> = emptyMap()
+)

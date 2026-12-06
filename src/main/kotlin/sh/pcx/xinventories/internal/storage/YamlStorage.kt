@@ -112,30 +112,30 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
         }
     }
 
-    override suspend fun doLoadAllPlayerData(uuid: UUID): Map<String, PlayerData> {
+    override suspend fun doLoadAllPlayerData(uuid: UUID): AllPlayerDataResult {
         val playerDir = getPlayerDirectory(uuid)
 
         return withContext(Dispatchers.IO) {
-            if (!playerDir.exists()) return@withContext emptyMap()
+            if (!playerDir.exists()) return@withContext AllPlayerDataResult(emptyMap())
 
             val result = mutableMapOf<String, PlayerData>()
+            val failures = mutableMapOf<String, Throwable>()
 
             fileMutex.withLock {
                 playerDir.listFiles { file -> file.extension == "yml" }?.forEach { file ->
+                    // Strict, like the single-record load: a corrupt file is reported, not read as
+                    // an empty configuration and skipped.
                     try {
-                        val yaml = YamlConfiguration.loadConfiguration(file)
-                        val data = PlayerDataSerializer.fromYaml(yaml)
-                        if (data != null) {
-                            data.combined = isCombinedFile(file)
-                            result[PlayerDataSerializer.slotKey(data)] = data
-                        }
+                        val data = readPlayerFile(file)
+                        data.combined = isCombinedFile(file)
+                        result[PlayerDataSerializer.slotKey(data)] = data
                     } catch (e: Exception) {
-                        Logging.error("Failed to load player data from ${file.name}", e)
+                        failures[file.name] = e
                     }
                 }
             }
 
-            result
+            AllPlayerDataResult(result, failures)
         }
     }
 

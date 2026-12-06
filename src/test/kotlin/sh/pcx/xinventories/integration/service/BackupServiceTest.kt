@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.integration.service
 
+import sh.pcx.xinventories.internal.storage.AllPlayerDataResult
 import io.mockk.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -95,6 +96,9 @@ class BackupServiceTest {
         plugin = mockk(relaxed = true)
         configManager = mockk(relaxed = true)
         storageService = mockk(relaxed = true)
+        coEvery { storageService.loadAllPlayerDataResult(any()) } coAnswers {
+            AllPlayerDataResult(storageService.loadAllPlayerData(firstArg()))
+        }
 
         every { plugin.plugin } returns plugin
         every { plugin.dataFolder } returns dataFolder

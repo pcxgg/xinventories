@@ -99,8 +99,11 @@ class BackupService(
                 yamlContent.appendLine("  storage-type: ${storageService.storageType}")
                 yamlContent.appendLine("players:")
 
+                val unreadable = mutableListOf<String>()
                 for (uuid in allUUIDs) {
-                    val playerData = storageService.loadAllPlayerData(uuid)
+                    val loaded = storageService.loadAllPlayerDataResult(uuid)
+                    loaded.failures.forEach { (record, error) -> unreadable.add("$uuid $record: ${error.message}") }
+                    val playerData = loaded.data
                     if (playerData.isNotEmpty()) {
                         playerCount++
                         yamlContent.appendLine("  $uuid:")
@@ -116,6 +119,17 @@ class BackupService(
                             yamlContent.appendLine(serialized)
                         }
                     }
+                }
+
+                if (unreadable.isNotEmpty()) {
+                    // Not in the backup: say so in the file and the console instead of leaving
+                    // them out without a trace.
+                    yamlContent.appendLine("# ${unreadable.size} stored record(s) could not be read and are NOT in this backup:")
+                    unreadable.forEach { yamlContent.appendLine("#   ${it.replace('\n', ' ')}") }
+                    Logging.severe(
+                        "Backup $backupName: ${unreadable.size} stored record(s) could not be read and are not in " +
+                            "the backup: ${unreadable.joinToString("; ")}"
+                    )
                 }
 
                 // Write to file

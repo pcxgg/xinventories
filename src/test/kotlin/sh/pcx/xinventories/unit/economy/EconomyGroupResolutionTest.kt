@@ -75,7 +75,7 @@ class EconomyGroupResolutionTest {
         val plugin = mockk<XInventories> { every { this@mockk.configManager } returns configManager }
         val storage = mockk<StorageService>(relaxed = true)
 
-        economy = EconomyService(plugin, storage, groupService) { held }
+        economy = EconomyService(plugin, storage, groupService, { held }) { block -> kotlinx.coroutines.runBlocking { block() } }
         economy.initialize()
         vault = XInventoriesEconomyProvider(plugin, economy, groupService)
 

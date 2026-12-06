@@ -85,6 +85,39 @@ class XInventoriesEconomyProvider(
     }
 
     /**
+     * Takes [amount] from the balance in [group]. A balance that is not in memory (an offline player
+     * not seen since the start) cannot be checked without waiting for storage: the call fails with
+     * a "try again" message and the balance is read in the background.
+     */
+    private fun withdraw(player: OfflinePlayer, group: String, amount: Double): EconomyResponse {
+        if (amount < 0) return failure(player, group, "Cannot withdraw negative amounts")
+        return when (economyService.withdraw(player.uniqueId, group, amount)) {
+            EconomyService.WithdrawResult.SUCCESS -> EconomyResponse(
+                amount, economyService.getBalance(player.uniqueId, group), EconomyResponse.ResponseType.SUCCESS, null
+            )
+            EconomyService.WithdrawResult.INSUFFICIENT_FUNDS -> failure(player, group, "Insufficient funds")
+            EconomyService.WithdrawResult.NOT_LOADED -> failure(player, group, "Balance is still loading, try again")
+            EconomyService.WithdrawResult.FAILED -> failure(player, group, "Failed to withdraw")
+        }
+    }
+
+    /**
+     * Adds [amount] to the balance in [group]. A balance that is not in memory gets the deposit once
+     * it has been read; the response then reports the last known balance plus the deposit.
+     */
+    private fun deposit(player: OfflinePlayer, group: String, amount: Double): EconomyResponse {
+        if (amount < 0) return failure(player, group, "Cannot deposit negative amounts")
+        return if (economyService.deposit(player.uniqueId, group, amount)) {
+            EconomyResponse(amount, economyService.getBalance(player.uniqueId, group), EconomyResponse.ResponseType.SUCCESS, null)
+        } else {
+            failure(player, group, "Failed to deposit")
+        }
+    }
+
+    private fun failure(player: OfflinePlayer, group: String, message: String) =
+        EconomyResponse(0.0, economyService.getBalance(player.uniqueId, group), EconomyResponse.ResponseType.FAILURE, message)
+
+    /**
      * Checks if this provider is registered.
      */
     fun isRegistered(): Boolean = registered
@@ -194,45 +227,8 @@ class XInventoriesEconomyProvider(
         return withdrawPlayer(player, amount)
     }
 
-    override fun withdrawPlayer(player: OfflinePlayer, amount: Double): EconomyResponse {
-        if (amount < 0) {
-            return EconomyResponse(
-                0.0,
-                getBalance(player),
-                EconomyResponse.ResponseType.FAILURE,
-                "Cannot withdraw negative amounts"
-            )
-        }
-
-        val balance = getBalance(player)
-        if (balance < amount) {
-            return EconomyResponse(
-                0.0,
-                balance,
-                EconomyResponse.ResponseType.FAILURE,
-                "Insufficient funds"
-            )
-        }
-
-        val group = groupOf(player)
-
-        val success = economyService.setBalance(player.uniqueId, group, balance - amount)
-        return if (success) {
-            EconomyResponse(
-                amount,
-                balance - amount,
-                EconomyResponse.ResponseType.SUCCESS,
-                null
-            )
-        } else {
-            EconomyResponse(
-                0.0,
-                balance,
-                EconomyResponse.ResponseType.FAILURE,
-                "Failed to withdraw"
-            )
-        }
-    }
+    override fun withdrawPlayer(player: OfflinePlayer, amount: Double): EconomyResponse =
+        withdraw(player, groupOf(player), amount)
 
     @Deprecated("Use OfflinePlayer variant")
     override fun withdrawPlayer(playerName: String, worldName: String, amount: Double): EconomyResponse {
@@ -240,45 +236,8 @@ class XInventoriesEconomyProvider(
         return withdrawPlayer(player, worldName, amount)
     }
 
-    override fun withdrawPlayer(player: OfflinePlayer, worldName: String, amount: Double): EconomyResponse {
-        if (amount < 0) {
-            return EconomyResponse(
-                0.0,
-                getBalance(player, worldName),
-                EconomyResponse.ResponseType.FAILURE,
-                "Cannot withdraw negative amounts"
-            )
-        }
-
-        val balance = getBalance(player, worldName)
-        if (balance < amount) {
-            return EconomyResponse(
-                0.0,
-                balance,
-                EconomyResponse.ResponseType.FAILURE,
-                "Insufficient funds"
-            )
-        }
-
-        val group = groupOf(player, worldName)
-        val success = economyService.setBalance(player.uniqueId, group, balance - amount)
-
-        return if (success) {
-            EconomyResponse(
-                amount,
-                balance - amount,
-                EconomyResponse.ResponseType.SUCCESS,
-                null
-            )
-        } else {
-            EconomyResponse(
-                0.0,
-                balance,
-                EconomyResponse.ResponseType.FAILURE,
-                "Failed to withdraw"
-            )
-        }
-    }
+    override fun withdrawPlayer(player: OfflinePlayer, worldName: String, amount: Double): EconomyResponse =
+        withdraw(player, groupOf(player, worldName), amount)
 
     // ═══════════════════════════════════════════════════════════════════
     // Deposit Methods
@@ -290,37 +249,8 @@ class XInventoriesEconomyProvider(
         return depositPlayer(player, amount)
     }
 
-    override fun depositPlayer(player: OfflinePlayer, amount: Double): EconomyResponse {
-        if (amount < 0) {
-            return EconomyResponse(
-                0.0,
-                getBalance(player),
-                EconomyResponse.ResponseType.FAILURE,
-                "Cannot deposit negative amounts"
-            )
-        }
-
-        val group = groupOf(player)
-
-        val balance = getBalance(player)
-        val success = economyService.setBalance(player.uniqueId, group, balance + amount)
-
-        return if (success) {
-            EconomyResponse(
-                amount,
-                balance + amount,
-                EconomyResponse.ResponseType.SUCCESS,
-                null
-            )
-        } else {
-            EconomyResponse(
-                0.0,
-                balance,
-                EconomyResponse.ResponseType.FAILURE,
-                "Failed to deposit"
-            )
-        }
-    }
+    override fun depositPlayer(player: OfflinePlayer, amount: Double): EconomyResponse =
+        deposit(player, groupOf(player), amount)
 
     @Deprecated("Use OfflinePlayer variant")
     override fun depositPlayer(playerName: String, worldName: String, amount: Double): EconomyResponse {
@@ -328,36 +258,8 @@ class XInventoriesEconomyProvider(
         return depositPlayer(player, worldName, amount)
     }
 
-    override fun depositPlayer(player: OfflinePlayer, worldName: String, amount: Double): EconomyResponse {
-        if (amount < 0) {
-            return EconomyResponse(
-                0.0,
-                getBalance(player, worldName),
-                EconomyResponse.ResponseType.FAILURE,
-                "Cannot deposit negative amounts"
-            )
-        }
-
-        val group = groupOf(player, worldName)
-        val balance = getBalance(player, worldName)
-        val success = economyService.setBalance(player.uniqueId, group, balance + amount)
-
-        return if (success) {
-            EconomyResponse(
-                amount,
-                balance + amount,
-                EconomyResponse.ResponseType.SUCCESS,
-                null
-            )
-        } else {
-            EconomyResponse(
-                0.0,
-                balance,
-                EconomyResponse.ResponseType.FAILURE,
-                "Failed to deposit"
-            )
-        }
-    }
+    override fun depositPlayer(player: OfflinePlayer, worldName: String, amount: Double): EconomyResponse =
+        deposit(player, groupOf(player, worldName), amount)
 
     // ═══════════════════════════════════════════════════════════════════
     // Account Creation Methods

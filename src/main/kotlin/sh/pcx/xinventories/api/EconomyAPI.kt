@@ -35,9 +35,10 @@ interface EconomyAPI {
     /**
      * Gets a player's balance for a specific group by UUID.
      *
-     * **Blocking:** a balance that is not in memory (online players' balances are read when they
-     * join) is read from storage on the calling thread. Prefer [getBalanceAsync] on the server
-     * thread.
+     * Never waits for storage. Balances of players seen since the server started (online players'
+     * are read when they join) are in memory. A balance that is not starts a background read, and
+     * until it has finished this returns the last balance seen for it, or 0. Use [getBalanceAsync]
+     * when the stored value matters.
      *
      * @param uuid The player's UUID
      * @param group The group name
@@ -56,7 +57,8 @@ interface EconomyAPI {
     /**
      * Gets all balances for a player across all groups.
      *
-     * **Blocking** for balances not in memory, like [getBalance]; see [getAllBalancesAsync].
+     * From memory, like [getBalance]: balances not in memory count as their last known value while
+     * they are read in the background; see [getAllBalancesAsync].
      *
      * @param uuid The player's UUID
      * @return Map of group name to balance

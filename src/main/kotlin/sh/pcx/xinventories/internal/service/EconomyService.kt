@@ -22,7 +22,11 @@ class EconomyService(
     private val storageService: StorageService,
     private val groupService: GroupService,
     /** The group whose inventory [Player] holds now, null before their join load assigned one. */
-    private val heldGroupOf: (Player) -> String? = { plugin.serviceManager.inventoryService.getCurrentGroup(it) }
+    private val heldGroupOf: (Player) -> String? = { plugin.serviceManager.inventoryService.getCurrentGroup(it) },
+    /** Runs a storage read in the background (the storage dispatcher on the plugin scope). */
+    private val inBackground: (suspend () -> Unit) -> Unit = { block ->
+        plugin.scope.launch(plugin.storageDispatcher) { block() }
+    }
 ) {
 
     // In-memory balance cache for quick access
@@ -31,6 +35,28 @@ class EconomyService(
 
     // Pending balance changes for batch saving
     private val pendingChanges = ConcurrentHashMap<String, Double>()
+
+    // The last balance seen for each "uuid:group", kept when the cache is cleared: what getBalance
+    // answers while a balance is being read again.
+    private val lastKnown = ConcurrentHashMap<String, Double>()
+
+    // Deposits made while the balance was not in memory, added to it once it has been read.
+    private val pendingCredits = ConcurrentHashMap<String, Double>()
+
+    // Balances being read in the background.
+    private val loading: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    // Guards the read-modify-write of one balance against a background read finishing meanwhile.
+    private val balanceLock = Any()
+
+    /** What [withdraw] did. */
+    enum class WithdrawResult {
+        SUCCESS,
+        INSUFFICIENT_FUNDS,
+        /** The balance was not in memory; it is being read, try again shortly. */
+        NOT_LOADED,
+        FAILED
+    }
 
     // Whether economy integration is enabled
     private var enabled: Boolean = false
@@ -109,12 +135,14 @@ class EconomyService(
     }
 
     /**
-     * Gets a player's balance for a specific group by UUID.
+     * Gets a player's balance for a specific group by UUID. Never waits for storage.
      *
-     * **Blocking:** when the balance is not in memory this waits for a storage read on the calling
-     * thread. Online players' balances are read in the background when they join ([warm]), so for
-     * them this answers from memory; for other players use [getBalanceAsync] off the server thread.
-     * It stays synchronous for Vault, whose API is.
+     * Online players' balances are read in the background when they join ([warm]) and stay in
+     * memory after they leave, so this answers from memory for every player seen since the server
+     * started. A balance that is not in memory starts a background read and this returns the last
+     * balance seen for it (plus deposits made since), or 0 when there is none; it answers with the
+     * stored balance once the read has finished. Use [getBalanceAsync] where the exact stored
+     * value matters. Vault calls this on the server thread, which is why it does not wait.
      *
      * @param uuid The player's UUID
      * @param group The group name
@@ -128,8 +156,30 @@ class EconomyService(
 
         cachedBalance(uuid, group)?.let { return it }
 
-        // Not in memory: read storage, blocking this thread (see above).
-        return kotlinx.coroutines.runBlocking { getBalanceAsync(uuid, group) }
+        loadInBackground(uuid, group)
+        val key = getCacheKey(uuid, group)
+        return (lastKnown[key] ?: 0.0) + (pendingCredits[key] ?: 0.0)
+    }
+
+    /** True when [uuid]'s balance in [group] is in memory (so the synchronous calls are exact). */
+    fun isLoaded(uuid: UUID, group: String): Boolean = cachedBalance(uuid, group) != null
+
+    /** Starts reading a balance that is not in memory, once at a time per balance. */
+    private fun loadInBackground(uuid: UUID, group: String) {
+        val key = getCacheKey(uuid, group)
+        if (!loading.add(key)) return
+        try {
+            inBackground {
+                try {
+                    getBalanceAsync(uuid, group)
+                } finally {
+                    loading.remove(key)
+                }
+            }
+        } catch (e: Exception) {
+            loading.remove(key)
+            Logging.debug { "Could not start reading the balance of $uuid in $group: ${e.message}" }
+        }
     }
 
     /**
@@ -176,25 +226,32 @@ class EconomyService(
     }
 
     /**
-     * Loads a balance from storage.
+     * Loads a balance from storage. Deposits made while it was not in memory are added to it (and
+     * saved); a balance set meanwhile wins over the stored one.
      */
     private suspend fun loadBalanceFromStorage(uuid: UUID, group: String): Double {
         // Try to load player data for the group. An unreadable record throws instead of reading as
         // a zero balance (which would be cached and then written back).
         val playerData = storageService.loadPlayerDataForUpdate(uuid, group, null)
-        val balance = playerData?.balances?.get(group) ?: 0.0
+        val stored = playerData?.balances?.get(group) ?: 0.0
 
-        // Cache the result
         val cacheKey = getCacheKey(uuid, group)
-        balanceCache[cacheKey] = balance
-
-        return balance
+        synchronized(balanceLock) {
+            cachedBalance(uuid, group)?.let { return it }
+            val credit = pendingCredits.remove(cacheKey) ?: 0.0
+            val balance = stored + credit
+            balanceCache[cacheKey] = balance
+            lastKnown[cacheKey] = balance
+            if (credit != 0.0) pendingChanges[cacheKey] = balance
+            return balance
+        }
     }
 
     /**
      * Gets all balances for a player across all groups.
      *
-     * **Blocking** for balances not in memory, like [getBalance]; see [getAllBalancesAsync].
+     * From memory like [getBalance]: balances not in memory are read in the background and count
+     * as their last known value meanwhile; see [getAllBalancesAsync].
      *
      * @param uuid The player's UUID
      * @return Map of group name to balance
@@ -255,8 +312,13 @@ class EconomyService(
         val cacheKey = getCacheKey(uuid, group)
         val sanitizedAmount = amount.coerceAtLeast(0.0)
 
-        balanceCache[cacheKey] = sanitizedAmount
-        pendingChanges[cacheKey] = sanitizedAmount
+        synchronized(balanceLock) {
+            // An absolute balance replaces deposits still waiting for the stored one.
+            pendingCredits.remove(cacheKey)
+            balanceCache[cacheKey] = sanitizedAmount
+            pendingChanges[cacheKey] = sanitizedAmount
+            lastKnown[cacheKey] = sanitizedAmount
+        }
 
         // Schedule save
         scheduleSave(uuid, group)
@@ -277,8 +339,29 @@ class EconomyService(
         if (amount < 0) return false
 
         val targetGroup = group ?: currentGroupOf(player)
-        val currentBalance = getBalance(player, targetGroup)
-        return setBalance(player, currentBalance + amount, targetGroup)
+        if (!enabled || !separateByGroup) {
+            val currentBalance = getBalance(player, targetGroup)
+            return setBalance(player, currentBalance + amount, targetGroup)
+        }
+        return deposit(player.uniqueId, targetGroup, amount)
+    }
+
+    /**
+     * Adds [amount] to [uuid]'s balance in [group]. When the balance is not in memory the deposit is
+     * kept and added once the stored balance has been read (started here), so it never replaces a
+     * balance that was not read.
+     */
+    fun deposit(uuid: UUID, group: String, amount: Double): Boolean {
+        if (amount < 0 || !enabled) return false
+        if (!separateByGroup) return setBalance(uuid, group, getBalance(uuid, group) + amount)
+
+        synchronized(balanceLock) {
+            val current = cachedBalance(uuid, group)
+            if (current != null) return setBalance(uuid, group, current + amount)
+            pendingCredits.merge(getCacheKey(uuid, group), amount, Double::plus)
+        }
+        loadInBackground(uuid, group)
+        return true
     }
 
     /**
@@ -293,13 +376,35 @@ class EconomyService(
         if (amount < 0) return false
 
         val targetGroup = group ?: currentGroupOf(player)
-        val currentBalance = getBalance(player, targetGroup)
+        if (!enabled || !separateByGroup) {
+            val currentBalance = getBalance(player, targetGroup)
+            if (currentBalance < amount) return false
+            return setBalance(player, currentBalance - amount, targetGroup)
+        }
+        return withdraw(player.uniqueId, targetGroup, amount) == WithdrawResult.SUCCESS
+    }
 
-        if (currentBalance < amount) {
-            return false
+    /**
+     * Takes [amount] from [uuid]'s balance in [group]. Only a balance in memory can be checked:
+     * otherwise this starts reading it and answers [WithdrawResult.NOT_LOADED] (try again shortly).
+     */
+    fun withdraw(uuid: UUID, group: String, amount: Double): WithdrawResult {
+        if (amount < 0 || !enabled) return WithdrawResult.FAILED
+        if (!separateByGroup) {
+            val balance = getBalance(uuid, group)
+            if (balance < amount) return WithdrawResult.INSUFFICIENT_FUNDS
+            return if (setBalance(uuid, group, balance - amount)) WithdrawResult.SUCCESS else WithdrawResult.FAILED
         }
 
-        return setBalance(player, currentBalance - amount, targetGroup)
+        synchronized(balanceLock) {
+            val current = cachedBalance(uuid, group)
+            if (current != null) {
+                if (current < amount) return WithdrawResult.INSUFFICIENT_FUNDS
+                return if (setBalance(uuid, group, current - amount)) WithdrawResult.SUCCESS else WithdrawResult.FAILED
+            }
+        }
+        loadInBackground(uuid, group)
+        return WithdrawResult.NOT_LOADED
     }
 
     /**
@@ -338,15 +443,12 @@ class EconomyService(
             return true // No-op
         }
 
-        val fromBalance = getBalance(uuid, fromGroup)
-        if (fromBalance < amount) {
+        // Fails while the source balance is not in memory (it is being read); the destination
+        // balance need not be: the amount is added once it has been read.
+        if (withdraw(uuid, fromGroup, amount) != WithdrawResult.SUCCESS) {
             return false
         }
-
-        // Perform the transfer
-        setBalance(uuid, fromGroup, fromBalance - amount)
-        val toBalance = getBalance(uuid, toGroup)
-        setBalance(uuid, toGroup, toBalance + amount)
+        deposit(uuid, toGroup, amount)
 
         Logging.debug { "Transferred $amount from $fromGroup to $toGroup for $uuid" }
         return true
@@ -382,6 +484,15 @@ class EconomyService(
      * Saves all pending balance changes.
      */
     suspend fun savePendingChanges() {
+        // Deposits waiting for a balance that is not in memory: read it now, which adds them.
+        pendingCredits.keys.toList().forEach { key ->
+            val parts = key.split(":")
+            val uuid = runCatching { UUID.fromString(parts[0]) }.getOrNull() ?: return@forEach
+            getBalanceAsync(uuid, parts.getOrElse(1) { return@forEach })
+        }
+        if (pendingCredits.isNotEmpty()) {
+            Logging.warning("Deposits to ${pendingCredits.size} balance(s) wait for a record that could not be read; they are kept in memory")
+        }
         if (pendingChanges.isEmpty()) return
 
         val changes = pendingChanges.toMap()
@@ -474,6 +585,9 @@ class EconomyService(
      */
     suspend fun shutdown() {
         savePendingChanges()
+        if (pendingCredits.isNotEmpty()) {
+            Logging.severe("Shutting down with deposits not applied (their balance record could not be read): $pendingCredits")
+        }
         clearCache()
         Logging.debug { "EconomyService shut down" }
     }

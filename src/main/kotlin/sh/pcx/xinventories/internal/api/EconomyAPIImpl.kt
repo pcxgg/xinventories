@@ -3,7 +3,9 @@ package sh.pcx.xinventories.internal.api
 import org.bukkit.entity.Player
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.EconomyAPI
+import kotlinx.coroutines.future.future
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 
 /**
  * Implementation of the EconomyAPI.
@@ -32,6 +34,13 @@ class EconomyAPIImpl(private val plugin: PluginContext) : EconomyAPI {
     override fun getAllBalances(uuid: UUID): Map<String, Double> {
         return economyService.getAllBalances(uuid)
     }
+
+    /** Reads the stored balance when it is not in memory (the synchronous form does not wait). */
+    override fun getBalanceAsync(uuid: UUID, group: String): CompletableFuture<Double> =
+        plugin.scope.future(plugin.storageDispatcher) { economyService.getBalanceAsync(uuid, group) }
+
+    override fun getAllBalancesAsync(uuid: UUID): CompletableFuture<Map<String, Double>> =
+        plugin.scope.future(plugin.storageDispatcher) { economyService.getAllBalancesAsync(uuid) }
 
     override fun setBalance(player: Player, amount: Double, group: String?): Boolean {
         return economyService.setBalance(player, amount, group)

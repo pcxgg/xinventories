@@ -105,7 +105,7 @@ class EconomyServiceTest {
         }
 
         // Create EconomyService
-        economyService = EconomyService(plugin, storageService, groupService) { null }
+        economyService = EconomyService(plugin, storageService, groupService, { null }) { block -> kotlinx.coroutines.runBlocking { block() } }
         economyService.initialize()
     }
 

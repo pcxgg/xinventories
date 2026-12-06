@@ -23,6 +23,7 @@ import org.bukkit.inventory.ItemStack
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -392,26 +393,37 @@ class InventoryServiceStorageTest {
         fx.tick()
         player.inventory.setItem(0, ItemStack(Material.DIAMOND, 5))
 
+        // The player dies after the switch saved the alpha inventory and before it applies beta's:
+        // GroupChangeEvent fires exactly there.
+        var death: org.bukkit.event.entity.PlayerDeathEvent? = null
+        var dropped = -1
+        server.pluginManager.registerEvents(object : org.bukkit.event.Listener {
+            @org.bukkit.event.EventHandler
+            fun onGroupChange(event: sh.pcx.xinventories.api.event.GroupChangeEvent) {
+                val d = org.bukkit.event.entity.PlayerDeathEvent(
+                    player,
+                    mockk<org.bukkit.damage.DamageSource>(relaxed = true),
+                    player.inventory.contents.filterNotNull().map { it.clone() }.toMutableList(),
+                    10,
+                    "died"
+                )
+                guard.onDeath(d)
+                // What the server does after the event: drop and clear unless the inventory is kept.
+                dropped = d.drops.sumOf { it.amount }
+                if (!d.keepInventory) player.inventory.clear()
+                death = d
+            }
+        }, MockBukkit.createMockPlugin())
+
         player.teleport(worldB.spawnLocation)
         val switch = launch(start = CoroutineStart.UNDISPATCHED) { fx.service.handleWorldChange(player, "world_a", "world_b") }
-        assertTrue(fx.service.isSwitching(player.uniqueId))
-        val death = org.bukkit.event.entity.PlayerDeathEvent(
-            player,
-            mockk<org.bukkit.damage.DamageSource>(relaxed = true),
-            player.inventory.contents.filterNotNull().map { it.clone() }.toMutableList(),
-            10,
-            "died"
-        )
-        guard.onDeath(death)
-        // What the server does after the event: drop and clear unless the inventory is kept.
-        val dropped = death.drops.sumOf { it.amount }
-        if (!death.keepInventory) player.inventory.clear()
         switch.join()
         fx.tick()
 
-        assertTrue(death.keepInventory)
+        assertNotNull(death, "the death happened mid-switch")
+        assertTrue(death!!.keepInventory)
         assertEquals(0, dropped, "nothing reaches the world")
-        assertEquals(0, death.droppedExp)
+        assertEquals(0, death!!.droppedExp)
         assertEquals(5, stored(fx, player, "alpha")?.mainInventory?.get(0)?.amount, "the saved alpha record keeps the items")
         assertEquals(emptyMap<Int, Material>(), player.items(), "the player holds beta's (empty) inventory")
         assertEquals("beta", fx.service.getCurrentGroup(player))

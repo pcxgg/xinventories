@@ -248,6 +248,25 @@ class UnreadableDataStorageTest {
     }
 
     @Test
+    @DisplayName("unreadable items with no quarantine copy fail the whole load")
+    fun unreadableItemsWithoutQuarantineFail(): Unit = runBlocking {
+        val folder = dataFolder("no-quarantine")
+        service(folder, StorageType.YAML).savePlayerData(data(0 to Material.DIAMOND, 1 to Material.EMERALD))
+        services.removeAt(0).shutdown()
+        yamlFile(folder).writeText(yamlFile(folder).readText().replace("minecraft:emerald", "minecraft:not_a_real_item"))
+        // A plain file where the quarantine folder should be: the copy cannot be written.
+        File(folder, "data/quarantine").writeText("in the way")
+        val before = yamlFile(folder).readText()
+
+        val service = service(folder, StorageType.YAML)
+        val result = service.loadPlayerDataResult(uuid, "survival", GameMode.SURVIVAL)
+
+        assertInstanceOf(LoadResult.Failed::class.java, result)
+        assertFalse(service.cache.contains(uuid, "survival", GameMode.SURVIVAL), "a failed load is not cached")
+        assertEquals(before, yamlFile(folder).readText(), "the record itself is untouched")
+    }
+
+    @Test
     @DisplayName("YAML saves leave no temporary file behind and replace the previous file whole")
     fun yamlSaveIsAtomic(): Unit = runBlocking {
         val folder = dataFolder("atomic")

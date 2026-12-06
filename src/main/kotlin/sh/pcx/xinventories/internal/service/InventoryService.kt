@@ -1248,7 +1248,7 @@ class InventoryService(
         messageService.notifyAdmins(
             "$count item(s) of ${player.name}'s '$group' inventory could not be read and were left out. " +
                 (result.quarantinedTo?.let { "The original record was copied to ${it.path}." }
-                    ?: "The original record could not be copied; see the console.")
+                    ?: "")
         )
     }
 

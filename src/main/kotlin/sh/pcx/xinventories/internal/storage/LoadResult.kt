@@ -14,7 +14,8 @@ sealed interface LoadResult {
 
     /**
      * The entry was read. [PlayerData.unreadableItems] counts items that could not be read and are
-     * missing from [data]; when non-zero the raw record was copied to [quarantinedTo] first.
+     * missing from [data]; when non-zero the raw record was copied to [quarantinedTo] first. A
+     * record with unreadable items that could not be copied is reported as [Failed] instead.
      */
     data class Found(val data: PlayerData, val quarantinedTo: File? = null) : LoadResult
 

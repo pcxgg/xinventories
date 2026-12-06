@@ -105,11 +105,24 @@ abstract class AbstractStorage(
             // The readable part is usable, but the next save writes it back without the unreadable
             // items. Keep the raw record before that can happen.
             val quarantined = quarantine(uuid, group, sourceSlot)
+            if (quarantined == null) {
+                // Without a copy, applying the readable part and saving it back would lose the
+                // unreadable items for good. Treat the record as unreadable instead.
+                Logging.severe(
+                    "${data.unreadableItems} item(s) in the inventory of $uuid in group '$group' ($slot) could " +
+                        "not be read, and the original record could NOT be copied to quarantine (see the " +
+                        "errors above). The whole record is treated as unreadable: nothing will be applied " +
+                        "to the player or saved over it."
+                )
+                return LoadResult.Failed(
+                    CorruptRecordException(
+                        "${data.unreadableItems} unreadable item(s) and the record could not be quarantined"
+                    )
+                )
+            }
             Logging.severe(
                 "${data.unreadableItems} item(s) in the inventory of $uuid in group '$group' ($slot) could " +
-                    "not be read and are left out. " +
-                    (quarantined?.let { "The original record was copied to $it." }
-                        ?: "The original record could NOT be copied; see the errors above.")
+                    "not be read and are left out. The original record was copied to $quarantined."
             )
             return LoadResult.Found(data, quarantined)
         }

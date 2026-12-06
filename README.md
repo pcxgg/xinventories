@@ -81,11 +81,13 @@ A powerful per-world inventory management plugin for Paper and Spigot servers (1
 - **LuckPerms Contexts** - Current group as LuckPerms context
 - **Folia Support** - Multi-threaded server compatibility
 - **PlaceholderAPI Expansion** - 15+ placeholders for inventory info
-- **Plugin Import** - Import from PerWorldInventory, MultiVerse-Inventories, MyWorlds
+- **Plugin Import** - Import from PerWorldInventory, MultiVerse-Inventories, MyWorlds, HuskSync and MySQLPlayerDataBridge (see [Importing](#importing-from-other-plugins))
 
 #### Network Sync
 - **Cross-Server Sync** - Redis-based sync for BungeeCord/Velocity networks sharing one MySQL database (Redis is the only implemented `sync.mode`; conflict strategies other than last-write-wins are not implemented)
 - **Distributed Locking** - Only the server a player is on loads and saves them; their saves are written before the lock is released, and a player whose lock another server still holds is asked to rejoin
+- **Versioned Handoff** - The server a player leaves records which versions of their data it wrote; the next server waits for those versions instead of loading an older copy (see [Network Sync](#network-sync))
+- **Velocity Companion** - Optional proxy plugin that announces server switches
 
 #### Quality of Life
 - **Inventory Merge** - Merge two groups' inventories with conflict resolution
@@ -516,6 +518,47 @@ record is left untouched, not emptied. Before moving a server from Paper to Spig
 /xinv convert mysql yaml          # MySQL to YAML
 ```
 
+## Network Sync
+
+For networks where several servers share one database. Off by default (`sync.enabled: false`); Redis is required (`sync.mode: REDIS`, the only mode).
+
+How a player moves from server A to server B:
+
+1. While the player is on A, A holds their lock in Redis (`xinventories:lock:<uuid>`), refreshed every third of `sync.transfer-lock.timeout-seconds`, so only A loads and saves them. A crashed server's locks expire after that timeout.
+2. When they leave A, A saves them, writes every save still waiting in the write-behind cache to the database, stores a **handoff record** (`xinventories:handoff:<uuid>`, kept 30 minutes) listing the version of each record it wrote, and only then releases the lock. If the write or the record fails, A keeps the lock (and keeps refreshing it) and retries every 5 seconds.
+3. B's join waits for the lock, up to `timeout-seconds`, with the player's switch guard held: they cannot move items until it is done. If A still holds it after that, nothing is loaded or saved and the player is disconnected to rejoin.
+4. Once B has the lock it reads the handoff record. Every load of that player's records must then find at least the versions A wrote. A read that comes back older or missing (a stale cached copy on B, a lagging database read) is retried every 250 ms until `timeout-seconds`; if it is still older, the load fails like an unreadable record (nothing applied, nothing saved) rather than applying old data.
+
+Every save gives a record a version above any this server has seen for it, and at least the clock in milliseconds, so versions count up across servers. (Before 1.3.0 every save wrote version 1.)
+
+### Velocity companion (optional)
+
+`xInventories-Velocity-<version>.jar` (built from `velocity-companion/`, Velocity 3.3+, Java 17+) goes in the proxy's `plugins` folder. It has no configuration. On the channel `xinventories:handoff` it tells the server a player is leaving that they are about to switch, and the server they arrive on where they came from; it drops any message on that channel that it did not send, so players cannot fake one.
+
+On the backends, set `sync.proxy-companion: true` (off by default; only with the companion installed). Then:
+- the server being left saves the player and writes the save to the database as the switch starts, so a crash before its quit handler runs loses less;
+- a server a player switches to while sync is off logs an error once, since servers sharing a database without sync overwrite each other's saves.
+
+The handoff above does not depend on the companion; xInventories works the same without it. The companion and the handoff are unit-tested only; they have not been run on a real proxy with two servers.
+
+## Importing from other plugins
+
+`/xinv import detect` lists the sources that have data; `/xinv import <source>` previews and runs an import (or use the import wizard in `/xinv gui`).
+
+| Source | Versions | Where the data is read from | Groups |
+|---|---|---|---|
+| `pwi` PerWorldInventory | 1.x, 2.x (2.3.2) | `plugins/PerWorldInventory/data` | its groups |
+| `mvi` Multiverse-Inventories | 5.x | its API or files | its groups |
+| `myworlds` MyWorlds | current | world player files (needs Paper) | per world inventory |
+| `husksync` HuskSync | 3.0 to 4.1 (snapshot formats 4 and 5), Bukkit data | its MySQL, MariaDB or PostgreSQL database: `import-sources.husksync` in config.yml, or HuskSync's own `config.yml` when that host is empty | one group, `husksync` |
+| `mpdb` MySQLPlayerDataBridge | up to 4.9.2 | its MySQL tables: `import-sources.mpdb` in config.yml | one group, `mpdb` |
+
+HuskSync: the newest snapshot of each player is imported (inventory, armor, off-hand, ender chest, health and max health, hunger, experience, gamemode, flight, potion effects). Items are converted with Paper's `ItemStack.deserializeBytes` from the data version of the snapshot's Minecraft version, so the import needs Paper; snapshots from HuskSync 2.x (format 3 and older), from Fabric servers, or from a Minecraft version the importer has no data version for (newer than 1.21.8 unless it is this server's own version) are refused for that player. MongoDB is not supported.
+
+MySQLPlayerDataBridge: inventory, armor, off-hand, ender chest and experience. MPDB's item encoding is its own, so it must be installed on the server running the import; without it, Bukkit's object stream format is tried, which may not match, and players whose items cannot be decoded are reported and skipped rather than imported empty.
+
+Neither importer has been run against real HuskSync or MPDB data: they were written from HuskSync's published storage layout and the MPDB table layout HuskSync's migration guide documents, and are tested against databases built to those layouts.
+
 ## PlaceholderAPI Placeholders
 
 | Placeholder | Description |
@@ -740,7 +783,7 @@ In CI, every job runs `.github/actions/bootstrap-forks` before its first Gradle 
 A: The jar is built for both (see Requirements for what differs), but neither has been run on a real Spigot or Folia server yet; Paper 26.3 is what the end-to-end tests run on. Before 1.3.0 the Spigot claim did not hold: messages and menus used Paper-only methods and failed on Spigot.
 
 **Q: How do I share inventories between servers?**
-A: Point every server at the same MySQL database and enable `sync` with `mode: REDIS` in config.yml. Redis holds a per-player lock, so only the server a player is on loads and saves them, and a server writes a leaving player's inventory to MySQL before it releases the lock. A player who arrives before the previous server has finished is disconnected with a message to rejoin. Without Redis sync, two servers sharing a database can overwrite each other's saves. `PLUGIN_MESSAGING` and `MYSQL_NOTIFY` modes are not implemented, and neither are the `MERGE`/`PROMPT_ADMIN` conflict strategies. The sync code is unit-tested but has not been run across two real servers.
+A: Point every server at the same MySQL, MariaDB or PostgreSQL database and enable `sync` with `mode: REDIS` in config.yml; see [Network Sync](#network-sync). Without Redis sync, two servers sharing a database can overwrite each other's saves. `MYSQL_NOTIFY` is not implemented, `PLUGIN_MESSAGING` was removed in 1.3.0, and neither are the `MERGE`/`PROMPT_ADMIN` conflict strategies implemented. The sync code is unit-tested but has not been run across two real servers.
 
 **Q: Can I have different inventories for Creative and Survival in the same world?**
 A: Yes! Enable `separateGameModeInventories: true` in the group settings.

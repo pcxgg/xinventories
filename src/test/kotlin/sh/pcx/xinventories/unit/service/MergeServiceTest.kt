@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.unit.service
 
+import sh.pcx.xinventories.internal.storage.UnreadableRecordException
 import io.mockk.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +69,9 @@ class MergeServiceTest {
         server = MockBukkit.mock()
         plugin = mockk(relaxed = true)
         storageService = mockk(relaxed = true)
+        coEvery { storageService.loadPlayerDataForUpdate(any(), any(), any()) } coAnswers {
+            storageService.loadPlayerData(firstArg(), secondArg(), thirdArg())
+        }
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
         mergeService = MergeService(plugin, scope, storageService)
@@ -517,6 +521,28 @@ class MergeServiceTest {
 
             assertTrue(result.success)
             assertTrue(result.message.contains("empty"))
+        }
+    }
+
+    @Nested
+    @DisplayName("Unreadable records")
+    inner class UnreadableRecordTests {
+
+        @Test
+        @DisplayName("an unreadable target is not treated as empty and nothing is saved")
+        fun unreadableTargetRefused() = runTest {
+            val sourceData = createPlayerData(group = "source", items = mapOf(0 to createItem(Material.DIAMOND)))
+            coEvery { storageService.loadPlayerData(playerUUID, "source", null) } returns sourceData
+            coEvery { storageService.loadPlayerDataForUpdate(playerUUID, "target", null) } throws
+                UnreadableRecordException("corrupt")
+
+            val preview = mergeService.previewMerge(adminUUID, playerUUID, "source", "target", MergeStrategy.REPLACE)
+            val executed = mergeService.executeMerge(adminUUID, playerUUID, "source", "target", MergeStrategy.REPLACE)
+
+            assertFalse(preview.success)
+            assertFalse(executed.success)
+            assertTrue(mergeService.getPendingMerge(adminUUID) == null, "no pending merge is kept")
+            coVerify(exactly = 0) { storageService.savePlayerData(any(), any()) }
         }
     }
 }

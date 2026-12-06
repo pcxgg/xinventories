@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.service
 
+import sh.pcx.xinventories.internal.storage.UnreadableRecordException
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.util.InventorySerializer
@@ -627,8 +628,20 @@ class ExportService(
 
         val group = targetGroup ?: export.group
 
-        // Check if data exists
-        val existingData = storageService.loadPlayerData(uuid, group, null)
+        // Check if data exists. A record that exists but cannot be read is never replaced, not
+        // even with --overwrite: it may be all that is left of the player's inventory.
+        val existingData = try {
+            storageService.loadPlayerDataForUpdate(uuid, group, null)
+        } catch (e: UnreadableRecordException) {
+            return ImportResult(
+                success = false,
+                playersImported = 0,
+                playersSkipped = 0,
+                playersFailed = 1,
+                errors = listOf("Not imported: ${e.message}"),
+                message = "Import failed: the stored data of ${export.player.name} could not be read and was left as it is"
+            )
+        }
         if (existingData != null && !overwrite) {
             return ImportResult(
                 success = true,
@@ -680,8 +693,9 @@ class ExportService(
             try {
                 val uuid = UUID.fromString(playerExport.player.uuid)
 
-                // Check if data exists
-                val existingData = storageService.loadPlayerData(uuid, group, null)
+                // Check if data exists. An unreadable record throws (counted as failed below)
+                // and is never replaced, not even with --overwrite.
+                val existingData = storageService.loadPlayerDataForUpdate(uuid, group, null)
                 if (existingData != null && !overwrite) {
                     skipped++
                     continue

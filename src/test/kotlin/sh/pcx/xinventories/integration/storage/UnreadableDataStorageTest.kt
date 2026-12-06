@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.DisplayName
@@ -40,6 +41,7 @@ import sh.pcx.xinventories.internal.model.Group
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.service.StorageService
 import sh.pcx.xinventories.internal.storage.LoadResult
+import sh.pcx.xinventories.internal.storage.UnreadableRecordException
 import sh.pcx.xinventories.internal.util.Logging
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -167,6 +169,9 @@ class UnreadableDataStorageTest {
 
         assertInstanceOf(LoadResult.Failed::class.java, result)
         assertNull(service.loadPlayerData(uuid, "survival", GameMode.SURVIVAL), "the nullable API reports no data")
+        assertThrows(UnreadableRecordException::class.java) {
+            runBlocking { service.loadPlayerDataForUpdate(uuid, "survival", GameMode.SURVIVAL) }
+        }
         val copy = (result as LoadResult.Failed).quarantinedTo
         assertNotNull(copy, "the corrupt record is copied to the quarantine folder")
         assertTrue(copy!!.exists())

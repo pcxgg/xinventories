@@ -40,6 +40,12 @@ sealed interface LoadResult {
 class CorruptRecordException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
+ * Thrown to a writer that loads a record to change and save it ([LoadResult.Failed]): the record
+ * exists but could not be read, so it must not be replaced by a new or partial one.
+ */
+class UnreadableRecordException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
  * A record read back older than the version the previous server said it wrote (network handoff),
  * and it stayed that way for as long as the load waited.
  */

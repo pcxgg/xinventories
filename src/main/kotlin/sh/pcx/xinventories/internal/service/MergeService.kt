@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.service
 
+import sh.pcx.xinventories.internal.storage.UnreadableRecordException
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.util.Logging
@@ -148,9 +149,12 @@ class MergeService(
         strategy: MergeStrategy = MergeStrategy.COMBINE,
         gameMode: GameMode? = null
     ): MergeResult {
-        // Load source and target data
-        val sourceData = storageService.loadPlayerData(targetPlayerUUID, sourceGroup, gameMode)
-        val targetData = storageService.loadPlayerData(targetPlayerUUID, targetGroup, gameMode)
+        // Load source and target data; an unreadable record stops the merge (see loadForMerge).
+        val (sourceData, targetData) = try {
+            loadForMerge(targetPlayerUUID, sourceGroup, targetGroup, gameMode)
+        } catch (e: UnreadableRecordException) {
+            return unreadableResult(e)
+        }
 
         if (sourceData == null) {
             return MergeResult(
@@ -218,8 +222,11 @@ class MergeService(
         gameMode: GameMode? = null,
         conflictResolutions: Map<Int, ConflictResolution>? = null
     ): MergeResult {
-        val sourceData = storageService.loadPlayerData(targetPlayerUUID, sourceGroup, gameMode)
-        val targetData = storageService.loadPlayerData(targetPlayerUUID, targetGroup, gameMode)
+        val (sourceData, targetData) = try {
+            loadForMerge(targetPlayerUUID, sourceGroup, targetGroup, gameMode)
+        } catch (e: UnreadableRecordException) {
+            return unreadableResult(e)
+        }
 
         if (sourceData == null) {
             return MergeResult(
@@ -260,6 +267,33 @@ class MergeService(
         }
 
         return result
+    }
+
+    /**
+     * Loads the source and target records of a merge. A target that exists but cannot be read must
+     * not be treated as empty (the merge would then replace it with the source), and an unreadable
+     * source must not read as "no data".
+     *
+     * @throws UnreadableRecordException when either record could not be read
+     */
+    private suspend fun loadForMerge(
+        uuid: UUID,
+        sourceGroup: String,
+        targetGroup: String,
+        gameMode: GameMode?
+    ): Pair<PlayerData?, PlayerData?> =
+        storageService.loadPlayerDataForUpdate(uuid, sourceGroup, gameMode) to
+            storageService.loadPlayerDataForUpdate(uuid, targetGroup, gameMode)
+
+    private fun unreadableResult(e: UnreadableRecordException): MergeResult {
+        Logging.severe("Merge refused: ${e.message}")
+        return MergeResult(
+            success = false,
+            mergedData = null,
+            conflicts = emptyList(),
+            overflowItems = emptyList(),
+            message = "Merge refused: ${e.message}. Nothing was changed."
+        )
     }
 
     /**

@@ -17,6 +17,7 @@ import sh.pcx.xinventories.internal.model.Group
 import sh.pcx.xinventories.internal.service.EconomyService
 import sh.pcx.xinventories.internal.service.GroupService
 import sh.pcx.xinventories.internal.service.StorageService
+import sh.pcx.xinventories.internal.storage.UnreadableRecordException
 import sh.pcx.xinventories.internal.util.Logging
 import java.util.UUID
 import java.util.logging.Logger
@@ -431,6 +432,37 @@ class EconomyServiceTest {
             // Pending changes are preserved, so balance is still available
             // Cache clearing only clears the read cache, not pending writes
             assertEquals(100.0, economyService.getBalance(playerUuid, testGroup))
+        }
+    }
+
+    @Nested
+    @DisplayName("Saving over unreadable records")
+    inner class UnreadableRecordTests {
+
+        @Test
+        @DisplayName("a balance is not written over a record that could not be read, and stays pending")
+        fun notWrittenOverUnreadableRecord() = kotlinx.coroutines.runBlocking {
+            coEvery { storageService.loadPlayerDataForUpdate(playerUuid, testGroup, null) } throws
+                UnreadableRecordException("corrupt")
+            economyService.clearCache()
+            economyService.setBalance(playerUuid, testGroup, 100.0)
+
+            economyService.savePendingChanges()
+
+            coVerify(exactly = 0) { storageService.savePlayerData(any(), any()) }
+            assertEquals(100.0, economyService.getBalance(playerUuid, testGroup), "the change is kept for the next save")
+        }
+
+        @Test
+        @DisplayName("a missing record is created with the balance")
+        fun missingRecordCreated() = kotlinx.coroutines.runBlocking {
+            coEvery { storageService.loadPlayerDataForUpdate(playerUuid, testGroup, null) } returns null
+            coEvery { storageService.savePlayerData(any(), any()) } returns true
+            economyService.setBalance(playerUuid, testGroup, 75.0)
+
+            economyService.savePendingChanges()
+
+            coVerify { storageService.savePlayerData(match { it.balances[testGroup] == 75.0 }, any()) }
         }
     }
 }

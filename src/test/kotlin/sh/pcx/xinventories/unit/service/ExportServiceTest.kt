@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.unit.service
 
+import sh.pcx.xinventories.internal.storage.UnreadableRecordException
 import io.mockk.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -81,6 +82,9 @@ class ExportServiceTest {
 
         plugin = mockk(relaxed = true)
         storageService = mockk(relaxed = true)
+        coEvery { storageService.loadPlayerDataForUpdate(any(), any(), any()) } coAnswers {
+            storageService.loadPlayerData(firstArg(), secondArg(), thirdArg())
+        }
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
         every { plugin.plugin } returns plugin
@@ -304,6 +308,21 @@ class ExportServiceTest {
     @Nested
     @DisplayName("Import from JSON")
     inner class ImportTests {
+
+        @Test
+        @DisplayName("Should not import over a stored record that cannot be read, even with overwrite")
+        fun refuseOverUnreadableRecord() = runTest {
+            coEvery { storageService.loadPlayerData(playerUUID, "survival", null) } returns createPlayerData()
+            assertTrue(exportService.exportPlayer(playerUUID, "survival", "unreadable_test.json").success)
+            coEvery { storageService.loadPlayerDataForUpdate(playerUUID, "survival", null) } throws
+                UnreadableRecordException("corrupt")
+
+            val importResult = exportService.importFromFile("unreadable_test.json", overwrite = true)
+
+            assertFalse(importResult.success)
+            assertEquals(1, importResult.playersFailed)
+            coVerify(exactly = 0) { storageService.savePlayerData(any(), any()) }
+        }
 
         @Test
         @DisplayName("Should import player from JSON file")

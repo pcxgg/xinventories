@@ -282,8 +282,9 @@ class BulkOperationService(
                     }
 
                     try {
-                        // Load existing data or create new
-                        var data = storageService.loadPlayerData(uuid, groupName, GameMode.SURVIVAL)
+                        // Load existing data or create new. An unreadable record throws and is
+                        // counted as a failure: the template is not written over it.
+                        var data = storageService.loadPlayerDataForUpdate(uuid, groupName, GameMode.SURVIVAL)
                         if (data == null) {
                             val playerName = Bukkit.getOfflinePlayer(uuid).name ?: "Unknown"
                             data = PlayerData(uuid, playerName, groupName, GameMode.SURVIVAL)
@@ -410,7 +411,8 @@ class BulkOperationService(
                     try {
                         // Load and reset stats for all game modes
                         for (gameMode in listOf(GameMode.SURVIVAL, GameMode.CREATIVE, GameMode.ADVENTURE, GameMode.SPECTATOR, null)) {
-                            val data = storageService.loadPlayerData(uuid, groupName, gameMode)
+                            // An unreadable record throws: reported as a failure, not skipped.
+                            val data = storageService.loadPlayerDataForUpdate(uuid, groupName, gameMode)
                             if (data != null) {
                                 data.resetState()
                                 storageService.savePlayerDataImmediate(data)

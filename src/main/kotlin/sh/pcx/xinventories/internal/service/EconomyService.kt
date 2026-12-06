@@ -1,6 +1,7 @@
 package sh.pcx.xinventories.internal.service
 
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.storage.UnreadableRecordException
 import sh.pcx.xinventories.internal.util.Logging
 import org.bukkit.Bukkit
 import org.bukkit.OfflinePlayer
@@ -133,8 +134,9 @@ class EconomyService(
      * Loads a balance from storage.
      */
     private suspend fun loadBalanceFromStorage(uuid: UUID, group: String): Double {
-        // Try to load player data for the group
-        val playerData = storageService.loadPlayerData(uuid, group, null)
+        // Try to load player data for the group. An unreadable record throws instead of reading as
+        // a zero balance (which would be cached and then written back).
+        val playerData = storageService.loadPlayerDataForUpdate(uuid, group, null)
         val balance = playerData?.balances?.get(group) ?: 0.0
 
         // Cache the result
@@ -355,23 +357,34 @@ class EconomyService(
 
         // Save each player's balances
         playerChanges.forEach { (uuid, balances) ->
-            try {
+            val unsaved = try {
                 savePlayerBalances(uuid, balances)
             } catch (e: Exception) {
                 Logging.error("Failed to save balances for $uuid", e)
+                balances
             }
+            // Keep what could not be written for the next save, unless it changed meanwhile.
+            unsaved.forEach { (group, balance) -> pendingChanges.putIfAbsent(getCacheKey(uuid, group), balance) }
         }
 
         Logging.debug { "Saved balance changes for ${playerChanges.size} players" }
     }
 
     /**
-     * Saves balance changes for a single player.
+     * Saves balance changes for a single player. A group whose stored record cannot be read is not
+     * written (a new record would replace it); those balances are returned to stay pending.
      */
-    private suspend fun savePlayerBalances(uuid: UUID, balances: Map<String, Double>) {
+    private suspend fun savePlayerBalances(uuid: UUID, balances: Map<String, Double>): Map<String, Double> {
+        val unsaved = mutableMapOf<String, Double>()
         balances.forEach { (group, balance) ->
             // Load existing player data or create new
-            var playerData = storageService.loadPlayerData(uuid, group, null)
+            var playerData = try {
+                storageService.loadPlayerDataForUpdate(uuid, group, null)
+            } catch (e: UnreadableRecordException) {
+                Logging.severe("Did not save the '$group' balance of $uuid: ${e.message}")
+                unsaved[group] = balance
+                return@forEach
+            }
             if (playerData == null) {
                 val offlinePlayer = Bukkit.getOfflinePlayer(uuid)
                 playerData = sh.pcx.xinventories.internal.model.PlayerData(
@@ -387,8 +400,9 @@ class EconomyService(
             playerData.dirty = true
 
             // Save the player data
-            storageService.savePlayerData(playerData)
+            if (!storageService.savePlayerData(playerData)) unsaved[group] = balance
         }
+        return unsaved
     }
 
     /**

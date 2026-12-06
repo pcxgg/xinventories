@@ -10,6 +10,7 @@ import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.internal.storage.StaleRecordException
 import sh.pcx.xinventories.internal.storage.Storage
 import sh.pcx.xinventories.internal.storage.StorageFactory
+import sh.pcx.xinventories.internal.storage.UnreadableRecordException
 import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.internal.util.PlayerDataSerializer
 import kotlinx.coroutines.CoroutineScope
@@ -323,6 +324,24 @@ class StorageService(
      */
     suspend fun loadPlayerData(uuid: UUID, group: String, gameMode: GameMode?): PlayerData? =
         loadPlayerDataResult(uuid, group, gameMode).dataOrNull
+
+    /**
+     * Loads a record that the caller is about to change and save: the record, or null when there is
+     * none (the caller may create one).
+     *
+     * @throws UnreadableRecordException when the record exists but could not be read: saving a new
+     * or partial record there would replace the stored one. Callers must skip the write.
+     */
+    suspend fun loadPlayerDataForUpdate(uuid: UUID, group: String, gameMode: GameMode?): PlayerData? =
+        when (val result = loadPlayerDataResult(uuid, group, gameMode)) {
+            is LoadResult.Found -> result.data
+            LoadResult.Missing -> null
+            is LoadResult.Failed -> throw UnreadableRecordException(
+                "the stored '$group' record of $uuid could not be read (${result.error.message}); " +
+                    "it was left as it is",
+                result.error
+            )
+        }
 
     /**
      * Loads player data like [loadPlayerData], telling a missing entry ([LoadResult.Missing]) from

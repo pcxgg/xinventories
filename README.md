@@ -37,7 +37,8 @@ A powerful per-world inventory management plugin for Paper and Spigot servers (1
 ### Core Features
 - **Per-World Inventories** - Separate inventories for different worlds or world groups
 - **Per-GameMode Inventories** - Optionally separate inventories by gamemode (Survival, Creative, etc.)
-- **Multiple Storage Backends** - YAML (default), SQLite, or MySQL
+- **Multiple Storage Backends** - YAML (default), SQLite, MySQL, MariaDB or PostgreSQL, with a configurable table prefix
+- **Paper Item Format** - Optionally store items in Paper's own byte format (compressed, upgraded by the server across Minecraft versions), with a one-off conversion of existing data
 - **High-Performance Caching** - Caffeine-powered write-behind caching for optimal performance
 - **Backup & Restore** - Create and restore backups of all player data
 - **Data Migration** - Migrate between storage backends seamlessly
@@ -147,7 +148,8 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `/xinv pattern <add\|remove\|list> <group> [pattern]` | Manage regex patterns | `xinventories.command.pattern` |
 | `/xinv cache <stats\|clear> [player]` | Manage cache | `xinventories.command.cache` |
 | `/xinv backup <create\|restore\|list\|delete> [name/id]` | Manage backups | `xinventories.command.backup` |
-| `/xinv convert <from> <to>` | Migrate storage (yaml/sqlite/mysql) | `xinventories.command.convert` |
+| `/xinv convert <from> <to>` | Migrate storage (yaml/sqlite/mysql/mariadb/postgresql) | `xinventories.command.convert` |
+| `/xinv itemformat [status\|verify\|migrate [bukkit\|paper-bytes]]` | Show, check or convert the item format of stored inventories | `xinventories.command.itemformat` |
 | `/xinv debug [info\|player\|storage] [player]` | Debug information | `xinventories.command.debug` |
 | `/xinv history <player> [group]` | Inventory version history | `xinventories.command.history` |
 | `/xinv restore <player> <version>` | Restore a version | `xinventories.command.restore` |
@@ -195,6 +197,7 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `xinventories.command.cache` | Manage cache | op |
 | `xinventories.command.backup` | Manage backups | op |
 | `xinventories.command.convert` | Migrate storage | op |
+| `xinventories.command.itemformat` | Show, verify and convert the item format | op |
 | `xinventories.command.debug` | Debug commands | op |
 | `xinventories.command.gui` | Open admin GUI (`xinventories.gui`, the old name, still grants it) | op |
 | `xinventories.command.history` | Version history | op |
@@ -240,14 +243,22 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 ```yaml
 # Storage settings
 storage:
-  # Storage type: YAML, SQLITE, or MYSQL
-  type: YAML
+  # Storage type: yaml, sqlite, mysql, mariadb or postgresql
+  type: yaml
 
-  # SQLite settings (if type is SQLITE)
+  # Prefix of every SQL table name (sqlite, mysql, mariadb, postgresql)
+  table-prefix: "xinventories_"
+
+  # Item format: bukkit (default, every server) or paper-bytes (Paper and Folia)
+  item-format: bukkit
+  # Convert stored records once at the next start after item-format changed (after a backup)
+  migrate-item-format: true
+
+  # SQLite settings (if type is sqlite)
   sqlite:
-    file: "data/xinventories.db"
+    file: "data/inventories.db"
 
-  # MySQL settings (if type is MYSQL)
+  # MySQL settings (type mysql, and mariadb)
   mysql:
     host: "localhost"
     port: 3306
@@ -393,18 +404,53 @@ messages:
 - Better performance than YAML for larger datasets
 - Good for medium servers
 
-### MySQL
-- External database server
+### MySQL, MariaDB and PostgreSQL
+- External database server, through a HikariCP connection pool
 - Best performance at scale
 - Required for multi-server setups (BungeeCord/Velocity networks)
-- Includes HikariCP connection pooling
+- `type: mysql` uses the MySQL driver the server ships. `type: mariadb` uses the `mysql` settings
+  with MariaDB's own driver; `type: postgresql` has a `postgresql` section of its own. The MariaDB
+  (3.5.11) and PostgreSQL (42.7.14) drivers are downloaded from Maven Central into
+  `plugins/xInventories/libraries/` the first time they are needed and checked against a SHA-256
+  checksum before use, so the server needs internet access once.
+- `use-ssl` encrypts the connection without checking the certificate (MySQL `sslMode=REQUIRED`,
+  MariaDB `sslMode=trust`, PostgreSQL `sslmode=require`); `properties` add or override JDBC
+  parameters, e.g. to verify the certificate.
+
+### Table prefix
+`storage.table-prefix` (default `xinventories_`, the names of every earlier release) is put in
+front of every table name, so several servers can keep separate data in one database. Letters,
+digits and `_` only; it is lower-cased. Changing it on an existing database starts with new, empty
+tables; the old ones are not renamed.
+
+### Item format
+`storage.item-format` sets how items are written:
+
+- `bukkit` (default) - Bukkit's serialization, as every release before 1.3.0. Works everywhere.
+- `paper-bytes` - Paper's `ItemStack.serializeAsBytes`, gzip-compressed. It records the data
+  version, so the server upgrades stored items itself after a Minecraft update. Paper and Folia only.
+
+Every record says which format it is in (`item-format`, and a record layout `format-version`), so
+both formats are read side by side and new saves use the configured one. After the setting changes,
+the stored player records are converted once at the next start (`migrate-item-format: true`), after a
+copy is made: `backups/item-format-<time>/` holds the YAML files or a copy of the SQLite file; on a
+database server a `<prefix>player_data_bak_<time>` table holds the old rows. A record is rewritten only
+when it was read completely and was not saved meanwhile; anything else is left as it is and reported.
+`/xinv itemformat` shows the state, `/xinv itemformat verify` reads every record and counts the
+formats, and `/xinv itemformat migrate [bukkit|paper-bytes]` converts at any time. Inventory versions
+and death records are not converted; they keep the format they were written in.
+
+On Spigot `paper-bytes` falls back to `bukkit` (with a startup warning), and records already stored in
+Paper's format cannot be read there: such a player is told their inventory cannot be loaded and the
+record is left untouched, not emptied. Before moving a server from Paper to Spigot, run
+`/xinv itemformat migrate bukkit` on Paper.
 
 ### Migrating Storage
 
 ```
-/xinv convert yaml sqlite    # YAML to SQLite
-/xinv convert sqlite mysql   # SQLite to MySQL
-/xinv convert mysql yaml     # MySQL to YAML
+/xinv convert yaml sqlite         # YAML to SQLite
+/xinv convert sqlite postgresql   # SQLite to PostgreSQL
+/xinv convert mysql yaml          # MySQL to YAML
 ```
 
 ## PlaceholderAPI Placeholders

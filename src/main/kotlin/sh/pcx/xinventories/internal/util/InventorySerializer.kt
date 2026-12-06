@@ -2,7 +2,6 @@ package sh.pcx.xinventories.internal.util
 
 import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.inventory.ItemStack
-import org.bukkit.util.io.BukkitObjectInputStream
 import org.bukkit.util.io.BukkitObjectOutputStream
 import org.yaml.snakeyaml.external.biz.base64Coder.Base64Coder
 import java.io.ByteArrayInputStream
@@ -42,7 +41,7 @@ object InventorySerializer {
         return try {
             val bytes = Base64Coder.decodeLines(data)
             ByteArrayInputStream(bytes).use { inputStream ->
-                BukkitObjectInputStream(inputStream).use { dataInput ->
+                SafeObjectInput.bukkitInput(inputStream).use { dataInput ->
                     val size = dataInput.readInt()
                     var failures = 0
                     val result = Array<ItemStack?>(size) { index ->
@@ -112,7 +111,7 @@ object InventorySerializer {
             }
             val bytes = Base64Coder.decodeLines(data)
             ByteArrayInputStream(bytes).use { inputStream ->
-                BukkitObjectInputStream(inputStream).use { dataInput ->
+                SafeObjectInput.bukkitInput(inputStream).use { dataInput ->
                     dataInput.readObject() as? ItemStack
                 }
             }
@@ -176,7 +175,7 @@ object InventorySerializer {
             }
             val bytes = Base64Coder.decodeLines(data)
             ByteArrayInputStream(bytes).use { inputStream ->
-                BukkitObjectInputStream(inputStream).use { dataInput ->
+                SafeObjectInput.bukkitInput(inputStream).use { dataInput ->
                     val size = dataInput.readInt()
                     val items = mutableMapOf<Int, ItemStack>()
                     var failures = 0

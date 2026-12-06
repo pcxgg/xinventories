@@ -4,13 +4,13 @@ import org.bukkit.Bukkit
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.inventory.ItemStack
-import org.bukkit.util.io.BukkitObjectInputStream
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.model.ImportGroup
 import sh.pcx.xinventories.internal.model.ImportSource
 import sh.pcx.xinventories.internal.model.ImportValidationResult
 import sh.pcx.xinventories.internal.model.ImportedPlayerData
 import sh.pcx.xinventories.internal.util.Logging
+import sh.pcx.xinventories.internal.util.SafeObjectInput
 import java.io.ByteArrayInputStream
 import java.sql.Connection
 import java.sql.ResultSet
@@ -220,8 +220,8 @@ class MpdbImportSource internal constructor(
          * is not installed.
          */
         fun decodeBukkitStream(encoded: String): Array<ItemStack?> {
-            @Suppress("DEPRECATION") // BukkitObjectInputStream: the only stream format Spigot has
-            BukkitObjectInputStream(ByteArrayInputStream(Base64.getMimeDecoder().decode(encoded))).use { input ->
+            // Another plugin's data: only the classes an item stream holds may be deserialized.
+            SafeObjectInput.bukkitInput(ByteArrayInputStream(Base64.getMimeDecoder().decode(encoded))).use { input ->
                 return Array(input.readInt()) { input.readObject() as ItemStack? }
             }
         }

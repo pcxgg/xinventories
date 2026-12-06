@@ -10,7 +10,9 @@ import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import org.bukkit.Server
 import org.junit.jupiter.api.AfterEach
@@ -72,7 +74,9 @@ class RedisSyncLockTest {
 
     @AfterEach
     fun tearDown() {
-        scope.cancel()
+        // Wait for every coroutine the service started (the heartbeat runs on Dispatchers.IO) to
+        // finish, so none of them calls this test's mocks while a later test runs.
+        runBlocking { withTimeout(10_000) { scope.coroutineContext.job.cancelAndJoin() } }
         ioExecutor.shutdownNow()
         unmockkObject(Logging)
     }

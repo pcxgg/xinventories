@@ -3,7 +3,11 @@ package sh.pcx.xinventories.unit.service
 import io.mockk.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.bukkit.Server
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
@@ -91,6 +95,7 @@ class RedisSyncServiceTest {
 
     @AfterEach
     fun tearDown() {
+        runBlocking { withTimeout(10_000) { scope.coroutineContext.job.cancelAndJoin() } }
         clearAllMocks(answers = false)
     }
 

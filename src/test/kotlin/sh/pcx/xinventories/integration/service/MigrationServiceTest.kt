@@ -1262,6 +1262,9 @@ class MigrationServiceEdgeCaseTests {
     fun handleVeryLargeDataSets() = runTest {
         // Arrange
         val sourceStorage = mockk<Storage>(relaxed = true)
+        coEvery { sourceStorage.loadAllPlayerDataResult(any()) } coAnswers {
+            AllPlayerDataResult(sourceStorage.loadAllPlayerData(firstArg()))
+        }
         val targetStorage = mockk<Storage>(relaxed = true)
 
         // Create 1000 players
@@ -1303,6 +1306,9 @@ class MigrationServiceEdgeCaseTests {
     fun handleSpecialCharactersInPlayerNames() = runTest {
         // Arrange
         val sourceStorage = mockk<Storage>(relaxed = true)
+        coEvery { sourceStorage.loadAllPlayerDataResult(any()) } coAnswers {
+            AllPlayerDataResult(sourceStorage.loadAllPlayerData(firstArg()))
+        }
         val targetStorage = mockk<Storage>(relaxed = true)
 
         val uuid = UUID.randomUUID()
@@ -1342,6 +1348,9 @@ class MigrationServiceEdgeCaseTests {
     fun handleAllGameModes() = runTest {
         // Arrange
         val sourceStorage = mockk<Storage>(relaxed = true)
+        coEvery { sourceStorage.loadAllPlayerDataResult(any()) } coAnswers {
+            AllPlayerDataResult(sourceStorage.loadAllPlayerData(firstArg()))
+        }
         val targetStorage = mockk<Storage>(relaxed = true)
 
         val uuid = UUID.randomUUID()
@@ -1386,6 +1395,9 @@ class MigrationServiceEdgeCaseTests {
     fun handleExtremePlayerDataValues() = runTest {
         // Arrange
         val sourceStorage = mockk<Storage>(relaxed = true)
+        coEvery { sourceStorage.loadAllPlayerDataResult(any()) } coAnswers {
+            AllPlayerDataResult(sourceStorage.loadAllPlayerData(firstArg()))
+        }
         val targetStorage = mockk<Storage>(relaxed = true)
 
         val uuid = UUID.randomUUID()

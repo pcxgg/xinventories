@@ -7,7 +7,6 @@ import sh.pcx.xinventories.internal.gui.GUIItem
 import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.model.PlayerData
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
@@ -40,7 +39,13 @@ class PlayerDetailGUI(
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
         .withZone(ZoneId.systemDefault())
 
-    init {
+    // Which of the shown groups hold stored data for the player, read before the menu opens.
+    private var hasDataIn: Map<String, Boolean> = emptyMap()
+
+    override fun open(player: Player) = openAfterLoading(player) {
+        val storageService = plugin.serviceManager.storageService
+        hasDataIn = plugin.serviceManager.groupService.getAllGroups().take(7)
+            .associate { it.name to offThread { storageService.hasData(targetUUID, it.name) } }
         setupItems()
     }
 
@@ -70,17 +75,14 @@ class PlayerDetailGUI(
         headItem.itemMeta = headMeta
         setItem(1, 4, GUIItem(headItem))
 
-        // Load player data and show snapshots
-        val storageService = plugin.serviceManager.storageService
+        // Show the groups and whether they hold data (read in open)
         val groupService = plugin.serviceManager.groupService
         val groups = groupService.getAllGroups()
 
         var slot = 19 // Start position for group items
 
         for (group in groups.take(7)) { // Show up to 7 groups in the middle rows
-            val hasData = runBlocking {
-                storageService.hasData(targetUUID, group.name)
-            }
+            val hasData = hasDataIn[group.name] ?: false
 
             val material = when {
                 hasData -> Material.CHEST
@@ -123,7 +125,7 @@ class PlayerDetailGUI(
                     val player = event.whoClicked as Player
                     val target = Bukkit.getPlayer(targetUUID)
                     if (target != null) {
-                        plugin.scope.launch(plugin.storageDispatcher) {
+                        plugin.scope.launch(plugin.dispatcherFor(target)) {
                             plugin.serviceManager.inventoryService.saveInventory(target)
                             kotlinx.coroutines.withContext(plugin.dispatcherFor(player)) {
                                 player.sendMessage(Component.text("Saved ${targetName}'s inventory.", NamedTextColor.GREEN))
@@ -142,7 +144,9 @@ class PlayerDetailGUI(
                     val player = event.whoClicked as Player
                     val target = Bukkit.getPlayer(targetUUID)
                     if (target != null) {
-                        plugin.scope.launch(plugin.storageDispatcher) {
+                        // On the target's own thread (their region on Folia): their world is read here.
+                        plugin.scope.launch(plugin.dispatcherFor(target)) {
+                            if (!target.isOnline) return@launch
                             val group = plugin.serviceManager.groupService.getGroupForWorld(target.world)
                             plugin.serviceManager.inventoryService.loadInventory(
                                 target,

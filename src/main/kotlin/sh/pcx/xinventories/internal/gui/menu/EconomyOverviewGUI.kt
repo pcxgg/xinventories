@@ -47,56 +47,57 @@ class EconomyOverviewGUI(
     private var totalEconomyValue: Double = 0.0
     private var totalPages: Int = 1
 
-    init {
-        loadEconomyData()
-    }
+    // Read in the background and filled on the viewer's thread, then opened (see openAfterLoading).
+    override fun open(player: Player) = openAfterLoading(player) { loadEconomyData() }
 
-    private fun loadEconomyData() {
-        plugin.scope.launch {
-            val economyService = plugin.serviceManager.economyService
-            val storageService = plugin.serviceManager.storageService
-            val groupService = plugin.serviceManager.groupService
+    private suspend fun loadEconomyData() {
+        val economyService = plugin.serviceManager.economyService
+        val storageService = plugin.serviceManager.storageService
+        val groupService = plugin.serviceManager.groupService
 
-            if (!economyService.isEnabled() || !economyService.isSeparateByGroup()) {
-                setupDisabledView()
-                return@launch
-            }
+        if (!economyService.isEnabled() || !economyService.isSeparateByGroup()) {
+            setupDisabledView()
+            return
+        }
 
-            // Calculate group totals
-            val groups = groupService.getAllGroups()
-            val playerUUIDs = storageService.getAllPlayerUUIDs()
-            val totals = mutableMapOf<String, Double>()
-            val playerBalances = mutableMapOf<UUID, MutableMap<String, Double>>()
+        // Calculate group totals
+        val groups = groupService.getAllGroups()
+        val playerUUIDs = storageService.getAllPlayerUUIDs()
+        val totals = mutableMapOf<String, Double>()
+        val playerBalances = mutableMapOf<UUID, MutableMap<String, Double>>()
 
-            // Load all balances
+        // Load all balances (a storage read per player) off the server thread
+        offThread {
             for (uuid in playerUUIDs) {
-                val balances = economyService.getAllBalances(uuid)
+                val balances = economyService.getAllBalancesAsync(uuid)
                 playerBalances[uuid] = balances.toMutableMap()
 
                 balances.forEach { (group, balance) ->
                     totals[group] = (totals[group] ?: 0.0) + balance
                 }
             }
+        }
 
-            groupTotals = totals
-            totalEconomyValue = totals.values.sum()
+        groupTotals = totals
+        totalEconomyValue = totals.values.sum()
 
-            // If a group is selected, load top players for that group
-            if (selectedGroup != null) {
-                topPlayers = playerBalances.mapNotNull { (uuid, balances) ->
+        // If a group is selected, load top players for that group
+        if (selectedGroup != null) {
+            topPlayers = offThread {
+                playerBalances.mapNotNull { (uuid, balances) ->
                     val balance = balances[selectedGroup] ?: return@mapNotNull null
                     if (balance <= 0.0) return@mapNotNull null
                     val player = plugin.plugin.server.getOfflinePlayer(uuid)
                     val name = player.name ?: uuid.toString().take(8)
                     name to balance
                 }.sortedByDescending { it.second }
-
-                totalPages = maxOf(1, (topPlayers.size + PLAYERS_PER_PAGE - 1) / PLAYERS_PER_PAGE)
-                if (currentPage >= totalPages) currentPage = totalPages - 1
             }
 
-            setupItems()
+            totalPages = maxOf(1, (topPlayers.size + PLAYERS_PER_PAGE - 1) / PLAYERS_PER_PAGE)
+            if (currentPage >= totalPages) currentPage = totalPages - 1
         }
+
+        setupItems()
     }
 
     private fun setupDisabledView() {

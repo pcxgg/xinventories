@@ -7,6 +7,7 @@ import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -73,5 +74,82 @@ class AsyncMenuLoadTest {
         versions.complete(emptyList())
 
         verify(exactly = 0) { guiManager.open(any(), any()) }
+    }
+
+    @Test
+    @DisplayName("the audit log reads its database off the server thread and opens on the viewer's")
+    fun auditLogReadsOffThread() {
+        val admin = server.addPlayer()
+        val storageThreads = sh.pcx.xinventories.internal.util.AsyncStorageDispatcher(1)
+        every { plugin.storageDispatcher } returns storageThreads
+        val readOn = java.util.concurrent.CompletableFuture<String>()
+        coEvery { plugin.serviceManager.auditService!!.getEntriesInRange(any(), any(), any()) } coAnswers {
+            readOn.complete(Thread.currentThread().name.substringBefore(" @"))
+            emptyList()
+        }
+        val opened = java.util.concurrent.CountDownLatch(1)
+        every { guiManager.open(admin, any()) } answers { opened.countDown() }
+
+        try {
+            sh.pcx.xinventories.internal.gui.menu.AuditLogGUI(plugin).open(admin)
+
+            org.junit.jupiter.api.Assertions.assertTrue(opened.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            org.junit.jupiter.api.Assertions.assertEquals("xInventories-Storage", readOn.get())
+        } finally {
+            storageThreads.shutdown()
+        }
+    }
+
+    @Test
+    @DisplayName("the statistics dashboard opens only after its metrics were read")
+    fun statisticsWaitForMetrics() {
+        val admin = server.addPlayer()
+        every { plugin.storageDispatcher } returns sh.pcx.xinventories.internal.util.AsyncStorageDispatcher(1)
+        val metrics = CompletableDeferred<sh.pcx.xinventories.internal.service.PluginMetrics>()
+        coEvery { plugin.serviceManager.metricsService.getMetrics() } coAnswers { metrics.await() }
+        val opened = java.util.concurrent.CountDownLatch(1)
+        every { guiManager.open(admin, any()) } answers { opened.countDown() }
+
+        sh.pcx.xinventories.internal.gui.menu.StatisticsDashboardGUI(plugin).open(admin)
+
+        org.junit.jupiter.api.Assertions.assertFalse(opened.await(200, java.util.concurrent.TimeUnit.MILLISECONDS))
+        metrics.complete(mockk(relaxed = true))
+        org.junit.jupiter.api.Assertions.assertTrue(opened.await(5, java.util.concurrent.TimeUnit.SECONDS))
+    }
+
+    @Test
+    @DisplayName("player details open after the data check, and Force Load reads the target on the target's thread")
+    fun playerDetailForceLoadOnTargetThread() {
+        val admin = server.addPlayer()
+        val target = server.addPlayer()
+        every { plugin.storageDispatcher } returns sh.pcx.xinventories.internal.util.AsyncStorageDispatcher(1)
+        val group = sh.pcx.xinventories.internal.model.Group("survival")
+        every { plugin.serviceManager.groupService.getAllGroups() } returns listOf(group)
+        coEvery { plugin.serviceManager.storageService.hasData(target.uniqueId, "survival") } returns true
+        val targetThread = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "target-region") }
+        every { plugin.dispatcherFor(target) } returns targetThread.asCoroutineDispatcher()
+        val worldReadOn = java.util.concurrent.CompletableFuture<String>()
+        every { plugin.serviceManager.groupService.getGroupForWorld(any<org.bukkit.World>()) } answers {
+            worldReadOn.complete(Thread.currentThread().name.substringBefore(" @"))
+            group
+        }
+        val opened = java.util.concurrent.CountDownLatch(1)
+        every { guiManager.open(admin, any()) } answers { opened.countDown() }
+
+        try {
+            val gui = sh.pcx.xinventories.internal.gui.menu.PlayerDetailGUI(plugin, target.uniqueId, target.name)
+            gui.open(admin)
+            org.junit.jupiter.api.Assertions.assertTrue(opened.await(5, java.util.concurrent.TimeUnit.SECONDS))
+
+            val click = mockk<org.bukkit.event.inventory.InventoryClickEvent>(relaxed = true) {
+                every { rawSlot } returns 5 * 9 + 4
+                every { whoClicked } returns admin
+            }
+            gui.onClick(click)
+
+            org.junit.jupiter.api.Assertions.assertEquals("target-region", worldReadOn.get(5, java.util.concurrent.TimeUnit.SECONDS))
+        } finally {
+            targetThread.shutdownNow()
+        }
     }
 }

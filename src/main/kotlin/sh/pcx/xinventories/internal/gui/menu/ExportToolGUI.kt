@@ -66,31 +66,31 @@ class ExportToolGUI(
     private var groups: List<Group> = emptyList()
     private var totalPages: Int = 1
 
-    init {
-        loadData()
-    }
+    // Read in the background and filled on the viewer's thread, then opened (see openAfterLoading).
+    override fun open(player: Player) = openAfterLoading(player) { loadData() }
 
-    private fun loadData() {
-        plugin.scope.launch {
-            when (scope) {
-                ExportScope.SINGLE_PLAYER -> {
-                    val storageService = plugin.serviceManager.storageService
-                    val allUUIDs = storageService.getAllPlayerUUIDs()
-                    players = allUUIDs.map { uuid ->
+    private suspend fun loadData() {
+        when (scope) {
+            ExportScope.SINGLE_PLAYER -> {
+                val storageService = plugin.serviceManager.storageService
+                val allUUIDs = storageService.getAllPlayerUUIDs()
+                // Offline player lookups for every stored player: off the server thread.
+                players = offThread {
+                    allUUIDs.map { uuid ->
                         val player = plugin.plugin.server.getOfflinePlayer(uuid)
                         uuid to (player.name ?: uuid.toString().take(8))
                     }.sortedBy { it.second }
-                    totalPages = maxOf(1, (players.size + ITEMS_PER_PAGE - 1) / ITEMS_PER_PAGE)
                 }
-                ExportScope.GROUP -> {
-                    groups = plugin.serviceManager.groupService.getAllGroups()
-                    totalPages = maxOf(1, (groups.size + ITEMS_PER_PAGE - 1) / ITEMS_PER_PAGE)
-                }
-                else -> {}
+                totalPages = maxOf(1, (players.size + ITEMS_PER_PAGE - 1) / ITEMS_PER_PAGE)
             }
-
-            setupItems()
+            ExportScope.GROUP -> {
+                groups = plugin.serviceManager.groupService.getAllGroups()
+                totalPages = maxOf(1, (groups.size + ITEMS_PER_PAGE - 1) / ITEMS_PER_PAGE)
+            }
+            else -> {}
         }
+
+        setupItems()
     }
 
     private fun setupItems() {

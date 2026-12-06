@@ -41,21 +41,20 @@ class StatisticsDashboardGUI(
     private var storageMetrics: StorageMetrics? = null
     private var performanceMetrics: PerformanceMetrics? = null
 
-    init {
-        loadMetrics()
-    }
+    // Read in the background and filled on the viewer's thread, then opened (see openAfterLoading).
+    override fun open(player: Player) = openAfterLoading(player) { loadMetrics() }
 
-    private fun loadMetrics() {
-        plugin.scope.launch {
-            val metricsService = plugin.serviceManager.metricsService
+    private suspend fun loadMetrics() {
+        val metricsService = plugin.serviceManager.metricsService
 
+        offThread {
             metrics = metricsService.getMetrics()
             cacheMetrics = metricsService.getCacheMetrics()
             storageMetrics = metricsService.getStorageMetrics()
             performanceMetrics = metricsService.getPerformanceMetrics()
-
-            setupItems()
         }
+
+        setupItems()
     }
 
     private fun setupItems() {

@@ -3,6 +3,7 @@ package sh.pcx.xinventories.internal.gui
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import sh.pcx.xinventories.internal.platform.createInventory
@@ -68,6 +69,13 @@ abstract class AbstractGUI(
             if (player.isOnline) plugin.guiManager.open(player, this@AbstractGUI)
         }
     }
+
+    /**
+     * Runs [block] on the plugin's storage threads and returns its result to the caller's thread.
+     * For reads inside [openAfterLoading] that block (JDBC without a dispatcher of its own, or
+     * walking every stored player): the load itself runs on the viewer's thread.
+     */
+    protected suspend fun <T> offThread(block: suspend () -> T): T = withContext(plugin.storageDispatcher) { block() }
 
     override fun onClick(event: InventoryClickEvent): Boolean {
         val slot = event.rawSlot

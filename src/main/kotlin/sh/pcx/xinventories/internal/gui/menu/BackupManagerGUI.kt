@@ -49,20 +49,17 @@ class BackupManagerGUI(
     private var backups: List<BackupMetadata> = emptyList()
     private var totalPages: Int = 1
 
-    init {
-        loadBackups()
-    }
+    // Read in the background and filled on the viewer's thread, then opened (see openAfterLoading).
+    override fun open(player: Player) = openAfterLoading(player) { loadBackups() }
 
-    private fun loadBackups() {
-        plugin.scope.launch {
-            val backupService = plugin.serviceManager.backupService
-            backups = backupService.listBackups()
+    private suspend fun loadBackups() {
+        val backupService = plugin.serviceManager.backupService
+        backups = backupService.listBackups()
 
-            totalPages = maxOf(1, (backups.size + BACKUPS_PER_PAGE - 1) / BACKUPS_PER_PAGE)
-            if (currentPage >= totalPages) currentPage = totalPages - 1
+        totalPages = maxOf(1, (backups.size + BACKUPS_PER_PAGE - 1) / BACKUPS_PER_PAGE)
+        if (currentPage >= totalPages) currentPage = totalPages - 1
 
-            setupItems()
-        }
+        setupItems()
     }
 
     private fun setupItems() {

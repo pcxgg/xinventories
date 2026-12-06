@@ -67,15 +67,15 @@ class AuditLogGUI(
     private var entries: List<AuditEntry> = emptyList()
     private var totalPages: Int = 1
 
-    init {
-        loadEntries()
-    }
+    // Read in the background and filled on the viewer's thread, then opened (see openAfterLoading).
+    override fun open(player: Player) = openAfterLoading(player) { loadEntries() }
 
-    private fun loadEntries() {
+    private suspend fun loadEntries() {
         val auditService = plugin.serviceManager.auditService ?: return
 
-        plugin.scope.launch {
-            entries = when {
+        // The audit database is read with plain JDBC calls: keep them off the server thread.
+        entries = offThread {
+            when {
                 filterAction != null -> auditService.searchByAction(filterAction, filterFrom, filterTo, 500)
                 filterPlayer != null -> auditService.getEntriesForPlayer(filterPlayer, 500)
                 filterFrom != null && filterTo != null -> auditService.getEntriesInRange(filterFrom, filterTo, 500)
@@ -85,12 +85,12 @@ class AuditLogGUI(
                     500
                 )
             }
-
-            totalPages = maxOf(1, (entries.size + ENTRIES_PER_PAGE - 1) / ENTRIES_PER_PAGE)
-            if (currentPage >= totalPages) currentPage = totalPages - 1
-
-            setupItems()
         }
+
+        totalPages = maxOf(1, (entries.size + ENTRIES_PER_PAGE - 1) / ENTRIES_PER_PAGE)
+        if (currentPage >= totalPages) currentPage = totalPages - 1
+
+        setupItems()
     }
 
     private fun setupItems() {

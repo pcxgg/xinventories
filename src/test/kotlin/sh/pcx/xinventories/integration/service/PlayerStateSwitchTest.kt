@@ -10,6 +10,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.bukkit.GameMode
+import org.bukkit.Material
+import org.bukkit.inventory.ItemStack
 import org.bukkit.World
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
@@ -186,5 +188,83 @@ class PlayerStateSwitchTest {
         fx.moveTo(player, worldA.spawnLocation)
         fx.service.handlePlayerQuit(player, fx.service.capturePlayerData(player))
         assertEquals(mapOf("value" to 3), fx.stored(player, "alpha")?.extra?.get("from-a-newer-version"))
+    }
+
+    // ------------------------------------------------------------------ F7 enforced gamemode
+
+    private suspend fun storeSlots(fx: Fixture, player: Player) {
+        fx.storage.savePlayerData(PlayerData(player.uniqueId, player.name, "beta", GameMode.CREATIVE).apply {
+            mainInventory[0] = ItemStack(Material.GOLD_INGOT, 2)
+        })
+        fx.storage.savePlayerData(PlayerData(player.uniqueId, player.name, "beta", GameMode.SURVIVAL).apply {
+            mainInventory[0] = ItemStack(Material.EMERALD, 3)
+        })
+    }
+
+    private fun PlayerMock.items(): Map<Int, Material> =
+        (0..35).mapNotNull { slot -> inventory.getItem(slot)?.takeIf { !it.type.isAir }?.let { slot to it.type } }.toMap()
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
+    @DisplayName("enforced gamemode: the switch loads that gamemode's slot and puts the player in it")
+    fun enforcedGameModeOnSwitch(type: StorageType): Unit = runBlocking {
+        betaSettings = GroupSettings(separateGameModeInventories = true, enforceGameMode = GameMode.CREATIVE)
+        val fx = fixture(type, "enforce")
+        val player = player(worldA)
+        storeSlots(fx, player)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        player.inventory.setItem(0, ItemStack(Material.DIAMOND, 5))
+
+        fx.moveTo(player, worldB.spawnLocation)
+        // The gamemode change the switch set off reaches the service as from GameModeListener.
+        fx.service.handleGameModeChange(player, GameMode.SURVIVAL, GameMode.CREATIVE)
+        fx.tick()
+
+        assertEquals(GameMode.CREATIVE, player.gameMode)
+        assertEquals(mapOf(0 to Material.GOLD_INGOT), player.items(), "beta's creative inventory")
+        assertEquals(mapOf(0 to Material.DIAMOND), fx.stored(player, "alpha")?.mainInventory?.mapValues { it.value.type },
+            "alpha's inventory was saved before the gamemode changed")
+        assertEquals(mapOf(0 to Material.EMERALD), fx.stored(player, "beta", GameMode.SURVIVAL)?.mainInventory?.mapValues { it.value.type },
+            "beta's survival slot untouched")
+        assertEquals(mapOf(0 to Material.GOLD_INGOT), fx.stored(player, "beta", GameMode.CREATIVE)?.mainInventory?.mapValues { it.value.type })
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML"])
+    @DisplayName("enforced gamemode: applied on join too, and not to a player with the bypass permission")
+    fun enforcedGameModeJoinAndBypass(type: StorageType): Unit = runBlocking {
+        betaSettings = GroupSettings(separateGameModeInventories = true, enforceGameMode = GameMode.CREATIVE)
+        val fx = fixture(type, "enforce-join")
+        val joiner = player(worldB)
+        storeSlots(fx, joiner)
+        fx.service.handlePlayerJoin(joiner)
+        fx.tick()
+        assertEquals(GameMode.CREATIVE, joiner.gameMode)
+        assertEquals(mapOf(0 to Material.GOLD_INGOT), joiner.items())
+
+        val bypasser = player(worldA)
+        bypasser.addAttachment(MockBukkit.createMockPlugin(), "xinventories.gamemode.bypass", true)
+        storeSlots(fx, bypasser)
+        fx.service.handlePlayerJoin(bypasser)
+        fx.tick()
+        fx.moveTo(bypasser, worldB.spawnLocation)
+        assertEquals(GameMode.SURVIVAL, bypasser.gameMode)
+        assertEquals(mapOf(0 to Material.EMERALD), bypasser.items())
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML"])
+    @DisplayName("no enforced gamemode: the player keeps theirs")
+    fun noEnforcedGameMode(type: StorageType): Unit = runBlocking {
+        betaSettings = GroupSettings(separateGameModeInventories = true)
+        val fx = fixture(type, "no-enforce")
+        val player = player(worldA)
+        storeSlots(fx, player)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        fx.moveTo(player, worldB.spawnLocation)
+        assertEquals(GameMode.SURVIVAL, player.gameMode)
+        assertEquals(mapOf(0 to Material.EMERALD), player.items())
     }
 }

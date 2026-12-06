@@ -94,6 +94,9 @@ class InventoryService(
 
     private companion object {
         const val LOCK_RELEASE_RETRY_MILLIS = 5_000L
+
+        /** Players with it keep their gamemode when they enter a group that enforces one. */
+        const val GAMEMODE_BYPASS_PERMISSION = "xinventories.gamemode.bypass"
     }
 
     // Every public entry point runs on the player's thread (their region on Folia, the main thread
@@ -396,8 +399,10 @@ class InventoryService(
         reason: InventoryLoadEvent.LoadReason
     ): LoadOutcome {
         // StorageService maps the gamemode to the group's slot (combined or per gamemode), the
-        // same way it does for saves.
-        val gameMode = player.gameMode
+        // same way it does for saves. A gamemode the group enforces on entry (join only) decides
+        // the slot: the player is put in that gamemode as the inventory is applied.
+        val enforced = if (reason == InventoryLoadEvent.LoadReason.JOIN) enforcedGameMode(player, group.settings) else null
+        val gameMode = enforced ?: player.gameMode
         val result = storageService.loadPlayerDataResult(player.uniqueId, group.name, gameMode)
         if (result is LoadResult.Failed) {
             // Unreadable is not empty: leave the player exactly as they are.
@@ -435,6 +440,7 @@ class InventoryService(
             playerGroups[p.uniqueId] = group.name
             heldGameModes[p.uniqueId] = gameMode
             heldExtra[p.uniqueId] = data?.extra?.toMap().orEmpty()
+            applyEnforcedGameMode(p, enforced)
         } ?: return LoadOutcome.GONE
 
         Logging.debug { "Loaded inventory for ${player.name} in group ${group.name}" }
@@ -540,7 +546,10 @@ class InventoryService(
         // loaded from either way, and the target slot is the gamemode the player is in now.
         val sourceData = fromGroupInternal?.let { capture(player, it) }
             ?: PlayerData.fromPlayer(player, fromGroup.name)
-        val targetGameMode = player.gameMode
+        // A gamemode the target group enforces is the slot loaded there; the player is put in it
+        // as that inventory is applied, after the current one was captured above.
+        val enforced = enforcedGameMode(player, toGroup.settings)
+        val targetGameMode = enforced ?: player.gameMode
 
         // Read the target group's inventory before touching anything: if it cannot be read the
         // switch does not happen, the player keeps the current group's inventory and stays
@@ -612,6 +621,7 @@ class InventoryService(
             playerGroups[p.uniqueId] = toGroup.name
             heldGameModes[p.uniqueId] = targetGameMode
             heldExtra[p.uniqueId] = loadedData?.extra?.toMap().orEmpty()
+            applyEnforcedGameMode(p, enforced)
         } ?: return false
         // Far more items than the player left this group with: the stored data grew meanwhile.
         loadedData?.let { antiDupe.checkGroupItemCount(player, toGroup.name, it.itemCount()) }
@@ -709,6 +719,26 @@ class InventoryService(
                 }
             )
         }
+    }
+
+    /** The gamemode [settings] enforces on entry for [player]; null when none or they bypass it. */
+    private fun enforcedGameMode(player: Player, settings: GroupSettings): GameMode? {
+        val mode = settings.enforceGameMode ?: return null
+        if (player.hasPermission(GAMEMODE_BYPASS_PERMISSION)) {
+            Logging.debug { "${player.name} keeps their gamemode (bypass): not enforcing $mode" }
+            return null
+        }
+        return mode
+    }
+
+    /**
+     * Puts [p] in the [enforced] gamemode, after the slot for it was applied and recorded as held:
+     * the gamemode change that this sets off then finds that slot already loaded and does nothing.
+     */
+    private fun applyEnforcedGameMode(p: Player, enforced: GameMode?) {
+        if (enforced == null || p.gameMode == enforced) return
+        Logging.debug { "Enforcing $enforced for ${p.name} on entering their group" }
+        p.gameMode = enforced
     }
 
     /** Resets what [settings] saves to a fresh state. Must run on the player's thread. */

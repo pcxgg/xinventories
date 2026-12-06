@@ -315,6 +315,10 @@ permissions:
     description: Bypass inventory locks
     default: op
 
+  xinventories.gamemode.bypass:
+    description: Keep your gamemode when entering a group that enforces one (enforce-gamemode)
+    default: false
+
   xinventories.gui:
     description: Old name of xinventories.command.gui; grants it
     default: op

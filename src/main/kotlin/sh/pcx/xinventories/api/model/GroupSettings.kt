@@ -1,5 +1,7 @@
 package sh.pcx.xinventories.api.model
 
+import org.bukkit.GameMode
+
 /**
  * Settings for a group.
  *
@@ -73,7 +75,35 @@ data class GroupSettings(
          * Whether to save and restore player's remaining air.
          * Default is true.
          */
-        val saveRemainingAir: Boolean = true
+        val saveRemainingAir: Boolean = true,
+        /** Whether to save and restore absorption hearts. Default false. */
+        val saveAbsorption: Boolean = false,
+        /** Whether to save and restore the selected hotbar slot. Default false. */
+        val saveHeldSlot: Boolean = false,
+        /** Whether to save and restore freeze ticks (powder snow). Default false. */
+        val saveFreezeTicks: Boolean = false,
+        /**
+         * Whether to save and restore attribute base values and the attribute modifiers that plugins
+         * or commands added (not those of worn or held items, nor Minecraft's own). Default false.
+         */
+        val saveAttributes: Boolean = false,
+        /** Whether to save and restore the player's persistent data container. Default false. */
+        val savePersistentData: Boolean = false,
+        /**
+         * Namespaces of persistent data keys kept per group; empty means every namespace not in
+         * [persistentDataDeny]. Only used with [savePersistentData].
+         */
+        val persistentDataAllow: List<String> = emptyList(),
+        /** Namespaces of persistent data keys never kept per group (left alone on the player). */
+        val persistentDataDeny: List<String> = emptyList(),
+        /** Whether to keep a respawn point (bed or anchor) per group, and respawn inside the group. */
+        val saveRespawnPoint: Boolean = false,
+        /** Whether to remember the player's last location in this group. Default false. */
+        val saveLocation: Boolean = false,
+        /** When the remembered location is restored on entering this group. Default never. */
+        val restoreLocation: LocationRestoreMode = LocationRestoreMode.NEVER,
+        /** Gamemode set when a player enters this group; null leaves it alone. */
+        val enforceGameMode: GameMode? = null
 ) {
     /**
      * Merges this settings with child settings.
@@ -115,7 +145,21 @@ data class GroupSettings(
             saveFallDistance = if ("saveFallDistance" in childExplicit) child.saveFallDistance else this.saveFallDistance,
             saveFireTicks = if ("saveFireTicks" in childExplicit) child.saveFireTicks else this.saveFireTicks,
             saveMaximumAir = if ("saveMaximumAir" in childExplicit) child.saveMaximumAir else this.saveMaximumAir,
-            saveRemainingAir = if ("saveRemainingAir" in childExplicit) child.saveRemainingAir else this.saveRemainingAir
+            saveRemainingAir = if ("saveRemainingAir" in childExplicit) child.saveRemainingAir else this.saveRemainingAir,
+            saveAbsorption = if ("saveAbsorption" in childExplicit) child.saveAbsorption else this.saveAbsorption,
+            saveHeldSlot = if ("saveHeldSlot" in childExplicit) child.saveHeldSlot else this.saveHeldSlot,
+            saveFreezeTicks = if ("saveFreezeTicks" in childExplicit) child.saveFreezeTicks else this.saveFreezeTicks,
+            saveAttributes = if ("saveAttributes" in childExplicit) child.saveAttributes else this.saveAttributes,
+            savePersistentData =
+                if ("savePersistentData" in childExplicit) child.savePersistentData else this.savePersistentData,
+            persistentDataAllow =
+                if ("persistentDataAllow" in childExplicit) child.persistentDataAllow else this.persistentDataAllow,
+            persistentDataDeny =
+                if ("persistentDataDeny" in childExplicit) child.persistentDataDeny else this.persistentDataDeny,
+            saveRespawnPoint = if ("saveRespawnPoint" in childExplicit) child.saveRespawnPoint else this.saveRespawnPoint,
+            saveLocation = if ("saveLocation" in childExplicit) child.saveLocation else this.saveLocation,
+            restoreLocation = if ("restoreLocation" in childExplicit) child.restoreLocation else this.restoreLocation,
+            enforceGameMode = if ("enforceGameMode" in childExplicit) child.enforceGameMode else this.enforceGameMode
         )
     }
 

@@ -472,6 +472,76 @@ class ConfigManagerTest {
         assertTrue(settings.clearOnJoin)
     }
 
+    @Test
+    @DisplayName("Should parse the player state settings, and leave them off by default")
+    fun parsePlayerStateSettings() {
+        val groupsFile = tempDir.resolve("plugin/groups.yml").toFile()
+        groupsFile.parentFile.mkdirs()
+        groupsFile.writeText("""
+            groups:
+              state:
+                worlds: [ "world" ]
+                settings:
+                  save-absorption: true
+                  save-held-slot: true
+                  save-freeze-ticks: true
+                  save-attributes: true
+                  save-persistent-data: true
+                  persistent-data-namespaces:
+                    allow: [ "MyPlugin" ]
+                    deny: [ "other" ]
+                  save-respawn-point: true
+                  save-location: true
+                  restore-location: at-spawn
+                  enforce-gamemode: adventure
+              plain:
+                worlds: [ "other" ]
+              typo:
+                worlds: [ "third" ]
+                settings:
+                  restore-location: sometimes
+                  enforce-gamemode: flying
+            default-group: state
+        """.trimIndent())
+
+        configManager = ConfigManager(plugin)
+        configManager.loadAll()
+
+        val settings = configManager.groupsConfig.groups["state"]!!.settings
+        assertTrue(settings.saveAbsorption)
+        assertTrue(settings.saveHeldSlot)
+        assertTrue(settings.saveFreezeTicks)
+        assertTrue(settings.saveAttributes)
+        assertTrue(settings.savePersistentData)
+        assertEquals(listOf("myplugin"), settings.persistentDataAllow)
+        assertEquals(listOf("other"), settings.persistentDataDeny)
+        assertTrue(settings.saveRespawnPoint)
+        assertTrue(settings.saveLocation)
+        assertEquals(sh.pcx.xinventories.api.model.LocationRestoreMode.AT_SPAWN, settings.restoreLocation)
+        assertEquals(org.bukkit.GameMode.ADVENTURE, settings.enforceGameMode)
+        assertTrue("enforceGameMode" in configManager.groupsConfig.groups["state"]!!.explicitSettings)
+        assertTrue("persistentDataAllow" in configManager.groupsConfig.groups["state"]!!.explicitSettings)
+
+        val plain = configManager.groupsConfig.groups["plain"]!!.settings
+        assertEquals(GroupSettings(), plain, "nothing new is on unless configured")
+
+        val typo = configManager.groupsConfig.groups["typo"]!!.settings
+        assertEquals(sh.pcx.xinventories.api.model.LocationRestoreMode.NEVER, typo.restoreLocation)
+        assertNull(typo.enforceGameMode)
+    }
+
+    @Test
+    @DisplayName("Inherited settings: the child's explicit player state settings win, the rest come from the parent")
+    fun mergePlayerStateSettings() {
+        val parent = GroupSettings(saveLocation = true, enforceGameMode = org.bukkit.GameMode.CREATIVE)
+        val child = GroupSettings(saveAbsorption = true)
+        val merged = parent.merge(child, setOf("saveAbsorption"))
+        assertTrue(merged.saveLocation)
+        assertTrue(merged.saveAbsorption)
+        assertEquals(org.bukkit.GameMode.CREATIVE, merged.enforceGameMode)
+        assertNull(parent.merge(child, setOf("enforceGameMode")).enforceGameMode)
+    }
+
     // ==================== Messages Config Tests ====================
 
     @Test

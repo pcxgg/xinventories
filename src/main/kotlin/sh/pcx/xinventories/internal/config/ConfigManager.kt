@@ -4,6 +4,8 @@ import sh.pcx.xinventories.internal.storage.query.SqlSchema
 import sh.pcx.xinventories.internal.util.ItemFormat
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.model.GroupSettings
+import sh.pcx.xinventories.api.model.LocationRestoreMode
+import org.bukkit.GameMode
 import sh.pcx.xinventories.api.model.StorageType
 import sh.pcx.xinventories.internal.model.ConflictStrategy
 import sh.pcx.xinventories.internal.model.MergeRule
@@ -460,8 +462,39 @@ class ConfigManager(private val plugin: PluginContext) {
             saveFallDistance = section.getBoolean("save-fall-distance", true),
             saveFireTicks = section.getBoolean("save-fire-ticks", true),
             saveMaximumAir = section.getBoolean("save-maximum-air", true),
-            saveRemainingAir = section.getBoolean("save-remaining-air", true)
+            saveRemainingAir = section.getBoolean("save-remaining-air", true),
+            saveAbsorption = section.getBoolean("save-absorption", false),
+            saveHeldSlot = section.getBoolean("save-held-slot", false),
+            saveFreezeTicks = section.getBoolean("save-freeze-ticks", false),
+            saveAttributes = section.getBoolean("save-attributes", false),
+            savePersistentData = section.getBoolean("save-persistent-data", false),
+            persistentDataAllow = section.getStringList("persistent-data-namespaces.allow").map { it.lowercase() },
+            persistentDataDeny = section.getStringList("persistent-data-namespaces.deny").map { it.lowercase() },
+            saveRespawnPoint = section.getBoolean("save-respawn-point", false),
+            saveLocation = section.getBoolean("save-location", false),
+            restoreLocation = parseRestoreLocation(section),
+            enforceGameMode = parseEnforcedGameMode(section)
         )
+    }
+
+    private fun parseRestoreLocation(section: ConfigurationSection): LocationRestoreMode {
+        val raw = section.getString("restore-location") ?: return LocationRestoreMode.NEVER
+        return LocationRestoreMode.parse(raw) ?: LocationRestoreMode.NEVER.also {
+            Logging.warning(
+                "Unknown restore-location '$raw' in group settings (${section.currentPath}); " +
+                    "use never, at-spawn or always. Using never."
+            )
+        }
+    }
+
+    private fun parseEnforcedGameMode(section: ConfigurationSection): GameMode? {
+        val raw = section.getString("enforce-gamemode")?.trim()
+        if (raw.isNullOrEmpty() || raw.equals("none", ignoreCase = true)) return null
+        return GameMode.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: null.also {
+            Logging.warning(
+                "Unknown enforce-gamemode '$raw' in group settings (${section.currentPath}); not enforcing one."
+            )
+        }
     }
 
     /**
@@ -498,7 +531,16 @@ class ConfigManager(private val plugin: PluginContext) {
             "save-fall-distance" to "saveFallDistance",
             "save-fire-ticks" to "saveFireTicks",
             "save-maximum-air" to "saveMaximumAir",
-            "save-remaining-air" to "saveRemainingAir"
+            "save-remaining-air" to "saveRemainingAir",
+            "save-absorption" to "saveAbsorption",
+            "save-held-slot" to "saveHeldSlot",
+            "save-freeze-ticks" to "saveFreezeTicks",
+            "save-attributes" to "saveAttributes",
+            "save-persistent-data" to "savePersistentData",
+            "save-respawn-point" to "saveRespawnPoint",
+            "save-location" to "saveLocation",
+            "restore-location" to "restoreLocation",
+            "enforce-gamemode" to "enforceGameMode"
         )
 
         keyMapping.forEach { (configKey, propName) ->
@@ -506,6 +548,8 @@ class ConfigManager(private val plugin: PluginContext) {
                 explicit.add(propName)
             }
         }
+        if (section.isSet("persistent-data-namespaces.allow")) explicit.add("persistentDataAllow")
+        if (section.isSet("persistent-data-namespaces.deny")) explicit.add("persistentDataDeny")
 
         return loadGroupSettings(section) to explicit
     }
@@ -533,6 +577,23 @@ class ConfigManager(private val plugin: PluginContext) {
         section.set("save-fire-ticks", settings.saveFireTicks)
         section.set("save-maximum-air", settings.saveMaximumAir)
         section.set("save-remaining-air", settings.saveRemainingAir)
+        // The newer settings are written only when they differ from their defaults.
+        fun setIf(key: String, value: Any?, default: Any?) = section.set(key, value.takeIf { it != default })
+        setIf("save-absorption", settings.saveAbsorption, false)
+        setIf("save-held-slot", settings.saveHeldSlot, false)
+        setIf("save-freeze-ticks", settings.saveFreezeTicks, false)
+        setIf("save-attributes", settings.saveAttributes, false)
+        setIf("save-persistent-data", settings.savePersistentData, false)
+        setIf("persistent-data-namespaces.allow", settings.persistentDataAllow, emptyList<String>())
+        setIf("persistent-data-namespaces.deny", settings.persistentDataDeny, emptyList<String>())
+        setIf("save-respawn-point", settings.saveRespawnPoint, false)
+        setIf("save-location", settings.saveLocation, false)
+        setIf(
+            "restore-location",
+            settings.restoreLocation.name.lowercase().replace('_', '-'),
+            LocationRestoreMode.NEVER.name.lowercase()
+        )
+        setIf("enforce-gamemode", settings.enforceGameMode?.name, null)
     }
 
     /**

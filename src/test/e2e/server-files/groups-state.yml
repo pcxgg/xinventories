@@ -1,0 +1,28 @@
+# player-state.spec.ts: the survival + nether layout with per-group locations and an enforced
+# gamemode in the nether. Staged into the run directory by the spec and loaded with /xinv reload.
+groups:
+  survival:
+    worlds:
+      - "world"
+      - "world_the_end"
+    patterns: []
+    priority: 10
+    settings:
+      separate-gamemode-inventories: true
+      save-location: true
+      restore-location: always
+  nether:
+    worlds:
+      - "world_nether"
+    patterns: []
+    priority: 10
+    settings:
+      separate-gamemode-inventories: true
+      save-location: true
+      enforce-gamemode: CREATIVE
+
+default-group: survival
+
+global-settings:
+  notify-on-switch: true
+  switch-sound: null

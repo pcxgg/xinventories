@@ -1,0 +1,157 @@
+import * as fs from 'node:fs';
+import { afterAll, describe, expect, sleep, test, type TestContext } from '@plugwright/runner';
+import { LOCAL_ONLY } from './support/environments.js';
+import { NETHER_GROUP, OVERWORLD_GROUP, spawnPos, toNether, toOverworld } from './support/worlds.js';
+import { countItem, offlineUuid, reloadXinv, useXinvGroups, waitFor, xinvPlayerFile } from './support/run-dir.js';
+
+// 1.3.0 player state on a real server: the enforced gamemode, the last location per group
+// (restored on entry and by /xinv return), the item format conversion command, and the
+// self-service death restore.
+const ENV = 'local';
+
+type Player = TestContext['player'];
+type Server = TestContext['server'];
+
+/** True when the server has the bot in that gamemode. */
+async function inGameMode(player: Player, server: Server, mode: string): Promise<boolean> {
+    const out = await server.execute(`execute if entity @a[name=${player.username},gamemode=${mode}]`);
+    return /passed/i.test(out);
+}
+
+/** A 3x3 stone platform in the overworld with its centre at (x, 99, z); the bot stands at y 100. */
+async function platform(server: Server, x: number, z: number): Promise<{ x: number; y: number; z: number }> {
+    await server.execute(`execute in minecraft:overworld run fill ${x - 1} 99 ${z - 1} ${x + 1} 99 ${z + 1} minecraft:stone`);
+    await server.execute(`execute in minecraft:overworld run fill ${x - 1} 100 ${z - 1} ${x + 1} 102 ${z + 1} minecraft:air`);
+    return { x: x + 0.5, y: 100, z: z + 0.5 };
+}
+
+function near(player: Player, pos: { x: number; z: number }): boolean {
+    const p = player.bot.entity.position;
+    return Math.abs(p.x - pos.x) < 1.5 && Math.abs(p.z - pos.z) < 1.5;
+}
+
+describe.serial('per-group location, enforced gamemode and /xinv return', LOCAL_ONLY, () => {
+    let home = { x: 0.5, y: 80, z: 0.5 };
+    let first = { x: 0, y: 0, z: 0 };
+
+    afterAll(async ({ player, server }) => {
+        await server.execute(`gamemode survival ${player.username}`);
+        useXinvGroups(ENV, 'split');
+        await reloadXinv(player);
+    });
+
+    test('entering the nether puts the player in the gamemode it enforces', async ({ player, server }) => {
+        await sleep(1000);
+        await player.makeOp();
+        useXinvGroups(ENV, 'state');
+        await reloadXinv(player);
+        home = spawnPos({ player });
+        first = await platform(server, 40, 40);
+        await server.execute(`execute in minecraft:overworld run tp ${player.username} ${first.x} ${first.y} ${first.z}`);
+        await sleep(1000);
+        expect(await inGameMode(player, server, 'survival')).toBe(true);
+
+        await toNether({ player, server });
+        await expect(player).toHaveReceivedMessage(`Inventory switched: ${OVERWORLD_GROUP} → ${NETHER_GROUP}`, { timeout: 10000 });
+        await sleep(500);
+        expect(await inGameMode(player, server, 'creative')).toBe(true);
+    });
+
+    test('/xinv return takes the player back to where they left the overworld', async ({ player }) => {
+        await sleep(600);
+        const marker = player.getMessageBufferIndex();
+        player.chat('/xinv return');
+        await expect(player).toHaveReceivedMessage(`Back at your last location in ${OVERWORLD_GROUP}`, { since: marker, timeout: 10000 });
+        await waitFor(() => near(player, first), `bot back at ${first.x} ${first.z}`, 10000);
+        // The teleport's world change switches the inventory as usual.
+        await expect(player).toHaveReceivedMessage(`Inventory switched: ${NETHER_GROUP} → ${OVERWORLD_GROUP}`, { since: marker, timeout: 10000 });
+        const status = player.getMessageBufferIndex();
+        player.chat('/xinv whoami');
+        await expect(player).toHaveReceivedMessage(`Group: ${OVERWORLD_GROUP}`, { strict: true, since: status, timeout: 5000 });
+    });
+
+    test('entering the overworld again restores the last location there (restore-location: always)', async ({ player, server }) => {
+        await server.execute(`gamemode survival ${player.username}`);
+        await sleep(600);
+        const second = await platform(server, 60, 60);
+        await server.execute(`execute in minecraft:overworld run tp ${player.username} ${second.x} ${second.y} ${second.z}`);
+        await sleep(1000);
+
+        await toNether({ player, server });
+        await expect(player).toHaveReceivedMessage(`Inventory switched: ${OVERWORLD_GROUP} → ${NETHER_GROUP}`, { timeout: 10000 });
+        await sleep(1000);
+        // Arrive somewhere else in the overworld: the group puts the player back where they left it.
+        await toOverworld({ player, server }, home);
+        await expect(player).toHaveReceivedMessage(`Inventory switched: ${NETHER_GROUP} → ${OVERWORLD_GROUP}`, { timeout: 10000 });
+        await waitFor(() => near(player, second), `bot restored to ${second.x} ${second.z}`, 10000);
+    });
+});
+
+describe.serial('item format conversion command', LOCAL_ONLY, () => {
+    let home = { x: 0.5, y: 80, z: 0.5 };
+    let uuid = '';
+
+    afterAll(async ({ player }) => {
+        const marker = player.getMessageBufferIndex();
+        player.chat('/xinv itemformat migrate bukkit');
+        await expect(player).toHaveReceivedMessage(/^Converted \d+/, { since: marker, timeout: 30000 });
+    });
+
+    test('migrate converts the stored records to paper-bytes and verify counts them', async ({ player, server }) => {
+        await sleep(1000);
+        await player.makeOp();
+        useXinvGroups(ENV, 'split');
+        await reloadXinv(player);
+        uuid = offlineUuid(player.username);
+        home = spawnPos({ player });
+        await player.giveItem('lapis_lazuli', 7);
+        await toNether({ player, server });
+        await expect(player).toHaveReceivedMessage(`Inventory switched: ${OVERWORLD_GROUP} → ${NETHER_GROUP}`, { timeout: 10000 });
+        await sleep(600);
+
+        let marker = player.getMessageBufferIndex();
+        player.chat('/xinv itemformat migrate paper-bytes');
+        await expect(player).toHaveReceivedMessage(/^Converted [1-9]\d*, already paper-bytes \d+/, { since: marker, timeout: 30000 });
+        const file = xinvPlayerFile(ENV, uuid, OVERWORLD_GROUP);
+        await waitFor(() => fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('paper-bytes'), 'survival record in paper-bytes', 10000);
+
+        marker = player.getMessageBufferIndex();
+        player.chat('/xinv itemformat verify');
+        await expect(player).toHaveReceivedMessage(/^\s*paper-bytes: [1-9]/, { since: marker, timeout: 30000 });
+    });
+
+    test('a converted record loads with every item', async ({ player, server }) => {
+        await toOverworld({ player, server }, home);
+        await expect(player).toHaveReceivedMessage(`Inventory switched: ${NETHER_GROUP} → ${OVERWORLD_GROUP}`, { timeout: 10000 });
+        await sleep(1000);
+        expect(countItem(player, 'lapis_lazuli')).toBe(7);
+    });
+});
+
+test('/xinv mine death gives back what was lost at the last death', LOCAL_ONLY, async ({ player, server }) => {
+    await sleep(1000);
+    await player.makeOp();
+    useXinvGroups(ENV, 'split');
+    await reloadXinv(player);
+    await server.execute('gamerule keepInventory false');
+    await server.execute('kill @e[type=item]');
+    await player.giveItem('redstone', 9);
+    await expect(player).toContainItem('redstone');
+
+    await server.execute(`kill ${player.username}`);
+    await sleep(2000);
+    // The drops are lost (as if they despawned or burned) before anyone picks them up.
+    await server.execute('kill @e[type=item]');
+    expect(countItem(player, 'redstone')).toBe(0);
+
+    const marker = player.getMessageBufferIndex();
+    player.chat('/xinv mine death');
+    await expect(player).toHaveReceivedMessage(/item stack\(s\) you lost at your last death are back/, { since: marker, timeout: 10000 });
+    await sleep(500);
+    expect(countItem(player, 'redstone')).toBe(9);
+
+    // Once restored, the same death cannot be restored again.
+    const again = player.getMessageBufferIndex();
+    player.chat('/xinv mine death');
+    await expect(player).toHaveReceivedMessage('There is nothing to restore from your last death', { since: again, timeout: 10000 });
+});

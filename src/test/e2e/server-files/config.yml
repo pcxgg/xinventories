@@ -10,3 +10,8 @@ shared-slots:
   slots:
     - slot: 40
       mode: PRESERVE
+# /xinv mine death (player-state.spec.ts); the bot is op, which grants the permission.
+self-service:
+  death-restore:
+    enabled: true
+    cooldown-seconds: 0

@@ -12,7 +12,7 @@ import org.bukkit.plugin.ServicePriority
 
 /**
  * Vault Economy provider implementation for xInventories.
- * Routes economy operations to the correct group based on the player's current world.
+ * Routes economy operations to the group whose inventory the player holds.
  *
  * This provider registers with Bukkit's ServiceManager and intercepts all Vault
  * economy operations, routing them to per-group balances when configured.
@@ -60,6 +60,27 @@ class XInventoriesEconomyProvider(
             Logging.info("Unregistered xInventories economy provider")
         } catch (e: Exception) {
             Logging.error("Failed to unregister economy provider", e)
+        }
+    }
+
+    /**
+     * The group of [player]'s balance: for an online player the group whose inventory they hold
+     * (region and conditional groups included), for an offline one the default group.
+     */
+    private fun groupOf(player: OfflinePlayer): String =
+        player.player?.let { economyService.currentGroupOf(it) } ?: groupService.getDefaultGroup().name
+
+    /**
+     * The group of [player]'s balance in the world named [worldName]: the group they hold when they
+     * are online in that world, the group they would get there when online elsewhere (conditional
+     * groups included), else the world's group.
+     */
+    private fun groupOf(player: OfflinePlayer, worldName: String): String {
+        val online = player.player ?: return groupService.getGroupForWorld(worldName).name
+        return if (online.world.name == worldName) {
+            economyService.currentGroupOf(online)
+        } else {
+            groupService.getGroupForPlayer(online, worldName).name
         }
     }
 
@@ -125,15 +146,7 @@ class XInventoriesEconomyProvider(
     }
 
     override fun getBalance(player: OfflinePlayer): Double {
-        // Get the player's current world group
-        val onlinePlayer = player.player
-        val group = if (onlinePlayer != null) {
-            groupService.getGroupForWorld(onlinePlayer.world).name
-        } else {
-            // For offline players, use default group
-            groupService.getDefaultGroup().name
-        }
-        return economyService.getBalance(player.uniqueId, group)
+        return economyService.getBalance(player.uniqueId, groupOf(player))
     }
 
     @Deprecated("Use OfflinePlayer variant")
@@ -143,7 +156,7 @@ class XInventoriesEconomyProvider(
     }
 
     override fun getBalance(player: OfflinePlayer, worldName: String): Double {
-        val group = groupService.getGroupForWorld(worldName).name
+        val group = groupOf(player, worldName)
         return economyService.getBalance(player.uniqueId, group)
     }
 
@@ -201,13 +214,7 @@ class XInventoriesEconomyProvider(
             )
         }
 
-        // Get current group for online player, default for offline
-        val onlinePlayer = player.player
-        val group = if (onlinePlayer != null) {
-            groupService.getGroupForWorld(onlinePlayer.world).name
-        } else {
-            groupService.getDefaultGroup().name
-        }
+        val group = groupOf(player)
 
         val success = economyService.setBalance(player.uniqueId, group, balance - amount)
         return if (success) {
@@ -253,7 +260,7 @@ class XInventoriesEconomyProvider(
             )
         }
 
-        val group = groupService.getGroupForWorld(worldName).name
+        val group = groupOf(player, worldName)
         val success = economyService.setBalance(player.uniqueId, group, balance - amount)
 
         return if (success) {
@@ -293,12 +300,7 @@ class XInventoriesEconomyProvider(
             )
         }
 
-        val onlinePlayer = player.player
-        val group = if (onlinePlayer != null) {
-            groupService.getGroupForWorld(onlinePlayer.world).name
-        } else {
-            groupService.getDefaultGroup().name
-        }
+        val group = groupOf(player)
 
         val balance = getBalance(player)
         val success = economyService.setBalance(player.uniqueId, group, balance + amount)
@@ -336,7 +338,7 @@ class XInventoriesEconomyProvider(
             )
         }
 
-        val group = groupService.getGroupForWorld(worldName).name
+        val group = groupOf(player, worldName)
         val balance = getBalance(player, worldName)
         val success = economyService.setBalance(player.uniqueId, group, balance + amount)
 

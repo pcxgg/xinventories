@@ -283,8 +283,7 @@ class PlaceholderAPIHook(
             // when players join; one that is not in memory yet is read in the background.
             val economy = plugin.serviceManager.economyService
             val balance = if (economy.isEnabled() && economy.isSeparateByGroup()) {
-                val group = plugin.serviceManager.inventoryService.getCurrentGroup(player)
-                    ?: plugin.serviceManager.groupService.getGroupForWorld(player.world).name
+                val group = economy.currentGroupOf(player)
                 economy.cachedBalance(player.uniqueId, group) ?: run {
                     economy.warm(player.uniqueId)
                     0.0

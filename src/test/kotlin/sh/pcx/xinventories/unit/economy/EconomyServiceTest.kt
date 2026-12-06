@@ -85,6 +85,7 @@ class EconomyServiceTest {
         groupService = mockk {
             every { getGroupForWorld(any<World>()) } returns group
             every { getGroupForWorld(any<String>()) } returns group
+            every { getGroupForPlayer(any<Player>()) } returns group
             every { getDefaultGroup() } returns group
             every { getGroup(any()) } returns group
             every { getAllGroups() } returns listOf(group)
@@ -104,7 +105,7 @@ class EconomyServiceTest {
         }
 
         // Create EconomyService
-        economyService = EconomyService(plugin, storageService, groupService)
+        economyService = EconomyService(plugin, storageService, groupService) { null }
         economyService.initialize()
     }
 

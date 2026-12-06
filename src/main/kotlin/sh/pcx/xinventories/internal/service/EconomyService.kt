@@ -20,7 +20,9 @@ import java.util.concurrent.ConcurrentHashMap
 class EconomyService(
     private val plugin: PluginContext,
     private val storageService: StorageService,
-    private val groupService: GroupService
+    private val groupService: GroupService,
+    /** The group whose inventory [Player] holds now, null before their join load assigned one. */
+    private val heldGroupOf: (Player) -> String? = { plugin.serviceManager.inventoryService.getCurrentGroup(it) }
 ) {
 
     // In-memory balance cache for quick access
@@ -76,6 +78,13 @@ class EconomyService(
     }
 
     /**
+     * The group whose balance is [player]'s current one: the group whose inventory they hold (which
+     * accounts for region and conditional groups and for a switch still in progress), or, before
+     * their join load assigned one, the group [GroupService.getGroupForPlayer] resolves for them.
+     */
+    fun currentGroupOf(player: Player): String = heldGroupOf(player) ?: groupService.getGroupForPlayer(player).name
+
+    /**
      * Checks if economy integration is enabled.
      */
     fun isEnabled(): Boolean = enabled
@@ -95,7 +104,7 @@ class EconomyService(
     fun getBalance(player: Player, group: String? = null): Double {
         if (!enabled) return vaultBridge?.getBalance(player) ?: 0.0
 
-        val targetGroup = group ?: groupService.getGroupForWorld(player.world).name
+        val targetGroup = group ?: currentGroupOf(player)
         return getBalance(player.uniqueId, targetGroup)
     }
 
@@ -223,7 +232,7 @@ class EconomyService(
             return vaultBridge?.setBalance(player, amount) ?: false
         }
 
-        val targetGroup = group ?: groupService.getGroupForWorld(player.world).name
+        val targetGroup = group ?: currentGroupOf(player)
         return setBalance(player.uniqueId, targetGroup, amount)
     }
 
@@ -267,7 +276,7 @@ class EconomyService(
     fun deposit(player: Player, amount: Double, group: String? = null): Boolean {
         if (amount < 0) return false
 
-        val targetGroup = group ?: groupService.getGroupForWorld(player.world).name
+        val targetGroup = group ?: currentGroupOf(player)
         val currentBalance = getBalance(player, targetGroup)
         return setBalance(player, currentBalance + amount, targetGroup)
     }
@@ -283,7 +292,7 @@ class EconomyService(
     fun withdraw(player: Player, amount: Double, group: String? = null): Boolean {
         if (amount < 0) return false
 
-        val targetGroup = group ?: groupService.getGroupForWorld(player.world).name
+        val targetGroup = group ?: currentGroupOf(player)
         val currentBalance = getBalance(player, targetGroup)
 
         if (currentBalance < amount) {
@@ -352,7 +361,7 @@ class EconomyService(
      * @return True if the player has sufficient funds
      */
     fun has(player: Player, amount: Double, group: String? = null): Boolean {
-        val targetGroup = group ?: groupService.getGroupForWorld(player.world).name
+        val targetGroup = group ?: currentGroupOf(player)
         return getBalance(player, targetGroup) >= amount
     }
 

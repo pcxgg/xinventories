@@ -31,9 +31,12 @@ updates:
       - dependency-name: "org.jetbrains.kotlin*"
         versions: [">=2.2.0"]
 
-  # GitHub Actions dependencies
+  # GitHub Actions dependencies: the workflows and the local composite action. Actions are pinned
+  # to commit SHAs with the version in a comment; Dependabot updates both.
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/bootstrap-forks"
     schedule:
       interval: "weekly"
       day: "monday"

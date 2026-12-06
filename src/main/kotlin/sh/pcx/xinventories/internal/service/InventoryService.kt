@@ -23,6 +23,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.bukkit.GameMode
+import org.bukkit.Location
+import sh.pcx.xinventories.internal.platform.ServerPlatform
+import sh.pcx.xinventories.internal.util.LocationCodec
 import sh.pcx.xinventories.internal.compat.ApiShapeCompat
 import org.bukkit.entity.Player
 import java.util.Collections
@@ -320,6 +323,7 @@ class InventoryService(
                 heldExtra[player.uniqueId]?.let { data.extra.putAll(it) }
             }
             data.loadFromPlayerExtended(player, group.settings)
+            captureRespawnPoint(player, group, data)
             if (storageService.isGameModeSeparated(group.name) != false) {
                 heldGameModes[player.uniqueId]?.let { data.gameMode = it }
             }
@@ -440,6 +444,7 @@ class InventoryService(
             playerGroups[p.uniqueId] = group.name
             heldGameModes[p.uniqueId] = gameMode
             heldExtra[p.uniqueId] = data?.extra?.toMap().orEmpty()
+            applyRespawnPoint(p, group.name, group.settings, data)
             applyEnforcedGameMode(p, enforced)
         } ?: return LoadOutcome.GONE
 
@@ -621,6 +626,7 @@ class InventoryService(
             playerGroups[p.uniqueId] = toGroup.name
             heldGameModes[p.uniqueId] = targetGameMode
             heldExtra[p.uniqueId] = loadedData?.extra?.toMap().orEmpty()
+            applyRespawnPoint(p, toGroup.name, toGroup.settings, loadedData)
             applyEnforcedGameMode(p, enforced)
         } ?: return false
         // Far more items than the player left this group with: the stored data grew meanwhile.
@@ -719,6 +725,75 @@ class InventoryService(
                 }
             )
         }
+    }
+
+    // =========================================================================
+    // Per-group respawn point
+    // =========================================================================
+
+    /** Whether [worldName] belongs to [groupName] for [player] (conditions included). */
+    private fun inGroup(player: Player, worldName: String, groupName: String): Boolean =
+        groupService.getGroupForPlayer(player, worldName).name == groupName
+
+    /**
+     * Stores [player]'s respawn point with [data] when it lies in [group]. A point in another
+     * group's world leaves the stored one as it is; no point at all removes it.
+     */
+    private fun captureRespawnPoint(player: Player, group: Group, data: PlayerData) {
+        if (!group.settings.saveRespawnPoint) return
+        val point = respawnPointOf(player)
+        val world = point?.world
+        when {
+            point == null || world == null -> data.extra.remove(ExtraPlayerState.RESPAWN_POINT)
+            inGroup(player, world.name, group.name) ->
+                LocationCodec.encode(point)?.let { data.extra[ExtraPlayerState.RESPAWN_POINT] = it }
+            else -> Unit
+        }
+    }
+
+    private fun respawnPointOf(player: Player): Location? = try {
+        ServerPlatform.bridge.respawnLocation(player)
+    } catch (e: RuntimeException) {
+        Logging.debug { "Could not read ${player.name}'s respawn point: ${e.message}" }
+        null
+    }
+
+    /**
+     * Gives [p] the respawn point stored for [groupName] (as a forced point: it holds even if the
+     * bed is gone). Without one, a point outside the group is cleared, so they respawn in the group
+     * (see [respawnLocationInGroup]). Runs on the player's thread.
+     */
+    private fun applyRespawnPoint(p: Player, groupName: String, settings: GroupSettings, data: PlayerData?) {
+        if (!settings.saveRespawnPoint) return
+        val stored = LocationCodec.decode(data?.extra?.get(ExtraPlayerState.RESPAWN_POINT), plugin.plugin.server)
+            ?.takeIf { inGroup(p, it.world!!.name, groupName) }
+        if (stored != null) {
+            p.setRespawnLocation(stored, true)
+            return
+        }
+        val current = respawnPointOf(p)?.world
+        if (current == null || !inGroup(p, current.name, groupName)) {
+            p.setRespawnLocation(null, true)
+        }
+    }
+
+    /**
+     * Where [player] should respawn instead of [proposed] so that they stay in the group they hold,
+     * when that group keeps its own respawn point and [proposed] lies outside it: the spawn of the
+     * world they died in, or else of the first loaded world of the group. Null leaves it alone.
+     */
+    fun respawnLocationInGroup(player: Player, proposed: Location): Location? {
+        val groupName = playerGroups[player.uniqueId] ?: return null
+        val group = groupService.getGroup(groupName) ?: return null
+        if (!group.settings.saveRespawnPoint) return null
+        val proposedWorld = proposed.world ?: return null
+        if (inGroup(player, proposedWorld.name, groupName)) return null
+        val deathWorld = player.lastDeathLocation?.world ?: player.world
+        val world = deathWorld.takeIf { inGroup(player, it.name, groupName) }
+            ?: plugin.plugin.server.worlds.firstOrNull { inGroup(player, it.name, groupName) }
+            ?: return null
+        Logging.debug { "Respawning ${player.name} in ${world.name} to keep them in group '$groupName'" }
+        return world.spawnLocation
     }
 
     /** The gamemode [settings] enforces on entry for [player]; null when none or they bypass it. */

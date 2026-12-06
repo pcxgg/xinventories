@@ -51,5 +51,9 @@ class PaperBridge(override val kind: PlatformKind) : PlatformBridge {
     override fun teleport(entity: Entity, location: Location): CompletableFuture<Boolean> =
         entity.teleportAsync(location)
 
+    // getPotentialRespawnLocation is newer than 1.20.6; this older name reaches it on newer Paper.
+    @Suppress("DEPRECATION")
+    override fun respawnLocation(player: Player): Location? = player.potentialBedLocation
+
     override fun limitations(): List<String> = emptyList()
 }

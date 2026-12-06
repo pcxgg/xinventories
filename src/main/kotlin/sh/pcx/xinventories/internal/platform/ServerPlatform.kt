@@ -71,6 +71,12 @@ interface PlatformBridge {
      */
     fun teleport(entity: Entity, location: Location): CompletableFuture<Boolean>
 
+    /**
+     * Where [player] respawns (bed, anchor or a set spawn point), without loading its chunk where
+     * the server can tell (Paper: the stored point itself); null when they have none.
+     */
+    fun respawnLocation(player: Player): Location?
+
     /** What does not work, or works with less, on this platform; logged at startup. */
     fun limitations(): List<String>
 }

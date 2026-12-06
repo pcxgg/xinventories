@@ -109,6 +109,18 @@ class InventoryListener(private val plugin: PluginContext) : Listener {
     }
 
     /**
+     * Keeps the respawn inside the group the player holds when that group keeps its own respawn
+     * point (save-respawn-point) and the server would put them in another group's world (no bed
+     * or anchor in the group: the default world's spawn). HIGH, so a plugin at HIGHEST still wins.
+     */
+    @EventHandler(priority = EventPriority.HIGH)
+    fun onPlayerRespawnInGroup(event: PlayerRespawnEvent) {
+        inventoryService.respawnLocationInGroup(event.player, event.respawnLocation)?.let {
+            event.respawnLocation = it
+        }
+    }
+
+    /**
      * Handles player respawn.
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

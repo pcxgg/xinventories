@@ -17,6 +17,7 @@ import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.io.TempDir
@@ -37,7 +38,9 @@ import sh.pcx.xinventories.internal.config.StorageConfig
 import sh.pcx.xinventories.internal.model.Group
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.platform.BukkitPlatformScheduler
+import sh.pcx.xinventories.internal.platform.PlatformBridge
 import sh.pcx.xinventories.internal.platform.PlatformScheduler
+import sh.pcx.xinventories.internal.platform.ServerPlatform
 import sh.pcx.xinventories.internal.service.GroupService
 import sh.pcx.xinventories.internal.service.InventoryService
 import sh.pcx.xinventories.internal.service.MessageService
@@ -88,6 +91,11 @@ class PlayerStateSwitchTest {
         worldA = server.addSimpleWorld("world_a")
         worldA2 = server.addSimpleWorld("world_a2")
         worldB = server.addSimpleWorld("world_b")
+        // MockBukkit has no getPotentialRespawnLocation (what the Paper bridge reads).
+        val detected = ServerPlatform.bridge
+        ServerPlatform.override(object : PlatformBridge by detected {
+            override fun respawnLocation(player: Player) = player.respawnLocation
+        })
     }
 
     @AfterEach
@@ -95,6 +103,7 @@ class PlayerStateSwitchTest {
         storageServices.forEach { it.shutdown() }
         storageServices.clear()
         scope.cancel()
+        ServerPlatform.override(null)
         MockBukkit.unmock()
     }
 
@@ -139,7 +148,8 @@ class PlayerStateSwitchTest {
         val storage = StorageService(plugin, scope)
         val service = InventoryService(plugin, scope, storage, groupService, messageService)
 
-        private fun groupFor(world: String) = groups.values.first { world in it.worlds }
+        // Unlisted worlds (MockBukkit's own "world") fall to alpha, as to a default group.
+        private fun groupFor(world: String) = groups.values.firstOrNull { world in it.worlds } ?: groups.getValue("alpha")
 
         suspend fun start() = also {
             storage.initialize()
@@ -266,5 +276,54 @@ class PlayerStateSwitchTest {
         fx.moveTo(player, worldB.spawnLocation)
         assertEquals(GameMode.SURVIVAL, player.gameMode)
         assertEquals(mapOf(0 to Material.EMERALD), player.items())
+    }
+
+    // ------------------------------------------------------------------ F6 respawn point
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
+    @DisplayName("respawn point: each group keeps its own, and a group without one clears the other's")
+    fun respawnPointPerGroup(type: StorageType): Unit = runBlocking {
+        alphaSettings = GroupSettings(saveRespawnPoint = true)
+        betaSettings = GroupSettings(saveRespawnPoint = true)
+        val fx = fixture(type, "respawn")
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        val alphaBed = org.bukkit.Location(worldA2, 10.0, 64.0, -4.0)
+        player.setRespawnLocation(alphaBed, true)
+
+        fx.moveTo(player, worldB.spawnLocation)
+        assertNull(player.respawnLocation, "beta has no point yet: alpha's is not used in beta")
+        assertEquals("world_a2", (fx.stored(player, "alpha")?.extra?.get("respawn-point") as? Map<*, *>)?.get("world"))
+
+        val betaBed = org.bukkit.Location(worldB, 1.0, 70.0, 2.0)
+        player.setRespawnLocation(betaBed, true)
+        fx.moveTo(player, worldA.spawnLocation)
+        assertEquals(alphaBed.toVector(), player.respawnLocation?.toVector())
+        assertEquals("world_a2", player.respawnLocation?.world?.name)
+
+        fx.moveTo(player, worldB.spawnLocation)
+        assertEquals(betaBed.toVector(), player.respawnLocation?.toVector())
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML"])
+    @DisplayName("respawn point: a respawn outside the group is moved into it; without the setting it is left alone")
+    fun respawnStaysInGroup(type: StorageType): Unit = runBlocking {
+        betaSettings = GroupSettings(saveRespawnPoint = true)
+        val fx = fixture(type, "respawn-event")
+        val player = player(worldB)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+
+        assertEquals(worldB.spawnLocation, fx.service.respawnLocationInGroup(player, worldA.spawnLocation))
+        assertNull(fx.service.respawnLocationInGroup(player, org.bukkit.Location(worldB, 5.0, 64.0, 5.0)),
+            "a respawn inside the group is left alone")
+
+        val other = player(worldA)
+        fx.service.handlePlayerJoin(other)
+        fx.tick()
+        assertNull(fx.service.respawnLocationInGroup(other, worldB.spawnLocation), "alpha does not keep a respawn point")
     }
 }

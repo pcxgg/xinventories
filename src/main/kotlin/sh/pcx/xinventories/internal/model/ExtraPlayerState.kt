@@ -31,6 +31,12 @@ object ExtraPlayerState {
     const val ATTRIBUTES = "attributes"
     const val PERSISTENT_DATA = "persistent-data"
 
+    /** The group's respawn point (save-respawn-point); kept by InventoryService. */
+    const val RESPAWN_POINT = "respawn-point"
+
+    /** The player's last location in the group (save-location); kept by InventoryService. */
+    const val LOCATION = "location"
+
     private const val MINECRAFT = "minecraft"
     private const val HOTBAR_SIZE = 9
 

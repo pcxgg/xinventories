@@ -79,6 +79,8 @@ object SpigotBridge : PlatformBridge {
     override fun teleport(entity: Entity, location: Location): CompletableFuture<Boolean> =
         CompletableFuture.completedFuture(entity.teleport(location))
 
+    override fun respawnLocation(player: Player): Location? = player.respawnLocation
+
     override fun limitations(): List<String> = listOf(
         "Chat messages are sent as plain coloured text: click and hover actions are not available.",
         "Importing MyWorlds player files needs Paper; Multiverse-Inventories items stored in " +

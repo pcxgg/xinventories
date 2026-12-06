@@ -28,6 +28,8 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // `./gradlew test --tests <root test>` applies its filter here too; matching nothing is fine.
+    filter { failOnNoMatchingTests = false }
 }
 
 processResources {

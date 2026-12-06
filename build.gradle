@@ -201,6 +201,8 @@ dependencies {
     // Testing - use kotlin-test-junit5 to bridge kotlin.test to JUnit 5
     testImplementation "org.jetbrains.kotlin:kotlin-test-junit5:${kotlinVersion}"
     testImplementation 'org.junit.jupiter:junit-jupiter:6.1.0'
+    // Reference Snappy implementation (HuskSync's compressor) to check the importer's own decoder
+    testImplementation 'org.xerial.snappy:snappy-java:1.1.10.7'
     testImplementation 'io.mockk:mockk:1.14.11'
     testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:${coroutinesVersion}"
 

@@ -12,15 +12,10 @@ import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.inventory.ItemStack
 import org.bukkit.plugin.Plugin
 import org.bukkit.potion.PotionEffect
-import java.io.ByteArrayOutputStream
-import java.io.DataInputStream
-import java.io.DataOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.time.Instant
 import java.util.UUID
-import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
 
 /**
  * Import source for MyWorlds (plugin name `My_Worlds`, needs BKCommonLib).
@@ -308,7 +303,7 @@ class MyWorldsImportSource(private val plugin: PluginContext) : ImportSource {
         item.remove("Slot")
         item["DataVersion"] = dataVersion
         return try {
-            ServerPlatform.bridge.itemFromBytes(writeNbt(item)).takeUnless { it.type == Material.AIR || it.amount <= 0 }
+            ServerPlatform.bridge.itemFromBytes(Nbt.writeGzipped(item)).takeUnless { it.type == Material.AIR || it.amount <= 0 }
         } catch (e: Throwable) {
             Logging.warning("Could not convert a MyWorlds item (${tag["id"]}): ${e.message}")
             null
@@ -378,107 +373,5 @@ class MyWorldsImportSource(private val plugin: PluginContext) : ImportSource {
         )
     }
 
-    // ---------------------------------------------------------------- NBT
-
-    /** An NBT list, keeping its element type so it can be written back unchanged. */
-    private class NbtList(val elementType: Int, val items: List<Any>)
-
-    private fun readNbtFile(file: File): Map<String, Any> =
-        DataInputStream(GZIPInputStream(FileInputStream(file)).buffered()).use { input ->
-            val type = input.readByte().toInt()
-            require(type == TAG_COMPOUND) { "Not an NBT compound: ${file.name}" }
-            input.readUTF() // root name
-            @Suppress("UNCHECKED_CAST")
-            readTag(input, TAG_COMPOUND) as Map<String, Any>
-        }
-
-    private fun readTag(input: DataInputStream, type: Int): Any = when (type) {
-        1 -> input.readByte()
-        2 -> input.readShort()
-        3 -> input.readInt()
-        4 -> input.readLong()
-        5 -> input.readFloat()
-        6 -> input.readDouble()
-        7 -> ByteArray(input.readInt()).also { input.readFully(it) }
-        8 -> input.readUTF()
-        9 -> {
-            val elementType = input.readByte().toInt()
-            val size = input.readInt()
-            NbtList(elementType, List(size) { readTag(input, elementType) })
-        }
-        TAG_COMPOUND -> {
-            val map = linkedMapOf<String, Any>()
-            while (true) {
-                val tagType = input.readByte().toInt()
-                if (tagType == 0) break
-                val key = input.readUTF()
-                map[key] = readTag(input, tagType)
-            }
-            map
-        }
-        11 -> IntArray(input.readInt()) { input.readInt() }
-        12 -> LongArray(input.readInt()) { input.readLong() }
-        else -> throw IllegalArgumentException("Unknown NBT tag type $type")
-    }
-
-    /** Gzipped NBT of [root], the format Paper's ItemStack.deserializeBytes reads. */
-    private fun writeNbt(root: Map<String, Any>): ByteArray {
-        val bytes = ByteArrayOutputStream()
-        DataOutputStream(GZIPOutputStream(bytes)).use { out ->
-            out.writeByte(TAG_COMPOUND)
-            out.writeUTF("")
-            writePayload(out, root)
-        }
-        return bytes.toByteArray()
-    }
-
-    private fun typeOf(value: Any): Int = when (value) {
-        is Byte -> 1
-        is Short -> 2
-        is Int -> 3
-        is Long -> 4
-        is Float -> 5
-        is Double -> 6
-        is ByteArray -> 7
-        is String -> 8
-        is NbtList -> 9
-        is Map<*, *> -> TAG_COMPOUND
-        is IntArray -> 11
-        is LongArray -> 12
-        else -> throw IllegalArgumentException("Not an NBT value: ${value.javaClass}")
-    }
-
-    private fun writePayload(out: DataOutputStream, value: Any) {
-        when (value) {
-            is Byte -> out.writeByte(value.toInt())
-            is Short -> out.writeShort(value.toInt())
-            is Int -> out.writeInt(value)
-            is Long -> out.writeLong(value)
-            is Float -> out.writeFloat(value)
-            is Double -> out.writeDouble(value)
-            is ByteArray -> { out.writeInt(value.size); out.write(value) }
-            is String -> out.writeUTF(value)
-            is NbtList -> {
-                out.writeByte(value.elementType)
-                out.writeInt(value.items.size)
-                value.items.forEach { writePayload(out, it) }
-            }
-            is Map<*, *> -> {
-                value.forEach { (key, child) ->
-                    if (child == null) return@forEach
-                    out.writeByte(typeOf(child))
-                    out.writeUTF(key.toString())
-                    writePayload(out, child)
-                }
-                out.writeByte(0)
-            }
-            is IntArray -> { out.writeInt(value.size); value.forEach { out.writeInt(it) } }
-            is LongArray -> { out.writeInt(value.size); value.forEach { out.writeLong(it) } }
-            else -> throw IllegalArgumentException("Not an NBT value: ${value.javaClass}")
-        }
-    }
-
-    private companion object {
-        const val TAG_COMPOUND = 10
-    }
+    private fun readNbtFile(file: File): Map<String, Any> = FileInputStream(file).use { Nbt.readGzipped(it) }
 }

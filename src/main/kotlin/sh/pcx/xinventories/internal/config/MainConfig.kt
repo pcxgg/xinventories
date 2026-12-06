@@ -32,6 +32,7 @@ data class MainConfig(
     val audit: AuditConfig = AuditConfig(),
     val antiDupe: AntiDupeConfig = AntiDupeConfig(),
     val groupChecks: GroupChecksConfig = GroupChecksConfig(),
+    val webhooks: WebhookConfig = WebhookConfig(),
     val configVersion: Int = 1,
     val metrics: Boolean = true,
     val debug: Boolean = false

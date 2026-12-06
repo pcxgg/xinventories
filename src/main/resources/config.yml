@@ -382,6 +382,44 @@ anti-dupe:
   log-detections: true
 
 # ============================================================
+# Discord Webhooks
+# ============================================================
+# Post audit entries and anti-dupe detections to a Discord channel. Sending happens on a thread of
+# its own: a slow or failing Discord never affects the game. Names and details are escaped, and the
+# messages cannot ping anyone.
+webhooks:
+  enabled: false
+  # Server settings > Integrations > Webhooks > Copy Webhook URL.
+  url: ""
+  # Name and avatar the messages are posted with. Empty = the webhook's own.
+  username: "xInventories"
+  avatar-url: ""
+  # What {server} stands for in the messages. Empty = sync.server-id.
+  server-name: ""
+  # At most this many messages in any minute (1-120); more are dropped, and the next message
+  # that is sent says how many.
+  max-per-minute: 20
+  # Audit entries (needs audit.enabled). Placeholders: {action}, {action_text}, {actor}, {target},
+  # {uuid}, {group}, {in_group}, {details}, {server}. Colours: "#RRGGBB".
+  audit:
+    enabled: true
+    # Audit actions to send, e.g. [INVENTORY_CLEAR, ADMIN_EDIT, DEATH_RESTORE]. Empty = the
+    # destructive ones (INVENTORY_CLEAR, ITEM_REMOVE, BULK_OPERATION, BULK_CLEAR, BULK_RESET_STATS).
+    actions: []
+    title: "{action}: {target}"
+    description: "**{actor}** {action_text} **{target}**{in_group}\n{details}"
+    color: "#E67E22"
+  # Anti-dupe detections (needs anti-dupe.enabled). Placeholders: {player}, {uuid}, {type},
+  # {severity}, {details}, {server}.
+  dupe:
+    enabled: true
+    # Lowest severity sent: LOW, MEDIUM or HIGH
+    min-severity: MEDIUM
+    title: "Possible dupe: {player}"
+    description: "**{player}** triggered **{type}** ({severity}) on {server}.\n{details}"
+    color: "#E74C3C"
+
+# ============================================================
 # Group Checks While Players Stay In One World
 # ============================================================
 group-checks:

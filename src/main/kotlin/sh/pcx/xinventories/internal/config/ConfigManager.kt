@@ -325,6 +325,7 @@ class ConfigManager(private val plugin: PluginContext) {
                 regionDebounceTicks = config.getInt("group-checks.region-debounce-ticks", 10).coerceIn(1, 200),
                 conditionRecheckSeconds = config.getInt("group-checks.condition-recheck-seconds", 0).coerceAtLeast(0)
             ),
+            webhooks = loadWebhookConfig(config),
             configVersion = config.getInt("config-version", 1),
             metrics = config.getBoolean("metrics", true),
             debug = config.getBoolean("debug", false)
@@ -741,6 +742,65 @@ class ConfigManager(private val plugin: PluginContext) {
             retentionDays = config.getInt("audit.retention-days", 30),
             logViews = config.getBoolean("audit.log-views", false),
             logSaves = config.getBoolean("audit.log-saves", true)
+        )
+    }
+
+    /**
+     * Loads the webhooks section. A bad URL, action or colour is reported and replaced, never
+     * fatal: webhooks are an extra, and the rest of the config must still load.
+     */
+    private fun loadWebhookConfig(config: org.bukkit.configuration.file.FileConfiguration): WebhookConfig {
+        val defaults = WebhookConfig()
+        val enabled = config.getBoolean("webhooks.enabled", false)
+        var url = config.getString("webhooks.url", "")!!.trim()
+        if (url.isNotEmpty() && !WebhookConfig.isValidUrl(url)) {
+            Logging.warning("webhooks.url is not an http(s) URL; webhooks are off until it is fixed")
+            url = ""
+        }
+        if (enabled && url.isEmpty()) Logging.warning("webhooks.enabled is true but webhooks.url is empty; webhooks are off")
+
+        fun template(path: String, def: WebhookConfig.Template): WebhookConfig.Template {
+            val colorText = config.getString("$path.color")
+            val color = colorText?.let {
+                WebhookConfig.parseColor(it) ?: def.color.also { _ ->
+                    Logging.warning("$path.color: '$it' is not a colour such as \"#E67E22\"; using the default")
+                }
+            } ?: def.color
+            return WebhookConfig.Template(
+                config.getString("$path.title", def.title)!!,
+                config.getString("$path.description", def.description)!!,
+                color
+            )
+        }
+
+        val actions = config.getStringList("webhooks.audit.actions").mapNotNull { name ->
+            sh.pcx.xinventories.internal.model.AuditAction.fromName(name.trim())
+                ?: null.also { Logging.warning("webhooks.audit.actions: unknown audit action '$name' ignored") }
+        }.toSet()
+        val severityText = config.getString("webhooks.dupe.min-severity", defaults.dupe.minSeverity.name)!!
+        val severity = sh.pcx.xinventories.internal.service.DupeSeverity.entries
+            .find { it.name.equals(severityText.trim(), ignoreCase = true) }
+            ?: defaults.dupe.minSeverity.also {
+                Logging.warning("webhooks.dupe.min-severity: '$severityText' is not LOW, MEDIUM or HIGH; using MEDIUM")
+            }
+
+        return WebhookConfig(
+            enabled = enabled,
+            url = url,
+            username = config.getString("webhooks.username", defaults.username)!!.trim(),
+            avatarUrl = config.getString("webhooks.avatar-url", "")!!.trim(),
+            serverName = config.getString("webhooks.server-name", "")!!.trim(),
+            maxPerMinute = config.getInt("webhooks.max-per-minute", defaults.maxPerMinute).coerceIn(1, 120),
+            audit = WebhookConfig.AuditWebhook(
+                enabled = config.getBoolean("webhooks.audit.enabled", true),
+                actions = actions,
+                template = template("webhooks.audit", defaults.audit.template)
+            ),
+            dupe = WebhookConfig.DupeWebhook(
+                enabled = config.getBoolean("webhooks.dupe.enabled", true),
+                minSeverity = severity,
+                template = template("webhooks.dupe", defaults.dupe.template)
+            )
         )
     }
 

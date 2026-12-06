@@ -97,6 +97,9 @@ class ServiceManager(
     lateinit var groupCheckService: GroupCheckService
         private set
 
+    lateinit var webhookService: sh.pcx.xinventories.internal.webhook.WebhookService
+        private set
+
     // Sync service (nullable - only initialized when sync is enabled)
     var syncService: SyncService? = null
         private set
@@ -119,6 +122,9 @@ class ServiceManager(
         Logging.debug { "Initializing services..." }
 
         // Initialize services in dependency order
+
+        // Discord webhooks (audit entries, dupe detections); off unless configured
+        webhookService = sh.pcx.xinventories.internal.webhook.WebhookService(plugin)
 
         // Message service (no dependencies)
         messageService = MessageService(plugin)
@@ -486,6 +492,8 @@ class ServiceManager(
         } catch (e: Exception) {
             Logging.error("Error shutting down BackupService", e)
         }
+
+        if (::webhookService.isInitialized) webhookService.shutdown()
 
         // Storage service (flushes cache, closes connections)
         try {

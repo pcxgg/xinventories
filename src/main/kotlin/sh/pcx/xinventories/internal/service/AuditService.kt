@@ -503,6 +503,7 @@ class AuditService(
     private fun record(entry: AuditEntry) {
         if (!isEnabled) return
         storage.record(entry)
+        plugin.serviceManager.webhookService.audit(entry)
         Logging.debug { "Audit: ${entry.toDisplayString()}" }
     }
 

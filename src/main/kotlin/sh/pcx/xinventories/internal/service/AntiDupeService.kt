@@ -296,6 +296,8 @@ class AntiDupeService(
 
         if (event.isCancelled) return
 
+        plugin.serviceManager.webhookService.dupe(detection)
+
         // Log detection
         if (config.logDetections) {
             val level = when (detection.severity) {

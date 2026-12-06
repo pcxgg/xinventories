@@ -311,9 +311,9 @@ sync:
 # ============================================================
 # Import sources that live in a database
 # ============================================================
-# Where `/xinv import` finds HuskSync's data. HuskSync keeps one inventory per player across a
-# network, so it has one source group, "husksync". Nothing is read until an import is started.
-# type: MYSQL, MARIADB or POSTGRESQL.
+# Where `/xinv import` finds HuskSync's and MySQLPlayerDataBridge's data. Both keep one inventory
+# per player across a network, so each has one source group ("husksync", "mpdb"). Nothing is
+# read until an import is started. type: MYSQL, MARIADB or POSTGRESQL (HuskSync only).
 import-sources:
   husksync:
     # Leave host empty to use HuskSync's own plugins/HuskSync/config.yml.
@@ -326,6 +326,19 @@ import-sources:
     use-ssl: false
     users-table: "husksync_users"
     user-data-table: "husksync_user_data"
+  mpdb:
+    # MySQLPlayerDataBridge must be installed on the server running the import: only it can
+    # decode its item format.
+    type: MYSQL
+    host: ""
+    port: 3306
+    database: "minecraft"
+    username: "root"
+    password: ""
+    use-ssl: false
+    inventory-table: "mpdb_inventory"
+    ender-chest-table: "mpdb_enderchest"
+    experience-table: "mpdb_experience"
 
 # ============================================================
 # Audit Logging

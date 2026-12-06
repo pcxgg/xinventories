@@ -43,6 +43,7 @@ class ImportService(
         registerSource(MviImportSource(plugin))
         registerSource(MyWorldsImportSource(plugin))
         registerSource(HuskSyncImportSource(plugin))
+        registerSource(MpdbImportSource(plugin))
 
         Logging.debug { "ImportService initialized with ${sources.size} sources" }
     }

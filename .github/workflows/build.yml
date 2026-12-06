@@ -36,11 +36,13 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build with Gradle
-        run: ./gradlew shadowJar
+        run: ./gradlew shadowJar :velocity-companion:jar
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6
         with:
           name: xInventories
-          path: build/libs/xInventories-*.jar
+          path: |
+            build/libs/xInventories-*.jar
+            velocity-companion/build/libs/xInventories-Velocity-*.jar
           retention-days: 7

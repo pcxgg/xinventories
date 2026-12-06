@@ -9,3 +9,6 @@ pluginManagement {
 }
 
 rootProject.name = 'xInventories'
+
+// Optional Velocity plugin that tells the backend servers when a player switches (see its README section).
+include 'velocity-companion'

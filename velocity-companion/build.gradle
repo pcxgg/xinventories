@@ -1,0 +1,42 @@
+// The optional Velocity companion: a separate, dependency-free jar for the proxy. Plain Java, so the
+// proxy needs no Kotlin runtime. Builds to velocity-companion/build/libs.
+plugins {
+    id 'java'
+}
+
+group = 'sh.pcx'
+version = rootProject.version
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+}
+
+dependencies {
+    compileOnly 'com.velocitypowered:velocity-api:3.4.0'
+
+    testImplementation platform('org.junit:junit-bom:6.1.0')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Velocity 3.3+ runs on Java 17 and later.
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('velocity-plugin.json') {
+        expand version: project.version
+    }
+}
+
+jar {
+    archiveBaseName = 'xInventories-Velocity'
+}

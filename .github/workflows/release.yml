@@ -36,7 +36,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build with Gradle
-        run: ./gradlew shadowJar
+        run: ./gradlew shadowJar :velocity-companion:jar
 
       - name: Get version from tag
         id: get_version
@@ -87,6 +87,8 @@ jobs:
             ---
 
             See [README](https://github.com/PCX-SH/xInventories#readme) for full documentation.
-          files: build/libs/xInventories-*.jar
+          files: |
+            build/libs/xInventories-*.jar
+            velocity-companion/build/libs/xInventories-Velocity-*.jar
           draft: false
           prerelease: false

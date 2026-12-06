@@ -1,0 +1,10 @@
+{
+  "id": "xinventories-companion",
+  "name": "xInventories Companion",
+  "version": "${version}",
+  "description": "Tells xInventories backends when a player switches servers",
+  "url": "https://github.com/pcxgg/xInventories",
+  "authors": ["PCX"],
+  "dependencies": [],
+  "main": "sh.pcx.xinventories.velocity.XInventoriesCompanion"
+}

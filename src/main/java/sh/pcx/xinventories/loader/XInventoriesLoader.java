@@ -325,8 +325,11 @@ public class XInventoriesLoader extends JavaPlugin {
         }
 
         private boolean shouldLoadFromSelf(String name) {
-            // Don't load loader classes from self - they're the entry point
-            if (name.startsWith("sh.pcx.xinventories.loader.")) {
+            // The entry point and its generated dependency list come from the server's plugin
+            // class loader. The Kotlin classes of the loader package (DependencyManager, which
+            // also downloads JDBC drivers at runtime) need Kotlin and so must load here.
+            if (name.startsWith("sh.pcx.xinventories.loader.XInventoriesLoader")
+                || name.startsWith("sh.pcx.xinventories.loader.RuntimeDependencies")) {
                 return false;
             }
             for (String prefix : SELF_LOAD_PREFIXES) {

@@ -37,7 +37,8 @@ run/
 *.jar
 !gradle/wrapper/gradle-wrapper.jar
 bin/
-docs/
+docs/*
+!docs/TESTING.md
 
 # Test output
 out/

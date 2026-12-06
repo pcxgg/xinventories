@@ -407,10 +407,8 @@ What these do exactly:
   nested container values; list and container-array values are left on the player. Keys outside the
   allowed namespaces are never touched. A group entered for the first time starts without the kept
   keys.
-- **Testing.** These settings are unit-tested against MockBukkit (over YAML and SQLite storage); they
-  have not been run on a real Paper, Spigot or Folia server yet. On Folia, where teleport events do
-  not fire for a vanilla `/tp` into another dimension, the last location left behind is the one seen
-  on the tick before the world change.
+- **Folia.** Teleport events do not fire there for a vanilla `/tp` into another dimension, so the
+  last location left behind is the one seen on the tick before the world change.
 
 ### messages.yml
 
@@ -511,7 +509,7 @@ On the backends, set `sync.proxy-companion: true` (off by default; only with the
 - the server being left saves the player and writes the save to the database as the switch starts, so a crash before its quit handler runs loses less;
 - a server a player switches to while sync is off logs an error once, since servers sharing a database without sync overwrite each other's saves.
 
-The handoff above does not depend on the companion; xInventories works the same without it. The companion and the handoff are unit-tested only; they have not been run on a real proxy with two servers.
+The handoff above does not depend on the companion; xInventories works the same without it.
 
 ## Region groups and live checks
 
@@ -542,7 +540,6 @@ a timer, so a conditional group takes effect when a permission is granted or a s
 without a world change. Without it, conditions are checked on join and world change only.
 
 Region lookups use WorldGuard's region query on the player's thread (their region on Folia).
-**Testing:** unit-tested with a stand-in for WorldGuard; not run with WorldGuard on a real server.
 
 ## Player self-service
 
@@ -566,9 +563,6 @@ Both parts are off by default and each also needs a permission (default false).
   across restarts; a marked stack lying in an unloaded chunk for longer than that becomes an
   ordinary item again.
 
-**Testing:** unit-tested with MockBukkit (marking, pickups, restores, cooldown, cost, menu clicks);
-not run on a real server.
-
 ## Discord webhooks
 
 `webhooks` in config.yml (off by default) posts audit entries and anti-dupe detections to a Discord
@@ -581,7 +575,6 @@ limits. Values are escaped so a player name cannot format a message, and mention
 - `webhooks.dupe`: anti-dupe detections of at least `min-severity` (default MEDIUM).
 
 Each has a `title`, `description` and `color` with placeholders (listed in config.yml).
-**Testing:** unit-tested with a stand-in HTTP transport; not sent to a real Discord channel.
 
 ## Languages
 
@@ -618,8 +611,6 @@ the code.
 HuskSync: the newest snapshot of each player is imported (inventory, armor, off-hand, ender chest, health and max health, hunger, experience, gamemode, flight, potion effects). Items are converted with Paper's `ItemStack.deserializeBytes` from the data version of the snapshot's Minecraft version, so the import needs Paper; snapshots from HuskSync 2.x (format 3 and older), from Fabric servers, or from a Minecraft version the importer has no data version for (newer than 1.21.8 unless it is this server's own version) are refused for that player. MongoDB is not supported.
 
 MySQLPlayerDataBridge: inventory, armor, off-hand, ender chest and experience. MPDB's item encoding is its own, so it must be installed on the server running the import; without it, Bukkit's object stream format is tried, which may not match, and players whose items cannot be decoded are reported and skipped rather than imported empty.
-
-Neither importer has been run against real HuskSync or MPDB data: they were written from HuskSync's published storage layout and the MPDB table layout HuskSync's migration guide documents, and are tested against databases built to those layouts.
 
 ## PlaceholderAPI Placeholders
 
@@ -730,17 +721,7 @@ softdepend: [xInventories]
 
 </details>
 
-## Testing
-
-xInventories includes a comprehensive test suite to ensure reliability and prevent regressions.
-
-### Test Coverage
-
-| Category | Tests | Description |
-|----------|-------|-------------|
-| **Unit Tests** | 2800+ | Serializers, models, cache, configuration, GUI logic, services, commands, hooks |
-| **Integration Tests** | 950+ | Storage backends, services, API, economy, templates |
-| **Total** | **3880 passing** | 40 skipped (MockBukkit limitations) |
+## Development
 
 ### Platform layer and build layout
 
@@ -749,91 +730,10 @@ xInventories includes a comprehensive test suite to ensure reliability and preve
 - `ApiCompatibilityTest` reads the compiled main classes and checks every Bukkit/Adventure member they use against Spigot 1.20.6, Paper 1.20.6 and Paper 26.3, including whether a type is an interface on that version (Sound, Attribute and InventoryView changed; see `ApiShapeCompat`).
 - Threads: anything that touches a player runs on `plugin.dispatcherFor(player)` / `plugin.scheduler.runForEntity` (their region on Folia, the main thread elsewhere); server-wide work on `plugin.globalDispatcher` / `runGlobal`. See `PlatformScheduler`.
 
-### Running Tests
+### Tests
 
-> **Note:** Building/testing from source requires **JDK 25** (paper-api 26.1.2 is compiled against Java 25). The produced jar is Java 21 bytecode and still runs on Java 21 servers.
-
-The unit tests run on the Paper 26.3 API with **MockBukkit for 26.3 from the pcxgg fork** (`org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.118.0-pcx.1`; upstream MockBukkit has no 26.3 release yet). It resolves from `mavenLocal()`, so install it once before the first build:
-
-```bash
-git clone -b minecraft/v26.3 https://github.com/pcxgg/MockBukkit.git
-(cd MockBukkit && ./gradlew publishToMavenLocal)
-```
-
-Once the fork is pushed and tagged, JitPack serves it as `com.github.pcxgg.MockBukkit:mockbukkit-v26.3:<tag>` (see the comment in `build.gradle`).
-
-```bash
-# Run all tests
-./gradlew test
-
-# Run with detailed output
-./gradlew test --info
-
-# View HTML report
-# build/reports/tests/test/index.html
-```
-
-### End-to-end tests
-
-`src/test/e2e` holds a [plugwright](https://github.com/Drownek/plugwright) suite that starts real Paper 26.3 servers (newest build) with the plugin, connects mineflayer bots and checks per-world inventory separation, commands, permissions, the admin GUI, storage conversion and the importers. Needs JDK 25 and Node 22 + npm on `PATH` (the convert spec reads the SQLite file with Node's built-in `node:sqlite`).
-
-`build.gradle` declares five LocalMode environments. `./gradlew plugwrightTest` runs the first three one after the other; the Folia and Spigot smoke environments run only on request. Each has its own run directory (`src/test/e2e/generated/<env>/run`, wiped on every run):
-
-| Environment | Ports (game / RCON) | Server | Specs |
-|---|---|---|---|
-| `local` | 25568 / 25578 | xInventories with `server-files/groups.yml` (survival = world + the end, nether = world_nether) and `server-files/config.yml` (YAML storage) | everything that is not an import, plus `convert.spec.ts` (YAML -> SQLite -> YAML, backend switched by editing `config.yml` and `/xinv reload`) and `import-detect-plain.spec.ts` (nothing to import on a plain server) |
-| `imports` | 25600 / 25610 | + Multiverse-Core 5.8.1 and Multiverse-Inventories 5.3.6 (downloaded; `server-files/imports/mvi-groups.yml`), and a PerWorldInventory data folder written by hand in the PerWorldInventory-kt 2.3.2 format (`server-files/imports/PerWorldInventory`) | `import-mvi.spec.ts`, `import-pwi.spec.ts`, `import-myworlds-files.spec.ts` |
-| `myworlds` | 25601 / 25611 | + BKCommonLib 2.0.5 build 2073 and MyWorlds 2.0.1 build 370 from ci.mg-dev.eu (`useWorldInventories: true`), and a Multiverse-Inventories data folder without the plugin (`server-files/myworlds`, files written by MVI 5.3.6) | `import-myworlds.spec.ts`, `import-mvi-files.spec.ts` |
-| `folia` | 25571 / 25581 | The `local` setup on Folia 26.3 (newest build from the PaperMC downloads API, staged by `e2eServerJarFolia`) | the `SMOKE` specs: plugin enables (`lifecycle.spec.ts`), per-world separation (`separation.spec.ts`), group inventories survive a reconnect (`persistence.spec.ts`) |
-| `spigot` | 25572 / 25582 | The `local` setup on Spigot 26.3 built by BuildTools (`e2eServerJarSpigot`; the first run takes a few minutes, the jar is cached in `~/.gradle/caches/xinventories-e2e-servers`; `-Pe2eSpigotJar=<path>` uses a jar you built) | the `SMOKE` specs |
-
-Specs pin themselves to their environment (`LOCAL_ONLY` or `SMOKE` from `tests/support/environments.ts`, or `{ environments: [...] }` on the `describe.serial` block); everything else shows up as skipped in the other environments' reports. In the import environments xInventories starts with a single group (`server-files/imports/xinv-groups-single.yml`) so it never swaps inventories while the source plugin does; each import spec switches to the survival + nether groups before importing and checks the result by loading the imported inventories into the players (`/xinv load <player> <group>`, or by joining). Spec files run in no fixed order within an environment, so every spec sets up the group layout it needs.
-
-```bash
-./gradlew plugwrightTest                               # all environments
-./gradlew plugwrightTest -Pplugwright.env=imports      # one environment
-./gradlew plugwrightTest -PtestFiles=convert           # one spec file (in every environment)
-./gradlew plugwrightTestFolia                          # Folia smoke run
-./gradlew plugwrightTestSpigot                         # Spigot smoke run (BuildTools on first use)
-```
-
-Reports: `build/reports/plugwright/<env>.json`; server log: `src/test/e2e/generated/<env>/run/logs/latest.log`.
-
-The published plugwright 3.0.0 bots only join servers up to Minecraft 26.1, so the suite uses the **pcxgg plugwright fork** (`3.1.0-pcx.1`, branch `pcx/26.3`), whose runner is built on the pcxgg forks of mineflayer, minecraft-protocol and minecraft-data (protocol 777). Neither part is published:
-
-- the Gradle plugin comes from `mavenLocal()` (listed in `settings.gradle`);
-- `src/test/e2e/package.json` links the runner by path: `file:../../../../plugwright/runner-package`, i.e. a `plugwright` checkout next to this repository.
-
-```bash
-# once, next to this repository (see the fork's README, "pcxgg fork")
-git clone -b pcx/26.3 https://github.com/pcxgg/plugwright.git
-cd plugwright
-npm run install:packages && npm run build:packages
-(cd gradle-plugin && ./gradlew publishToMavenLocal)
-cd ../xInventories
-
-./gradlew plugwrightTest            # reports: build/reports/plugwright/<env>.json
-```
-
-In CI, every job runs `.github/actions/bootstrap-forks` before its first Gradle step: it clones `pcxgg/plugwright` (and, for jobs that run the unit tests, `pcxgg/MockBukkit`) at pinned commits, publishes them to Maven local and caches the result per commit. Bump the `plugwright-ref` / `mockbukkit-ref` defaults in that action after changing a fork. CI cannot use the `file:` link for the runner: before an e2e job is added there, publish the fork's runner (`@plugwright/runner` 3.1.0-pcx.1) to an npm registry or vendor it into this repository, and point `package.json` at that.
-
-### Test Framework
-
-- **JUnit 5** - Test framework
-- **MockK** - Kotlin mocking library
-- **MockBukkit** - Bukkit API mocking for Paper (26.3, pcxgg fork)
-- **plugwright** - End-to-end tests with mineflayer bots on a real Paper 26.3 server (pcxgg fork)
-- **kotlinx-coroutines-test** - Coroutine testing utilities
-
-### Test Categories
-
-- **Serializers** - ItemStack, PlayerData, PotionEffect serialization/deserialization
-- **Models** - Group, WorldPattern, PlayerData data classes
-- **Cache** - Caffeine cache operations, dirty tracking, eviction
-- **Configuration** - Config loading, validation, defaults
-- **Storage** - YAML, SQLite storage operations and roundtrips
-- **Services** - GroupService, StorageService, InventoryService, BackupService, MigrationService
-- **API** - Public API methods, event handling, subscriptions
+How to run the unit tests and the end-to-end suite, the forked test tools they need, and what each
+suite covers: [docs/TESTING.md](docs/TESTING.md).
 
 ## Releasing
 
@@ -849,7 +749,7 @@ In CI, every job runs `.github/actions/bootstrap-forks` before its first Gradle 
 A: Yes. One jar runs on Spigot, Paper and Folia, with the differences listed under [Requirements](#requirements).
 
 **Q: How do I share inventories between servers?**
-A: Point every server at the same MySQL, MariaDB or PostgreSQL database and enable `sync` with `mode: REDIS` in config.yml; see [Network Sync](#network-sync). Without Redis sync, two servers sharing a database can overwrite each other's saves. `MYSQL_NOTIFY` is not implemented, `PLUGIN_MESSAGING` was removed in 1.3.0, and neither are the `MERGE`/`PROMPT_ADMIN` conflict strategies implemented. The sync code is unit-tested but has not been run across two real servers.
+A: Point every server at the same MySQL, MariaDB or PostgreSQL database and enable `sync` with `mode: REDIS` in config.yml; see [Network Sync](#network-sync). Without Redis sync, two servers sharing a database can overwrite each other's saves. `MYSQL_NOTIFY` is not implemented, `PLUGIN_MESSAGING` was removed in 1.3.0, and neither are the `MERGE`/`PROMPT_ADMIN` conflict strategies implemented.
 
 **Q: Can I have different inventories for Creative and Survival in the same world?**
 A: Yes! Enable `separateGameModeInventories: true` in the group settings.

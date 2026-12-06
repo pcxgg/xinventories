@@ -99,4 +99,39 @@ class SwitchGuardListenerTest {
 
         assertEquals(listOf(false, false, false, false), results)
     }
+
+    private fun death(): org.bukkit.event.entity.PlayerDeathEvent = org.bukkit.event.entity.PlayerDeathEvent(
+        player,
+        mockk<org.bukkit.damage.DamageSource>(relaxed = true),
+        mutableListOf(ItemStack(Material.DIAMOND, 5)),
+        10,
+        "died"
+    )
+
+    @Test
+    @DisplayName("a death while switching keeps the inventory and experience and drops nothing")
+    fun deathWhileSwitchingKeepsInventory() {
+        switching += player.uniqueId
+        val event = death()
+
+        listener.onDeath(event)
+
+        assertEquals(true, event.keepInventory)
+        assertEquals(true, event.keepLevel)
+        assertEquals(emptyList<ItemStack>(), event.drops)
+        assertEquals(0, event.droppedExp)
+    }
+
+    @Test
+    @DisplayName("an ordinary death, or one while frozen only, drops as usual")
+    fun ordinaryDeathUntouched() {
+        frozen += player.uniqueId
+        val event = death()
+
+        listener.onDeath(event)
+
+        assertEquals(false, event.keepInventory)
+        assertEquals(1, event.drops.size)
+        assertEquals(10, event.droppedExp)
+    }
 }

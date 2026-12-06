@@ -7,6 +7,7 @@ import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.block.BlockPlaceEvent
 import org.bukkit.event.entity.EntityPickupItemEvent
+import org.bukkit.event.entity.PlayerDeathEvent
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.event.player.PlayerBucketEmptyEvent
@@ -75,4 +76,28 @@ class SwitchGuardListener(private val plugin: PluginContext) : Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     fun onBucketFill(event: PlayerBucketFillEvent) = guard(event.player, event, "bucket use")
+
+    /**
+     * A death while a switch is in flight keeps the inventory and drops nothing.
+     *
+     * Once the switch has captured the player's inventory it saves exactly that to the old group.
+     * Drops at that point would put the same items in the world as well (and the inventory the
+     * switch applies to the dead player then comes back with them on respawn). Kept instead, the
+     * items exist once: in the old group's saved record if the switch completes, on the player if
+     * it is refused. A death while the switch is still queued is kept the same way, so whatever the
+     * switch captures later is what the player had. Experience is kept for the same reason.
+     *
+     * HIGH: after most plugins changed the drops, before the death-restore marking (HIGHEST),
+     * which leaves a kept inventory alone.
+     */
+    @EventHandler(priority = EventPriority.HIGH)
+    fun onDeath(event: PlayerDeathEvent) {
+        val player = event.entity
+        if (!inventoryService.isSwitching(player.uniqueId)) return
+        event.keepInventory = true
+        event.drops.clear()
+        event.keepLevel = true
+        event.droppedExp = 0
+        Logging.debug { "${player.name} died during an inventory switch: inventory and experience kept, nothing dropped" }
+    }
 }

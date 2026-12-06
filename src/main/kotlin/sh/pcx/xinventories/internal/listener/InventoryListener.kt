@@ -31,8 +31,9 @@ class InventoryListener(private val plugin: PluginContext) : Listener {
     fun onPlayerDeathCapture(event: PlayerDeathEvent) {
         val player = event.entity
 
-        // Capture death inventory for death recovery (if enabled)
-        if (config.deathRecovery.enabled) {
+        // Capture death inventory for death recovery (if enabled). Not for a death during an
+        // inventory switch: it drops nothing (SwitchGuardListener), so a restore would copy items.
+        if (config.deathRecovery.enabled && !inventoryService.isSwitching(player.uniqueId)) {
             captureDeathInventory(player, event)
         }
     }
@@ -44,6 +45,9 @@ class InventoryListener(private val plugin: PluginContext) : Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onPlayerDeath(event: PlayerDeathEvent) {
         val player = event.entity
+        // A death during a switch keeps the inventory (SwitchGuardListener): nothing dropped, so
+        // there is nothing to clear, and the stored record may be the one the switch just saved.
+        if (event.keepInventory && inventoryService.isSwitching(player.uniqueId)) return
 
         // The group whose inventory the player holds; the global switch applies to every group.
         val group = inventoryService.getCurrentGroup(player)?.let { groupService.getGroup(it) }

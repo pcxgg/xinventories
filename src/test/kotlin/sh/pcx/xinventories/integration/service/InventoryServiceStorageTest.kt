@@ -383,6 +383,42 @@ class InventoryServiceStorageTest {
 
     @ParameterizedTest
     @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
+    @DisplayName("a death while a switch is in flight drops nothing: the items exist once, in the saved record")
+    fun deathDuringSwitch(type: StorageType): Unit = runBlocking {
+        val fx = fixture(type, "death")
+        val guard = SwitchGuardListener(fx.plugin)
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        player.inventory.setItem(0, ItemStack(Material.DIAMOND, 5))
+
+        player.teleport(worldB.spawnLocation)
+        val switch = launch(start = CoroutineStart.UNDISPATCHED) { fx.service.handleWorldChange(player, "world_a", "world_b") }
+        assertTrue(fx.service.isSwitching(player.uniqueId))
+        val death = org.bukkit.event.entity.PlayerDeathEvent(
+            player,
+            mockk<org.bukkit.damage.DamageSource>(relaxed = true),
+            player.inventory.contents.filterNotNull().map { it.clone() }.toMutableList(),
+            10,
+            "died"
+        )
+        guard.onDeath(death)
+        // What the server does after the event: drop and clear unless the inventory is kept.
+        val dropped = death.drops.sumOf { it.amount }
+        if (!death.keepInventory) player.inventory.clear()
+        switch.join()
+        fx.tick()
+
+        assertTrue(death.keepInventory)
+        assertEquals(0, dropped, "nothing reaches the world")
+        assertEquals(0, death.droppedExp)
+        assertEquals(5, stored(fx, player, "alpha")?.mainInventory?.get(0)?.amount, "the saved alpha record keeps the items")
+        assertEquals(emptyMap<Int, Material>(), player.items(), "the player holds beta's (empty) inventory")
+        assertEquals("beta", fx.service.getCurrentGroup(player))
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
     @DisplayName("a gamemode change during a world switch: each inventory is saved under the slot it was loaded from")
     fun gameModeChangeDuringSwitch(type: StorageType): Unit = runBlocking {
         val fx = fixture(type, "mid-switch")

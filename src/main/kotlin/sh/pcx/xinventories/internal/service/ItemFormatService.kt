@@ -105,11 +105,15 @@ class ItemFormatService(
             return
         }
         if (ItemCodec.effectiveFormat(configured) != configured) {
-            Logging.warning("Stored records are not converted to the ${configured.id} format: this server cannot write it")
+            Logging.warning(
+                "Stored records are not converted to the ${configured.id} format: this server cannot write it"
+            )
             return
         }
 
-        Logging.info("storage.item-format is now ${configured.id}: converting the stored records once, after a backup...")
+        Logging.info(
+            "storage.item-format is now ${configured.id}: converting the stored records once, after a backup..."
+        )
         try {
             val report = migrate(configured)
             writeState(configured, report)
@@ -117,8 +121,10 @@ class ItemFormatService(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Logging.severe("Converting the stored records to the ${configured.id} format failed: ${e.message}. Nothing was converted " +
-                "unless the log above says so; it is tried again at the next start.")
+            Logging.severe(
+                "Converting the stored records to the ${configured.id} format failed: ${e.message}. " +
+                    "Nothing was converted unless the log above says so; it is tried again at the next start."
+            )
             Logging.error("Item format conversion failure", e)
         }
     }
@@ -161,7 +167,8 @@ class ItemFormatService(
                     }
                 }
             }
-            return MigrationReport(target, where, total, converted, already, changed, partly, failed, (total - read).coerceAtLeast(0))
+            val unreadable = (total - read).coerceAtLeast(0)
+            return MigrationReport(target, where, total, converted, already, changed, partly, failed, unreadable)
         } finally {
             running.set(false)
         }
@@ -194,14 +201,17 @@ class ItemFormatService(
 
     fun log(report: MigrationReport) {
         Logging.info(
-            "Item format conversion to ${report.target.id}: ${report.converted} converted, ${report.alreadyInFormat} already " +
-                "in that format, ${report.changedMeanwhile} saved meanwhile (written in the new format), of ${report.total}" +
+            "Item format conversion to ${report.target.id}: ${report.converted} converted, " +
+                "${report.alreadyInFormat} already in that format, " +
+                "${report.changedMeanwhile} saved meanwhile (written in the new format), of ${report.total}" +
                 (report.backup?.let { ". Backup: $it" } ?: "")
         )
         if (report.leftAsTheyAre > 0) {
             Logging.warning(
-                "${report.leftAsTheyAre} record(s) were left as they are: ${report.partlyUnreadable} with items that cannot be " +
-                    "read, ${report.unreadable} not readable at all, ${report.failed} not writable (see the errors above). " +
+                "${report.leftAsTheyAre} record(s) were left as they are: " +
+                    "${report.partlyUnreadable} with items that cannot be read, " +
+                    "${report.unreadable} not readable at all, " +
+                    "${report.failed} not writable (see the errors above). " +
                     "They are still read in their old format."
             )
         }
@@ -220,7 +230,9 @@ class ItemFormatService(
 
     private fun writeState(format: ItemFormat, report: MigrationReport?) {
         val yaml = YamlConfiguration()
-        yaml.options().setHeader(listOf("Written by xInventories: the item format the stored records were last converted to."))
+        yaml.options().setHeader(
+            listOf("Written by xInventories: the item format the stored records were last converted to.")
+        )
         yaml.set("format", format.id)
         yaml.set("completed", Instant.now().toString())
         report?.let {

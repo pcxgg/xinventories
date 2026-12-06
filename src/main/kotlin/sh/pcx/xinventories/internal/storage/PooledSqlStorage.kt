@@ -86,7 +86,7 @@ class PooledSqlStorage(
     private var dataSource: HikariDataSource? = null
 
     override suspend fun <T> db(block: (Connection) -> T): T = withContext(Dispatchers.IO) {
-        val source = dataSource ?: throw IllegalStateException("Database not connected")
+        val source = dataSource ?: error("Database not connected")
         source.connection.use(block)
     }
 
@@ -147,7 +147,9 @@ class PooledSqlStorage(
 
         Logging.info("Running database migration: widening player_name to $PLAYER_NAME_LENGTH characters...")
         conn.createStatement().use { stmt ->
-            stmt.execute("ALTER TABLE ${schema.playerData} MODIFY COLUMN player_name VARCHAR($PLAYER_NAME_LENGTH) NOT NULL")
+            stmt.execute(
+                "ALTER TABLE ${schema.playerData} MODIFY COLUMN player_name VARCHAR($PLAYER_NAME_LENGTH) NOT NULL"
+            )
         }
     }
 
@@ -159,9 +161,10 @@ class PooledSqlStorage(
     }
 
     override suspend fun doGetStorageSize(): Long = db { conn ->
-        val query = when (server.dialect) {
-            SqlDialect.POSTGRESQL -> "SELECT pg_total_relation_size(CAST(? AS regclass)) AS size"
-            else -> "SELECT data_length + index_length AS size FROM information_schema.tables " +
+        val query = if (server.dialect == SqlDialect.POSTGRESQL) {
+            "SELECT pg_total_relation_size(CAST(? AS regclass)) AS size"
+        } else {
+            "SELECT data_length + index_length AS size FROM information_schema.tables " +
                 "WHERE table_schema = DATABASE() AND table_name = ?"
         }
         conn.prepareStatement(query).use { stmt ->
@@ -171,14 +174,17 @@ class PooledSqlStorage(
     }
 
     override suspend fun doIsHealthy(): Boolean = try {
-        db { conn -> conn.isValid(5) }
+        db { conn -> conn.isValid(HEALTH_CHECK_TIMEOUT_SECONDS) }
     } catch (e: Exception) {
+        Logging.debug { "${server.displayName} health check failed: ${e.message}" }
         false
     }
 
     companion object {
         /** Room for Floodgate names (a prefix plus a Bedrock gamertag) and other long names. */
         const val PLAYER_NAME_LENGTH = 64
+
+        private const val HEALTH_CHECK_TIMEOUT_SECONDS = 5
 
         /** Driver tuning, per driver: each takes its own property names. */
         private fun driverProperties(server: SqlServer): Map<String, String> = when (server) {

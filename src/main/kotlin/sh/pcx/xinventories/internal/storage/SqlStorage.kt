@@ -329,7 +329,11 @@ abstract class SqlStorage(
         }
     }
 
-    override suspend fun doLoadVersions(playerUuid: UUID, group: String?, limit: Int): List<InventoryVersion> = db { conn ->
+    override suspend fun doLoadVersions(
+        playerUuid: UUID,
+        group: String?,
+        limit: Int,
+    ): List<InventoryVersion> = db { conn ->
         val query = if (group != null) schema.selectVersionsByPlayerGroup else schema.selectVersionsByPlayer
         conn.prepareStatement(query).use { stmt ->
             stmt.setString(1, playerUuid.toString())

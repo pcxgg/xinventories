@@ -272,7 +272,7 @@ object PlayerDataSerializer {
     private fun itemFormatOf(id: String?): ItemFormat {
         if (id.isNullOrBlank()) return ItemFormat.BUKKIT
         return ItemFormat.fromId(id)
-            ?: throw IllegalStateException("record uses item format '$id', which this version of xInventories does not know")
+            ?: error("record uses item format '$id', which this version of xInventories does not know")
     }
 
     /** A section's values as plain maps and lists, all the way down. */
@@ -317,7 +317,7 @@ object PlayerDataSerializer {
             val values = raw.entries.filter { it.value != null }.associate { it.key.toString() to it.value!! }
             return values.ifEmpty { null }
         }
-        throw IllegalStateException("'$path' is not an inventory section (${raw::class.simpleName})")
+        error("'$path' is not an inventory section (${raw::class.simpleName})")
     }
 
     /**
@@ -342,8 +342,10 @@ object PlayerDataSerializer {
             "level" to data.level,
             "total_experience" to data.totalExperience,
             // Strict: a failed serialization must fail the save, never store an empty inventory.
-            "main_inventory" to InventorySerializer.serializeInventoryMap(data.mainInventory, strict = true, itemFormat),
-            "armor_inventory" to InventorySerializer.serializeInventoryMap(data.armorInventory, strict = true, itemFormat),
+            "main_inventory" to
+                InventorySerializer.serializeInventoryMap(data.mainInventory, strict = true, itemFormat),
+            "armor_inventory" to
+                InventorySerializer.serializeInventoryMap(data.armorInventory, strict = true, itemFormat),
             "offhand" to InventorySerializer.serializeItemStack(data.offhand, strict = true, itemFormat),
             "ender_chest" to InventorySerializer.serializeInventoryMap(data.enderChest, strict = true, itemFormat),
             "potion_effects" to PotionSerializer.serializeEffectsToString(data.potionEffects),

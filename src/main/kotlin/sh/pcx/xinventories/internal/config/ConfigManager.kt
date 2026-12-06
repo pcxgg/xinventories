@@ -194,7 +194,11 @@ class ConfigManager(private val plugin: PluginContext) {
     }
 
     /** A database server section (`storage.mysql`, `storage.postgresql`) over [defaults]. */
-    private fun sqlServerConfig(config: ConfigurationSection, path: String, defaults: SqlServerConfig) = SqlServerConfig(
+    private fun sqlServerConfig(
+        config: ConfigurationSection,
+        path: String,
+        defaults: SqlServerConfig,
+    ) = SqlServerConfig(
         host = config.getString("$path.host", defaults.host)!!,
         port = config.getInt("$path.port", defaults.port),
         database = config.getString("$path.database", defaults.database)!!,

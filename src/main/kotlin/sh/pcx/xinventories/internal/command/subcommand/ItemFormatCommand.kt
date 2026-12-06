@@ -85,16 +85,21 @@ class ItemFormatCommand : Subcommand {
         if (last == null) {
             sender.sendMessage("No conversion on record.")
         } else {
+            val converted = if (last.contains("converted")) ", ${last.getInt("converted")} converted" else ""
+            val leftAlone = last.getInt("left-as-they-are")
+            val left = if (leftAlone > 0) ", $leftAlone left as they were" else ""
             sender.sendMessage(
-                "Last conversion: to ${last.getString("format")} at ${last.getString("completed")}" +
-                    (if (last.contains("converted")) ", ${last.getInt("converted")} converted" else "") +
-                    (if (last.getInt("left-as-they-are") > 0) ", ${last.getInt("left-as-they-are")} left as they were" else "")
+                "Last conversion: to ${last.getString("format")} at ${last.getString("completed")}$converted$left"
             )
         }
         sender.sendMessage("/xinv itemformat verify reads every record; /xinv itemformat migrate converts them.")
     }
 
-    override fun tabComplete(plugin: PluginContext, sender: CommandSender, args: Array<String>): List<String> = when (args.size) {
+    override fun tabComplete(
+        plugin: PluginContext,
+        sender: CommandSender,
+        args: Array<String>,
+    ): List<String> = when (args.size) {
         1 -> listOf("status", "verify", "migrate").filter { it.startsWith(args[0].lowercase()) }
         2 -> if (args[0].equals("migrate", ignoreCase = true)) {
             ItemFormat.entries.map { it.id }.filter { it.startsWith(args[1].lowercase()) }

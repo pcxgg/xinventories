@@ -31,8 +31,12 @@ enum class ItemFormat(val id: String) {
 
     companion object {
         /** The format named [id] (`bukkit`, `paper-bytes`, any case), or null. */
-        fun fromId(id: String?): ItemFormat? =
-            entries.firstOrNull { it.id.equals(id?.trim(), ignoreCase = true) || it.name.equals(id?.trim(), ignoreCase = true) }
+        fun fromId(id: String?): ItemFormat? {
+            val wanted = id?.trim() ?: return null
+            return entries.firstOrNull {
+                it.id.equals(wanted, ignoreCase = true) || it.name.equals(wanted, ignoreCase = true)
+            }
+        }
     }
 }
 
@@ -68,7 +72,11 @@ object ItemCodec {
      * only where the server can write it.
      */
     fun effectiveFormat(configured: ItemFormat): ItemFormat =
-        if (configured == ItemFormat.PAPER_BYTES && !ServerPlatform.bridge.supportsItemBytes) ItemFormat.BUKKIT else configured
+        if (configured == ItemFormat.PAPER_BYTES && !ServerPlatform.bridge.supportsItemBytes) {
+            ItemFormat.BUKKIT
+        } else {
+            configured
+        }
 
     fun isBytes(value: String): Boolean = value.startsWith(BYTES_PREFIX)
 

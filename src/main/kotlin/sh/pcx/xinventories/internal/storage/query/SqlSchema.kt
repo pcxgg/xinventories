@@ -93,7 +93,7 @@ class SqlSchema(val dialect: SqlDialect, prefix: String = DEFAULT_PREFIX) {
     }
 
     private val tableOptions: String
-        get() = if (dialect == SqlDialect.MYSQL) " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci" else ""
+        get() = if (dialect == SqlDialect.MYSQL) MYSQL_TABLE_OPTIONS else ""
 
     /** Secondary indexes per table: name to columns. */
     private fun indexes(): Map<String, List<Pair<String, String>>> = mapOf(
@@ -128,7 +128,8 @@ class SqlSchema(val dialect: SqlDialect, prefix: String = DEFAULT_PREFIX) {
     }
 
     /** Adds a column that an older schema lacks. */
-    fun addColumn(table: String, column: SqlColumn): String = "ALTER TABLE $table ADD COLUMN ${column.definition(dialect)}"
+    fun addColumn(table: String, column: SqlColumn): String =
+        "ALTER TABLE $table ADD COLUMN ${column.definition(dialect)}"
 
     /** Insert or update one player data row; parameters in [playerDataColumns] order. */
     val upsertPlayerData: String = upsert(playerData, playerDataColumnNames, playerDataKey)
@@ -145,7 +146,10 @@ class SqlSchema(val dialect: SqlDialect, prefix: String = DEFAULT_PREFIX) {
     /** A copy of the player data table under a new name, data included; one statement per entry. */
     fun copyPlayerData(target: String): List<String> = when (dialect) {
         // CREATE TABLE ... SELECT is refused by MySQL servers that enforce GTID consistency.
-        SqlDialect.MYSQL -> listOf("CREATE TABLE $target LIKE $playerData", "INSERT INTO $target SELECT * FROM $playerData")
+        SqlDialect.MYSQL -> listOf(
+            "CREATE TABLE $target LIKE $playerData",
+            "INSERT INTO $target SELECT * FROM $playerData"
+        )
         SqlDialect.SQLITE, SqlDialect.POSTGRESQL -> listOf("CREATE TABLE $target AS SELECT * FROM $playerData")
     }
 
@@ -217,6 +221,8 @@ class SqlSchema(val dialect: SqlDialect, prefix: String = DEFAULT_PREFIX) {
         /** The prefix every release before 1.3.0 used (and the default). */
         const val DEFAULT_PREFIX = "xinventories_"
 
+        private const val MYSQL_TABLE_OPTIONS = " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+
         private const val MAX_PREFIX_LENGTH = 32
         private val PREFIX_PATTERN = Regex("[a-z0-9_]*")
 
@@ -227,7 +233,8 @@ class SqlSchema(val dialect: SqlDialect, prefix: String = DEFAULT_PREFIX) {
         fun validatePrefix(prefix: String): String {
             val lower = prefix.lowercase()
             require(lower.length <= MAX_PREFIX_LENGTH && PREFIX_PATTERN.matches(lower)) {
-                "table prefix '$prefix' may only contain letters, digits and '_' (at most $MAX_PREFIX_LENGTH characters)"
+                "table prefix '$prefix' may only contain letters, digits and '_' " +
+                    "(at most $MAX_PREFIX_LENGTH characters)"
             }
             return lower
         }
@@ -239,10 +246,20 @@ class SqlSchema(val dialect: SqlDialect, prefix: String = DEFAULT_PREFIX) {
             col(name, "TEXT", if (big) "MEDIUMTEXT" else "TEXT", "TEXT")
 
         private fun int(name: String, default: Int) =
-            col(name, "INTEGER NOT NULL DEFAULT $default", "INT NOT NULL DEFAULT $default", "INTEGER NOT NULL DEFAULT $default")
+            col(
+                name,
+                "INTEGER NOT NULL DEFAULT $default",
+                "INT NOT NULL DEFAULT $default",
+                "INTEGER NOT NULL DEFAULT $default"
+            )
 
         private fun real(name: String, default: String) =
-            col(name, "REAL NOT NULL DEFAULT $default", "FLOAT NOT NULL DEFAULT $default", "REAL NOT NULL DEFAULT $default")
+            col(
+                name,
+                "REAL NOT NULL DEFAULT $default",
+                "FLOAT NOT NULL DEFAULT $default",
+                "REAL NOT NULL DEFAULT $default"
+            )
 
         private fun double(name: String, default: String) =
             col(name, "REAL NOT NULL DEFAULT $default", "DOUBLE NOT NULL DEFAULT $default",

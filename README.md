@@ -503,7 +503,7 @@ Every save gives a record a version above any this server has seen for it, and a
 
 ### Velocity companion (optional)
 
-`xInventories-Velocity-<version>.jar` (built from `velocity-companion/`, Velocity 3.3+, Java 17+) goes in the proxy's `plugins` folder. It has no configuration. On the channel `xinventories:handoff` it tells the server a player is leaving that they are about to switch, and the server they arrive on where they came from; it drops any message on that channel that it did not send, so players cannot fake one.
+`xInventories-Velocity-<version>.jar` (built from `velocity-companion/`, Velocity 3.4.0 and later, Java 17+) goes in the proxy's `plugins` folder. It has no configuration. On the channel `xinventories:handoff` it tells the server a player is leaving that they are about to switch, and the server they arrive on where they came from; it drops any message on that channel that it did not send, so players cannot fake one.
 
 On the backends, set `sync.proxy-companion: true` (off by default; only with the companion installed). Then:
 - the server being left saves the player and writes the save to the database as the switch starts, so a crash before its quit handler runs loses less;

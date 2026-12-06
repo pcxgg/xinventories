@@ -19,7 +19,13 @@ class GroupChangeEvent(
         WORLD_CHANGE,
         ASSIGNMENT_CHANGE,
         GROUP_DELETED,
-        MANUAL
+        MANUAL,
+
+        /** Entered or left a WorldGuard region a group is bound to. */
+        REGION,
+
+        /** A conditional group's conditions changed while the player stayed in one world. */
+        CONDITION
     }
 
     companion object {

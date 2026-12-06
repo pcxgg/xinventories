@@ -382,6 +382,20 @@ anti-dupe:
   log-detections: true
 
 # ============================================================
+# Group Checks While Players Stay In One World
+# ============================================================
+group-checks:
+  # Switch players into and out of groups bound to WorldGuard regions (groups.yml "regions") as
+  # they cross region borders. Needs WorldGuard; without it region groups never match.
+  regions: true
+  # How long (ticks, 20 = 1 second) a player must stay on the new side of a region border before
+  # their group is checked. Stepping back and forth over a border within this time switches nothing.
+  region-debounce-ticks: 10
+  # Check every online player's conditional groups (permission, schedule, cron, placeholder) this
+  # often, in seconds, and switch them when the result changed. 0 = only on join and world change.
+  condition-recheck-seconds: 0
+
+# ============================================================
 # Startup Branding
 # ============================================================
 # Configure the startup banner and statistics display.

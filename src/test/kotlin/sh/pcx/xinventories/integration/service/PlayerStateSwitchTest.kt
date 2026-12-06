@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import sh.pcx.xinventories.api.model.LocationRestoreMode
+import sh.pcx.xinventories.api.event.InventorySwitchEvent
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.io.TempDir
@@ -467,5 +468,50 @@ class PlayerStateSwitchTest {
         fx.tick()
         assertEquals(InventoryService.ReturnResult.NO_LOCATION, fx.service.returnToGroup(player, "beta").first)
         assertEquals(InventoryService.ReturnResult.UNKNOWN_GROUP, fx.service.returnToGroup(player, "nope").first)
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
+    @DisplayName("a group change in place (region, condition) switches through the guarded path and keeps the player where they are")
+    fun reevaluateSwitchesInPlace(type: StorageType): Unit = runBlocking {
+        alphaSettings = GroupSettings(saveLocation = true, restoreLocation = LocationRestoreMode.ALWAYS)
+        val fx = fixture(type, "reevaluate")
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        player.inventory.setItem(0, ItemStack(Material.DIAMOND, 3))
+
+        // Nothing changed: no switch.
+        assertEquals(false, fx.service.reevaluateGroup(player, InventorySwitchEvent.SwitchReason.REGION))
+        assertEquals("alpha", fx.service.getCurrentGroup(player))
+
+        // Stepped into a region bound to beta.
+        val spot = player.location.clone()
+        every { fx.groupService.getGroupForPlayer(player) } returns fx.groupService.getGroup("beta")!!
+        assertTrue(fx.service.reevaluateGroup(player, InventorySwitchEvent.SwitchReason.REGION))
+        fx.tick()
+        assertEquals("beta", fx.service.getCurrentGroup(player))
+        assertTrue(player.items().isEmpty())
+        assertEquals(spot.toVector(), player.location.toVector())
+        assertEquals(Material.DIAMOND, fx.stored(player, "alpha")!!.mainInventory[0]?.type)
+
+        // Stepped out again: alpha's inventory comes back, still where they stand.
+        every { fx.groupService.getGroupForPlayer(player) } returns fx.groupService.getGroup("alpha")!!
+        assertTrue(fx.service.reevaluateGroup(player, InventorySwitchEvent.SwitchReason.REGION))
+        fx.tick()
+        assertEquals("alpha", fx.service.getCurrentGroup(player))
+        assertEquals(mapOf(0 to Material.DIAMOND), player.items())
+        assertEquals(spot.toVector(), player.location.toVector())
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML"])
+    @DisplayName("a group change in place leaves a player whose join load has not run alone")
+    fun reevaluateBeforeJoinDoesNothing(type: StorageType): Unit = runBlocking {
+        val fx = fixture(type, "reevaluate-early")
+        val player = player(worldA)
+        every { fx.groupService.getGroupForPlayer(player) } returns fx.groupService.getGroup("beta")!!
+        assertEquals(false, fx.service.reevaluateGroup(player, InventorySwitchEvent.SwitchReason.CONDITION))
+        assertNull(fx.service.getCurrentGroup(player))
     }
 }

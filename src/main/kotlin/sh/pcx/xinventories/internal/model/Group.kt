@@ -18,7 +18,12 @@ class Group(
     var templateSettings: TemplateSettings? = null,
     var restrictions: RestrictionConfig? = null,
     /** Set of settings field names that were explicitly set in config (for merge inheritance) */
-    var explicitSettings: Set<String> = emptySet()
+    var explicitSettings: Set<String> = emptySet(),
+    /**
+     * WorldGuard regions this group is bound to (groups.yml `regions`). A player standing in one of
+     * them is in this group, before conditional and world groups are considered.
+     */
+    var regions: List<RegionRef> = emptyList()
 ) {
     private val _worlds = worlds.toMutableSet()
     private val _patterns = patterns.toMutableList()
@@ -88,6 +93,10 @@ class Group(
     fun matchesPattern(worldName: String): Boolean {
         return _patterns.any { it.matches(worldName) }
     }
+
+    /** True when this group is bound to one of [regionIds], the regions at a location in [worldName]. */
+    fun matchesRegion(worldName: String, regionIds: Set<String>): Boolean =
+        regionIds.isNotEmpty() && regions.any { it.matches(worldName, regionIds) }
 
     /**
      * Converts to the immutable API model.

@@ -27,7 +27,13 @@ class InventorySwitchEvent(
         GAMEMODE_CHANGE,
         COMMAND,
         API,
-        PLUGIN
+        PLUGIN,
+
+        /** Entered or left a WorldGuard region a group is bound to (groups.yml `regions`). */
+        REGION,
+
+        /** A conditional group's conditions changed while the player stayed in one world. */
+        CONDITION
     }
 
     private var cancelled = false

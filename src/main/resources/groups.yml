@@ -149,6 +149,27 @@ groups:
   #     #     operator: ">="
   #     #     value: "100"
   #     require-all: true           # AND logic (all conditions must match)
+  #
+  # Conditions are checked when a player joins and changes worlds, and also on a timer when
+  # group-checks.condition-recheck-seconds is set in config.yml.
+
+  # ============================================================
+  # Region Groups (WorldGuard)
+  # ============================================================
+  # With WorldGuard installed, a group can be bound to regions: a player standing in one of them
+  # is in that group, before conditional and world groups are considered (highest priority first
+  # when several region groups match). Entries are a region id ("arena", any world) or
+  # "world:region_id". Crossing a border switches inventories once the player has stayed on the
+  # new side for group-checks.region-debounce-ticks (config.yml). A region group lists no worlds.
+  # It may also have conditions; it then applies only to players who meet them.
+  #
+  # Example: the PvP arena in the spawn world has its own kit inventory
+  # arena:
+  #   regions:
+  #     - "world:pvp_arena"
+  #   priority: 50
+  #   settings:
+  #     separate-gamemode-inventories: false
 
 # Default group for unassigned worlds
 default-group: survival

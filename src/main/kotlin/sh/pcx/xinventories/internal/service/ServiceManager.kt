@@ -94,6 +94,9 @@ class ServiceManager(
     lateinit var temporaryGroupService: TemporaryGroupService
         private set
 
+    lateinit var groupCheckService: GroupCheckService
+        private set
+
     // Sync service (nullable - only initialized when sync is enabled)
     var syncService: SyncService? = null
         private set
@@ -124,6 +127,10 @@ class ServiceManager(
         // Group service (no dependencies)
         groupService = GroupService(plugin)
         groupService.initialize()
+        // Region groups: WorldGuard loads before this plugin (softdepend), so it is enabled now.
+        groupService.regionProvider = sh.pcx.xinventories.internal.hook.RegionProvider.detect(
+            plugin.plugin.server.pluginManager
+        )
         Logging.debug { "GroupService initialized" }
 
         // Storage service (no service dependencies)
@@ -255,6 +262,10 @@ class ServiceManager(
         temporaryGroupService.initialize()
         Logging.debug { "TemporaryGroupService initialized" }
 
+        // Group checks while players stay in one world (regions, condition rechecks)
+        groupCheckService = GroupCheckService(plugin)
+        groupCheckService.start()
+
         // Sync service (optional - depends on config)
         initializeSyncService()
 
@@ -361,6 +372,8 @@ class ServiceManager(
         } catch (e: Exception) {
             Logging.error("Error shutting down SyncService", e)
         }
+
+        if (::groupCheckService.isInitialized) groupCheckService.shutdown()
 
         // Temporary group service
         try {
@@ -497,6 +510,7 @@ class ServiceManager(
 
         // Reload condition evaluator
         conditionEvaluator.reload()
+        if (::groupCheckService.isInitialized) groupCheckService.reload()
 
         // Reload locking service
         lockingService.reload()

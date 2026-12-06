@@ -97,6 +97,11 @@ repositories {
     maven { url = 'https://jitpack.io' }
     // MyWorlds / BKCommonLib
     maven { url = 'https://ci.mg-dev.eu/plugin/repository/everything' }
+    // WorldGuard and WorldEdit (region groups; compile only)
+    maven {
+        url = 'https://maven.enginehub.org/repo/'
+        content { includeGroupByRegex 'com\\.sk89q.*' }
+    }
 }
 
 // The APIs the compiled main classes are checked against by ApiCompatibilityTest: the oldest
@@ -181,6 +186,14 @@ dependencies {
     }
     compileOnly 'me.clip:placeholderapi:2.12.2'
     compileOnly 'net.luckperms:api:5.5'
+    // WorldGuard for region groups (groups.yml `regions`). Only hook/WorldGuardRegionProvider uses
+    // it, and only after WorldGuard was found on the server. 7.0.9 is the oldest WorldGuard for
+    // 1.20.5; the region query API used is unchanged up to the current 7.0.x. No transitive
+    // dependencies: they would bring a second Bukkit API onto the compile classpath.
+    compileOnly('com.sk89q.worldguard:worldguard-core:7.0.9') { transitive = false }
+    compileOnly('com.sk89q.worldguard:worldguard-bukkit:7.0.9') { transitive = false }
+    compileOnly('com.sk89q.worldedit:worldedit-core:7.2.15') { transitive = false }
+    compileOnly('com.sk89q.worldedit:worldedit-bukkit:7.2.15') { transitive = false }
 
     // bStats metrics
     implementation 'org.bstats:bstats-bukkit:3.2.1'

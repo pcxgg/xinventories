@@ -31,6 +31,7 @@ data class MainConfig(
     val gui: GUIConfigSection = GUIConfigSection(),
     val audit: AuditConfig = AuditConfig(),
     val antiDupe: AntiDupeConfig = AntiDupeConfig(),
+    val groupChecks: GroupChecksConfig = GroupChecksConfig(),
     val configVersion: Int = 1,
     val metrics: Boolean = true,
     val debug: Boolean = false
@@ -442,4 +443,18 @@ data class AntiDupeConfig(
     val notifyAdmins: Boolean = true,
     /** Log all detections to console */
     val logDetections: Boolean = true
+)
+
+/**
+ * When a player's group is worked out again while they stay in one world (`group-checks`): on
+ * entering or leaving a WorldGuard region a group is bound to, and on a timer for conditional
+ * groups. Both only ever switch through the switch guard, like a world change.
+ */
+data class GroupChecksConfig(
+    /** Switch players into and out of region groups as they cross region borders. */
+    val regions: Boolean = true,
+    /** Ticks a new set of regions must hold before the group is checked (crossing back and forth switches once). */
+    val regionDebounceTicks: Int = 10,
+    /** Seconds between checks of conditional groups for every online player; 0 = only on join and world change. */
+    val conditionRecheckSeconds: Int = 0
 )

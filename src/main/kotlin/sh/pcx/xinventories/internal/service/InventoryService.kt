@@ -287,6 +287,26 @@ class InventoryService(
     }
 
     /**
+     * Works out [player]'s group again while they stay in their world (a WorldGuard region border
+     * was crossed, or conditions were rechecked) and switches them when it changed, through the
+     * same guarded switch a world change takes. Players whose join load has not finished, or whose
+     * inventory could not be loaded, are left alone. True when they were switched.
+     */
+    suspend fun reevaluateGroup(player: Player, reason: InventorySwitchEvent.SwitchReason): Boolean =
+        onPlayer(player) { switchGuard.withLock(player.uniqueId) { reevaluateLocked(player, reason) } }
+
+    private suspend fun reevaluateLocked(player: Player, reason: InventorySwitchEvent.SwitchReason): Boolean {
+        if (!player.isOnline || hasBypass(player)) return false
+        if (notLoadedOnJoin.containsKey(player.uniqueId)) return false
+        val current = playerGroups[player.uniqueId] ?: return false
+        val target = groupService.getGroupForPlayer(player)
+        if (target.name == current) return false
+        val from = groupService.getGroup(current) ?: groupService.getGroupForWorld(player.world.name)
+        Logging.debug { "Group of ${player.name} changed in place ($reason): $current -> ${target.name}" }
+        return switchLocked(player, from.toApiModel(), target.toApiModel(), reason)
+    }
+
+    /**
      * Handles gamemode change.
      */
     suspend fun handleGameModeChange(player: Player, oldGameMode: GameMode, newGameMode: GameMode) =
@@ -645,7 +665,11 @@ class InventoryService(
                 player,
                 fromGroup,
                 toGroup,
-                GroupChangeEvent.ChangeReason.WORLD_CHANGE
+                when (reason) {
+                    InventorySwitchEvent.SwitchReason.REGION -> GroupChangeEvent.ChangeReason.REGION
+                    InventorySwitchEvent.SwitchReason.CONDITION -> GroupChangeEvent.ChangeReason.CONDITION
+                    else -> GroupChangeEvent.ChangeReason.WORLD_CHANGE
+                }
             )
             plugin.plugin.server.pluginManager.callEvent(groupChangeEvent)
 

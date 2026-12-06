@@ -18,6 +18,9 @@ import sh.pcx.xinventories.internal.model.TemplateApplyTrigger
 import sh.pcx.xinventories.internal.model.TemplateSettings
 import sh.pcx.xinventories.internal.model.TimeRange
 import sh.pcx.xinventories.internal.model.WorldPattern
+import sh.pcx.xinventories.internal.model.RegionRef
+import sh.pcx.xinventories.internal.hook.RegionProvider
+import org.bukkit.Location
 import sh.pcx.xinventories.internal.util.Logging
 import org.bukkit.World
 import org.bukkit.entity.Player
@@ -30,6 +33,20 @@ class GroupService(private val plugin: PluginContext) {
 
     private val groups = ConcurrentHashMap<String, Group>()
     private var defaultGroupName: String = "survival"
+
+    /**
+     * Where region groups (groups.yml `regions`) look up the regions at a player's location: set by
+     * ServiceManager once it has looked for WorldGuard. [RegionProvider.NONE] without it.
+     */
+    @Volatile
+    var regionProvider: RegionProvider = RegionProvider.NONE
+
+    @Volatile
+    private var regionLookupFailed = false
+
+    // Whether any group lists regions; read on every block a player moves, so kept here.
+    @Volatile
+    private var regionGroupsPresent = false
 
     /**
      * Initializes groups from configuration.
@@ -56,6 +73,9 @@ class GroupService(private val plugin: PluginContext) {
             val conditions = parseConditions(groupConfig.conditions)
             val templateSettings = parseTemplateSettings(groupConfig.template)
             val restrictionConfig = parseRestrictionConfig(groupConfig.restrictions)
+            val regions = groupConfig.regions.mapNotNull { entry ->
+                RegionRef.parse(entry) ?: null.also { Logging.warning("Group '$name': ignoring the empty region entry '$entry'") }
+            }
 
             val group = Group(
                 name = name,
@@ -68,10 +88,14 @@ class GroupService(private val plugin: PluginContext) {
                 conditions = conditions,
                 templateSettings = templateSettings,
                 restrictions = restrictionConfig,
-                explicitSettings = groupConfig.explicitSettings
+                explicitSettings = groupConfig.explicitSettings,
+                regions = regions
             )
 
             groups[name] = group
+            if (regions.isNotEmpty()) {
+                Logging.debug { "Group '$name' is bound to regions: ${regions.joinToString()}" }
+            }
 
             if (conditions?.hasConditions() == true) {
                 Logging.debug { "Group '$name' has conditions: ${conditions.toDisplayString()}" }
@@ -85,6 +109,7 @@ class GroupService(private val plugin: PluginContext) {
         }
 
         defaultGroupName = config.defaultGroup
+        regionGroupsPresent = groups.values.any { it.regions.isNotEmpty() }
 
         // Ensure default group exists
         if (!groups.containsKey(defaultGroupName)) {
@@ -244,12 +269,14 @@ class GroupService(private val plugin: PluginContext) {
     fun getGroupForWorldApi(worldName: String): InventoryGroup = getGroupForWorld(worldName).toApiModel()
 
     /**
-     * Gets the group for a player, considering both world and conditions.
+     * Gets the group for a player, considering regions, conditions and the world.
      * Resolution order:
-     * 1. Groups with conditions that match the player (highest priority first)
-     * 2. Explicit world assignment (highest priority first)
-     * 3. Pattern match (highest priority first)
-     * 4. Default group
+     * 1. Groups bound to a WorldGuard region the player stands in, whose conditions (if any) match
+     *    (highest priority first)
+     * 2. Groups with conditions that match the player (highest priority first)
+     * 3. Explicit world assignment (highest priority first)
+     * 4. Pattern match (highest priority first)
+     * 5. Default group
      */
     fun getGroupForPlayer(player: Player): Group = getGroupForPlayer(player, player.world.name)
 
@@ -258,13 +285,15 @@ class GroupService(private val plugin: PluginContext) {
      * player is in yet), considering conditions as [getGroupForPlayer] does.
      */
     fun getGroupForPlayer(player: Player, worldName: String): Group {
+        regionGroupFor(player, worldName)?.let { return it }
+
         val conditionEvaluator = plugin.serviceManager.conditionEvaluator
 
         // Get all groups that could match this world
         val worldMatchingGroups = groups.values.filter { group ->
             group.worlds.contains(worldName) ||
             group.matchesPattern(worldName) ||
-            group.worlds.isEmpty() && group.patterns.isEmpty() // Groups with only conditions
+            group.worlds.isEmpty() && group.patterns.isEmpty() && group.regions.isEmpty() // Groups with only conditions
         }
 
         // First, check groups with conditions (they have higher priority)
@@ -284,6 +313,50 @@ class GroupService(private val plugin: PluginContext) {
         return getGroupForWorld(worldName)
     }
 
+    /** True when some group is bound to regions and region groups can work (WorldGuard, group-checks.regions). */
+    fun hasActiveRegionGroups(): Boolean =
+        regionGroupsPresent && regionProvider !== RegionProvider.NONE &&
+            plugin.configManager.mainConfig.groupChecks.regions
+
+    /**
+     * The regions at [location], or none when no group is bound to regions (nothing to look up).
+     * On the thread that owns the location. A failing lookup counts as "in no region" and is
+     * logged once.
+     */
+    fun regionsAt(location: Location): Set<String> {
+        if (!hasActiveRegionGroups()) return emptySet()
+        return try {
+            regionProvider.regionsAt(location)
+        } catch (e: RuntimeException) {
+            if (!regionLookupFailed) {
+                regionLookupFailed = true
+                Logging.error("Could not look up the regions at $location; region groups treat players as outside every region", e)
+            }
+            emptySet()
+        }
+    }
+
+    /**
+     * The region group [player] is in: the highest-priority group bound to a region at their
+     * location whose conditions (if it has any) match. Only for the world they are in: a group
+     * worked out for another world (before a teleport has finished) cannot know their regions there.
+     */
+    private fun regionGroupFor(player: Player, worldName: String): Group? {
+        if (!hasActiveRegionGroups()) return null
+        val location = player.location
+        if (location.world?.name != worldName) return null
+        val regionIds = regionsAt(location)
+        if (regionIds.isEmpty()) return null
+        return groups.values
+            .filter { it.matchesRegion(worldName, regionIds) }
+            .sortedByDescending { it.priority }
+            .firstOrNull { group ->
+                group.conditions?.hasConditions() != true ||
+                    plugin.serviceManager.conditionEvaluator.evaluateConditions(player, group).matches
+            }
+            ?.also { Logging.debug { "Player ${player.name} is in region group '${it.name}'" } }
+    }
+
     /**
      * Gets the group for a player as API model.
      */
@@ -296,13 +369,17 @@ class GroupService(private val plugin: PluginContext) {
         val worldName = player.world.name
         val conditionEvaluator = plugin.serviceManager.conditionEvaluator
 
+        regionGroupFor(player, worldName)?.let { group ->
+            return "In a region of region group '${group.name}' (${group.regions.joinToString()})"
+        }
+
         // Check conditional groups first
         val conditionalGroups = groups.values
             .filter { it.conditions?.hasConditions() == true }
             .filter {
                 it.worlds.contains(worldName) ||
                 it.matchesPattern(worldName) ||
-                it.worlds.isEmpty() && it.patterns.isEmpty()
+                it.worlds.isEmpty() && it.patterns.isEmpty() && it.regions.isEmpty()
             }
             .sortedByDescending { it.priority }
 

@@ -29,7 +29,9 @@ data class GroupConfig(
     val template: TemplateConfigSection? = null,
     val restrictions: RestrictionConfigSection? = null,
     /** Set of field names that were explicitly set in the config (for merge inheritance) */
-    val explicitSettings: Set<String> = emptySet()
+    val explicitSettings: Set<String> = emptySet(),
+    /** WorldGuard regions the group is bound to: `region_id` or `world:region_id`. */
+    val regions: List<String> = emptyList()
 )
 
 /**

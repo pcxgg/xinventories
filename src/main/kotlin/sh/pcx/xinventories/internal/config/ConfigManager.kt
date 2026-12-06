@@ -104,6 +104,7 @@ class ConfigManager(private val plugin: PluginContext) {
                 section.set("patterns", group.patterns)
                 section.set("priority", group.priority)
                 section.set("parent", group.parent)
+                if (group.regions.isNotEmpty()) section.set("regions", group.regions)
                 saveGroupSettings(section.createSection("settings"), group.settings)
 
                 // Save conditions if present
@@ -319,6 +320,11 @@ class ConfigManager(private val plugin: PluginContext) {
             gui = loadGUIConfig(config),
             audit = loadAuditConfig(config),
             antiDupe = loadAntiDupeConfig(config),
+            groupChecks = GroupChecksConfig(
+                regions = config.getBoolean("group-checks.regions", true),
+                regionDebounceTicks = config.getInt("group-checks.region-debounce-ticks", 10).coerceIn(1, 200),
+                conditionRecheckSeconds = config.getInt("group-checks.condition-recheck-seconds", 0).coerceAtLeast(0)
+            ),
             configVersion = config.getInt("config-version", 1),
             metrics = config.getBoolean("metrics", true),
             debug = config.getBoolean("debug", false)
@@ -372,7 +378,8 @@ class ConfigManager(private val plugin: PluginContext) {
             conditions = loadConditionsConfig(section.getConfigurationSection("conditions")),
             template = loadTemplateConfig(section.getConfigurationSection("template")),
             restrictions = loadRestrictionsConfig(section.getConfigurationSection("restrictions")),
-            explicitSettings = explicit
+            explicitSettings = explicit,
+            regions = section.getStringList("regions")
         )
     }
 

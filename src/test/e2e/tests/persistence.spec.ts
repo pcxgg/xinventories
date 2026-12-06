@@ -1,5 +1,5 @@
 import { describe, expect, sleep, test } from '@plugwright/runner';
-import { LOCAL_ONLY } from './support/environments.js';
+import { LOCAL_ONLY, SMOKE } from './support/environments.js';
 import { NETHER_GROUP, OVERWORLD_GROUP, spawnPos, toNether, toOverworld } from './support/worlds.js';
 
 test('/xinv save then /xinv load restores a cleared inventory', LOCAL_ONLY, async ({ player, server }) => {
@@ -26,7 +26,7 @@ test('non-op cannot force a save', LOCAL_ONLY, async ({ player }) => {
     await expect(player).not.toHaveReceivedMessage('Your inventory has been saved.', { timeout: 1500 });
 });
 
-describe.serial('group inventories survive a reconnect', LOCAL_ONLY, () => {
+describe.serial('group inventories survive a reconnect', SMOKE, () => {
     let home = { x: 0.5, y: 80, z: 0.5 };
 
     test('fill overworld and nether inventories', async ({ player, server }) => {

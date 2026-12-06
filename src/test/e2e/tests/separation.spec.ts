@@ -1,9 +1,9 @@
 import { describe, expect, sleep, test } from '@plugwright/runner';
-import { LOCAL_ONLY } from './support/environments.js';
+import { LOCAL_ONLY, SMOKE } from './support/environments.js';
 import { NETHER_GROUP, OVERWORLD_GROUP, spawnPos, toNether, toOverworld } from './support/worlds.js';
 
 // One bot walks through the whole chain: overworld items, nether items, back and forth.
-describe.serial('per-world inventory separation', LOCAL_ONLY, () => {
+describe.serial('per-world inventory separation', SMOKE, () => {
     let home = { x: 0.5, y: 80, z: 0.5 };
 
     test('items given in the overworld are in the inventory', async ({ player }) => {

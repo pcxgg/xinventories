@@ -1,5 +1,5 @@
 import { expect, test } from '@plugwright/runner';
-import { LOCAL_ONLY } from './support/environments.js';
+import { LOCAL_ONLY, SMOKE } from './support/environments.js';
 
 /** RCON responses carry legacy § colour codes; tests assert on the plain text. */
 const plain = (s: string) => s.replace(/§[0-9a-fk-orx]/gi, '');
@@ -7,7 +7,7 @@ const plain = (s: string) => s.replace(/§[0-9a-fk-orx]/gi, '');
 // Server-side checks: the plugin enabled cleanly with the staged groups.yml and its console
 // commands behave. Console commands go over RCON, so their output is the execute() response.
 
-test('plugin enables with every service and the staged groups', LOCAL_ONLY, async ({ server }) => {
+test('plugin enables with every service and the staged groups', SMOKE, async ({ server }) => {
     // Startup lines were logged before this test began, so read the log from the start.
     const fromStart = { since: 0, timeout: 15000 };
     await expect(server).toHaveReceivedMessage('[xInventories] Loaded 2 inventory groups', fromStart);

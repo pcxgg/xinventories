@@ -412,6 +412,11 @@ def e2eImportsPort = e2ePort('e2eImportsPort', 25600)
 def e2eImportsRconPort = e2ePort('e2eImportsRconPort', 25610)
 def e2eMyWorldsPort = e2ePort('e2eMyWorldsPort', 25601)
 def e2eMyWorldsRconPort = e2ePort('e2eMyWorldsRconPort', 25611)
+def e2eFoliaPort = e2ePort('e2eFoliaPort', 25571)
+def e2eFoliaRconPort = e2ePort('e2eFoliaRconPort', 25581)
+def e2eSpigotPort = e2ePort('e2eSpigotPort', 25572)
+def e2eSpigotRconPort = e2ePort('e2eSpigotRconPort', 25582)
+def e2eSmokeVersion = '26.3'
 
 plugwright {
     testsDir.set(file('src/test/e2e'))
@@ -480,6 +485,112 @@ plugwright {
                 }
             }
         }
+        // Platform smoke runs: the same staged files as 'local', but the server jar is Folia or
+        // Spigot instead of Paper (see e2eServerJarFolia/e2eServerJarSpigot below). Only the specs
+        // marked SMOKE in src/test/e2e/tests/support/environments.ts run here. Not part of
+        // ./gradlew plugwrightTest; run ./gradlew plugwrightTestFolia or plugwrightTestSpigot.
+        [folia: [e2eFoliaPort, e2eFoliaRconPort], spigot: [e2eSpigotPort, e2eSpigotRconPort]].each { name, ports ->
+            envs.create(name, LocalMode.INSTANCE) { spec ->
+                spec.minecraftVersion.set(e2eSmokeVersion)
+                spec.acceptEula.set(true)
+                spec.includeInMatrix.set(false)
+                spec.port.set(ports[0])
+                spec.rconPort.set(ports[1])
+                spec.jvmArgs.set(['-Xmx2G'])
+                spec.cleanExcludePatterns.add('.server-software')
+                spec.writeFiles { files ->
+                    files.file('plugins/xInventories/groups.yml', file('src/test/e2e/server-files/groups.yml'))
+                    files.file('plugins/xInventories/config.yml', file('src/test/e2e/server-files/config.yml'))
+                }
+            }
+        }
+    }
+}
+
+// Plugwright's provision step only downloads Paper, and only when <runDir>/server.jar is missing
+// or <runDir>/.minecraft-version differs from the requested version. These tasks put the Folia or
+// Spigot jar there first (with the marker), so provisioning keeps it. .server-software records
+// which jar is in place, so a Paper jar left in the run directory is always replaced.
+def e2eRunDir = { String env -> file("src/test/e2e/generated/$env/run") }
+def stageServerJar = { File runDir, File source, String software ->
+    runDir.mkdirs()
+    def jar = new File(runDir, 'server.jar')
+    def marker = new File(runDir, '.server-software')
+    if (jar.exists() && marker.exists() && marker.text.trim() == software) return
+    java.nio.file.Files.copy(source.toPath(), jar.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    new File(runDir, '.minecraft-version').text = e2eSmokeVersion
+    marker.text = software
+}
+def e2eServerCache = file("${gradle.gradleUserHomeDir}/caches/xinventories-e2e-servers")
+
+// Latest stable Folia build of e2eSmokeVersion from the PaperMC downloads API (fill v3).
+tasks.register('e2eServerJarFolia') {
+    group = 'verification'
+    description = "Stages the latest Folia $e2eSmokeVersion build as the folia e2e server jar"
+    doLast {
+        def api = "https://fill.papermc.io/v3/projects/folia/versions/$e2eSmokeVersion/builds/latest"
+        def build = new groovy.json.JsonSlurper().parse(new URL(api))
+        def download = build.downloads['server:default']
+        def cached = new File(e2eServerCache, download.name as String)
+        if (!cached.exists()) {
+            cached.parentFile.mkdirs()
+            logger.lifecycle("Downloading ${download.url}")
+            def tmp = new File(cached.path + '.part')
+            new URL(download.url as String).withInputStream { input -> tmp.withOutputStream { it << input } }
+            def sha = java.security.MessageDigest.getInstance('SHA-256').digest(tmp.bytes).encodeHex().toString()
+            if (sha != download.checksums.sha256) {
+                tmp.delete()
+                throw new GradleException("Checksum mismatch for ${download.name}")
+            }
+            tmp.renameTo(cached)
+        }
+        stageServerJar(e2eRunDir('folia'), cached, "folia ${download.name}")
+    }
+}
+
+// Spigot cannot be downloaded; BuildTools builds it. Pass -Pe2eSpigotJar=/path/spigot-26.3.jar to
+// use a jar you built, otherwise BuildTools runs once (several minutes) and the jar is cached.
+tasks.register('e2eServerJarSpigot') {
+    group = 'verification'
+    description = "Stages a Spigot $e2eSmokeVersion jar (BuildTools) as the spigot e2e server jar"
+    def given = findProperty('e2eSpigotJar')
+    def launcher = javaToolchains.launcherFor(java.toolchain)
+    doLast {
+        File jar
+        if (given) {
+            jar = file(given)
+            if (!jar.exists()) throw new GradleException("e2eSpigotJar does not exist: $jar")
+        } else {
+            def work = new File(e2eServerCache, 'buildtools')
+            jar = new File(work, "spigot-${e2eSmokeVersion}.jar")
+            if (!jar.exists()) {
+                work.mkdirs()
+                def tools = new File(work, 'BuildTools.jar')
+                if (!tools.exists()) {
+                    def url = 'https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar'
+                    logger.lifecycle("Downloading $url")
+                    new URL(url).withInputStream { input -> tools.withOutputStream { it << input } }
+                }
+                logger.lifecycle("Running BuildTools --rev $e2eSmokeVersion (takes several minutes)")
+                def proc = new ProcessBuilder(launcher.get().executablePath.asFile.absolutePath, '-jar', tools.absolutePath,
+                    '--rev', e2eSmokeVersion, '--output-dir', work.absolutePath)
+                    .directory(work).redirectErrorStream(true)
+                    .redirectOutput(new File(work, 'buildtools.log')).start()
+                if (proc.waitFor() != 0 || !jar.exists()) {
+                    throw new GradleException("BuildTools failed; see ${new File(work, 'buildtools.log')}")
+                }
+            }
+        }
+        stageServerJar(e2eRunDir('spigot'), jar, "spigot ${jar.name} ${jar.length()}")
+    }
+}
+
+['Folia', 'Spigot'].each { platform ->
+    tasks.matching { it.name == "plugwrightProvision$platform" }.configureEach {
+        dependsOn "e2eServerJar$platform"
+    }
+    tasks.matching { it.name == "e2eServerJar$platform" }.configureEach {
+        mustRunAfter "plugwrightClean$platform"
     }
 }
 

@@ -4,6 +4,7 @@ import sh.pcx.xinventories.internal.model.InventoryLock
 import sh.pcx.xinventories.internal.model.LockScope
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 
 /**
  * API for managing inventory locks.
@@ -12,6 +13,10 @@ interface InventoryLockingAPI {
 
     /**
      * Locks a player's inventory.
+     *
+     * The cancellable `InventoryLockEvent` fires on the player's own thread (their region on
+     * Folia). Called from another thread while the player is online, this **blocks** until it
+     * ran; see [lockAsync].
      *
      * @param playerUuid UUID of the player to lock
      * @param lockedBy UUID of who is creating the lock (null for system locks)
@@ -27,6 +32,19 @@ interface InventoryLockingAPI {
         reason: String? = null,
         scope: LockScope = LockScope.ALL
     ): InventoryLock?
+
+    /**
+     * Locks a player's inventory like [lock] without blocking the calling thread.
+     *
+     * @since 1.3.0
+     */
+    fun lockAsync(
+        playerUuid: UUID,
+        lockedBy: UUID? = null,
+        duration: Duration? = null,
+        reason: String? = null,
+        scope: LockScope = LockScope.ALL
+    ): CompletableFuture<InventoryLock?> = CompletableFuture.supplyAsync { lock(playerUuid, lockedBy, duration, reason, scope) }
 
     /**
      * Locks a player's inventory with a duration string.

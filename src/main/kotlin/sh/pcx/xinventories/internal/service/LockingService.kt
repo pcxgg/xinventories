@@ -9,6 +9,8 @@ import sh.pcx.xinventories.internal.model.LockScope
 import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
@@ -77,6 +79,11 @@ class LockingService(
     /**
      * Locks a player's inventory.
      *
+     * The cancellable [InventoryLockEvent] fires on the player's own thread (their region on
+     * Folia). Called from that thread (their event, a command they ran) this does not block;
+     * from any other thread it **blocks** until the player's thread has run the event. Prefer
+     * [lockInventoryAsync] off the player's thread.
+     *
      * @param playerUuid UUID of the player to lock
      * @param lockedBy UUID of the admin who created the lock (null for system locks)
      * @param duration Duration of the lock (null for permanent)
@@ -91,34 +98,60 @@ class LockingService(
         reason: String? = null,
         scope: LockScope = LockScope.ALL
     ): InventoryLock? {
+        val player = Bukkit.getPlayer(playerUuid)
+        if (player != null && !plugin.scheduler.isOwnedByCurrentThread(player)) {
+            return runBlocking { lockInventoryAsync(playerUuid, lockedBy, duration, reason, scope) }
+        }
         if (!config.enabled) {
             Logging.debug { "Locking disabled, cannot lock inventory for $playerUuid" }
             return null
         }
-
-        // Create the lock
         val lock = InventoryLock.createFullLock(playerUuid, lockedBy, duration, reason)
+        if (player != null && lockCancelled(player, lock)) return null
+        return store(lock, reason)
+    }
 
-        // Fire event
+    /**
+     * Locks a player's inventory like [lockInventory], firing [InventoryLockEvent] on the player's
+     * thread and suspending until it ran, without blocking the caller.
+     */
+    suspend fun lockInventoryAsync(
+        playerUuid: UUID,
+        lockedBy: UUID?,
+        duration: Duration? = null,
+        reason: String? = null,
+        scope: LockScope = LockScope.ALL
+    ): InventoryLock? {
+        if (!config.enabled) {
+            Logging.debug { "Locking disabled, cannot lock inventory for $playerUuid" }
+            return null
+        }
+        val lock = InventoryLock.createFullLock(playerUuid, lockedBy, duration, reason)
         val player = Bukkit.getPlayer(playerUuid)
         if (player != null) {
-            val event = InventoryLockEvent(player, lock)
-            Bukkit.getPluginManager().callEvent(event)
-
-            if (event.isCancelled) {
-                Logging.debug { "Lock cancelled by event for ${player.name}" }
-                return null
+            val cancelled = withContext(plugin.dispatcherFor(player)) {
+                // Gone meanwhile: nobody to tell, the lock still applies when they come back.
+                player.isOnline && lockCancelled(player, lock)
             }
+            if (cancelled) return null
         }
+        return store(lock, reason)
+    }
 
-        // Store the lock
-        locks[playerUuid] = lock
+    /** Fires [InventoryLockEvent]; call on [player]'s thread. True when a listener cancelled it. */
+    private fun lockCancelled(player: Player, lock: InventoryLock): Boolean {
+        val event = InventoryLockEvent(player, lock)
+        Bukkit.getPluginManager().callEvent(event)
+        if (event.isCancelled) Logging.debug { "Lock cancelled by event for ${player.name}" }
+        return event.isCancelled
+    }
 
-        // Save to disk
+    private fun store(lock: InventoryLock, reason: String?): InventoryLock {
+        locks[lock.playerUuid] = lock
         saveLocks()
-
-        Logging.info("Locked inventory for $playerUuid (duration: ${lock.getRemainingTimeString()}, reason: ${reason ?: "none"})")
-
+        Logging.info(
+            "Locked inventory for ${lock.playerUuid} (duration: ${lock.getRemainingTimeString()}, reason: ${reason ?: "none"})"
+        )
         return lock
     }
 

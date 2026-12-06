@@ -1,0 +1,94 @@
+package sh.pcx.xinventories.unit.service
+
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.runBlocking
+import org.bukkit.event.EventHandler
+import org.bukkit.event.Listener
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.mockbukkit.mockbukkit.MockBukkit
+import org.mockbukkit.mockbukkit.ServerMock
+import org.mockbukkit.mockbukkit.entity.PlayerMock
+import sh.pcx.xinventories.XInventories
+import sh.pcx.xinventories.api.event.InventoryLockEvent
+import sh.pcx.xinventories.internal.config.MainConfig
+import sh.pcx.xinventories.internal.service.LockingService
+import sh.pcx.xinventories.internal.util.Logging
+import java.nio.file.Path
+import java.util.concurrent.Executors
+import java.util.logging.Logger
+
+/** InventoryLockEvent fires on the locked player's thread (their region on Folia), not the caller's. */
+@DisplayName("Inventory lock event thread")
+class LockingServiceThreadTest {
+
+    @TempDir
+    lateinit var tempDir: Path
+
+    private lateinit var server: ServerMock
+    private lateinit var target: PlayerMock
+    private val playerThread = Executors.newSingleThreadExecutor { Thread(it, "player-region") }
+    private val firedOn = mutableListOf<String>()
+    private var cancel = false
+    private lateinit var service: LockingService
+
+    @BeforeEach
+    fun setUp() {
+        server = MockBukkit.mock()
+        Logging.init(Logger.getLogger("LockingServiceThreadTest"), false)
+        target = server.addPlayer()
+        val mockPlugin = MockBukkit.createMockPlugin()
+        server.pluginManager.registerEvents(object : Listener {
+            @EventHandler
+            fun onLock(event: InventoryLockEvent) {
+                firedOn += Thread.currentThread().name.substringBefore(" @")
+                event.isCancelled = cancel
+            }
+        }, mockPlugin)
+        val plugin = mockk<XInventories>(relaxed = true) {
+            every { this@mockk.plugin.dataFolder } returns tempDir.toFile()
+            every { configManager.mainConfig } returns MainConfig()
+            every { dispatcherFor(target) } returns playerThread.asCoroutineDispatcher()
+            every { scheduler.isOwnedByCurrentThread(target) } answers { Thread.currentThread().name.startsWith("player-region") }
+        }
+        service = LockingService(plugin, CoroutineScope(Dispatchers.Default))
+    }
+
+    @AfterEach
+    fun tearDown() {
+        playerThread.shutdownNow()
+        MockBukkit.unmock()
+    }
+
+    @Test
+    @DisplayName("lockInventoryAsync fires the event on the player's thread")
+    fun asyncFiresOnPlayerThread() = runBlocking {
+        val lock = service.lockInventoryAsync(target.uniqueId, null)
+
+        assertNotNull(lock)
+        assertEquals(listOf("player-region"), firedOn)
+        assertEquals(true, service.isLocked(target.uniqueId))
+    }
+
+    @Test
+    @DisplayName("the blocking lockInventory from another thread also fires there, and a cancel is honoured")
+    fun blockingFiresOnPlayerThread() {
+        cancel = true
+
+        val lock = service.lockInventory(target.uniqueId, null)
+
+        assertNull(lock)
+        assertEquals(listOf("player-region"), firedOn)
+        assertEquals(false, service.isLocked(target.uniqueId))
+    }
+}

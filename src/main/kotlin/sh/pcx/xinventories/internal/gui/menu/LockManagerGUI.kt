@@ -1,5 +1,7 @@
 package sh.pcx.xinventories.internal.gui.menu
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.event.InventoryUnlockEvent
 import sh.pcx.xinventories.internal.gui.AbstractGUI
@@ -338,21 +340,25 @@ class LockManagerGUI(
                 plugin.inputManager.awaitChatInput(player) { reasonStr ->
                     val reason = if (reasonStr.equals("none", ignoreCase = true)) null else reasonStr
 
-                    val lock = plugin.serviceManager.lockingService.lockInventory(
-                        playerUuid = targetPlayer.uniqueId,
-                        lockedBy = player.uniqueId,
-                        duration = duration,
-                        reason = reason,
-                        scope = LockScope.ALL
-                    )
+                    // The lock event fires on the target's thread; come back to the admin's after.
+                    plugin.scope.launch(plugin.dispatcherFor(player)) {
+                        val lock = plugin.serviceManager.lockingService.lockInventoryAsync(
+                            playerUuid = targetPlayer.uniqueId,
+                            lockedBy = player.uniqueId,
+                            duration = duration,
+                            reason = reason,
+                            scope = LockScope.ALL
+                        )
+                        withContext(plugin.dispatcherFor(player)) {
+                            if (lock != null) {
+                                player.sendMessage(Component.text("Locked ${targetPlayer.name}'s inventory!", NamedTextColor.GREEN))
+                            } else {
+                                player.sendMessage(Component.text("Failed to lock inventory (may have been cancelled)", NamedTextColor.RED))
+                            }
 
-                    if (lock != null) {
-                        player.sendMessage(Component.text("Locked ${targetPlayer.name}'s inventory!", NamedTextColor.GREEN))
-                    } else {
-                        player.sendMessage(Component.text("Failed to lock inventory (may have been cancelled)", NamedTextColor.RED))
+                            LockManagerGUI(plugin, filterMode).open(player)
+                        }
                     }
-
-                    LockManagerGUI(plugin, filterMode).open(player)
                 }
             }
         }

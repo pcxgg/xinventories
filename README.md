@@ -71,7 +71,7 @@ The SpigotMC page carries the server jar only; the Velocity jar is on GitHub.
 
 What differs by platform (also logged at startup):
 - **Spigot**: chat messages are plain coloured text (no click or hover actions); importing MyWorlds player files needs Paper, and Multiverse-Inventories items stored in Paper's byte format are skipped.
-- **Folia**: everything that touches a player runs on the thread of the region they are in, and teleports are asynchronous. Folia does not fire `PlayerChangedWorldEvent` (nor `PlayerTeleportEvent` for a vanilla `/tp` into another dimension), so xInventories checks each player's world once a tick on their own thread and switches when it changed; the switch starts at most one tick after the move. Cancellable lock events (`InventoryLockEvent`) for a player in another region fire on the caller's thread.
+- **Folia**: everything that touches a player runs on the thread of the region they are in, and teleports are asynchronous. Folia does not fire `PlayerChangedWorldEvent` (nor `PlayerTeleportEvent` for a vanilla `/tp` into another dimension), so xInventories checks each player's world once a tick on their own thread and switches when it changed; the switch starts at most one tick after the move. Lock events (`InventoryLockEvent`) fire on the locked player's region thread as well.
 
 Paper is recommended: Spigot has no click or hover actions in chat and lacks Paper's item format.
 

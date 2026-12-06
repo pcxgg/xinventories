@@ -187,7 +187,7 @@ class LockCommand : Subcommand {
                 val lockedBy = if (sender is Player) sender.uniqueId else null
 
                 // Create lock
-                val lock = lockingService.lockInventory(target.uniqueId, lockedBy, duration, reason)
+                val lock = lockingService.lockInventoryAsync(target.uniqueId, lockedBy, duration, reason)
 
                 if (lock == null) {
                     sender.sendMessage(Component.text("Failed to lock inventory (may have been cancelled).", NamedTextColor.RED))

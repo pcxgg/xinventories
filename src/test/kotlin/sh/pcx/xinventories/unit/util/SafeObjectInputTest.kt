@@ -17,6 +17,7 @@ import org.junit.jupiter.api.TestInstance
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.yaml.snakeyaml.external.biz.base64Coder.Base64Coder
 import sh.pcx.xinventories.internal.import.MpdbImportSource
+import sh.pcx.xinventories.internal.import.PwiImportSource
 import sh.pcx.xinventories.internal.util.InventorySerializer
 import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.internal.util.SafeObjectInput
@@ -114,6 +115,19 @@ class SafeObjectInputTest {
 
         assertThrows(InvalidClassException::class.java) { MpdbImportSource.decodeBukkitStream(mpdb) }
         assertFalse(Gadget.triggered)
+    }
+
+    @Test
+    @DisplayName("PerWorldInventory's legacy Base64 items load, and a class outside the allowlist is rejected")
+    fun pwiLegacyItems() {
+        val good = Base64.getEncoder().encodeToString(stream { it.writeObject(item()) })
+        assertEquals(item(), PwiImportSource.decodeLegacyItem(good))
+        assertEquals(null, PwiImportSource.decodeLegacyItem("AIR"))
+
+        Gadget.triggered = false
+        val evil = Base64.getEncoder().encodeToString(stream { it.writeObject(Gadget()) })
+        assertThrows(InvalidClassException::class.java) { PwiImportSource.decodeLegacyItem(evil) }
+        assertFalse(Gadget.triggered, "the gadget's readObject never ran")
     }
 
     @Test

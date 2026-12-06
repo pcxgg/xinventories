@@ -8,13 +8,13 @@ import com.google.gson.JsonPrimitive
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.model.*
 import sh.pcx.xinventories.internal.util.Logging
+import sh.pcx.xinventories.internal.util.SafeObjectInput
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.configuration.serialization.ConfigurationSerialization
 import org.bukkit.inventory.ItemStack
 import org.bukkit.potion.PotionEffect
-import org.bukkit.util.io.BukkitObjectInputStream
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.time.Instant
@@ -228,15 +228,6 @@ class PwiImportSource(private val plugin: PluginContext) : ImportSource {
         return result
     }
 
-    /** Data formats 1 and 2: Base64 of a BukkitObjectOutputStream holding one ItemStack ("AIR" for none). */
-    private fun decodeLegacyItem(encoded: String): ItemStack? {
-        if (encoded == "AIR") return null
-        @Suppress("DEPRECATION")
-        return BukkitObjectInputStream(ByteArrayInputStream(Base64.getMimeDecoder().decode(encoded))).use {
-            it.readObject() as? ItemStack
-        }
-    }
-
     /**
      * Converts PWI's JSON back into what Bukkit serialized: objects carrying `"=="` become their
      * ConfigurationSerializable (ItemStack, ItemMeta, PotionEffect, ...), innermost first, exactly
@@ -340,9 +331,20 @@ class PwiImportSource(private val plugin: PluginContext) : ImportSource {
         )
     }
 
-    private companion object {
+    internal companion object {
         /** Other files PWI keeps in a player's data folder. */
-        val NON_PROFILE_FILES = setOf("last-logout.json", "last-locations.json")
-        const val OFFHAND_INDEX = 40
+        private val NON_PROFILE_FILES = setOf("last-logout.json", "last-locations.json")
+        private const val OFFHAND_INDEX = 40
+
+        /**
+         * Data formats 1 and 2: Base64 of a BukkitObjectOutputStream holding one ItemStack ("AIR" for
+         * none). Java deserialization of another plugin's files, so it goes through [SafeObjectInput].
+         */
+        fun decodeLegacyItem(encoded: String): ItemStack? {
+            if (encoded == "AIR") return null
+            return SafeObjectInput.bukkitInput(ByteArrayInputStream(Base64.getMimeDecoder().decode(encoded))).use {
+                it.readObject() as? ItemStack
+            }
+        }
     }
 }

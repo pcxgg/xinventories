@@ -2,6 +2,7 @@ package sh.pcx.xinventories.api
 
 import org.bukkit.entity.Player
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 
 /**
  * API for per-group economy operations.
@@ -34,6 +35,10 @@ interface EconomyAPI {
     /**
      * Gets a player's balance for a specific group by UUID.
      *
+     * **Blocking:** a balance that is not in memory (online players' balances are read when they
+     * join) is read from storage on the calling thread. Prefer [getBalanceAsync] on the server
+     * thread.
+     *
      * @param uuid The player's UUID
      * @param group The group name
      * @return The player's balance in the group
@@ -41,12 +46,30 @@ interface EconomyAPI {
     fun getBalance(uuid: UUID, group: String): Double
 
     /**
+     * Gets a player's balance for a group without blocking the calling thread.
+     *
+     * @since 1.3.0
+     */
+    fun getBalanceAsync(uuid: UUID, group: String): CompletableFuture<Double> =
+        CompletableFuture.supplyAsync { getBalance(uuid, group) }
+
+    /**
      * Gets all balances for a player across all groups.
+     *
+     * **Blocking** for balances not in memory, like [getBalance]; see [getAllBalancesAsync].
      *
      * @param uuid The player's UUID
      * @return Map of group name to balance
      */
     fun getAllBalances(uuid: UUID): Map<String, Double>
+
+    /**
+     * Gets all balances for a player without blocking the calling thread.
+     *
+     * @since 1.3.0
+     */
+    fun getAllBalancesAsync(uuid: UUID): CompletableFuture<Map<String, Double>> =
+        CompletableFuture.supplyAsync { getAllBalances(uuid) }
 
     /**
      * Sets a player's balance for a specific group.

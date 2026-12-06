@@ -465,4 +465,34 @@ class EconomyServiceTest {
             coVerify { storageService.savePlayerData(match { it.balances[testGroup] == 75.0 }, any()) }
         }
     }
+
+    @Nested
+    @DisplayName("Non-blocking reads")
+    inner class AsyncTests {
+
+        @Test
+        @DisplayName("getBalanceAsync reads storage once and leaves the balance in memory")
+        fun asyncReadCaches() = kotlinx.coroutines.runBlocking {
+            val stored = sh.pcx.xinventories.internal.model.PlayerData(playerUuid, playerName, testGroup, GameMode.SURVIVAL)
+                .apply { balances[testGroup] = 42.0 }
+            coEvery { storageService.loadPlayerDataForUpdate(playerUuid, testGroup, null) } returns stored
+            economyService.clearCache()
+
+            assertTrue(economyService.cachedBalance(playerUuid, testGroup) == null)
+            assertEquals(42.0, economyService.getBalanceAsync(playerUuid, testGroup))
+            assertEquals(42.0, economyService.cachedBalance(playerUuid, testGroup))
+            assertEquals(mapOf(testGroup to 42.0), economyService.getAllBalancesAsync(playerUuid))
+            coVerify(exactly = 1) { storageService.loadPlayerDataForUpdate(playerUuid, testGroup, null) }
+        }
+
+        @Test
+        @DisplayName("an unreadable record reads as 0 and is not cached")
+        fun unreadableNotCached() = kotlinx.coroutines.runBlocking {
+            coEvery { storageService.loadPlayerDataForUpdate(playerUuid, testGroup, null) } throws UnreadableRecordException("corrupt")
+            economyService.clearCache()
+
+            assertEquals(0.0, economyService.getBalanceAsync(playerUuid, testGroup))
+            assertTrue(economyService.cachedBalance(playerUuid, testGroup) == null)
+        }
+    }
 }

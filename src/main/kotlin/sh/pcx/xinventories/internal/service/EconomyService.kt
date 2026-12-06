@@ -3,6 +3,7 @@ package sh.pcx.xinventories.internal.service
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.storage.UnreadableRecordException
 import sh.pcx.xinventories.internal.util.Logging
+import kotlinx.coroutines.launch
 import org.bukkit.Bukkit
 import org.bukkit.OfflinePlayer
 import org.bukkit.entity.Player
@@ -101,6 +102,11 @@ class EconomyService(
     /**
      * Gets a player's balance for a specific group by UUID.
      *
+     * **Blocking:** when the balance is not in memory this waits for a storage read on the calling
+     * thread. Online players' balances are read in the background when they join ([warm]), so for
+     * them this answers from memory; for other players use [getBalanceAsync] off the server thread.
+     * It stays synchronous for Vault, whose API is.
+     *
      * @param uuid The player's UUID
      * @param group The group name
      * @return The player's balance in the group
@@ -111,22 +117,52 @@ class EconomyService(
             return vaultBridge?.getBalance(offlinePlayer) ?: 0.0
         }
 
+        cachedBalance(uuid, group)?.let { return it }
+
+        // Not in memory: read storage, blocking this thread (see above).
+        return kotlinx.coroutines.runBlocking { getBalanceAsync(uuid, group) }
+    }
+
+    /**
+     * The balance when it is in memory (read before, or changed and not saved yet), else null.
+     * Never touches storage.
+     */
+    fun cachedBalance(uuid: UUID, group: String): Double? {
         val cacheKey = getCacheKey(uuid, group)
+        return balanceCache[cacheKey] ?: pendingChanges[cacheKey]
+    }
 
-        // Check cache first
-        balanceCache[cacheKey]?.let { return it }
-
-        // Check pending changes
-        pendingChanges[cacheKey]?.let { return it }
-
-        // Load from storage via blocking call (should be called from appropriate context)
+    /**
+     * Gets a player's balance for a group like [getBalance], suspending on the storage read
+     * instead of blocking. 0 when the record cannot be read (nothing is cached then).
+     */
+    suspend fun getBalanceAsync(uuid: UUID, group: String): Double {
+        if (!enabled || !separateByGroup) return getBalance(uuid, group)
+        cachedBalance(uuid, group)?.let { return it }
         return try {
-            kotlinx.coroutines.runBlocking {
-                loadBalanceFromStorage(uuid, group)
-            }
+            loadBalanceFromStorage(uuid, group)
         } catch (e: Exception) {
             Logging.debug { "Failed to load balance for $uuid in $group: ${e.message}" }
             0.0
+        }
+    }
+
+    /** Every group balance of [uuid] above zero, like [getAllBalances], without blocking. */
+    suspend fun getAllBalancesAsync(uuid: UUID): Map<String, Double> {
+        if (!enabled || !separateByGroup) return getAllBalances(uuid)
+        return groupService.getAllGroups()
+            .associate { it.name to getBalanceAsync(uuid, it.name) }
+            .filterValues { it > 0.0 }
+    }
+
+    /**
+     * Reads [uuid]'s balances in every group into memory in the background (on join), so the
+     * synchronous [getBalance] (Vault, placeholders) answers for online players without blocking.
+     */
+    fun warm(uuid: UUID) {
+        if (!enabled || !separateByGroup) return
+        plugin.scope.launch(plugin.storageDispatcher) {
+            groupService.getAllGroups().forEach { getBalanceAsync(uuid, it.name) }
         }
     }
 
@@ -148,6 +184,8 @@ class EconomyService(
 
     /**
      * Gets all balances for a player across all groups.
+     *
+     * **Blocking** for balances not in memory, like [getBalance]; see [getAllBalancesAsync].
      *
      * @param uuid The player's UUID
      * @return Map of group name to balance

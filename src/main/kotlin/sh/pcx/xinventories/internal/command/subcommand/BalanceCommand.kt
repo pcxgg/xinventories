@@ -108,7 +108,7 @@ class BalanceCommand(
         }
     }
 
-    private fun showBalance(
+    private suspend fun showBalance(
         sender: CommandSender,
         target: org.bukkit.OfflinePlayer,
         group: String?,
@@ -118,7 +118,7 @@ class BalanceCommand(
 
         if (group != null) {
             // Show specific group balance
-            val balance = economyService.getBalance(target.uniqueId, group)
+            val balance = economyService.getBalanceAsync(target.uniqueId, group)
             if (isSelf) {
                 sender.sendMessage("${formatCurrency(balance)} in group '$group'")
             } else {
@@ -126,7 +126,7 @@ class BalanceCommand(
             }
         } else {
             // Show all balances
-            val balances = economyService.getAllBalances(target.uniqueId)
+            val balances = economyService.getAllBalancesAsync(target.uniqueId)
 
             if (balances.isEmpty()) {
                 sender.sendMessage("No balances found.")

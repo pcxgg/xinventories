@@ -279,7 +279,19 @@ class PlaceholderAPIHook(
      */
     private fun getGroupBalance(player: org.bukkit.entity.Player): String {
         return try {
-            val balance = plugin.serviceManager.economyService.getBalance(player)
+            // From memory only: placeholders are resolved on the server thread. Balances are read
+            // when players join; one that is not in memory yet is read in the background.
+            val economy = plugin.serviceManager.economyService
+            val balance = if (economy.isEnabled() && economy.isSeparateByGroup()) {
+                val group = plugin.serviceManager.inventoryService.getCurrentGroup(player)
+                    ?: plugin.serviceManager.groupService.getGroupForWorld(player.world).name
+                economy.cachedBalance(player.uniqueId, group) ?: run {
+                    economy.warm(player.uniqueId)
+                    0.0
+                }
+            } else {
+                economy.getBalance(player)
+            }
             String.format("%.2f", balance)
         } catch (e: Exception) {
             "0.00"

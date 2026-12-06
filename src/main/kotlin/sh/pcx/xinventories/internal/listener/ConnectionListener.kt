@@ -25,6 +25,9 @@ class ConnectionListener(private val plugin: PluginContext) : Listener {
 
         Logging.debug { "Player ${player.name} joining, loading inventory..." }
 
+        // Their per-group balances, so Vault and placeholders answer from memory.
+        plugin.serviceManager.economyService.warm(player.uniqueId)
+
         // Use a coroutine to handle async loading
         plugin.launch(plugin.dispatcherFor(player)) {
             try {

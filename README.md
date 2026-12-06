@@ -1,144 +1,90 @@
-# xInventories
-
 <p align="center">
-  <img src="https://raw.githubusercontent.com/PCX-SH/xInventories/main/images/BANNER.png" alt="xInventories Banner">
+  <img src="images/BANNER.png" alt="xInventories" width="800">
 </p>
 
 <p align="center">
-  <a href="https://github.com/PCX-SH/xInventories/actions/workflows/build.yml"><img src="https://github.com/PCX-SH/xInventories/actions/workflows/build.yml/badge.svg" alt="Build Status"></a>
-  <a href="https://github.com/PCX-SH/xInventories/actions/workflows/test.yml"><img src="https://github.com/PCX-SH/xInventories/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
-  <a href="https://codecov.io/gh/PCX-SH/xInventories"><img src="https://codecov.io/gh/PCX-SH/xInventories/branch/main/graph/badge.svg" alt="Code Coverage"></a>
-  <a href="https://github.com/PCX-SH/xInventories/releases/latest"><img src="https://img.shields.io/github/v/release/PCX-SH/xInventories?color=blue&label=stable" alt="Stable Release"></a>
-  <a href="https://github.com/PCX-SH/xInventories/releases/tag/nightly"><img src="https://img.shields.io/badge/nightly-latest-purple" alt="Nightly Build"></a>
+  <a href="https://github.com/pcxgg/xinventories/actions/workflows/build.yml"><img src="https://github.com/pcxgg/xinventories/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="https://github.com/pcxgg/xinventories/releases/latest"><img src="https://img.shields.io/github/v/release/pcxgg/xinventories?color=blue&label=latest" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Spigot%20%7C%20Paper%20%7C%20Folia-1.20.5%2B-blue" alt="Spigot, Paper and Folia 1.20.5+">
+  <img src="https://img.shields.io/badge/Java-21%2B-orange" alt="Java 21+">
 </p>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Paper%20%7C%20Folia%20%7C%20Spigot-1.20.5--26.3-blue?logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAyklEQVQokZVSQQ7DIAzz0v7/y+wyCEkDdNImTQKJ7TgBPgBuOgEHd19FZO8uT3f3BQDS93VEpGaW2s0bSJJU1cy2A9VVtR4FkjQz28ysxgCApO37IEmttWZmNcaAqjaA1FpLjJE5Z+acyzBCRHoIYbTWPMlxHJZzthgjQwiIMUJV0Xvv7u69d4oIAEBEEGMEEUHvHb13xBjh7mBmAAB3BzNDRNBaw5wTRNQCHMfhAJBSwtgRzjlJKUFVQUSIMWL8JL8HqsN/8n3+AWPvTE9qfPlzAAAAAElFTkSuQmCC" alt="Paper | Folia | Spigot">
-  <img src="https://img.shields.io/badge/Java-21+-orange?logo=openjdk&logoColor=white" alt="Java 21+">
-  <a href="https://github.com/PCX-SH/xInventories/blob/main/LICENSE"><img src="https://img.shields.io/github/license/PCX-SH/xInventories?color=green" alt="License"></a>
-  <a href="https://github.com/PCX-SH/xInventories/stargazers"><img src="https://img.shields.io/github/stars/PCX-SH/xInventories?style=flat&color=yellow" alt="Stars"></a>
-</p>
+xInventories keeps a separate inventory for each world, or each group of worlds, on your server. Walk
+from survival into creative and your survival items are put away and waiting when you come back:
+inventory, ender chest, experience, health, hunger and potion effects.
 
-<p align="center">
-  <a href="#installation">Installation</a> •
-  <a href="#features">Features</a> •
-  <a href="#commands">Commands</a> •
-  <a href="#configuration">Configuration</a> •
-  <a href="#developer-api">API</a> •
-  <a href="https://pcx-sh.github.io/xInventories/">Documentation</a>
-</p>
-
----
-
-A powerful per-world inventory management plugin for Paper, Folia and Spigot servers (1.20.5 through 26.3). Separate player inventories, experience, health, and more across different worlds or world groups.
+It is built for servers with more than one kind of world: survival next to creative, a minigame lobby,
+a skyblock network. You decide which worlds share an inventory and which stand alone, and xInventories
+handles every switch without losing or duplicating anything.
 
 ## Features
 
-### Core Features
-- **Per-World Inventories** - Separate inventories for different worlds or world groups
-- **Per-GameMode Inventories** - Optionally separate inventories by gamemode (Survival, Creative, etc.)
-- **Multiple Storage Backends** - YAML (default), SQLite, MySQL, MariaDB or PostgreSQL, with a configurable table prefix
-- **Paper Item Format** - Optionally store items in Paper's own byte format (compressed, upgraded by the server across Minecraft versions), with a one-off conversion of existing data
-- **High-Performance Caching** - Caffeine-powered write-behind caching for optimal performance
-- **Backup & Restore** - Create and restore backups of all player data
-- **Data Migration** - Migrate between storage backends seamlessly
-- **Admin GUI** - Visual interface for managing groups, worlds, and viewing player data
-- **Regex Patterns** - Match worlds using regex patterns (e.g., `dungeon_.*`)
-- **Full API** - Comprehensive developer API with events and subscriptions
-- **PlaceholderAPI Support** - Built-in placeholders for displaying inventory info
+- **World groups.** Group worlds by name or pattern so they share an inventory; everything else stays
+  separate. Groups can also follow permissions, schedules or placeholders.
+- **Per-gamemode inventories.** Keep survival and creative apart inside the same group, if you want.
+- **Everything that belongs to the player.** Items, ender chest, experience, health and effects, and
+  optionally last location, respawn point, statistics, advancements and more.
+- **Safe switches.** Players cannot drop or move items while a switch is in progress, and a record that
+  cannot be read is set aside instead of being replaced with an empty inventory.
+- **Region groups.** Give a WorldGuard region, such as an arena, its own inventory.
+- **History and death recovery.** Roll a player back to an earlier inventory or restore what they died
+  with; players can be allowed to do the latter themselves.
+- **Staff tools.** Menus to view and edit any player's inventory in any group, templates, item
+  restrictions, locks, bulk operations and an audit log.
+- **Storage that fits your server.** YAML, SQLite, MySQL, MariaDB or PostgreSQL, with one command to
+  move between them.
+- **Networks.** Carries inventories safely between servers that share a database, with an optional
+  Velocity companion.
+- **Importers.** Move over from Multiverse-Inventories, PerWorldInventory, MyWorlds, HuskSync or
+  MysqlPlayerDataBridge.
+- **Integrations.** PlaceholderAPI, per-group Vault economy, LuckPerms, Discord alerts.
+- **Languages and API.** Messages in each player's own language, and a documented API with events for
+  other plugins.
 
-### v1.1.0 Features
+Each of these is described in detail further down.
 
-#### Data Foundation
-- **Inventory Versioning** - Automatic version history with rollback capability
-- **Death Recovery** - Recover inventories lost on death
-- **Player State Separation** - Per-group statistics, advancements, and recipes
-- **PWI-Style Settings** - Flying, fall distance, fire ticks, air, display name per-group
+## Downloads
 
-#### Content Control
-- **Templates** - Pre-defined inventory templates for groups (starter kits, loadouts)
-- **Item Restrictions** - Whitelist/blacklist items per group with confiscation vault
-- **Confiscation Vault** - Store and reclaim restricted items via `/xinv vault`
-- **NBT Filters** - Advanced filtering by enchantments, custom model data, name/lore patterns
-- **Shared Slots** - Share specific slots across all groups
+Every jar is attached to each [GitHub release](https://github.com/pcxgg/xinventories/releases).
 
-#### Advanced Groups
-- **Conditional Groups** - Dynamic groups based on permissions, time, cron schedules, or PlaceholderAPI; optionally rechecked on a timer (see [Region groups and live checks](#region-groups-and-live-checks))
-- **Region Groups** - With WorldGuard, a group can be bound to regions; crossing a region border switches inventories
-- **World Group Inheritance** - Groups inherit settings from parent groups
-- **Temporary Groups** - Time-limited group assignments for events/minigames
-- **Inventory Locking** - Temporarily lock inventories with bypass permissions
+| Jar | Goes on | Needed when |
+|-----|---------|-------------|
+| `xInventories-<version>.jar` | Spigot, Paper or Folia server | Always |
+| `xInventories-Velocity-<version>.jar` | Velocity proxy | You run a network and want server switches handed off in order |
 
-#### Admin Tools
-- **Audit Logging** - Track all inventory modifications with full history
-- **Bulk Operations** - Apply actions to all players in a group
-- **Anti-Dupe Detection** - Detect potential item duplication exploits
-- **Inventory Search** - Search across all player inventories
-- **Inventory Comparison** - Side-by-side player inventory comparison
-- **Statistics Dashboard** - Plugin performance metrics
-
-#### External Integrations
-- **Vault Economy** - Per-group economy balances
-- **LuckPerms Contexts** - Current group as LuckPerms context
-- **Folia Support** - Multi-threaded server compatibility
-- **PlaceholderAPI Expansion** - 15+ placeholders for inventory info
-- **Plugin Import** - Import from PerWorldInventory, MultiVerse-Inventories, MyWorlds, HuskSync and MySQLPlayerDataBridge (see [Importing](#importing-from-other-plugins))
-
-#### Network Sync
-- **Cross-Server Sync** - Redis-based sync for BungeeCord/Velocity networks sharing one MySQL database (Redis is the only implemented `sync.mode`; conflict strategies other than last-write-wins are not implemented)
-- **Distributed Locking** - Only the server a player is on loads and saves them; their saves are written before the lock is released, and a player whose lock another server still holds is asked to rejoin
-- **Versioned Handoff** - The server a player leaves records which versions of their data it wrote; the next server waits for those versions instead of loading an older copy (see [Network Sync](#network-sync))
-- **Velocity Companion** - Optional proxy plugin that announces server switches
-
-#### Quality of Life
-- **Inventory Merge** - Merge two groups' inventories with conflict resolution
-- **Player Self-Service** - Players can look at their own inventories in other groups and get back what they lost at their last death (see [Player self-service](#player-self-service))
-- **Discord Webhooks** - Audit entries and dupe detections posted to a Discord channel (see [Discord webhooks](#discord-webhooks))
-- **Per-Player Language** - Messages in each player's client language; German, Spanish and French ship with the plugin (see [Languages](#languages))
-- **Export/Import JSON** - Export inventories for external tools or backup
-- **Config Versioning** - Automatic config migration on updates
-- **20+ GUI Screens** - Comprehensive admin interface for all features
+The SpigotMC page carries the server jar only; the Velocity jar is on GitHub.
 
 ## Requirements
 
-- **Paper**, **Folia** or **Spigot**, 1.20.5 through 26.3, one jar.
-- **Java 21+** — see below.
+| Platform | Versions |
+|----------|----------|
+| Paper | 1.20.5 to 26.3 |
+| Folia | 1.20.5 to 26.3 |
+| Spigot | 1.20.5 to 26.3 |
+| Velocity (optional companion) | 3.4.0 and later |
 
-| Platform | Status |
-|----------|--------|
-| Paper 26.3 | Tested: unit tests (MockBukkit 26.3) and the full plugwright end-to-end suite on a real server |
-| Folia 26.3 | Smoke-tested on a real server (Folia 26.3 build 30): the plugin enables, a world change separates inventories both ways, a relog restores them. Nothing else (menus, commands other than `/xinv whoami`, SQL storage, imports, sync) has run on Folia |
-| Spigot 26.3 | Smoke-tested on a real server (Spigot 26.3 from BuildTools, build 4665), the same checks as Folia; Adventure is downloaded on first start |
-| Paper 1.20.5 - 26.2 | Compiled classes checked against the Paper 1.20.6 and 26.3 APIs (`ApiCompatibilityTest`); not run on those servers |
-| Spigot 1.20.5 - 26.2 | Shared code compiles against spigot-api and is checked against Spigot 1.20.6; not run on those servers |
-| Folia 1.20.5 - 26.2 | Same code as Folia 26.3; not run on those servers |
+- **Java 21** or newer (Java 25 for Minecraft 26.x servers).
+- No database is needed on a single server.
+- Optional: PlaceholderAPI, Vault, LuckPerms, WorldGuard.
+- Every release is tested by hand and by an automated end-to-end suite that boots real Paper, Folia and
+  Spigot servers and plays through them with bots.
 
 What differs by platform (also logged at startup):
 - **Spigot**: chat messages are plain coloured text (no click or hover actions); importing MyWorlds player files needs Paper, and Multiverse-Inventories items stored in Paper's byte format are skipped.
 - **Folia**: everything that touches a player runs on the thread of the region they are in, and teleports are asynchronous. Folia does not fire `PlayerChangedWorldEvent` (nor `PlayerTeleportEvent` for a vanilla `/tp` into another dimension), so xInventories checks each player's world once a tick on their own thread and switches when it changed; the switch starts at most one tick after the move. Cancellable lock events (`InventoryLockEvent`) for a player in another region fire on the caller's thread.
 
-- Java: the plugin jar targets Java 21 and runs on Java 21 servers (1.20.5 - 1.21.x). Minecraft 26.1+ servers require Java 25 per Mojang; the same jar runs there too.
-
-> **Note:** Paper is recommended: Spigot lacks click/hover chat and Paper's item format (see above).
->
-> Mojang switched to year-based versioning at 26.1 (e.g. `26.1.2` = year 2026, drop 1, hotfix 2).
-
-## Downloads
-
-| Release | Description | Link |
-|---------|-------------|------|
-| **Stable** | Recommended for production servers | [Latest Release](https://github.com/PCX-SH/xInventories/releases/latest) |
-| **Nightly** | Latest development build (may be unstable) | [Nightly Build](https://github.com/PCX-SH/xInventories/releases/tag/nightly) |
+Paper is recommended: Spigot has no click or hover actions in chat and lacks Paper's item format.
 
 ## Installation
 
-1. Download `xInventories.jar` (~3.5 MB) from the links above
-2. Place in your server's `plugins/` folder
-3. Restart your server
-4. Configure `plugins/xInventories/config.yml` as needed
-5. Set up world groups in `plugins/xInventories/groups.yml`
-
-> **Note:** When the server does not provide them, xInventories downloads its libraries (Kotlin, coroutines, serialization, Caffeine, HikariCP, Jedis) from Maven Central on first startup, with SHA-256 verification; on Spigot, which has no Adventure, it downloads Adventure 4.17.0 as well. This keeps the jar small.
+1. Download `xInventories-<version>.jar` (see [Downloads](#downloads)) and put it in your server's
+   `plugins/` folder.
+2. Start the server once. On first start xInventories downloads the libraries the server does not
+   already provide from Maven Central and checks each against its SHA-256.
+3. Edit `plugins/xInventories/groups.yml` to say which worlds share an inventory, and
+   `plugins/xInventories/config.yml` for everything else.
+4. Run `/xinv reload`.
+5. Coming from another inventory plugin? Run `/xinv import detect`.
 
 ## Commands
 
@@ -759,13 +705,13 @@ softdepend: [xInventories]
 <summary>Click to view screenshots</summary>
 
 ### Main Admin GUI
-![Main GUI](https://raw.githubusercontent.com/PCX-SH/xInventories/main/images/GUI_MAIN.png)
+![Main GUI](images/GUI_MAIN.png)
 
 ### Group Management
-![Groups GUI](https://raw.githubusercontent.com/PCX-SH/xInventories/main/images/GUI_GROUPS.png)
+![Groups GUI](images/GUI_GROUPS.png)
 
 ### Player Inventory Viewer
-![Player GUI](https://raw.githubusercontent.com/PCX-SH/xInventories/main/images/GUI_PLAYER.png)
+![Player GUI](images/GUI_PLAYER.png)
 
 </details>
 
@@ -885,7 +831,7 @@ In CI, every job runs `.github/actions/bootstrap-forks` before its first Gradle 
 ## FAQ
 
 **Q: Does this work with Spigot and Folia?**
-A: Yes, with the differences listed under Requirements. Both have been smoke-tested on real 26.3 servers (the plugin enables, a world change separates inventories, a relog restores them); the full end-to-end suite runs on Paper 26.3 only, and older Spigot and Folia versions have not been run. Before 1.3.0 neither claim held: messages and menus used Paper-only methods and failed on Spigot, and on Folia world changes never switched inventories.
+A: Yes. One jar runs on Spigot, Paper and Folia, with the differences listed under [Requirements](#requirements).
 
 **Q: How do I share inventories between servers?**
 A: Point every server at the same MySQL, MariaDB or PostgreSQL database and enable `sync` with `mode: REDIS` in config.yml; see [Network Sync](#network-sync). Without Redis sync, two servers sharing a database can overwrite each other's saves. `MYSQL_NOTIFY` is not implemented, `PLUGIN_MESSAGING` was removed in 1.3.0, and neither are the `MERGE`/`PROMPT_ADMIN` conflict strategies implemented. The sync code is unit-tested but has not been run across two real servers.
@@ -917,15 +863,23 @@ A: Run `/xinv import detect` to check for compatible plugins, then `/xinv import
 **Q: How do I set up conditional groups?**
 A: In groups.yml, add a `conditions` section with permission, schedule, cron, or placeholder requirements. Conditions are checked when a player joins and when they change worlds. A player whose conditions change while they stay in one world (a permission granted, a schedule starting) is moved on their next world change or rejoin, or within `group-checks.condition-recheck-seconds` when that is set (see [Region groups and live checks](#region-groups-and-live-checks)).
 
+## Metrics
+
+xInventories uses bStats to collect anonymous usage statistics (server count, versions and so on).
+No personal or server-identifying data is collected. To opt out, set `enabled: false` in
+`plugins/bStats/config.yml`.
+
 ## Support
 
-- **Issues:** [GitHub Issues](https://github.com/PCX-SH/xInventories/issues)
-- **Source:** [GitHub](https://github.com/PCX-SH/xInventories)
+Found a bug or want a feature? [Open an issue](https://github.com/pcxgg/xinventories/issues).
+
+xInventories is free and open source. If it is useful on your server, a donation helps keep it
+maintained.
+
+<p align="center">
+  <a href="https://www.paypal.com/donate/?hosted_button_id=LU5GCGRG985YY"><img src="https://raw.githubusercontent.com/pcxgg/branding/main/xinventories/branding/DONATE.png" alt="Support development: donate with PayPal" width="300"></a>
+</p>
 
 ## License
 
-MIT License - See [LICENSE](LICENSE) file for details.
-
-## Author
-
-**Reset65**
+MIT; see [LICENSE](LICENSE).

@@ -18,11 +18,41 @@ async function inGameMode(player: Player, server: Server, mode: string): Promise
     return /passed/i.test(out);
 }
 
-/** A 3x3 stone platform in the overworld with its centre at (x, 99, z); the bot stands at y 100. */
+/**
+ * A 3x3 stone platform in the overworld with its centre at (x, 99, z); the bot stands at y 100.
+ * The chunk is force-loaded first and the fill is repeated until the stone is really there: the
+ * platforms are far from spawn, and a fill into a chunk that is not loaded yet does nothing.
+ */
 async function platform(server: Server, x: number, z: number): Promise<{ x: number; y: number; z: number }> {
-    await server.execute(`execute in minecraft:overworld run fill ${x - 1} 99 ${z - 1} ${x + 1} 99 ${z + 1} minecraft:stone`);
-    await server.execute(`execute in minecraft:overworld run fill ${x - 1} 100 ${z - 1} ${x + 1} 102 ${z + 1} minecraft:air`);
+    await server.execute(`execute in minecraft:overworld run forceload add ${x} ${z}`);
+    const deadline = Date.now() + 15000;
+    for (;;) {
+        await server.execute(`execute in minecraft:overworld run fill ${x - 1} 99 ${z - 1} ${x + 1} 99 ${z + 1} minecraft:stone`);
+        await server.execute(`execute in minecraft:overworld run fill ${x - 1} 100 ${z - 1} ${x + 1} 102 ${z + 1} minecraft:air`);
+        const placed = await server.execute(`execute in minecraft:overworld if block ${x} 99 ${z} minecraft:stone`);
+        if (/passed/i.test(placed)) break;
+        if (Date.now() > deadline) throw new Error(`the platform at ${x} 99 ${z} was not placed (chunk not loaded?)`);
+        await sleep(250);
+    }
     return { x: x + 0.5, y: 100, z: z + 0.5 };
+}
+
+/**
+ * Teleports the bot onto a platform made by platform() and waits until the server has it standing
+ * there (on the ground at y 100), so a location saved afterwards is a safe one.
+ */
+async function standOn(player: Player, server: Server, pos: { x: number; y: number; z: number }): Promise<void> {
+    await server.execute(`execute in minecraft:overworld run tp ${player.username} ${pos.x} ${pos.y} ${pos.z}`);
+    const deadline = Date.now() + 10000;
+    for (;;) {
+        const onGround = await server.execute(`data get entity ${player.username} OnGround`);
+        const there = await server.execute(
+            `execute in minecraft:overworld if entity @a[name=${player.username},x=${pos.x},y=${pos.y},z=${pos.z},distance=..0.6]`
+        );
+        if (/\b1b\b/.test(onGround) && /passed/i.test(there)) return;
+        if (Date.now() > deadline) throw new Error(`bot not standing at ${pos.x} ${pos.y} ${pos.z}: ${onGround} / ${there}`);
+        await sleep(250);
+    }
 }
 
 function near(player: Player, pos: { x: number; z: number }): boolean {
@@ -30,25 +60,31 @@ function near(player: Player, pos: { x: number; z: number }): boolean {
     return Math.abs(p.x - pos.x) < 1.5 && Math.abs(p.z - pos.z) < 1.5;
 }
 
-describe.serial('per-group location, enforced gamemode and /xinv return', LOCAL_ONLY, () => {
-    let home = { x: 0.5, y: 80, z: 0.5 };
+/** Stages the 'state' groups (saved locations, creative enforced in the nether) and reloads. */
+async function useStateGroups(player: Player): Promise<void> {
+    await player.makeOp();
+    useXinvGroups(ENV, 'state');
+    await reloadXinv(player);
+}
+
+/** Back to the usual groups, survival mode, and no force-loaded chunks. */
+async function resetState(player: Player, server: Server): Promise<void> {
+    await server.execute(`gamemode survival ${player.username}`);
+    await server.execute('execute in minecraft:overworld run forceload remove all');
+    useXinvGroups(ENV, 'split');
+    await reloadXinv(player);
+}
+
+describe.serial('enforced gamemode and /xinv return', LOCAL_ONLY, () => {
     let first = { x: 0, y: 0, z: 0 };
 
-    afterAll(async ({ player, server }) => {
-        await server.execute(`gamemode survival ${player.username}`);
-        useXinvGroups(ENV, 'split');
-        await reloadXinv(player);
-    });
+    afterAll(async ({ player, server }) => resetState(player, server));
 
     test('entering the nether puts the player in the gamemode it enforces', async ({ player, server }) => {
         await sleep(1000);
-        await player.makeOp();
-        useXinvGroups(ENV, 'state');
-        await reloadXinv(player);
-        home = spawnPos({ player });
+        await useStateGroups(player);
         first = await platform(server, 40, 40);
-        await server.execute(`execute in minecraft:overworld run tp ${player.username} ${first.x} ${first.y} ${first.z}`);
-        await sleep(1000);
+        await standOn(player, server, first);
         expect(await inGameMode(player, server, 'survival')).toBe(true);
 
         await toNether({ player, server });
@@ -69,20 +105,36 @@ describe.serial('per-group location, enforced gamemode and /xinv return', LOCAL_
         player.chat('/xinv whoami');
         await expect(player).toHaveReceivedMessage(`Group: ${OVERWORLD_GROUP}`, { strict: true, since: status, timeout: 5000 });
     });
+});
 
-    test('entering the overworld again restores the last location there (restore-location: always)', async ({ player, server }) => {
+// Independent of the block above: it sets up its own groups, start position and gamemode.
+describe.serial('last location restored on re-entry (restore-location: always)', LOCAL_ONLY, () => {
+    afterAll(async ({ player, server }) => resetState(player, server));
+
+    test('entering the overworld again puts the player back where they left it', async ({ player, server }) => {
+        await sleep(1000);
+        await useStateGroups(player);
+        // Start in the overworld, in survival, from wherever an earlier test left the bot. Coming
+        // from the nether, the switch itself may restore an older overworld location, so the bot is
+        // put on the start platform again once that settled.
+        const start = await platform(server, 20, 20);
+        await toOverworld({ player, server }, start);
+        await sleep(1500);
+        await standOn(player, server, start);
         await server.execute(`gamemode survival ${player.username}`);
         await sleep(600);
-        const second = await platform(server, 60, 60);
-        await server.execute(`execute in minecraft:overworld run tp ${player.username} ${second.x} ${second.y} ${second.z}`);
-        await sleep(1000);
 
+        const second = await platform(server, 60, 60);
+        await standOn(player, server, second);
+
+        const leave = player.getMessageBufferIndex();
         await toNether({ player, server });
-        await expect(player).toHaveReceivedMessage(`Inventory switched: ${OVERWORLD_GROUP} → ${NETHER_GROUP}`, { timeout: 10000 });
+        await expect(player).toHaveReceivedMessage(`Inventory switched: ${OVERWORLD_GROUP} → ${NETHER_GROUP}`, { since: leave, timeout: 10000 });
         await sleep(1000);
         // Arrive somewhere else in the overworld: the group puts the player back where they left it.
-        await toOverworld({ player, server }, home);
-        await expect(player).toHaveReceivedMessage(`Inventory switched: ${NETHER_GROUP} → ${OVERWORLD_GROUP}`, { timeout: 10000 });
+        const enter = player.getMessageBufferIndex();
+        await toOverworld({ player, server }, start);
+        await expect(player).toHaveReceivedMessage(`Inventory switched: ${NETHER_GROUP} → ${OVERWORLD_GROUP}`, { since: enter, timeout: 10000 });
         await waitFor(() => near(player, second), `bot restored to ${second.x} ${second.z}`, 10000);
     });
 });

@@ -270,7 +270,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### CI/CD & Code Quality
 - **Nightly Builds** - Automatic development builds on every push to main
-  - Available at [Nightly Release](https://github.com/PCX-SH/xInventories/releases/tag/nightly)
+  - Available at [Nightly Release](https://github.com/pcxgg/xinventories/releases/tag/nightly)
   - Pre-release builds for testing new features
 - **GitHub Actions Workflows**
   - Automated testing on PRs and pushes

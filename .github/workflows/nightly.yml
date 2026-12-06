@@ -66,7 +66,7 @@ jobs:
 
             ### ⚠️ Warning
             This is an automated development build and may be unstable.
-            For stable releases, see the [latest release](https://github.com/PCX-SH/xInventories/releases/latest).
+            For stable releases, see the [latest release](https://github.com/pcxgg/xinventories/releases/latest).
 
             ### Installation
             1. Download `xInventories-nightly-${{ steps.sha.outputs.SHORT_SHA }}.jar`

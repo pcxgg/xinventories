@@ -86,7 +86,7 @@ jobs:
 
             ---
 
-            See [README](https://github.com/PCX-SH/xInventories#readme) for full documentation.
+            See [README](https://github.com/pcxgg/xinventories#readme) for full documentation.
           files: |
             build/libs/xInventories-*.jar
             velocity-companion/build/libs/xInventories-Velocity-*.jar

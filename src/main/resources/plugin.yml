@@ -4,6 +4,7 @@ main: sh.pcx.xinventories.loader.XInventoriesLoader
 api-version: '1.20'
 author: Reset65
 description: Advanced per-world inventory management
+website: https://github.com/pcxgg/xinventories
 # Folia: every player is handled on the thread of the region they are in (see PlatformScheduler)
 folia-supported: true
 

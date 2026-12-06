@@ -15,8 +15,8 @@ Thank you for your interest in contributing to xInventories! This document provi
 
 1. **Fork and clone the repository**
    ```bash
-   git clone https://github.com/YOUR_USERNAME/xInventories.git
-   cd xInventories
+   git clone https://github.com/YOUR_USERNAME/xinventories.git
+   cd xinventories
    ```
 
 2. **Import into your IDE**
@@ -206,7 +206,7 @@ Include:
 
 ## Questions?
 
-- Open a [GitHub Discussion](https://github.com/PCX-SH/xInventories/discussions)
+- Open a [GitHub Discussion](https://github.com/pcxgg/xinventories/discussions)
 - Check existing issues for similar questions
 
 ## License

@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Paper%20%7C%20Spigot-1.20.5--26.3-blue?logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAyklEQVQokZVSQQ7DIAzz0v7/y+wyCEkDdNImTQKJ7TgBPgBuOgEHd19FZO8uT3f3BQDS93VEpGaW2s0bSJJU1cy2A9VVtR4FkjQz28ysxgCApO37IEmttWZmNcaAqjaA1FpLjJE5Z+acyzBCRHoIYbTWPMlxHJZzthgjQwiIMUJV0Xvv7u69d4oIAEBEEGMEEUHvHb13xBjh7mBmAAB3BzNDRNBaw5wTRNQCHMfhAJBSwtgRzjlJKUFVQUSIMWL8JL8HqsN/8n3+AWPvTE9qfPlzAAAAAElFTkSuQmCC" alt="Paper | Spigot">
+  <img src="https://img.shields.io/badge/Paper%20%7C%20Folia%20%7C%20Spigot-1.20.5--26.3-blue?logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAOCAYAAAAfSC3RAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAyklEQVQokZVSQQ7DIAzz0v7/y+wyCEkDdNImTQKJ7TgBPgBuOgEHd19FZO8uT3f3BQDS93VEpGaW2s0bSJJU1cy2A9VVtR4FkjQz28ysxgCApO37IEmttWZmNcaAqjaA1FpLjJE5Z+acyzBCRHoIYbTWPMlxHJZzthgjQwiIMUJV0Xvv7u69d4oIAEBEEGMEEUHvHb13xBjh7mBmAAB3BzNDRNBaw5wTRNQCHMfhAJBSwtgRzjlJKUFVQUSIMWL8JL8HqsN/8n3+AWPvTE9qfPlzAAAAAElFTkSuQmCC" alt="Paper | Folia | Spigot">
   <img src="https://img.shields.io/badge/Java-21+-orange?logo=openjdk&logoColor=white" alt="Java 21+">
   <a href="https://github.com/PCX-SH/xInventories/blob/main/LICENSE"><img src="https://img.shields.io/github/license/PCX-SH/xInventories?color=green" alt="License"></a>
   <a href="https://github.com/PCX-SH/xInventories/stargazers"><img src="https://img.shields.io/github/stars/PCX-SH/xInventories?style=flat&color=yellow" alt="Stars"></a>
@@ -30,7 +30,7 @@
 
 ---
 
-A powerful per-world inventory management plugin for Paper and Spigot servers (1.20.5 through 26.3). Separate player inventories, experience, health, and more across different worlds or world groups.
+A powerful per-world inventory management plugin for Paper, Folia and Spigot servers (1.20.5 through 26.3). Separate player inventories, experience, health, and more across different worlds or world groups.
 
 ## Features
 
@@ -106,14 +106,16 @@ A powerful per-world inventory management plugin for Paper and Spigot servers (1
 
 | Platform | Status |
 |----------|--------|
-| Paper 26.3 | Tested: unit tests (MockBukkit 26.3) and the plugwright end-to-end suite on a real server |
+| Paper 26.3 | Tested: unit tests (MockBukkit 26.3) and the full plugwright end-to-end suite on a real server |
+| Folia 26.3 | Smoke-tested on a real server (Folia 26.3 build 30): the plugin enables, a world change separates inventories both ways, a relog restores them. Nothing else (menus, commands other than `/xinv whoami`, SQL storage, imports, sync) has run on Folia |
+| Spigot 26.3 | Smoke-tested on a real server (Spigot 26.3 from BuildTools, build 4665), the same checks as Folia; Adventure is downloaded on first start |
 | Paper 1.20.5 - 26.2 | Compiled classes checked against the Paper 1.20.6 and 26.3 APIs (`ApiCompatibilityTest`); not run on those servers |
-| Spigot 1.20.5 - 26.3 | Shared code compiles against spigot-api and is checked against Spigot 1.20.6; Adventure is downloaded on first start. Implemented, not run on a real Spigot server |
-| Folia | Region schedulers and per-player threads (see below). Implemented, not run on a real Folia server |
+| Spigot 1.20.5 - 26.2 | Shared code compiles against spigot-api and is checked against Spigot 1.20.6; not run on those servers |
+| Folia 1.20.5 - 26.2 | Same code as Folia 26.3; not run on those servers |
 
 What differs by platform (also logged at startup):
 - **Spigot**: chat messages are plain coloured text (no click or hover actions); importing MyWorlds player files needs Paper, and Multiverse-Inventories items stored in Paper's byte format are skipped.
-- **Folia**: everything that touches a player runs on the thread of the region they are in, and teleports are asynchronous. Cancellable lock events (`InventoryLockEvent`) for a player in another region fire on the caller's thread.
+- **Folia**: everything that touches a player runs on the thread of the region they are in, and teleports are asynchronous. Folia does not fire `PlayerChangedWorldEvent` (nor `PlayerTeleportEvent` for a vanilla `/tp` into another dimension), so xInventories checks each player's world once a tick on their own thread and switches when it changed; the switch starts at most one tick after the move. Cancellable lock events (`InventoryLockEvent`) for a player in another region fire on the caller's thread.
 
 - Java: the plugin jar targets Java 21 and runs on Java 21 servers (1.20.5 - 1.21.x). Minecraft 26.1+ servers require Java 25 per Mojang; the same jar runs there too.
 
@@ -130,7 +132,7 @@ What differs by platform (also logged at startup):
 
 ## Installation
 
-1. Download `xInventories.jar` (~1.7MB) from the links above
+1. Download `xInventories.jar` (~3.5 MB) from the links above
 2. Place in your server's `plugins/` folder
 3. Restart your server
 4. Configure `plugins/xInventories/config.yml` as needed
@@ -446,8 +448,9 @@ What these do exactly:
   allowed namespaces are never touched. A group entered for the first time starts without the kept
   keys.
 - **Testing.** These settings are unit-tested against MockBukkit (over YAML and SQLite storage); they
-  have not been run on a real Paper, Spigot or Folia server yet. On Folia, the last location relies
-  on the teleport and portal events firing for cross-world moves, which has not been checked.
+  have not been run on a real Paper, Spigot or Folia server yet. On Folia, where teleport events do
+  not fire for a vanilla `/tp` into another dimension, the last location left behind is the one seen
+  on the tick before the world change.
 
 ### messages.yml
 
@@ -813,20 +816,24 @@ Once the fork is pushed and tagged, JitPack serves it as `com.github.pcxgg.MockB
 
 `src/test/e2e` holds a [plugwright](https://github.com/Drownek/plugwright) suite that starts real Paper 26.3 servers (newest build) with the plugin, connects mineflayer bots and checks per-world inventory separation, commands, permissions, the admin GUI, storage conversion and the importers. Needs JDK 25 and Node 22 + npm on `PATH` (the convert spec reads the SQLite file with Node's built-in `node:sqlite`).
 
-`build.gradle` declares three LocalMode environments; `./gradlew plugwrightTest` runs all of them one after the other, each in its own run directory (`src/test/e2e/generated/<env>/run`, wiped on every run):
+`build.gradle` declares five LocalMode environments. `./gradlew plugwrightTest` runs the first three one after the other; the Folia and Spigot smoke environments run only on request. Each has its own run directory (`src/test/e2e/generated/<env>/run`, wiped on every run):
 
 | Environment | Ports (game / RCON) | Server | Specs |
 |---|---|---|---|
 | `local` | 25568 / 25578 | xInventories with `server-files/groups.yml` (survival = world + the end, nether = world_nether) and `server-files/config.yml` (YAML storage) | everything that is not an import, plus `convert.spec.ts` (YAML -> SQLite -> YAML, backend switched by editing `config.yml` and `/xinv reload`) and `import-detect-plain.spec.ts` (nothing to import on a plain server) |
-| `imports` | 25569 / 25579 | + Multiverse-Core 5.8.1 and Multiverse-Inventories 5.3.6 (downloaded; `server-files/imports/mvi-groups.yml`), and a PerWorldInventory data folder written by hand in the PerWorldInventory-kt 2.3.2 format (`server-files/imports/PerWorldInventory`) | `import-mvi.spec.ts`, `import-pwi.spec.ts`, `import-myworlds-files.spec.ts` |
-| `myworlds` | 25570 / 25580 | + BKCommonLib 2.0.5 build 2073 and MyWorlds 2.0.1 build 370 from ci.mg-dev.eu (`useWorldInventories: true`), and a Multiverse-Inventories data folder without the plugin (`server-files/myworlds`, files written by MVI 5.3.6) | `import-myworlds.spec.ts`, `import-mvi-files.spec.ts` |
+| `imports` | 25600 / 25610 | + Multiverse-Core 5.8.1 and Multiverse-Inventories 5.3.6 (downloaded; `server-files/imports/mvi-groups.yml`), and a PerWorldInventory data folder written by hand in the PerWorldInventory-kt 2.3.2 format (`server-files/imports/PerWorldInventory`) | `import-mvi.spec.ts`, `import-pwi.spec.ts`, `import-myworlds-files.spec.ts` |
+| `myworlds` | 25601 / 25611 | + BKCommonLib 2.0.5 build 2073 and MyWorlds 2.0.1 build 370 from ci.mg-dev.eu (`useWorldInventories: true`), and a Multiverse-Inventories data folder without the plugin (`server-files/myworlds`, files written by MVI 5.3.6) | `import-myworlds.spec.ts`, `import-mvi-files.spec.ts` |
+| `folia` | 25571 / 25581 | The `local` setup on Folia 26.3 (newest build from the PaperMC downloads API, staged by `e2eServerJarFolia`) | the `SMOKE` specs: plugin enables (`lifecycle.spec.ts`), per-world separation (`separation.spec.ts`), group inventories survive a reconnect (`persistence.spec.ts`) |
+| `spigot` | 25572 / 25582 | The `local` setup on Spigot 26.3 built by BuildTools (`e2eServerJarSpigot`; the first run takes a few minutes, the jar is cached in `~/.gradle/caches/xinventories-e2e-servers`; `-Pe2eSpigotJar=<path>` uses a jar you built) | the `SMOKE` specs |
 
-Specs pin themselves to their environment (`LOCAL_ONLY` from `tests/support/environments.ts`, or `{ environments: [...] }` on the `describe.serial` block); everything else shows up as skipped in the other environments' reports. In the import environments xInventories starts with a single group (`server-files/imports/xinv-groups-single.yml`) so it never swaps inventories while the source plugin does; each import spec switches to the survival + nether groups before importing and checks the result by loading the imported inventories into the players (`/xinv load <player> <group>`, or by joining). Spec files run in no fixed order within an environment, so every spec sets up the group layout it needs.
+Specs pin themselves to their environment (`LOCAL_ONLY` or `SMOKE` from `tests/support/environments.ts`, or `{ environments: [...] }` on the `describe.serial` block); everything else shows up as skipped in the other environments' reports. In the import environments xInventories starts with a single group (`server-files/imports/xinv-groups-single.yml`) so it never swaps inventories while the source plugin does; each import spec switches to the survival + nether groups before importing and checks the result by loading the imported inventories into the players (`/xinv load <player> <group>`, or by joining). Spec files run in no fixed order within an environment, so every spec sets up the group layout it needs.
 
 ```bash
 ./gradlew plugwrightTest                               # all environments
 ./gradlew plugwrightTest -Pplugwright.env=imports      # one environment
 ./gradlew plugwrightTest -PtestFiles=convert           # one spec file (in every environment)
+./gradlew plugwrightTestFolia                          # Folia smoke run
+./gradlew plugwrightTestSpigot                         # Spigot smoke run (BuildTools on first use)
 ```
 
 Reports: `build/reports/plugwright/<env>.json`; server log: `src/test/e2e/generated/<env>/run/logs/latest.log`.
@@ -878,7 +885,7 @@ In CI, every job runs `.github/actions/bootstrap-forks` before its first Gradle 
 ## FAQ
 
 **Q: Does this work with Spigot and Folia?**
-A: The jar is built for both (see Requirements for what differs), but neither has been run on a real Spigot or Folia server yet; Paper 26.3 is what the end-to-end tests run on. Before 1.3.0 the Spigot claim did not hold: messages and menus used Paper-only methods and failed on Spigot.
+A: Yes, with the differences listed under Requirements. Both have been smoke-tested on real 26.3 servers (the plugin enables, a world change separates inventories, a relog restores them); the full end-to-end suite runs on Paper 26.3 only, and older Spigot and Folia versions have not been run. Before 1.3.0 neither claim held: messages and menus used Paper-only methods and failed on Spigot, and on Folia world changes never switched inventories.
 
 **Q: How do I share inventories between servers?**
 A: Point every server at the same MySQL, MariaDB or PostgreSQL database and enable `sync` with `mode: REDIS` in config.yml; see [Network Sync](#network-sync). Without Redis sync, two servers sharing a database can overwrite each other's saves. `MYSQL_NOTIFY` is not implemented, `PLUGIN_MESSAGING` was removed in 1.3.0, and neither are the `MERGE`/`PROMPT_ADMIN` conflict strategies implemented. The sync code is unit-tested but has not been run across two real servers.

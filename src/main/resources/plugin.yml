@@ -8,7 +8,7 @@ description: Advanced per-world inventory management
 folia-supported: true
 
 # Dependencies are loaded at runtime by XInventoriesLoader
-# This provides compatibility with both Spigot and Paper servers
+# One jar for Spigot, Paper and Folia 1.20.5 - 26.3 (smoke-tested on Spigot and Folia 26.3)
 
 softdepend:
   - Vault

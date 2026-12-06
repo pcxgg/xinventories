@@ -80,9 +80,12 @@ class LockingService(
      * Locks a player's inventory.
      *
      * The cancellable [InventoryLockEvent] fires on the player's own thread (their region on
-     * Folia). Called from that thread (their event, a command they ran) this does not block;
-     * from any other thread it **blocks** until the player's thread has run the event. Prefer
-     * [lockInventoryAsync] off the player's thread.
+     * Folia). Called from that thread (their event, a command they ran), or while the player is
+     * offline, this does not block. Called from a thread that is not a server thread (an async
+     * task) it waits until the player's thread has run the event. Called from another server
+     * thread (another region on Folia, the global region) it throws [IllegalStateException]
+     * at once: waiting there could stall that region. Use [lockInventoryAsync] off the player's
+     * thread.
      *
      * @param playerUuid UUID of the player to lock
      * @param lockedBy UUID of the admin who created the lock (null for system locks)
@@ -100,6 +103,11 @@ class LockingService(
     ): InventoryLock? {
         val player = Bukkit.getPlayer(playerUuid)
         if (player != null && !plugin.scheduler.isOwnedByCurrentThread(player)) {
+            check(!Bukkit.isPrimaryThread()) {
+                "lockInventory for ${player.name} was called on a server thread that does not own the player " +
+                    "(${Thread.currentThread().name}); it would have to wait for the player's region. " +
+                    "Use lockInventoryAsync (InventoryLockingAPI.lockAsync) instead."
+            }
             return runBlocking { lockInventoryAsync(playerUuid, lockedBy, duration, reason, scope) }
         }
         if (!config.enabled) {

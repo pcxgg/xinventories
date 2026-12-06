@@ -12,6 +12,8 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -81,14 +83,34 @@ class LockingServiceThreadTest {
     }
 
     @Test
-    @DisplayName("the blocking lockInventory from another thread also fires there, and a cancel is honoured")
+    @DisplayName("the blocking lockInventory from an async thread also fires there, and a cancel is honoured")
     fun blockingFiresOnPlayerThread() {
         cancel = true
+        val asyncThread = Executors.newSingleThreadExecutor { Thread(it, "some-async-task") }
 
-        val lock = service.lockInventory(target.uniqueId, null)
+        val lock = try {
+            asyncThread.submit<sh.pcx.xinventories.internal.model.InventoryLock?> {
+                service.lockInventory(target.uniqueId, null)
+            }.get(10, java.util.concurrent.TimeUnit.SECONDS)
+        } finally {
+            asyncThread.shutdownNow()
+        }
 
         assertNull(lock)
         assertEquals(listOf("player-region"), firedOn)
+        assertEquals(false, service.isLocked(target.uniqueId))
+    }
+
+    @Test
+    @DisplayName("lockInventory on a server thread that does not own the player fails at once and names lockInventoryAsync")
+    fun wrongServerThreadFailsFast() {
+        // The test thread is MockBukkit's main thread: a server thread, but not the player's.
+        assertTrue(org.bukkit.Bukkit.isPrimaryThread())
+
+        val error = assertThrows(IllegalStateException::class.java) { service.lockInventory(target.uniqueId, null) }
+
+        assertTrue("lockInventoryAsync" in error.message!!, error.message)
+        assertTrue(firedOn.isEmpty(), "nothing waited for the player's thread")
         assertEquals(false, service.isLocked(target.uniqueId))
     }
 }

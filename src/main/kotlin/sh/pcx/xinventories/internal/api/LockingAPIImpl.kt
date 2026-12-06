@@ -4,8 +4,10 @@ import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.InventoryLockingAPI
 import sh.pcx.xinventories.internal.model.InventoryLock
 import sh.pcx.xinventories.internal.model.LockScope
+import kotlinx.coroutines.future.future
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 
 /**
  * Implementation of the InventoryLockingAPI.
@@ -24,6 +26,16 @@ class LockingAPIImpl(private val plugin: PluginContext) : InventoryLockingAPI {
     ): InventoryLock? {
         return lockingService.lockInventory(playerUuid, lockedBy, duration, reason, scope)
     }
+
+    /** Fires the lock event on the player's thread without blocking any thread. */
+    override fun lockAsync(
+        playerUuid: UUID,
+        lockedBy: UUID?,
+        duration: Duration?,
+        reason: String?,
+        scope: LockScope
+    ): CompletableFuture<InventoryLock?> =
+        plugin.scope.future { lockingService.lockInventoryAsync(playerUuid, lockedBy, duration, reason, scope) }
 
     override fun lock(
         playerUuid: UUID,

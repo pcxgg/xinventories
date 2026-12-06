@@ -15,8 +15,10 @@ interface InventoryLockingAPI {
      * Locks a player's inventory.
      *
      * The cancellable `InventoryLockEvent` fires on the player's own thread (their region on
-     * Folia). Called from another thread while the player is online, this **blocks** until it
-     * ran; see [lockAsync].
+     * Folia). Called on that thread, or for an offline player, this returns at once. From an
+     * async (non-server) thread it waits until the event ran. From another server thread (another
+     * region or the global region on Folia) it throws `IllegalStateException`, since waiting
+     * there could stall that region; use [lockAsync].
      *
      * @param playerUuid UUID of the player to lock
      * @param lockedBy UUID of who is creating the lock (null for system locks)

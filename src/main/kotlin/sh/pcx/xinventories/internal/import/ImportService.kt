@@ -42,6 +42,7 @@ class ImportService(
         registerSource(PwiImportSource(plugin))
         registerSource(MviImportSource(plugin))
         registerSource(MyWorldsImportSource(plugin))
+        registerSource(HuskSyncImportSource(plugin))
 
         Logging.debug { "ImportService initialized with ${sources.size} sources" }
     }

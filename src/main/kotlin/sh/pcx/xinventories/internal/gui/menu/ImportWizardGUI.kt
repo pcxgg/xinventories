@@ -531,6 +531,7 @@ class ImportWizardGUI(
             sourceId.contains("pwi", ignoreCase = true) -> Material.ENDER_CHEST
             sourceId.contains("mvi", ignoreCase = true) -> Material.CHEST
             sourceId.contains("myworlds", ignoreCase = true) -> Material.GRASS_BLOCK
+            sourceId.contains("husksync", ignoreCase = true) -> Material.SHULKER_BOX
             else -> Material.PAPER
         }
     }

@@ -24,6 +24,7 @@
 #   - pwi (PerWorldInventory-kt)
 #   - mvi (Multiverse-Inventories)
 #   - myworlds (MyWorlds)
+#   - husksync (HuskSync 3.0-4.1; one source group, "husksync"; database in config.yml import-sources)
 
 # Example empty mapping (will be auto-generated during import detect):
 source: ""

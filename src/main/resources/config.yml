@@ -309,6 +309,25 @@ sync:
   proxy-companion: false
 
 # ============================================================
+# Import sources that live in a database
+# ============================================================
+# Where `/xinv import` finds HuskSync's data. HuskSync keeps one inventory per player across a
+# network, so it has one source group, "husksync". Nothing is read until an import is started.
+# type: MYSQL, MARIADB or POSTGRESQL.
+import-sources:
+  husksync:
+    # Leave host empty to use HuskSync's own plugins/HuskSync/config.yml.
+    type: MYSQL
+    host: ""
+    port: 3306
+    database: "HuskSync"
+    username: "root"
+    password: ""
+    use-ssl: false
+    users-table: "husksync_users"
+    user-data-table: "husksync_user_data"
+
+# ============================================================
 # Audit Logging
 # ============================================================
 # Track all inventory modifications for security and debugging.

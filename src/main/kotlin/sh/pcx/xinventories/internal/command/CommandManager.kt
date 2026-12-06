@@ -43,6 +43,7 @@ class CommandManager(private val plugin: PluginContext) {
         // Advanced Groups commands
         registerSubcommand(ConditionsCommand())
         registerSubcommand(WhoamiCommand())
+        registerSubcommand(ReturnCommand())
         registerSubcommand(LockCommand())
         registerSubcommand(UnlockCommand())
 

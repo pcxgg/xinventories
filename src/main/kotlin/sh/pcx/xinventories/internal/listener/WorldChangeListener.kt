@@ -7,6 +7,7 @@ import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerChangedWorldEvent
+import org.bukkit.event.player.PlayerPortalEvent
 import org.bukkit.event.player.PlayerTeleportEvent
 
 /**
@@ -47,21 +48,22 @@ class WorldChangeListener(private val plugin: PluginContext) : Listener {
     }
 
     /**
-     * Optional: Pre-teleport handling for cross-world teleports.
-     * This can be used to save inventory before teleport if needed.
+     * Notes where the player was before a teleport to another world: when the world change is
+     * handled they are already in the new world, and this is their last location in the group they
+     * left (save-location).
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    fun onTeleport(event: PlayerTeleportEvent) {
-        val player = event.player
+    fun onTeleport(event: PlayerTeleportEvent) = recordDeparture(event)
+
+    /** Portals fire their own event (their own handler list), not PlayerTeleportEvent's. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onPortal(event: PlayerPortalEvent) = recordDeparture(event)
+
+    private fun recordDeparture(event: PlayerTeleportEvent) {
         val from = event.from
         val to = event.to ?: return
-
-        // Only handle cross-world teleports
-        if (from.world == to.world) return
-
-        // The actual inventory switch is handled by onWorldChange
-        // This event can be used for pre-processing if needed
-
-        Logging.debug { "Player ${player.name} teleporting from ${from.world?.name} to ${to.world?.name}" }
+        if (from.world == null || from.world == to.world) return
+        Logging.debug { "Player ${event.player.name} teleporting from ${from.world?.name} to ${to.world?.name}" }
+        inventoryService.recordDeparture(event.player, from)
     }
 }

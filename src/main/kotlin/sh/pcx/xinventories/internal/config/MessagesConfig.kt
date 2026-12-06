@@ -41,6 +41,13 @@ data class MessagesConfig(
             "inventory-cleared" to "<gray>Your inventory has been cleared for this group.",
             "inventory-switched" to "<gray>Inventory switched: <aqua>{from_group}</aqua> \u2192 <green>{to_group}</green>",
             "inventory-switch-same" to "<gray>Staying in group <aqua>{group}</aqua>.",
+            "location-unsafe" to "<yellow>Your last location in <aqua>{group}</aqua> is not safe, so you stay where you arrived.",
+            "return-success" to "<green>Back at your last location in <aqua>{group}</aqua>.",
+            "return-no-location" to "<red>There is no saved location for you in <aqua>{group}</aqua>.",
+            "return-unsafe" to "<red>Your last location in <aqua>{group}</aqua> is not safe to return to.",
+            "return-same-group" to "<red>You are already in <aqua>{group}</aqua>.",
+            "return-no-previous" to "<red>You have not been in another group since you joined. Use <aqua>/xinv return <group></aqua>.",
+            "return-failed" to "<red>Could not take you back to <aqua>{group}</aqua>.",
 
             // Group Management
             "group-created" to "<green>Group <aqua>{group}</aqua> created successfully.",

@@ -26,6 +26,9 @@ import org.bukkit.GameMode
 import org.bukkit.Location
 import sh.pcx.xinventories.internal.platform.ServerPlatform
 import sh.pcx.xinventories.internal.util.LocationCodec
+import sh.pcx.xinventories.internal.util.SafeLocation
+import sh.pcx.xinventories.api.model.LocationRestoreMode
+import kotlinx.coroutines.future.await
 import sh.pcx.xinventories.internal.compat.ApiShapeCompat
 import org.bukkit.entity.Player
 import java.util.Collections
@@ -56,6 +59,14 @@ class InventoryService(
     // it, so what the player cannot supply right now (a location in a world they have left, keys
     // this version does not know) is written back instead of being dropped.
     private val heldExtra = ConcurrentHashMap<UUID, Map<String, Any>>()
+
+    // Where each player last left a world by teleport or portal (WorldChangeListener): by the time
+    // the world change is handled they are in the new world, and this is where they were in the
+    // group they left. Taken by the switch that follows.
+    private val departures = ConcurrentHashMap<UUID, Location>()
+
+    // The group each online player held before the current one, for /xinv return.
+    private val previousGroups = ConcurrentHashMap<UUID, String>()
 
     // Track active snapshots for online players
     private val activeSnapshots = ConcurrentHashMap<UUID, PlayerInventorySnapshot>()
@@ -97,6 +108,9 @@ class InventoryService(
 
     private companion object {
         const val LOCK_RELEASE_RETRY_MILLIS = 5_000L
+
+        /** How far (blocks, across) from a world's spawn an arrival still counts as "at spawn". */
+        const val SPAWN_RADIUS = 3.0
 
         /** Players with it keep their gamemode when they enter a group that enforces one. */
         const val GAMEMODE_BYPASS_PERMISSION = "xinventories.gamemode.bypass"
@@ -216,6 +230,8 @@ class InventoryService(
             playerGroups.remove(player.uniqueId)
             heldGameModes.remove(player.uniqueId)
             heldExtra.remove(player.uniqueId)
+            departures.remove(player.uniqueId)
+            previousGroups.remove(player.uniqueId)
             activeSnapshots.remove(player.uniqueId)
             notLoadedOnJoin.remove(player.uniqueId)
             plugin.serviceManager.antiDupeService.onPlayerQuit(player)
@@ -229,6 +245,15 @@ class InventoryService(
         onPlayer(player) { switchGuard.withLock(player.uniqueId) { worldChangeLocked(player, fromWorldName, toWorldName) } }
 
     private suspend fun worldChangeLocked(player: Player, fromWorldName: String, toWorldName: String) {
+        try {
+            worldChangeSwitch(player, fromWorldName, toWorldName)
+        } finally {
+            // Used by the save above, if any; a later one must not take it for its own.
+            departures.remove(player.uniqueId)
+        }
+    }
+
+    private suspend fun worldChangeSwitch(player: Player, fromWorldName: String, toWorldName: String) {
         if (!player.isOnline) return
         if (hasBypass(player)) return
         if (warnIfUnreadableOnJoin(player)) return
@@ -324,6 +349,7 @@ class InventoryService(
             }
             data.loadFromPlayerExtended(player, group.settings)
             captureRespawnPoint(player, group, data)
+            captureLocation(player, group, data)
             if (storageService.isGameModeSeparated(group.name) != false) {
                 heldGameModes[player.uniqueId]?.let { data.gameMode = it }
             }
@@ -628,12 +654,17 @@ class InventoryService(
             heldExtra[p.uniqueId] = loadedData?.extra?.toMap().orEmpty()
             applyRespawnPoint(p, toGroup.name, toGroup.settings, loadedData)
             applyEnforcedGameMode(p, enforced)
+            previousGroups[p.uniqueId] = fromGroup.name
         } ?: return false
         // Far more items than the player left this group with: the stored data grew meanwhile.
         loadedData?.let { antiDupe.checkGroupItemCount(player, toGroup.name, it.itemCount()) }
 
         // Notify player
         notifySwitch(player, fromGroup.name, toGroup.name)
+
+        if (reason == InventorySwitchEvent.SwitchReason.WORLD_CHANGE) {
+            restoreLocationOnEntry(player, toGroup, loadedData)
+        }
 
         // Handle template application on group entry
         if (toGroupInternal != null) {
@@ -795,6 +826,116 @@ class InventoryService(
         Logging.debug { "Respawning ${player.name} in ${world.name} to keep them in group '$groupName'" }
         return world.spawnLocation
     }
+
+    // =========================================================================
+    // Per-group last location
+    // =========================================================================
+
+    /**
+     * Notes where [player] was before a teleport or portal to another world ([from]); the switch
+     * that the world change sets off stores it as their last location in the group they left.
+     */
+    fun recordDeparture(player: Player, from: Location) {
+        if (from.world == null) return
+        departures[player.uniqueId] = from.clone()
+    }
+
+    /**
+     * Stores [player]'s last location in [group] with [data]: where they stand, when that is in
+     * the group, or else where they left it (see [recordDeparture]). With neither, the stored one
+     * stays (it came with the held record).
+     */
+    private fun captureLocation(player: Player, group: Group, data: PlayerData) {
+        if (!group.settings.saveLocation) return
+        val here = player.location.takeIf { it.world != null && inGroup(player, it.world!!.name, group.name) }
+        val departed = departures[player.uniqueId]?.takeIf { inGroup(player, it.world!!.name, group.name) }
+        (here ?: departed)?.let { LocationCodec.encode(it) }?.let { data.extra[ExtraPlayerState.LOCATION] = it }
+    }
+
+    /**
+     * Puts [player] back at their last location in [toGroup] after a world change into it, as
+     * restore-location says. It never fights the teleport that caused the switch: with at-spawn it
+     * only replaces an arrival at the destination world's spawn (a plain "go to that world"), and
+     * it never happens on join, a gamemode change or a respawn (not world-change switches).
+     */
+    private suspend fun restoreLocationOnEntry(player: Player, toGroup: InventoryGroup, loaded: PlayerData?) {
+        val mode = toGroup.settings.restoreLocation
+        if (mode == LocationRestoreMode.NEVER) return
+        val target = LocationCodec.decode(loaded?.extra?.get(ExtraPlayerState.LOCATION), plugin.plugin.server) ?: return
+        if (!inGroup(player, target.world!!.name, toGroup.name)) return
+        val proceed = onPlayerThread(player) { p -> mode == LocationRestoreMode.ALWAYS || arrivedAtSpawn(p) } ?: return
+        if (!proceed) return
+        if (!isSafe(target)) {
+            messageService.send(player, "location-unsafe", "group" to toGroup.name)
+            return
+        }
+        if (teleport(player, target)) {
+            Logging.debug { "Restored ${player.name}'s last location in '${toGroup.name}'" }
+        }
+    }
+
+    /** Whether [p] stands at their world's spawn point (within [SPAWN_RADIUS] blocks across). */
+    private fun arrivedAtSpawn(p: Player): Boolean {
+        val here = p.location
+        val spawn = p.world.spawnLocation
+        val dx = here.x - spawn.x
+        val dz = here.z - spawn.z
+        return dx * dx + dz * dz <= SPAWN_RADIUS * SPAWN_RADIUS
+    }
+
+    /** [SafeLocation.isSafe] on the thread that owns [location]; false when that cannot run. */
+    private suspend fun isSafe(location: Location): Boolean {
+        val scheduler = plugin.scheduler
+        if (scheduler.isOwnedByCurrentThread(location)) return SafeLocation.isSafe(location)
+        return suspendCancellableCoroutine { cont ->
+            scheduler.runAt(location) {
+                val safe = runCatching { SafeLocation.isSafe(location) }.getOrDefault(false)
+                if (cont.isActive) cont.resume(safe)
+            }
+        }
+    }
+
+    /** Teleports [player] to [target] from their thread; true when it happened. */
+    private suspend fun teleport(player: Player, target: Location): Boolean {
+        val future = onPlayerThread(player) { ServerPlatform.bridge.teleport(it, target) } ?: return false
+        return try {
+            future.await()
+        } catch (e: Exception) {
+            Logging.error("Could not teleport ${player.name} to their last location", e)
+            false
+        }
+    }
+
+    /** What [returnToGroup] did. */
+    enum class ReturnResult { TELEPORTED, NO_LOCATION, UNSAFE, SAME_GROUP, NO_PREVIOUS_GROUP, UNKNOWN_GROUP, FAILED }
+
+    /** The group [player] held before their current one, if they switched since joining. */
+    fun getPreviousGroup(player: Player): String? = previousGroups[player.uniqueId]
+
+    /**
+     * Teleports [player] to their last location in [groupName] (default: the group they held
+     * before the current one), from its stored record. The switch into that group then happens
+     * as for any world change.
+     */
+    suspend fun returnToGroup(player: Player, groupName: String? = null): Pair<ReturnResult, String?> {
+        val name = groupName ?: previousGroups[player.uniqueId] ?: return ReturnResult.NO_PREVIOUS_GROUP to null
+        val group = groupService.getGroup(name) ?: return ReturnResult.UNKNOWN_GROUP to name
+        val target = onPlayer(player) {
+            switchGuard.withLock(player.uniqueId) {
+                if (playerGroups[player.uniqueId] == group.name) return@withLock null
+                // The slot a switch into the group would load.
+                val mode = enforcedGameMode(player, group.settings) ?: player.gameMode
+                val result = storageService.loadPlayerDataResult(player.uniqueId, group.name, mode)
+                Optional(LocationCodec.decode(result.dataOrNull?.extra?.get(ExtraPlayerState.LOCATION), plugin.plugin.server))
+            }
+        } ?: return ReturnResult.SAME_GROUP to group.name
+        val location = target.value?.takeIf { inGroup(player, it.world!!.name, group.name) }
+            ?: return ReturnResult.NO_LOCATION to group.name
+        if (!isSafe(location)) return ReturnResult.UNSAFE to group.name
+        return (if (teleport(player, location)) ReturnResult.TELEPORTED else ReturnResult.FAILED) to group.name
+    }
+
+    private class Optional<T>(val value: T?)
 
     /** The gamemode [settings] enforces on entry for [player]; null when none or they bypass it. */
     private fun enforcedGameMode(player: Player, settings: GroupSettings): GameMode? {

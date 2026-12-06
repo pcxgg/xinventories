@@ -18,6 +18,8 @@ import org.bukkit.entity.Player
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import sh.pcx.xinventories.api.model.LocationRestoreMode
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.io.TempDir
@@ -95,6 +97,8 @@ class PlayerStateSwitchTest {
         val detected = ServerPlatform.bridge
         ServerPlatform.override(object : PlatformBridge by detected {
             override fun respawnLocation(player: Player) = player.respawnLocation
+            override fun teleport(entity: Entity, location: org.bukkit.Location) =
+                java.util.concurrent.CompletableFuture.completedFuture(entity.teleport(location))
         })
     }
 
@@ -166,6 +170,7 @@ class PlayerStateSwitchTest {
         /** Teleports [player] and handles the world change as WorldChangeListener does. */
         suspend fun moveTo(player: PlayerMock, to: org.bukkit.Location) {
             val from = player.world.name
+            service.recordDeparture(player, player.location) // as WorldChangeListener does
             player.teleport(to)
             service.handleWorldChange(player, from, to.world!!.name)
             tick()
@@ -325,5 +330,142 @@ class PlayerStateSwitchTest {
         fx.service.handlePlayerJoin(other)
         fx.tick()
         assertNull(fx.service.respawnLocationInGroup(other, worldB.spawnLocation), "alpha does not keep a respawn point")
+    }
+
+    // ------------------------------------------------------------------ F5 last location
+
+    private fun near(world: World, dx: Double, dz: Double) = world.spawnLocation.clone().add(dx, 0.0, dz)
+
+    private fun storedLocation(data: PlayerData?) = data?.extra?.get("location") as? Map<*, *>
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
+    @DisplayName("last location: stored on leaving the group (where the player left), and on quit")
+    fun locationStored(type: StorageType): Unit = runBlocking {
+        alphaSettings = GroupSettings(saveLocation = true)
+        val fx = fixture(type, "location")
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        player.teleport(near(worldA, 5.0, 7.0))
+
+        fx.moveTo(player, worldB.spawnLocation)
+        val stored = storedLocation(fx.stored(player, "alpha"))
+        assertEquals("world_a", stored?.get("world"))
+        assertEquals(near(worldA, 5.0, 7.0).x, (stored?.get("x") as Number).toDouble())
+
+        fx.moveTo(player, near(worldA2, 1.0, 1.0))
+        player.teleport(near(worldA2, 2.0, 3.0))
+        fx.service.handlePlayerQuit(player, fx.service.capturePlayerData(player))
+        assertEquals("world_a2", storedLocation(fx.stored(player, "alpha"))?.get("world"))
+        assertNull(storedLocation(fx.stored(player, "beta")), "beta does not keep one")
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML"])
+    @DisplayName("restore-location always: back where they left on re-entry; not on join")
+    fun restoreAlways(type: StorageType): Unit = runBlocking {
+        alphaSettings = GroupSettings(saveLocation = true, restoreLocation = LocationRestoreMode.ALWAYS)
+        val fx = fixture(type, "restore-always")
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        val left = near(worldA, 5.0, 7.0)
+        player.teleport(left)
+        fx.moveTo(player, worldB.spawnLocation)
+
+        fx.moveTo(player, near(worldA2, 20.0, 20.0))
+        assertEquals("world_a", player.world.name)
+        assertEquals(left.toVector(), player.location.toVector())
+
+        // A rejoin is not a world change: they stay where the server put them.
+        fx.service.handlePlayerQuit(player, fx.service.capturePlayerData(player))
+        player.teleport(near(worldA2, 9.0, 9.0))
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        assertEquals(near(worldA2, 9.0, 9.0).toVector(), player.location.toVector())
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML"])
+    @DisplayName("restore-location at-spawn: only an arrival at the world's spawn is replaced")
+    fun restoreAtSpawn(type: StorageType): Unit = runBlocking {
+        alphaSettings = GroupSettings(saveLocation = true, restoreLocation = LocationRestoreMode.AT_SPAWN)
+        val fx = fixture(type, "restore-spawn")
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        val left = near(worldA, 5.0, 7.0)
+        player.teleport(left)
+
+        fx.moveTo(player, worldB.spawnLocation)
+        fx.moveTo(player, near(worldA2, 30.0, 30.0))
+        assertEquals(near(worldA2, 30.0, 30.0).toVector(), player.location.toVector(), "a targeted teleport is left alone")
+
+        player.teleport(left)
+        fx.moveTo(player, worldB.spawnLocation)
+        fx.moveTo(player, worldA2.spawnLocation)
+        assertEquals("world_a", player.world.name, "an arrival at spawn goes back to the last location")
+        assertEquals(left.toVector(), player.location.toVector())
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML"])
+    @DisplayName("restore-location: an unsafe last location is not used")
+    fun restoreUnsafe(type: StorageType): Unit = runBlocking {
+        alphaSettings = GroupSettings(saveLocation = true, restoreLocation = LocationRestoreMode.ALWAYS)
+        val fx = fixture(type, "restore-unsafe")
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        val left = near(worldA, 5.0, 7.0)
+        player.teleport(left)
+        fx.moveTo(player, worldB.spawnLocation)
+        worldA.getBlockAt(left.blockX, (left.y + 0.5).toInt(), left.blockZ).type = Material.STONE
+
+        fx.moveTo(player, worldA2.spawnLocation)
+        assertEquals("world_a2", player.world.name)
+        assertTrue("location-unsafe" in messages)
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML"])
+    @DisplayName("/xinv return: back to the previous group's last location, with the usual switch")
+    fun returnCommand(type: StorageType): Unit = runBlocking {
+        alphaSettings = GroupSettings(saveLocation = true)
+        val fx = fixture(type, "return")
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        assertEquals(InventoryService.ReturnResult.NO_PREVIOUS_GROUP, fx.service.returnToGroup(player).first)
+        assertEquals(InventoryService.ReturnResult.SAME_GROUP, fx.service.returnToGroup(player, "alpha").first)
+
+        val left = near(worldA, 5.0, 7.0)
+        player.teleport(left)
+        player.inventory.setItem(0, ItemStack(Material.DIAMOND, 1))
+        fx.moveTo(player, worldB.spawnLocation)
+        assertEquals(InventoryService.ReturnResult.SAME_GROUP, fx.service.returnToGroup(player, "beta").first)
+
+        val (result, group) = fx.service.returnToGroup(player)
+        assertEquals(InventoryService.ReturnResult.TELEPORTED, result)
+        assertEquals("alpha", group)
+        assertEquals(left.toVector(), player.location.toVector())
+        // The teleport's world change switches them as usual.
+        fx.service.handleWorldChange(player, "world_b", "world_a")
+        fx.tick()
+        assertEquals("alpha", fx.service.getCurrentGroup(player))
+        assertEquals(mapOf(0 to Material.DIAMOND), player.items())
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML"])
+    @DisplayName("/xinv return: a group with no stored location says so")
+    fun returnNoLocation(type: StorageType): Unit = runBlocking {
+        val fx = fixture(type, "return-none")
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        assertEquals(InventoryService.ReturnResult.NO_LOCATION, fx.service.returnToGroup(player, "beta").first)
+        assertEquals(InventoryService.ReturnResult.UNKNOWN_GROUP, fx.service.returnToGroup(player, "nope").first)
     }
 }

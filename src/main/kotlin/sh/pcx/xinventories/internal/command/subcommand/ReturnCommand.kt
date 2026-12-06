@@ -1,0 +1,43 @@
+package sh.pcx.xinventories.internal.command.subcommand
+
+import org.bukkit.command.CommandSender
+import org.bukkit.entity.Player
+import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.service.InventoryService.ReturnResult
+
+/**
+ * Teleports a player back to their last location in another group (save-location).
+ * Usage: /xinv return [group]; without a group, the group they were in before the current one.
+ */
+class ReturnCommand : Subcommand {
+
+    override val name = "return"
+    override val aliases = listOf("back")
+    override val permission = "xinventories.command.return"
+    override val usage = "/xinv return [group]"
+    override val description = "Go back to your last location in another group"
+    override val playerOnly = true
+
+    override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
+        val player = sender as Player
+        val messages = plugin.serviceManager.messageService
+        val (result, group) = plugin.serviceManager.inventoryService.returnToGroup(player, args.firstOrNull())
+        val name = group ?: ""
+        when (result) {
+            ReturnResult.TELEPORTED -> messages.send(player, "return-success", "group" to name)
+            ReturnResult.NO_LOCATION -> messages.send(player, "return-no-location", "group" to name)
+            ReturnResult.UNSAFE -> messages.send(player, "return-unsafe", "group" to name)
+            ReturnResult.SAME_GROUP -> messages.send(player, "return-same-group", "group" to name)
+            ReturnResult.NO_PREVIOUS_GROUP -> messages.send(player, "return-no-previous")
+            ReturnResult.UNKNOWN_GROUP -> messages.send(player, "group-not-found", "group" to name)
+            ReturnResult.FAILED -> messages.send(player, "return-failed", "group" to name)
+        }
+        return true
+    }
+
+    override fun tabComplete(plugin: PluginContext, sender: CommandSender, args: Array<String>): List<String> {
+        if (args.size != 1) return emptyList()
+        return plugin.serviceManager.groupService.getAllGroups().map { it.name }
+            .filter { it.startsWith(args[0], ignoreCase = true) }
+    }
+}

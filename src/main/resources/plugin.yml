@@ -49,6 +49,7 @@ permissions:
       xinventories.command.backup: true
       xinventories.command.convert: true
       xinventories.command.itemformat: true
+      xinventories.command.return: true
       xinventories.command.debug: true
       xinventories.command.balance: true
       xinventories.command.balance.set: true
@@ -230,6 +231,10 @@ permissions:
 
   xinventories.command.debug:
     description: Debug commands
+    default: op
+
+  xinventories.command.return:
+    description: Teleport back to your last location in another group (/xinv return)
     default: op
 
   xinventories.command.balance:

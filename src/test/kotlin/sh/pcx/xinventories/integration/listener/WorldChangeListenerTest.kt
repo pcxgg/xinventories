@@ -253,6 +253,18 @@ class WorldChangeListenerTest {
         }
 
         @Test
+        @DisplayName("a cross-world teleport or portal records where the player left; a same-world one does not")
+        fun recordsDeparture() {
+            val player = server.addPlayer()
+            val from = Location(world1, 3.0, 64.0, 4.0)
+            listener.onTeleport(PlayerTeleportEvent(player, from, Location(world2, 0.0, 64.0, 0.0)))
+            listener.onPortal(org.bukkit.event.player.PlayerPortalEvent(player, from, Location(world2, 0.0, 64.0, 0.0)))
+            listener.onTeleport(PlayerTeleportEvent(player, from, Location(world1, 9.0, 64.0, 9.0)))
+
+            verify(exactly = 2) { inventoryService.recordDeparture(player, from) }
+        }
+
+        @Test
         @DisplayName("should not log for same-world teleport")
         fun shouldNotLogForSameWorldTeleport() {
             val player = server.addPlayer()

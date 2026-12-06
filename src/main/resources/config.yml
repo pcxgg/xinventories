@@ -248,8 +248,8 @@ sync:
   # Enable cross-server sync
   enabled: false
 
-  # Sync mode. Only REDIS is implemented. PLUGIN_MESSAGING and MYSQL_NOTIFY are not: with
-  # either of them sync stays OFF and an error is logged at startup.
+  # Sync mode. Only REDIS is implemented (Redis holds the per-player lock and the handoff
+  # record). Any other value keeps sync OFF and logs an error at startup.
   mode: REDIS
 
   # Unique identifier for this server (must be different on each server)

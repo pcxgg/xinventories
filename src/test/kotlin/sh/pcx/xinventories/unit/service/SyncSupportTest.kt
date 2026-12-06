@@ -16,11 +16,12 @@ class SyncSupportTest {
     @DisplayName("only REDIS sync starts; the other modes are refused with the reason")
     fun onlyRedis() {
         assertNull(SyncSupport.modeError(SyncMode.REDIS))
-        for (mode in listOf(SyncMode.PLUGIN_MESSAGING, SyncMode.MYSQL_NOTIFY)) {
-            val error = SyncSupport.modeError(mode)
-            assertNotNull(error)
-            assertTrue(error!!.contains("not implemented") && error.contains("OFF"), error)
-        }
+        val notifyError = SyncSupport.modeError(SyncMode.MYSQL_NOTIFY)
+        assertNotNull(notifyError)
+        assertTrue(notifyError!!.contains("not implemented") && notifyError.contains("OFF"), notifyError)
+        val messagingError = SyncSupport.modeError(SyncMode.PLUGIN_MESSAGING)
+        assertNotNull(messagingError)
+        assertTrue(messagingError!!.contains("removed") && messagingError.contains("OFF"), messagingError)
     }
 
     @Test

@@ -48,9 +48,9 @@ class GroupPersistenceTest {
     private class Server(val config: ConfigManager, val groups: GroupService)
 
     /** Starts the plugin's config and groups over [dataFolder], as on server start. */
-    private fun start(): Server {
+    private fun start(configYml: String = ""): Server {
         val plugin = mockk<XInventories>(relaxed = true)
-        val mainConfig: FileConfiguration = YamlConfiguration()
+        val mainConfig: FileConfiguration = YamlConfiguration().apply { loadFromString(configYml.trimIndent()) }
         every { plugin.plugin } returns plugin
         every { plugin.dataFolder } returns dataFolder
         every { plugin.config } returns mainConfig
@@ -236,6 +236,53 @@ class GroupPersistenceTest {
         assertEquals(before.defaultGroup, after.defaultGroup)
         assertEquals(before.globalSettings, after.globalSettings)
         assertTrue("# Regex patterns for automatic world matching" in groupsFile.readText())
+    }
+
+    @Test
+    @DisplayName("config.yml player: defaults apply to the settings a group does not set, and are not written into groups.yml")
+    fun playerDefaults() {
+        write(
+            """
+            groups:
+              survival:
+                worlds: ["world"]
+                settings:
+                  save-health: true
+              nether:
+                worlds: ["world_nether"]
+              child:
+                worlds: ["child_world"]
+                parent: survival
+            default-group: survival
+            """
+        )
+        val configYml = """
+            player:
+              save-health: false
+              save-experience: false
+              save-statistics: true
+        """
+        val server = start(configYml)
+        val survival = server.groups.getGroup("survival")!!.settings
+        assertTrue(survival.saveHealth, "a setting the group sets wins over the default")
+        assertFalse(survival.saveExperience)
+        assertTrue(survival.saveStatistics)
+        val nether = server.groups.getGroup("nether")!!.settings
+        assertFalse(nether.saveHealth)
+        assertFalse(nether.saveExperience)
+        assertTrue(nether.saveHunger, "not in player:, so the built-in default")
+        assertTrue(server.groups.resolveSettings("child").saveHealth, "a child inherits what its parent sets")
+        assertFalse(server.groups.resolveSettings("child").saveExperience)
+
+        assertTrue(server.groups.createGroup("arena").isSuccess)
+        assertFalse(server.groups.getGroup("arena")!!.settings.saveHealth, "a new group follows the defaults")
+        assertFalse(YamlConfiguration.loadConfiguration(groupsFile).contains("groups.arena.settings.save-health"))
+
+        // Changing the default changes every group that does not set it, after a restart.
+        val after = start("player:\n  save-health: true")
+        assertTrue(after.groups.getGroup("nether")!!.settings.saveHealth)
+        assertTrue(after.groups.getGroup("arena")!!.settings.saveHealth)
+        assertTrue(after.groups.getGroup("nether")!!.settings.saveExperience)
     }
 
     @Test

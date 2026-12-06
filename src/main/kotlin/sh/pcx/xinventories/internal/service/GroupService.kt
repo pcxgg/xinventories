@@ -128,6 +128,7 @@ class GroupService(private val plugin: PluginContext) {
             Logging.warning("Default group '$defaultGroupName' not found, creating empty group")
             groups[defaultGroupName] = Group(
                 name = defaultGroupName,
+                settings = defaultSettings(),
                 isDefault = true
             )
         }
@@ -769,8 +770,11 @@ class GroupService(private val plugin: PluginContext) {
         Logging.debug { "Cleared resolved settings cache" }
     }
 
-    /** The settings a group has for every setting it does not set itself (and has no parent for). */
-    fun defaultSettings(): GroupSettings = GroupSettings()
+    /**
+     * The settings a group has for every setting it does not set itself (and has no parent for):
+     * config.yml's `player:` defaults.
+     */
+    fun defaultSettings(): GroupSettings = plugin.configManager.defaultGroupSettings()
 
     /**
      * Writes the groups as they are now (every change made at runtime: created, deleted and

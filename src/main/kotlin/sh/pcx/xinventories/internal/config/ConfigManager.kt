@@ -418,7 +418,8 @@ class ConfigManager(private val plugin: PluginContext) {
         groupsConfig = GroupsConfig(
             groups = groups.ifEmpty {
                 mapOf("survival" to GroupConfig(
-                    worlds = listOf("world", "world_nether", "world_the_end")
+                    worlds = listOf("world", "world_nether", "world_the_end"),
+                    settings = defaultGroupSettings()
                 ))
             },
             defaultGroup = yaml.getString("default-group", "survival")!!,
@@ -510,42 +511,49 @@ class ConfigManager(private val plugin: PluginContext) {
         )
     }
 
+    /**
+     * The settings a group has for every setting it does not set in groups.yml: config.yml's
+     * `player:` section over the built-in defaults.
+     */
+    fun defaultGroupSettings(): GroupSettings = mainConfig.player.toGroupSettings()
+
     private fun loadGroupSettings(section: ConfigurationSection?): GroupSettings {
-        if (section == null) return GroupSettings()
+        val d = defaultGroupSettings()
+        if (section == null) return d
 
         return GroupSettings(
-            saveHealth = section.getBoolean("save-health", true),
-            saveHunger = section.getBoolean("save-hunger", true),
-            saveSaturation = section.getBoolean("save-saturation", true),
-            saveExhaustion = section.getBoolean("save-exhaustion", true),
-            saveExperience = section.getBoolean("save-experience", true),
-            savePotionEffects = section.getBoolean("save-potion-effects", true),
-            saveEnderChest = section.getBoolean("save-ender-chest", true),
-            saveGameMode = section.getBoolean("save-gamemode", false),
-            separateGameModeInventories = section.getBoolean("separate-gamemode-inventories", true),
-            clearOnDeath = section.getBoolean("clear-on-death", false),
-            clearOnJoin = section.getBoolean("clear-on-join", false),
-            separateEconomy = section.getBoolean("separate-economy", true),
-            saveStatistics = section.getBoolean("save-statistics", false),
-            saveAdvancements = section.getBoolean("save-advancements", false),
-            saveRecipes = section.getBoolean("save-recipes", false),
-            saveInventory = section.getBoolean("save-inventory", true),
-            saveFlying = section.getBoolean("save-flying", true),
-            saveAllowFlight = section.getBoolean("save-allow-flight", true),
-            saveDisplayName = section.getBoolean("save-display-name", false),
-            saveFallDistance = section.getBoolean("save-fall-distance", true),
-            saveFireTicks = section.getBoolean("save-fire-ticks", true),
-            saveMaximumAir = section.getBoolean("save-maximum-air", true),
-            saveRemainingAir = section.getBoolean("save-remaining-air", true),
-            saveAbsorption = section.getBoolean("save-absorption", false),
-            saveHeldSlot = section.getBoolean("save-held-slot", false),
-            saveFreezeTicks = section.getBoolean("save-freeze-ticks", false),
-            saveAttributes = section.getBoolean("save-attributes", false),
-            savePersistentData = section.getBoolean("save-persistent-data", false),
+            saveHealth = section.getBoolean("save-health", d.saveHealth),
+            saveHunger = section.getBoolean("save-hunger", d.saveHunger),
+            saveSaturation = section.getBoolean("save-saturation", d.saveSaturation),
+            saveExhaustion = section.getBoolean("save-exhaustion", d.saveExhaustion),
+            saveExperience = section.getBoolean("save-experience", d.saveExperience),
+            savePotionEffects = section.getBoolean("save-potion-effects", d.savePotionEffects),
+            saveEnderChest = section.getBoolean("save-ender-chest", d.saveEnderChest),
+            saveGameMode = section.getBoolean("save-gamemode", d.saveGameMode),
+            separateGameModeInventories = section.getBoolean("separate-gamemode-inventories", d.separateGameModeInventories),
+            clearOnDeath = section.getBoolean("clear-on-death", d.clearOnDeath),
+            clearOnJoin = section.getBoolean("clear-on-join", d.clearOnJoin),
+            separateEconomy = section.getBoolean("separate-economy", d.separateEconomy),
+            saveStatistics = section.getBoolean("save-statistics", d.saveStatistics),
+            saveAdvancements = section.getBoolean("save-advancements", d.saveAdvancements),
+            saveRecipes = section.getBoolean("save-recipes", d.saveRecipes),
+            saveInventory = section.getBoolean("save-inventory", d.saveInventory),
+            saveFlying = section.getBoolean("save-flying", d.saveFlying),
+            saveAllowFlight = section.getBoolean("save-allow-flight", d.saveAllowFlight),
+            saveDisplayName = section.getBoolean("save-display-name", d.saveDisplayName),
+            saveFallDistance = section.getBoolean("save-fall-distance", d.saveFallDistance),
+            saveFireTicks = section.getBoolean("save-fire-ticks", d.saveFireTicks),
+            saveMaximumAir = section.getBoolean("save-maximum-air", d.saveMaximumAir),
+            saveRemainingAir = section.getBoolean("save-remaining-air", d.saveRemainingAir),
+            saveAbsorption = section.getBoolean("save-absorption", d.saveAbsorption),
+            saveHeldSlot = section.getBoolean("save-held-slot", d.saveHeldSlot),
+            saveFreezeTicks = section.getBoolean("save-freeze-ticks", d.saveFreezeTicks),
+            saveAttributes = section.getBoolean("save-attributes", d.saveAttributes),
+            savePersistentData = section.getBoolean("save-persistent-data", d.savePersistentData),
             persistentDataAllow = section.getStringList("persistent-data-namespaces.allow").map { it.lowercase() },
             persistentDataDeny = section.getStringList("persistent-data-namespaces.deny").map { it.lowercase() },
-            saveRespawnPoint = section.getBoolean("save-respawn-point", false),
-            saveLocation = section.getBoolean("save-location", false),
+            saveRespawnPoint = section.getBoolean("save-respawn-point", d.saveRespawnPoint),
+            saveLocation = section.getBoolean("save-location", d.saveLocation),
             restoreLocation = parseRestoreLocation(section),
             enforceGameMode = parseEnforcedGameMode(section)
         )
@@ -576,7 +584,7 @@ class ConfigManager(private val plugin: PluginContext) {
      * This enables proper inheritance merging where only explicitly set values override parent.
      */
     fun loadGroupSettingsWithExplicit(section: ConfigurationSection?): Pair<GroupSettings, Set<String>> {
-        if (section == null) return GroupSettings() to emptySet()
+        if (section == null) return defaultGroupSettings() to emptySet()
 
         val explicit = mutableSetOf<String>()
         val keys = section.getKeys(false)

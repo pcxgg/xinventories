@@ -109,8 +109,8 @@ features:
 # ============================================================
 # Player State Defaults (PWI-style)
 # ============================================================
-# Not applied to groups at runtime: what each group saves and restores is set by its settings in
-# groups.yml (and inherited from its parent group). Kept for compatibility.
+# What a group saves and restores when its settings in groups.yml do not say (and it has no parent
+# group that does). A setting a group sets itself always wins.
 player:
   # Core player state
   save-health: true

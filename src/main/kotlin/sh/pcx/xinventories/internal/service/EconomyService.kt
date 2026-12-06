@@ -366,7 +366,7 @@ class EconomyService(
         if (!enabled || !separateByGroup) return false
 
         val group = groupService.getGroup(groupName) ?: return false
-        return group.settings.separateEconomy
+        return groupService.effectiveSettings(group).separateEconomy
     }
 
     /**

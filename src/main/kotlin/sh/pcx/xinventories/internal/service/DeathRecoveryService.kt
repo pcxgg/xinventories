@@ -185,7 +185,8 @@ class DeathRecoveryService(
 
         // Get group settings
         val group = plugin.serviceManager.groupService.getGroup(deathRecord.group)
-        val settings = group?.settings ?: sh.pcx.xinventories.api.model.GroupSettings()
+        val settings = group?.let { plugin.serviceManager.groupService.effectiveSettings(it) }
+            ?: sh.pcx.xinventories.api.model.GroupSettings()
 
         // Apply the inventory data on the player's thread
         val applied = withContext(plugin.dispatcherFor(player)) {

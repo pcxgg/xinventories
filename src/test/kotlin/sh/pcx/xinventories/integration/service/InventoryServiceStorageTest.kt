@@ -80,7 +80,10 @@ class InventoryServiceStorageTest {
 
     private val groups = mapOf(
         "alpha" to Group("alpha", worlds = setOf("world_a"), settings = GroupSettings(separateGameModeInventories = true)),
-        "beta" to Group("beta", worlds = setOf("world_b"), settings = GroupSettings(separateGameModeInventories = true))
+        "beta" to Group("beta", worlds = setOf("world_b"), settings = GroupSettings(separateGameModeInventories = true)),
+        // A parent that enforces creative, and a child that sets nothing itself.
+        "creative_parent" to Group("creative_parent", settings = GroupSettings(enforceGameMode = GameMode.CREATIVE), explicitSettings = setOf("enforceGameMode")),
+        "gamma" to Group("gamma", worlds = setOf("world_c"), parent = "creative_parent")
     )
 
     /** Runs dispatched blocks in place, as the Bukkit main-thread dispatcher does on the main thread. */
@@ -116,6 +119,10 @@ class InventoryServiceStorageTest {
             every { getGroupForWorld(any<World>()) } answers { groupFor(firstArg<World>().name) }
             every { getGroupForPlayer(any()) } answers { groupFor(firstArg<Player>().world.name) }
             every { getGroupForPlayer(any(), any()) } answers { groupFor(secondArg()) }
+            every { resolveSettings(any()) } answers {
+                val group = groups.getValue(firstArg())
+                groups.getValue(group.parent!!).settings.merge(group.settings, group.explicitSettings)
+            }
         }
         val messageService = mockk<MessageService>(relaxed = true) {
             every { send(any(), any(), *anyVararg()) } answers { messages.add(secondArg()) }
@@ -160,6 +167,24 @@ class InventoryServiceStorageTest {
 
     private suspend fun fixture(type: StorageType, name: String) =
         Fixture(type, File(tempDir.toFile(), "$name-$type").apply { mkdirs() }).start()
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML"])
+    @DisplayName("a child group runs with the settings it inherits: the parent's enforced gamemode applies")
+    fun childInheritsEnforcedGameMode(type: StorageType): Unit = runBlocking {
+        val worldC = server.addSimpleWorld("world_c")
+        val fx = fixture(type, "inherit")
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+
+        player.teleport(worldC.spawnLocation)
+        fx.service.handleWorldChange(player, "world_a", "world_c")
+        fx.tick()
+
+        assertEquals("gamma", fx.service.getCurrentGroup(player))
+        assertEquals(GameMode.CREATIVE, player.gameMode, "inherited from creative_parent")
+    }
 
     private fun player(world: World): PlayerMock = server.addPlayer().also {
         it.teleport(world.spawnLocation)

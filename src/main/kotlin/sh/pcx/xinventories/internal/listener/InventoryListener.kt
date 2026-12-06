@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.listener
 
+import sh.pcx.xinventories.internal.service.effectiveSettings
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.util.Logging
@@ -52,7 +53,7 @@ class InventoryListener(private val plugin: PluginContext) : Listener {
         // The group whose inventory the player holds; the global switch applies to every group.
         val group = inventoryService.getCurrentGroup(player)?.let { groupService.getGroup(it) }
             ?: groupService.getGroupForPlayer(player)
-        if (!config.features.clearOnDeath && !group.settings.clearOnDeath) return
+        if (!config.features.clearOnDeath && !groupService.effectiveSettings(group).clearOnDeath) return
 
         Logging.debug { "Player ${player.name} died, clear-on-death is enabled" }
 

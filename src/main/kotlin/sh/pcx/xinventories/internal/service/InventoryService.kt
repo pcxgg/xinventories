@@ -351,11 +351,11 @@ class InventoryService(
         // the gamemode; apply on the next tick then, not from inside that event.
         onPlayerThread(player, nextTick = player.gameMode != newGameMode) { p ->
             if (newData != null) {
-                newData.applyToPlayer(p, group.settings)
+                newData.applyToPlayer(p, groupService.effectiveSettings(group))
                 activeSnapshots[p.uniqueId] = newData.toSnapshot()
             } else {
                 // Clear inventory for new gamemode
-                clearPlayerInventory(p, group.settings)
+                clearPlayerInventory(p, groupService.effectiveSettings(group))
             }
             sharedSlots.restoreSharedSlots(p)
             heldGameModes[p.uniqueId] = newGameMode
@@ -372,7 +372,7 @@ class InventoryService(
             if (playerGroups[player.uniqueId] == group.name) {
                 heldExtra[player.uniqueId]?.let { data.extra.putAll(it) }
             }
-            data.loadFromPlayerExtended(player, group.settings)
+            data.loadFromPlayerExtended(player, groupService.effectiveSettings(group))
             captureRespawnPoint(player, group, data)
             captureLocation(player, group, data)
             if (storageService.isGameModeSeparated(group.name) != false) {
@@ -471,7 +471,7 @@ class InventoryService(
         // StorageService maps the gamemode to the group's slot (combined or per gamemode), the
         // same way it does for saves. A gamemode the group enforces on entry (join only) decides
         // the slot: the player is put in that gamemode as the inventory is applied.
-        val enforced = if (reason == InventoryLoadEvent.LoadReason.JOIN) enforcedGameMode(player, group.settings) else null
+        val enforced = if (reason == InventoryLoadEvent.LoadReason.JOIN) enforcedGameMode(player, groupService.effectiveSettings(group)) else null
         val gameMode = enforced ?: player.gameMode
         val result = storageService.loadPlayerDataResult(player.uniqueId, group.name, gameMode)
         if (result is LoadResult.Failed) {
@@ -502,15 +502,15 @@ class InventoryService(
         // land on top of the loaded inventory, not be cleared by an apply still in the queue.
         onPlayerThread(player) { p ->
             if (data != null) {
-                data.applyToPlayer(p, group.settings)
-            } else if (group.settings.clearOnJoin) {
-                clearPlayerInventory(p, group.settings)
+                data.applyToPlayer(p, groupService.effectiveSettings(group))
+            } else if (groupService.effectiveSettings(group).clearOnJoin) {
+                clearPlayerInventory(p, groupService.effectiveSettings(group))
             }
             activeSnapshots[p.uniqueId] = eventResult
             playerGroups[p.uniqueId] = group.name
             heldGameModes[p.uniqueId] = gameMode
             heldExtra[p.uniqueId] = data?.extra?.toMap().orEmpty()
-            applyRespawnPoint(p, group.name, group.settings, data)
+            applyRespawnPoint(p, group.name, groupService.effectiveSettings(group), data)
             applyEnforcedGameMode(p, enforced)
         } ?: return LoadOutcome.GONE
 
@@ -619,7 +619,7 @@ class InventoryService(
             ?: PlayerData.fromPlayer(player, fromGroup.name)
         // A gamemode the target group enforces is the slot loaded there; the player is put in it
         // as that inventory is applied, after the current one was captured above.
-        val enforced = enforcedGameMode(player, toGroup.settings)
+        val enforced = enforcedGameMode(player, groupService.effectiveSettings(toGroup))
         val targetGameMode = enforced ?: player.gameMode
 
         // Read the target group's inventory before touching anything: if it cannot be read the
@@ -681,13 +681,13 @@ class InventoryService(
         // player's thread. Restoring them before a queued apply ran let the apply's clear() wipe them.
         onPlayerThread(player) { p ->
             if (loadedData != null) {
-                loadedData.applyToPlayer(p, toGroup.settings)
+                loadedData.applyToPlayer(p, groupService.effectiveSettings(toGroup))
                 activeSnapshots[p.uniqueId] = loadedData.toSnapshot()
-            } else if (config.features.saveOnWorldChange || toGroup.settings.clearOnJoin) {
+            } else if (config.features.saveOnWorldChange || groupService.effectiveSettings(toGroup).clearOnJoin) {
                 // No saved data for the target group yet: start it empty. Keeping the current items
                 // would carry the old group's inventory (already saved above) into this group and
                 // duplicate it on the way back. Unlike join, a group switch always has a source group.
-                clearPlayerInventory(p, toGroup.settings)
+                clearPlayerInventory(p, groupService.effectiveSettings(toGroup))
                 activeSnapshots[p.uniqueId] = PlayerInventorySnapshot.empty(
                     p.uniqueId, p.name, toGroup.name, p.gameMode
                 )
@@ -696,7 +696,7 @@ class InventoryService(
             playerGroups[p.uniqueId] = toGroup.name
             heldGameModes[p.uniqueId] = targetGameMode
             heldExtra[p.uniqueId] = loadedData?.extra?.toMap().orEmpty()
-            applyRespawnPoint(p, toGroup.name, toGroup.settings, loadedData)
+            applyRespawnPoint(p, toGroup.name, groupService.effectiveSettings(toGroup), loadedData)
             applyEnforcedGameMode(p, enforced)
             previousGroups[p.uniqueId] = fromGroup.name
         } ?: return false
@@ -815,7 +815,7 @@ class InventoryService(
      * group's world leaves the stored one as it is; no point at all removes it.
      */
     private fun captureRespawnPoint(player: Player, group: Group, data: PlayerData) {
-        if (!group.settings.saveRespawnPoint) return
+        if (!groupService.effectiveSettings(group).saveRespawnPoint) return
         val point = respawnPointOf(player)
         val world = point?.world
         when {
@@ -860,7 +860,7 @@ class InventoryService(
     fun respawnLocationInGroup(player: Player, proposed: Location): Location? {
         val groupName = playerGroups[player.uniqueId] ?: return null
         val group = groupService.getGroup(groupName) ?: return null
-        if (!group.settings.saveRespawnPoint) return null
+        if (!groupService.effectiveSettings(group).saveRespawnPoint) return null
         val proposedWorld = proposed.world ?: return null
         if (inGroup(player, proposedWorld.name, groupName)) return null
         val deathWorld = player.lastDeathLocation?.world ?: player.world
@@ -890,7 +890,7 @@ class InventoryService(
      * stays (it came with the held record).
      */
     private fun captureLocation(player: Player, group: Group, data: PlayerData) {
-        if (!group.settings.saveLocation) return
+        if (!groupService.effectiveSettings(group).saveLocation) return
         val here = player.location.takeIf { it.world != null && inGroup(player, it.world!!.name, group.name) }
         val departed = departures[player.uniqueId]?.takeIf { inGroup(player, it.world!!.name, group.name) }
         (here ?: departed)?.let { LocationCodec.encode(it) }?.let { data.extra[ExtraPlayerState.LOCATION] = it }
@@ -903,7 +903,7 @@ class InventoryService(
      * it never happens on join, a gamemode change or a respawn (not world-change switches).
      */
     private suspend fun restoreLocationOnEntry(player: Player, toGroup: InventoryGroup, loaded: PlayerData?) {
-        val mode = toGroup.settings.restoreLocation
+        val mode = groupService.effectiveSettings(toGroup).restoreLocation
         if (mode == LocationRestoreMode.NEVER) return
         val target = LocationCodec.decode(loaded?.extra?.get(ExtraPlayerState.LOCATION), plugin.plugin.server) ?: return
         if (!inGroup(player, target.world!!.name, toGroup.name)) return
@@ -968,7 +968,7 @@ class InventoryService(
             switchGuard.withLock(player.uniqueId) {
                 if (playerGroups[player.uniqueId] == group.name) return@withLock null
                 // The slot a switch into the group would load.
-                val mode = enforcedGameMode(player, group.settings) ?: player.gameMode
+                val mode = enforcedGameMode(player, groupService.effectiveSettings(group)) ?: player.gameMode
                 val result = storageService.loadPlayerDataResult(player.uniqueId, group.name, mode)
                 Optional(LocationCodec.decode(result.dataOrNull?.extra?.get(ExtraPlayerState.LOCATION), plugin.plugin.server))
             }

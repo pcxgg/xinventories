@@ -219,7 +219,8 @@ class VersioningService(
 
         // Get group settings
         val group = plugin.serviceManager.groupService.getGroup(version.group)
-        val settings = group?.settings ?: sh.pcx.xinventories.api.model.GroupSettings()
+        val settings = group?.let { plugin.serviceManager.groupService.effectiveSettings(it) }
+            ?: sh.pcx.xinventories.api.model.GroupSettings()
 
         // Apply the version data on the player's thread
         val applied = withContext(plugin.dispatcherFor(player)) {

@@ -61,6 +61,7 @@ class GroupService(private val plugin: PluginContext) {
      */
     fun reload() {
         groups.clear()
+        clearSettingsCache()
         loadFromConfig()
         Logging.info("Reloaded ${groups.size} inventory groups")
     }
@@ -473,7 +474,7 @@ class GroupService(private val plugin: PluginContext) {
         val group = groups[name]
             ?: return Result.failure(IllegalArgumentException("Group '$name' not found"))
 
-        val groupModifier = GroupModifierImpl(group)
+        val groupModifier = GroupModifierImpl(group) { effectiveSettings(it) }
         modifier(groupModifier)
 
         saveToConfig()
@@ -589,10 +590,8 @@ class GroupService(private val plugin: PluginContext) {
     /**
      * Resolves the effective settings for a group, including inherited settings.
      *
-     * Resolution order (PWI-style):
-     * 1. Start with global player defaults from config.yml
-     * 2. Apply parent group settings (if any)
-     * 3. Merge with group's explicit settings (only explicitly set values override)
+     * A group without a parent has its own settings. A child starts from its parent's resolved
+     * settings and overrides only the ones it sets itself ([Group.explicitSettings]).
      *
      * @param groupName The name of the group
      * @return The resolved settings, or default settings if group not found
@@ -611,17 +610,16 @@ class GroupService(private val plugin: PluginContext) {
             return group.settings
         }
 
-        // Start with global player defaults, then apply parent settings if any
-        val globalDefaults = plugin.configManager.mainConfig.player.toGroupSettings()
+        // A group without a parent runs with its own settings (unset ones are the defaults), the
+        // same as effectiveSettings: a chain's root is what its children inherit from.
         val parentName = group.parent
-        val baseSettings = if (parentName != null) {
-            resolveSettings(parentName)
-        } else {
-            globalDefaults
+        if (parentName == null) {
+            resolvedSettingsCache[groupName] = group.settings
+            return group.settings
         }
 
-        // Merge group's explicit settings on top (only explicitly set fields override)
-        val merged = baseSettings.merge(group.settings, group.explicitSettings.ifEmpty { null })
+        // A child inherits every setting it does not set itself, also when it sets none.
+        val merged = resolveSettings(parentName).merge(group.settings, group.explicitSettings)
         resolvedSettingsCache[groupName] = merged
 
         Logging.debug { "Resolved settings for '$groupName' (parent: '$parentName', explicit: ${group.explicitSettings.size} fields)" }
@@ -767,7 +765,10 @@ class GroupService(private val plugin: PluginContext) {
     /**
      * Implementation of GroupModifier for modifying groups.
      */
-    private class GroupModifierImpl(private val group: Group) : GroupModifier {
+    private class GroupModifierImpl(
+        private val group: Group,
+        private val effective: (Group) -> GroupSettings
+    ) : GroupModifier {
         override fun addWorld(world: String) {
             group.addWorld(world)
         }
@@ -801,7 +802,34 @@ class GroupService(private val plugin: PluginContext) {
         }
 
         override fun modifySettings(modifier: GroupSettings.() -> GroupSettings) {
-            group.settings = modifier(group.settings)
+            // Starts from what the group runs with (inherited settings included); what is changed
+            // is set by this group from now on, not inherited.
+            val before = effective(group)
+            group.settings = modifier(before)
+            group.explicitSettings = group.explicitSettings + changedSettings(before, group.settings)
         }
     }
 }
+
+/** Names of the [GroupSettings] properties whose values differ between [a] and [b]. */
+internal fun changedSettings(a: GroupSettings, b: GroupSettings): Set<String> =
+    GroupSettings::class.java.declaredFields
+        .filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
+        .filter { field ->
+            field.isAccessible = true
+            field.get(a) != field.get(b)
+        }
+        .map { it.name }
+        .toSet()
+
+/**
+ * The settings [group] runs with: its own, plus what it inherits from its parent chain
+ * ([GroupService.resolveSettings]) when it has a parent. Everything that applies or saves a
+ * player's state reads settings through this.
+ */
+fun GroupService.effectiveSettings(group: Group): GroupSettings =
+    if (group.parent == null) group.settings else resolveSettings(group.name)
+
+/** [effectiveSettings] for the API model of a group. */
+fun GroupService.effectiveSettings(group: InventoryGroup): GroupSettings =
+    if (group.parent == null) group.settings else resolveSettings(group.name)

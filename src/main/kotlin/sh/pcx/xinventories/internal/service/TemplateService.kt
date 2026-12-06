@@ -388,7 +388,7 @@ class TemplateService(
                 }
 
                 // Apply template inventory to player
-                template.inventory.applyToPlayer(player, group.settings)
+                template.inventory.applyToPlayer(player, plugin.serviceManager.groupService.effectiveSettings(group))
 
                 Logging.debug { "Applied template '${template.name}' to ${player.name}" }
                 true

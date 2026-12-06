@@ -113,7 +113,13 @@ class ConfigManager(private val plugin: PluginContext) {
                 section.set("priority", group.priority)
                 section.set("parent", group.parent)
                 if (group.regions.isNotEmpty()) section.set("regions", group.regions)
-                saveGroupSettings(section.createSection("settings"), group.settings)
+                // A group with a parent keeps only the settings it sets itself, so the rest stays
+                // inherited after a save.
+                saveGroupSettings(
+                    section.createSection("settings"),
+                    group.settings,
+                    group.explicitSettings.takeIf { group.parent != null }
+                )
 
                 // Save conditions if present
                 group.conditions?.let { conditions ->
@@ -532,43 +538,7 @@ class ConfigManager(private val plugin: PluginContext) {
         val explicit = mutableSetOf<String>()
         val keys = section.getKeys(false)
 
-        // Map of config key to property name
-        val keyMapping = mapOf(
-            "save-health" to "saveHealth",
-            "save-hunger" to "saveHunger",
-            "save-saturation" to "saveSaturation",
-            "save-exhaustion" to "saveExhaustion",
-            "save-experience" to "saveExperience",
-            "save-potion-effects" to "savePotionEffects",
-            "save-ender-chest" to "saveEnderChest",
-            "save-gamemode" to "saveGameMode",
-            "separate-gamemode-inventories" to "separateGameModeInventories",
-            "clear-on-death" to "clearOnDeath",
-            "clear-on-join" to "clearOnJoin",
-            "separate-economy" to "separateEconomy",
-            "save-statistics" to "saveStatistics",
-            "save-advancements" to "saveAdvancements",
-            "save-recipes" to "saveRecipes",
-            "save-inventory" to "saveInventory",
-            "save-flying" to "saveFlying",
-            "save-allow-flight" to "saveAllowFlight",
-            "save-display-name" to "saveDisplayName",
-            "save-fall-distance" to "saveFallDistance",
-            "save-fire-ticks" to "saveFireTicks",
-            "save-maximum-air" to "saveMaximumAir",
-            "save-remaining-air" to "saveRemainingAir",
-            "save-absorption" to "saveAbsorption",
-            "save-held-slot" to "saveHeldSlot",
-            "save-freeze-ticks" to "saveFreezeTicks",
-            "save-attributes" to "saveAttributes",
-            "save-persistent-data" to "savePersistentData",
-            "save-respawn-point" to "saveRespawnPoint",
-            "save-location" to "saveLocation",
-            "restore-location" to "restoreLocation",
-            "enforce-gamemode" to "enforceGameMode"
-        )
-
-        keyMapping.forEach { (configKey, propName) ->
+        GROUP_SETTING_KEYS.forEach { (configKey, propName) ->
             if (keys.contains(configKey)) {
                 explicit.add(propName)
             }
@@ -579,7 +549,7 @@ class ConfigManager(private val plugin: PluginContext) {
         return loadGroupSettings(section) to explicit
     }
 
-    private fun saveGroupSettings(section: ConfigurationSection, settings: GroupSettings) {
+    private fun saveGroupSettings(section: ConfigurationSection, settings: GroupSettings, onlyExplicit: Set<String>? = null) {
         section.set("save-health", settings.saveHealth)
         section.set("save-hunger", settings.saveHunger)
         section.set("save-saturation", settings.saveSaturation)
@@ -619,6 +589,14 @@ class ConfigManager(private val plugin: PluginContext) {
             LocationRestoreMode.NEVER.name.lowercase()
         )
         setIf("enforce-gamemode", settings.enforceGameMode?.name, null)
+        if (onlyExplicit != null) {
+            GROUP_SETTING_KEYS.forEach { (key, property) -> if (property !in onlyExplicit) section.set(key, null) }
+            if ("persistentDataAllow" !in onlyExplicit) section.set("persistent-data-namespaces.allow", null)
+            if ("persistentDataDeny" !in onlyExplicit) section.set("persistent-data-namespaces.deny", null)
+            if (section.getConfigurationSection("persistent-data-namespaces")?.getKeys(false)?.isEmpty() == true) {
+                section.set("persistent-data-namespaces", null)
+            }
+        }
     }
 
     /**
@@ -959,3 +937,39 @@ class ConfigManager(private val plugin: PluginContext) {
         )
     }
 }
+
+/** Group setting keys in groups.yml and the GroupSettings property each sets. */
+private val GROUP_SETTING_KEYS = mapOf(
+    "save-health" to "saveHealth",
+    "save-hunger" to "saveHunger",
+    "save-saturation" to "saveSaturation",
+    "save-exhaustion" to "saveExhaustion",
+    "save-experience" to "saveExperience",
+    "save-potion-effects" to "savePotionEffects",
+    "save-ender-chest" to "saveEnderChest",
+    "save-gamemode" to "saveGameMode",
+    "separate-gamemode-inventories" to "separateGameModeInventories",
+    "clear-on-death" to "clearOnDeath",
+    "clear-on-join" to "clearOnJoin",
+    "separate-economy" to "separateEconomy",
+    "save-statistics" to "saveStatistics",
+    "save-advancements" to "saveAdvancements",
+    "save-recipes" to "saveRecipes",
+    "save-inventory" to "saveInventory",
+    "save-flying" to "saveFlying",
+    "save-allow-flight" to "saveAllowFlight",
+    "save-display-name" to "saveDisplayName",
+    "save-fall-distance" to "saveFallDistance",
+    "save-fire-ticks" to "saveFireTicks",
+    "save-maximum-air" to "saveMaximumAir",
+    "save-remaining-air" to "saveRemainingAir",
+    "save-absorption" to "saveAbsorption",
+    "save-held-slot" to "saveHeldSlot",
+    "save-freeze-ticks" to "saveFreezeTicks",
+    "save-attributes" to "saveAttributes",
+    "save-persistent-data" to "savePersistentData",
+    "save-respawn-point" to "saveRespawnPoint",
+    "save-location" to "saveLocation",
+    "restore-location" to "restoreLocation",
+    "enforce-gamemode" to "enforceGameMode"
+)

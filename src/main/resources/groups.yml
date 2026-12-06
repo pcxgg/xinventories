@@ -25,8 +25,8 @@ groups:
     # Parent group (inherits settings, null for none)
     parent: null
 
-    # Group-specific settings (overrides global player: defaults in config.yml)
-    # Only settings explicitly defined here will override the global defaults.
+    # Group settings. In a group with a parent, the settings set here override the parent's and
+    # every other setting is inherited from it; a group without a parent uses these settings.
     settings:
       save-health: true
       save-hunger: true

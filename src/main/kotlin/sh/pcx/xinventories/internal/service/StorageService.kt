@@ -295,7 +295,7 @@ class StorageService(
      */
     fun isGameModeSeparated(group: String): Boolean? {
         val settings = try {
-            plugin.serviceManager.groupService.getGroup(group)?.settings
+            plugin.serviceManager.groupService.let { groups -> groups.getGroup(group)?.let { groups.effectiveSettings(it) } }
         } catch (e: Exception) {
             null
         } ?: return null

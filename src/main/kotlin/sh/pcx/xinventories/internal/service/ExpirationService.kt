@@ -8,6 +8,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.bukkit.Bukkit
 import java.time.Duration
 import java.time.Instant
@@ -139,16 +140,20 @@ class ExpirationService(
      * @param playerUuid The player's UUID
      * @return true if excluded
      */
-    fun isExcluded(playerUuid: UUID): Boolean {
+    suspend fun isExcluded(playerUuid: UUID): Boolean {
         // Check explicit exclusion list
         if (excludedPlayers.contains(playerUuid)) {
             return true
         }
 
-        // Check if player is online and has exempt permission
+        // Check if player is online and has exempt permission. Read on the player's own thread
+        // (their region on Folia): the cleanup runs on a background job.
         val player = Bukkit.getPlayer(playerUuid)
-        if (player != null && player.hasPermission(config.excludePermission)) {
-            return true
+        if (player != null) {
+            val exempt = withContext(plugin.dispatcherFor(player)) {
+                player.isOnline && player.hasPermission(config.excludePermission)
+            }
+            if (exempt) return true
         }
 
         // Check offline player permission (if available via a permission plugin)

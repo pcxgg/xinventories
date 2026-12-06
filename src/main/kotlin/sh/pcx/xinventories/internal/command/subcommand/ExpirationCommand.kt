@@ -185,7 +185,7 @@ class ExpirationCommand : Subcommand {
         }
     }
 
-    private fun handleExclude(
+    private suspend fun handleExclude(
         plugin: PluginContext,
         sender: CommandSender,
         args: Array<String>,

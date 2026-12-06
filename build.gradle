@@ -140,7 +140,9 @@ dependencies {
     // sh.pcx.xinventories.internal.platform.ServerPlatform, which loads it when the server has it.
     // Spigot 26.1.2 is the Bukkit API of the same release as the Paper API used for the paper source
     // set, so the shared bytecode binds to the same Bukkit descriptors as before.
-    compileOnly 'org.spigotmc:spigot-api:26.1.2-R0.1-SNAPSHOT'
+    // Pinned to one timestamped snapshot (build 13 of 26.1.2-R0.1-SNAPSHOT) so a rebuild compiles
+    // against the same API; bump it deliberately from the repository's maven-metadata.xml.
+    compileOnly 'org.spigotmc:spigot-api:26.1.2-R0.1-20260616.152059-13'
     // Adventure as Paper 1.20.5 ships it (4.17.0), the oldest server the jar supports: shared code
     // that compiles against it does not call Adventure API newer than every supported Paper has.
     // On Spigot, which has no Adventure, XInventoriesLoader downloads these jars (runtimeDeps).
@@ -600,7 +602,7 @@ dependencies {
         "net.kyori:${it}:${adventureVersion}"
     } + ['net.kyori:examination-api:1.3.0', 'net.kyori:examination-string:1.3.0']
     apiCheckPaperOldest 'io.papermc.paper:paper-api:1.20.6-R0.1-SNAPSHOT'
-    apiCheckSpigotOldest 'org.spigotmc:spigot-api:1.20.6-R0.1-SNAPSHOT'
+    apiCheckSpigotOldest 'org.spigotmc:spigot-api:1.20.6-R0.1-20240613.150924-57'
     apiCheckSpigotOldest 'net.md-5:bungeecord-chat:1.20-R0.2'
     adventureCheck.each {
         apiCheckPaperOldest it

@@ -463,6 +463,28 @@ class PlayerDataSerializerTest {
         }
 
         @Test
+        @DisplayName("flag columns read as booleans (MySQL, PostgreSQL) and as 0/1 (SQLite)")
+        fun testFlagColumns() {
+            fun read(flying: Any?, flight: Any?) = PlayerDataSerializer.fromSqlMap(
+                mapOf(
+                    "uuid" to testUuid.toString(),
+                    "player_name" to testPlayerName,
+                    "group_name" to testGroup,
+                    "gamemode" to "SURVIVAL",
+                    "is_flying" to flying,
+                    "allow_flight" to flight
+                )
+            )!!
+
+            assertTrue(read(true, true).isFlying, "a boolean true was read as false before 1.3.0")
+            assertTrue(read(true, true).allowFlight)
+            assertTrue(read(1, 1).isFlying)
+            assertFalse(read(false, 0).isFlying)
+            assertFalse(read(0, false).allowFlight)
+            assertFalse(read(null, null).isFlying)
+        }
+
+        @Test
         @DisplayName("should return null when UUID is missing")
         fun testFromSqlMapReturnsNullWithoutUuid() {
             val row = mapOf(

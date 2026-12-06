@@ -403,8 +403,8 @@ object PlayerDataSerializer {
             }
 
             // PWI-style player state (optional - backwards compatible with older DBs)
-            data.isFlying = (row["is_flying"] as? Boolean) ?: (row["is_flying"] as? Number)?.toInt() == 1
-            data.allowFlight = (row["allow_flight"] as? Boolean) ?: (row["allow_flight"] as? Number)?.toInt() == 1
+            data.isFlying = sqlFlag(row["is_flying"])
+            data.allowFlight = sqlFlag(row["allow_flight"])
             val displayNameStr = row["display_name"] as? String
             data.displayName = if (displayNameStr.isNullOrBlank()) null else displayNameStr
             data.fallDistance = (row["fall_distance"] as? Number)?.toFloat() ?: 0.0f
@@ -414,6 +414,16 @@ object PlayerDataSerializer {
 
             return data
         }
+    }
+
+    /**
+     * A flag column: a boolean (MySQL and PostgreSQL drivers) or 0/1 (SQLite, older rows).
+     * Before 1.3.0 a boolean was compared with 1 and so always read as false.
+     */
+    private fun sqlFlag(value: Any?): Boolean = when (value) {
+        is Boolean -> value
+        is Number -> value.toInt() == 1
+        else -> false
     }
 
     /**

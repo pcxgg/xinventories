@@ -255,6 +255,8 @@ class PlayerData(
         if (settings.saveRecipes) {
             recipes = RecipeSerializer.collectFromPlayer(player)
         }
+
+        ExtraPlayerState.capture(player, settings, extra)
     }
 
     /**
@@ -290,6 +292,9 @@ class PlayerData(
                 player.enderChest.setItem(slot, item.clone())
             }
         }
+
+        // Attributes before health: health is clamped to the restored maximum
+        ExtraPlayerState.applyAttributes(player, settings, extra)
 
         // Apply state based on settings
         if (settings.saveHealth) {
@@ -379,6 +384,8 @@ class PlayerData(
         if (settings.saveRemainingAir) {
             player.remainingAir = remainingAir.coerceAtMost(player.maximumAir)
         }
+
+        ExtraPlayerState.apply(player, settings, extra)
     }
 
     /**

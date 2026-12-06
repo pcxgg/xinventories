@@ -8,6 +8,7 @@ import sh.pcx.xinventories.api.event.InventorySwitchEvent
 import sh.pcx.xinventories.api.model.GroupSettings
 import sh.pcx.xinventories.api.model.InventoryGroup
 import sh.pcx.xinventories.api.model.PlayerInventorySnapshot
+import sh.pcx.xinventories.internal.model.ExtraPlayerState
 import sh.pcx.xinventories.internal.model.Group
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.model.RestrictionAction
@@ -760,6 +761,8 @@ class InventoryService(
             if (settings.saveRemainingAir) {
                 p.remainingAir = 300
             }
+
+            ExtraPlayerState.reset(p, settings)
 
             // Clear statistics if enabled (reset to 0)
             if (settings.saveStatistics) {

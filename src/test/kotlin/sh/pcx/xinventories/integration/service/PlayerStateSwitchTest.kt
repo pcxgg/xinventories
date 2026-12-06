@@ -460,6 +460,36 @@ class PlayerStateSwitchTest {
 
     @ParameterizedTest
     @EnumSource(StorageType::class, names = ["YAML"])
+    @DisplayName("/xinv return and restore-location find the last location after another group enforced a gamemode")
+    fun lastLocationAcrossGameModeSlots(type: StorageType): Unit = runBlocking {
+        alphaSettings = GroupSettings(saveLocation = true, restoreLocation = LocationRestoreMode.ALWAYS)
+        betaSettings = GroupSettings(enforceGameMode = GameMode.CREATIVE)
+        val fx = fixture(type, "return-enforced")
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+
+        // Left alpha in survival; beta made them creative. Alpha's creative slot has no location.
+        val left = near(worldA, 5.0, 7.0)
+        player.teleport(left)
+        fx.moveTo(player, worldB.spawnLocation)
+        assertEquals(GameMode.CREATIVE, player.gameMode)
+
+        val (result, _) = fx.service.returnToGroup(player)
+        assertEquals(InventoryService.ReturnResult.TELEPORTED, result)
+        assertEquals(left.toVector(), player.location.toVector())
+
+        // The same on a plain world change back into alpha (restore-location: always).
+        fx.service.handleWorldChange(player, "world_b", "world_a")
+        fx.tick()
+        fx.moveTo(player, worldB.spawnLocation)
+        fx.moveTo(player, near(worldA, -4.0, 2.0))
+        assertEquals("alpha", fx.service.getCurrentGroup(player))
+        assertEquals(left.toVector(), player.location.toVector())
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML"])
     @DisplayName("/xinv return: a group with no stored location says so")
     fun returnNoLocation(type: StorageType): Unit = runBlocking {
         val fx = fixture(type, "return-none")

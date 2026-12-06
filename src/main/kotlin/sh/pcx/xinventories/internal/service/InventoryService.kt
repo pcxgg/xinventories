@@ -909,7 +909,7 @@ class InventoryService(
     private suspend fun restoreLocationOnEntry(player: Player, toGroup: InventoryGroup, loaded: PlayerData?) {
         val mode = groupService.effectiveSettings(toGroup).restoreLocation
         if (mode == LocationRestoreMode.NEVER) return
-        val target = LocationCodec.decode(loaded?.extra?.get(ExtraPlayerState.LOCATION), plugin.plugin.server) ?: return
+        val target = lastLocation(player, toGroup.name, loaded) ?: return
         if (!inGroup(player, target.world!!.name, toGroup.name)) return
         val proceed = onPlayerThread(player) { p -> mode == LocationRestoreMode.ALWAYS || arrivedAtSpawn(p) } ?: return
         if (!proceed) return
@@ -920,6 +920,21 @@ class InventoryService(
         if (teleport(player, target)) {
             Logging.debug { "Restored ${player.name}'s last location in '${toGroup.name}'" }
         }
+    }
+
+    /**
+     * [player]'s last location in [groupName]. Locations are stored with each record, so a group
+     * that separates gamemodes has one per gamemode slot; the last location in the group is the
+     * one in the slot saved most recently (they may have left it in survival and come back in the
+     * gamemode another group enforced). [loaded] is the record just loaded for the group, if any.
+     */
+    private suspend fun lastLocation(player: Player, groupName: String, loaded: PlayerData?): Location? {
+        val newest = storageService.loadPlayerDataResult(player.uniqueId, groupName, null).dataOrNull
+        val record = listOfNotNull(newest, loaded)
+            .filter { it.extra[ExtraPlayerState.LOCATION] != null }
+            .maxByOrNull { it.timestamp }
+            ?: return null
+        return LocationCodec.decode(record.extra[ExtraPlayerState.LOCATION], plugin.plugin.server)
     }
 
     /** Whether [p] stands at their world's spawn point (within [SPAWN_RADIUS] blocks across). */
@@ -971,10 +986,7 @@ class InventoryService(
         val target = onPlayer(player) {
             switchGuard.withLock(player.uniqueId) {
                 if (playerGroups[player.uniqueId] == group.name) return@withLock null
-                // The slot a switch into the group would load.
-                val mode = enforcedGameMode(player, groupService.effectiveSettings(group)) ?: player.gameMode
-                val result = storageService.loadPlayerDataResult(player.uniqueId, group.name, mode)
-                Optional(LocationCodec.decode(result.dataOrNull?.extra?.get(ExtraPlayerState.LOCATION), plugin.plugin.server))
+                Optional(lastLocation(player, group.name, null))
             }
         } ?: return ReturnResult.SAME_GROUP to group.name
         val location = target.value?.takeIf { inGroup(player, it.world!!.name, group.name) }

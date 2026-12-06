@@ -99,116 +99,158 @@ class ConfigManager(private val plugin: PluginContext) {
     }
 
     /**
-     * Saves the groups configuration.
+     * Writes [config] to groups.yml and makes it the loaded model.
+     *
+     * The caller passes the groups as they are now (GroupService.saveToConfig passes its own), so
+     * every change made at runtime reaches the file. The existing file is updated in place, key by
+     * key, so the comments on the keys that stay are kept; a group that no longer exists is
+     * removed. A group's settings are written only where the group sets them itself
+     * ([GroupConfig.explicitSettings]): a setting it does not set stays unset and keeps following
+     * the defaults (and, in a group with a parent, the parent). The file is written to a temporary
+     * file and moved over groups.yml, so a crash mid-write never leaves half a file. An unreadable
+     * groups.yml is copied aside before it is replaced.
+     *
+     * @return true when the file was written
      */
-    fun saveGroupsConfig() {
-        try {
+    @Synchronized
+    fun saveGroupsConfig(config: GroupsConfig): Boolean {
+        groupsConfig = config
+        return try {
             val yaml = YamlConfiguration()
-
-            // Save groups
-            groupsConfig.groups.forEach { (name, group) ->
-                val section = yaml.createSection("groups.$name")
-                section.set("worlds", group.worlds)
-                section.set("patterns", group.patterns)
-                section.set("priority", group.priority)
-                section.set("parent", group.parent)
-                if (group.regions.isNotEmpty()) section.set("regions", group.regions)
-                // A group with a parent keeps only the settings it sets itself, so the rest stays
-                // inherited after a save.
-                saveGroupSettings(
-                    section.createSection("settings"),
-                    group.settings,
-                    group.explicitSettings.takeIf { group.parent != null }
-                )
-
-                // Save conditions if present
-                group.conditions?.let { conditions ->
-                    saveConditionsConfig(section.createSection("conditions"), conditions)
-                }
-
-                // Save template settings if present
-                group.template?.let { template ->
-                    saveTemplateConfig(section.createSection("template"), template)
-                }
-
-                // Save restrictions if present
-                group.restrictions?.let { restrictions ->
-                    saveRestrictionsConfig(section.createSection("restrictions"), restrictions)
+            if (groupsFile.exists()) {
+                try {
+                    yaml.load(groupsFile)
+                } catch (e: Exception) {
+                    val aside = File(groupsFile.parentFile, "groups.yml.unreadable-${System.currentTimeMillis()}")
+                    groupsFile.copyTo(aside, overwrite = true)
+                    Logging.warning("groups.yml could not be read (${e.message}); kept a copy as ${aside.name} and wrote a new one")
                 }
             }
-
-            yaml.set("default-group", groupsConfig.defaultGroup)
-
-            // Save global settings
-            val globalSection = yaml.createSection("global-settings")
-            globalSection.set("notify-on-switch", groupsConfig.globalSettings.notifyOnSwitch)
-            globalSection.set("switch-sound", groupsConfig.globalSettings.switchSound)
-            globalSection.set("switch-sound-volume", groupsConfig.globalSettings.switchSoundVolume)
-            globalSection.set("switch-sound-pitch", groupsConfig.globalSettings.switchSoundPitch)
-
-            yaml.save(groupsFile)
+            writeGroups(yaml, config)
+            writeAtomically(groupsFile, yaml.saveToString())
             Logging.debug { "Saved groups configuration" }
+            true
         } catch (e: Exception) {
             Logging.error("Failed to save groups configuration", e)
+            false
         }
     }
 
-    private fun saveConditionsConfig(section: ConfigurationSection, conditions: ConditionsConfig) {
-        conditions.permission?.let { section.set("permission", it) }
-        conditions.cron?.let { section.set("cron", it) }
-        section.set("require-all", conditions.requireAll)
+    private fun writeGroups(yaml: YamlConfiguration, config: GroupsConfig) {
+        val groupsSection = yaml.getConfigurationSection("groups") ?: yaml.createSection("groups")
+        groupsSection.getKeys(false)
+            .filter { it !in config.groups && groupsSection.isConfigurationSection(it) }
+            .forEach { groupsSection.set(it, null) }
 
-        conditions.schedule?.let { schedules ->
-            section.set("schedule", schedules.map { schedule ->
-                mapOf(
-                    "start" to schedule.start,
-                    "end" to schedule.end,
-                    "timezone" to schedule.timezone
-                ).filterValues { it != null }
-            })
+        config.groups.forEach { (name, group) ->
+            val section = groupsSection.getConfigurationSection(name) ?: groupsSection.createSection(name)
+            put(section, "worlds", group.worlds)
+            put(section, "patterns", group.patterns)
+            put(section, "priority", group.priority)
+            put(section, "parent", group.parent)
+            put(section, "regions", group.regions.ifEmpty { null })
+            writeSubsection(section, "settings", groupSettingValues(group.settings, group.explicitSettings))
+            writeSubsection(section, "conditions", group.conditions?.let(::conditionValues))
+            writeSubsection(section, "template", group.template?.let(::templateValues))
+            writeSubsection(section, "restrictions", group.restrictions?.let(::restrictionValues))
         }
 
-        conditions.placeholder?.let { placeholder ->
-            val placeholderSection = section.createSection("placeholder")
-            placeholderSection.set("placeholder", placeholder.placeholder)
-            placeholderSection.set("operator", placeholder.operator)
-            placeholderSection.set("value", placeholder.value)
-        }
+        put(yaml, "default-group", config.defaultGroup)
+        writeSubsection(
+            yaml, "global-settings", linkedMapOf(
+                "notify-on-switch" to config.globalSettings.notifyOnSwitch,
+                "switch-sound" to config.globalSettings.switchSound,
+                "switch-sound-volume" to config.globalSettings.switchSoundVolume.toDouble(),
+                "switch-sound-pitch" to config.globalSettings.switchSoundPitch.toDouble()
+            )
+        )
+    }
 
-        conditions.placeholders?.let { placeholders ->
-            section.set("placeholders", placeholders.map { placeholder ->
-                mapOf(
-                    "placeholder" to placeholder.placeholder,
-                    "operator" to placeholder.operator,
-                    "value" to placeholder.value
-                )
-            })
+    /**
+     * Sets [key] to [value], keeping the comment on an existing key. A null value removes the key,
+     * except a key already written as null (`parent: null`), which stays as the owner wrote it.
+     */
+    private fun put(section: ConfigurationSection, key: String, value: Any?) {
+        if (value == null) {
+            if (section.get(key) != null) section.set(key, null)
+            return
+        }
+        section.set(key, if (value is Set<*>) value.toList() else value)
+    }
+
+    /**
+     * Writes [values] (dotted keys allowed) into the subsection [key] of [parent], in place. Keys of
+     * the subsection that [values] does not list are removed. A null map removes the subsection; an
+     * empty one leaves no subsection behind unless the file had one.
+     */
+    private fun writeSubsection(
+        parent: ConfigurationSection,
+        key: String,
+        values: Map<String, Any?>?
+    ) {
+        if (values == null) {
+            if (parent.contains(key)) parent.set(key, null)
+            return
+        }
+        val existed = parent.isConfigurationSection(key)
+        val section = parent.getConfigurationSection(key) ?: parent.createSection(key)
+        section.getKeys(true)
+            .filter { path -> values.keys.none { it == path || it.startsWith("$path.") } }
+            .forEach { section.set(it, null) }
+        values.forEach { (path, value) -> put(section, path, value) }
+        section.getKeys(false)
+            .filter { section.isConfigurationSection(it) && section.getConfigurationSection(it)!!.getKeys(false).isEmpty() }
+            .forEach { section.set(it, null) }
+        if (!existed && section.getKeys(false).isEmpty()) parent.set(key, null)
+    }
+
+    private fun writeAtomically(target: File, content: String) {
+        target.parentFile?.mkdirs()
+        val temp = File(target.parentFile, "${target.name}.tmp")
+        temp.writeText(content, Charsets.UTF_8)
+        try {
+            java.nio.file.Files.move(
+                temp.toPath(), target.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE
+            )
+        } catch (e: java.nio.file.AtomicMoveNotSupportedException) {
+            java.nio.file.Files.move(temp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         }
     }
 
-    private fun saveTemplateConfig(section: ConfigurationSection, template: TemplateConfigSection) {
-        section.set("enabled", template.enabled)
-        template.templateName?.let { section.set("template-name", it) }
-        section.set("apply-on", template.applyOn)
-        section.set("allow-reset", template.allowReset)
-        section.set("clear-inventory-first", template.clearInventoryFirst)
-    }
+    private fun conditionValues(conditions: ConditionsConfig): Map<String, Any?> = linkedMapOf(
+        "permission" to conditions.permission,
+        "cron" to conditions.cron,
+        "require-all" to conditions.requireAll,
+        "schedule" to conditions.schedule?.map { schedule ->
+            linkedMapOf("start" to schedule.start, "end" to schedule.end, "timezone" to schedule.timezone)
+                .filterValues { it != null }
+        },
+        "placeholder.placeholder" to conditions.placeholder?.placeholder,
+        "placeholder.operator" to conditions.placeholder?.operator,
+        "placeholder.value" to conditions.placeholder?.value,
+        "placeholders" to conditions.placeholders?.map { placeholder ->
+            linkedMapOf("placeholder" to placeholder.placeholder, "operator" to placeholder.operator, "value" to placeholder.value)
+        }
+    )
 
-    private fun saveRestrictionsConfig(section: ConfigurationSection, restrictions: RestrictionConfigSection) {
-        section.set("mode", restrictions.mode)
-        section.set("on-violation", restrictions.onViolation)
-        section.set("notify-player", restrictions.notifyPlayer)
-        section.set("notify-admins", restrictions.notifyAdmins)
-        if (restrictions.blacklist.isNotEmpty()) {
-            section.set("blacklist", restrictions.blacklist)
-        }
-        if (restrictions.whitelist.isNotEmpty()) {
-            section.set("whitelist", restrictions.whitelist)
-        }
-        if (restrictions.stripOnExit.isNotEmpty()) {
-            section.set("strip-on-exit", restrictions.stripOnExit)
-        }
-    }
+    private fun templateValues(template: TemplateConfigSection): Map<String, Any?> = linkedMapOf(
+        "enabled" to template.enabled,
+        "template-name" to template.templateName,
+        "apply-on" to template.applyOn,
+        "allow-reset" to template.allowReset,
+        "clear-inventory-first" to template.clearInventoryFirst
+    )
+
+    private fun restrictionValues(restrictions: RestrictionConfigSection): Map<String, Any?> = linkedMapOf(
+        "mode" to restrictions.mode,
+        "on-violation" to restrictions.onViolation,
+        "notify-player" to restrictions.notifyPlayer,
+        "notify-admins" to restrictions.notifyAdmins,
+        "blacklist" to restrictions.blacklist.ifEmpty { null },
+        "whitelist" to restrictions.whitelist.ifEmpty { null },
+        "strip-on-exit" to restrictions.stripOnExit.ifEmpty { null }
+    )
 
     /** A database server section (`storage.mysql`, `storage.postgresql`) over [defaults]. */
     private fun sqlServerConfig(
@@ -550,54 +592,28 @@ class ConfigManager(private val plugin: PluginContext) {
         return loadGroupSettings(section) to explicit
     }
 
-    private fun saveGroupSettings(section: ConfigurationSection, settings: GroupSettings, onlyExplicit: Set<String>? = null) {
-        section.set("save-health", settings.saveHealth)
-        section.set("save-hunger", settings.saveHunger)
-        section.set("save-saturation", settings.saveSaturation)
-        section.set("save-exhaustion", settings.saveExhaustion)
-        section.set("save-experience", settings.saveExperience)
-        section.set("save-potion-effects", settings.savePotionEffects)
-        section.set("save-ender-chest", settings.saveEnderChest)
-        section.set("save-gamemode", settings.saveGameMode)
-        section.set("separate-gamemode-inventories", settings.separateGameModeInventories)
-        section.set("clear-on-death", settings.clearOnDeath)
-        section.set("clear-on-join", settings.clearOnJoin)
-        section.set("separate-economy", settings.separateEconomy)
-        section.set("save-statistics", settings.saveStatistics)
-        section.set("save-advancements", settings.saveAdvancements)
-        section.set("save-recipes", settings.saveRecipes)
-        section.set("save-inventory", settings.saveInventory)
-        section.set("save-flying", settings.saveFlying)
-        section.set("save-allow-flight", settings.saveAllowFlight)
-        section.set("save-display-name", settings.saveDisplayName)
-        section.set("save-fall-distance", settings.saveFallDistance)
-        section.set("save-fire-ticks", settings.saveFireTicks)
-        section.set("save-maximum-air", settings.saveMaximumAir)
-        section.set("save-remaining-air", settings.saveRemainingAir)
-        // The newer settings are written only when they differ from their defaults.
-        fun setIf(key: String, value: Any?, default: Any?) = section.set(key, value.takeIf { it != default })
-        setIf("save-absorption", settings.saveAbsorption, false)
-        setIf("save-held-slot", settings.saveHeldSlot, false)
-        setIf("save-freeze-ticks", settings.saveFreezeTicks, false)
-        setIf("save-attributes", settings.saveAttributes, false)
-        setIf("save-persistent-data", settings.savePersistentData, false)
-        setIf("persistent-data-namespaces.allow", settings.persistentDataAllow, emptyList<String>())
-        setIf("persistent-data-namespaces.deny", settings.persistentDataDeny, emptyList<String>())
-        setIf("save-respawn-point", settings.saveRespawnPoint, false)
-        setIf("save-location", settings.saveLocation, false)
-        setIf(
-            "restore-location",
-            settings.restoreLocation.name.lowercase().replace('_', '-'),
-            LocationRestoreMode.NEVER.name.lowercase()
-        )
-        setIf("enforce-gamemode", settings.enforceGameMode?.name, null)
-        if (onlyExplicit != null) {
-            GROUP_SETTING_KEYS.forEach { (key, property) -> if (property !in onlyExplicit) section.set(key, null) }
-            if ("persistentDataAllow" !in onlyExplicit) section.set("persistent-data-namespaces.allow", null)
-            if ("persistentDataDeny" !in onlyExplicit) section.set("persistent-data-namespaces.deny", null)
-            if (section.getConfigurationSection("persistent-data-namespaces")?.getKeys(false)?.isEmpty() == true) {
-                section.set("persistent-data-namespaces", null)
-            }
+    /**
+     * The settings a group sets itself ([explicit] property names), as groups.yml keys and values.
+     * The settings it does not set are left out, so they stay unset in the file.
+     */
+    private fun groupSettingValues(settings: GroupSettings, explicit: Set<String>): Map<String, Any?> {
+        val values = linkedMapOf<String, Any?>()
+        GROUP_SETTING_KEYS.forEach { (key, property) ->
+            if (property in explicit) values[key] = groupSettingValue(settings, property)
+        }
+        if ("persistentDataAllow" in explicit) values["persistent-data-namespaces.allow"] = settings.persistentDataAllow
+        if ("persistentDataDeny" in explicit) values["persistent-data-namespaces.deny"] = settings.persistentDataDeny
+        return values
+    }
+
+    /** One setting as groups.yml writes it. */
+    private fun groupSettingValue(settings: GroupSettings, property: String): Any = when (property) {
+        "restoreLocation" -> settings.restoreLocation.name.lowercase().replace('_', '-')
+        // "none" rather than no key: a child that sets it overrides an enforcing parent.
+        "enforceGameMode" -> settings.enforceGameMode?.name ?: "none"
+        else -> GroupSettings::class.java.getDeclaredField(property).let { field ->
+            field.isAccessible = true
+            field.get(settings)
         }
     }
 

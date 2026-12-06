@@ -6,6 +6,9 @@ import sh.pcx.xinventories.api.model.GroupSettings
 import sh.pcx.xinventories.api.model.InventoryGroup
 import sh.pcx.xinventories.internal.config.ConditionsConfig
 import sh.pcx.xinventories.internal.config.GroupConfig
+import sh.pcx.xinventories.internal.config.GroupsConfig
+import sh.pcx.xinventories.internal.config.PlaceholderConfig
+import sh.pcx.xinventories.internal.config.ScheduleConfig
 import sh.pcx.xinventories.internal.config.RestrictionConfigSection
 import sh.pcx.xinventories.internal.config.TemplateConfigSection
 import sh.pcx.xinventories.internal.model.Group
@@ -34,6 +37,10 @@ class GroupService(private val plugin: PluginContext) {
     private val groups = ConcurrentHashMap<String, Group>()
     private var defaultGroupName: String = "survival"
 
+    // The conditions each group was loaded with and the groups.yml entries they came from: saved
+    // back as written while a group's conditions are unchanged.
+    private val loadedConditions = ConcurrentHashMap<String, Pair<GroupConditions, ConditionsConfig>>()
+
     /**
      * Where region groups (groups.yml `regions`) look up the regions at a player's location: set by
      * ServiceManager once it has looked for WorldGuard. [RegionProvider.NONE] without it.
@@ -61,6 +68,7 @@ class GroupService(private val plugin: PluginContext) {
      */
     fun reload() {
         groups.clear()
+        loadedConditions.clear()
         clearSettingsCache()
         loadFromConfig()
         Logging.info("Reloaded ${groups.size} inventory groups")
@@ -94,6 +102,9 @@ class GroupService(private val plugin: PluginContext) {
             )
 
             groups[name] = group
+            if (conditions != null && groupConfig.conditions != null) {
+                loadedConditions[name] = conditions to groupConfig.conditions
+            }
             if (regions.isNotEmpty()) {
                 Logging.debug { "Group '$name' is bound to regions: ${regions.joinToString()}" }
             }
@@ -416,7 +427,7 @@ class GroupService(private val plugin: PluginContext) {
      */
     fun createGroup(
         name: String,
-        settings: GroupSettings = GroupSettings(),
+        settings: GroupSettings? = null,
         worlds: Set<String> = emptySet(),
         patterns: List<String> = emptyList(),
         priority: Int = 0,
@@ -431,14 +442,18 @@ class GroupService(private val plugin: PluginContext) {
             return Result.failure(IllegalArgumentException("Invalid regex pattern in patterns list"))
         }
 
+        // Without settings the group follows the defaults; the settings given that differ from them
+        // are the ones it sets itself (saved to groups.yml, overriding a parent's).
+        val defaults = defaultSettings()
         val group = Group(
             name = name,
             worlds = worlds,
             patterns = compiledPatterns,
             priority = priority,
             parent = parent,
-            settings = settings,
-            isDefault = false
+            settings = settings ?: defaults,
+            isDefault = false,
+            explicitSettings = settings?.let { changedSettings(defaults, it) } ?: emptySet()
         )
 
         groups[name] = group
@@ -754,12 +769,86 @@ class GroupService(private val plugin: PluginContext) {
         Logging.debug { "Cleared resolved settings cache" }
     }
 
+    /** The settings a group has for every setting it does not set itself (and has no parent for). */
+    fun defaultSettings(): GroupSettings = GroupSettings()
+
     /**
-     * Saves current groups to configuration.
+     * Writes the groups as they are now (every change made at runtime: created, deleted and
+     * modified groups, world assignments, patterns, settings, conditions, restrictions) to
+     * groups.yml, so they survive a restart and a reload.
      */
     fun saveToConfig() {
-        plugin.configManager.saveGroupsConfig()
+        plugin.configManager.saveGroupsConfig(toGroupsConfig())
         clearSettingsCache() // Clear cache when config changes
+    }
+
+    /** The groups as they are now, as the groups.yml model. */
+    fun toGroupsConfig(): GroupsConfig {
+        val current = plugin.configManager.groupsConfig
+        return GroupsConfig(
+            groups = groups.values.sortedBy { group ->
+                // Keep the file's order; new groups go at the end.
+                current.groups.keys.indexOf(group.name).let { if (it < 0) Int.MAX_VALUE else it }
+            }.associateTo(LinkedHashMap()) { it.name to toGroupConfig(it) },
+            defaultGroup = defaultGroupName,
+            globalSettings = current.globalSettings
+        )
+    }
+
+    private fun toGroupConfig(group: Group): GroupConfig = GroupConfig(
+        worlds = group.worlds.toList(),
+        patterns = group.patternStrings,
+        priority = group.priority,
+        parent = group.parent,
+        settings = group.settings,
+        conditions = group.conditions?.let { conditionsConfig(group.name, it) },
+        template = group.templateSettings?.let {
+            TemplateConfigSection(
+                enabled = it.enabled,
+                templateName = it.templateName,
+                applyOn = it.applyOn.name,
+                allowReset = it.allowReset,
+                clearInventoryFirst = it.clearInventoryFirst
+            )
+        },
+        restrictions = group.restrictions?.let {
+            RestrictionConfigSection(
+                mode = it.mode.name,
+                onViolation = it.onViolation.name,
+                notifyPlayer = it.notifyPlayer,
+                notifyAdmins = it.notifyAdmins,
+                blacklist = it.blacklist,
+                whitelist = it.whitelist,
+                stripOnExit = it.stripOnExit
+            )
+        },
+        explicitSettings = group.explicitSettings,
+        regions = group.regions.map { it.toString() }
+    )
+
+    /** [conditions] as groups.yml writes them: as loaded when unchanged, else from the model. */
+    private fun conditionsConfig(groupName: String, conditions: GroupConditions): ConditionsConfig {
+        loadedConditions[groupName]?.let { (loaded, written) -> if (loaded == conditions) return written }
+        return ConditionsConfig(
+            permission = conditions.permission,
+            schedule = conditions.schedule?.map { range ->
+                ScheduleConfig(
+                    start = range.getStartZoned().toLocalDateTime().format(SCHEDULE_FORMAT),
+                    end = range.getEndZoned().toLocalDateTime().format(SCHEDULE_FORMAT),
+                    timezone = range.timezone.id
+                )
+            },
+            cron = conditions.cron,
+            placeholder = conditions.placeholder?.let { PlaceholderConfig(it.placeholder, it.operator.name, it.value) },
+            placeholders = conditions.placeholders?.map { PlaceholderConfig(it.placeholder, it.operator.name, it.value) },
+            requireAll = conditions.requireAll
+        )
+    }
+
+    private companion object {
+        /** The schedule time format groups.yml uses (TimeRange.fromStrings reads it). */
+        val SCHEDULE_FORMAT: java.time.format.DateTimeFormatter =
+            java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
     }
 
     /**

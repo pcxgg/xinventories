@@ -653,7 +653,7 @@ class ConfigManagerTest {
         configManager = ConfigManager(plugin)
         configManager.loadAll()
 
-        configManager.saveGroupsConfig()
+        configManager.saveGroupsConfig(configManager.groupsConfig)
 
         val groupsFile = tempDir.resolve("plugin/groups.yml").toFile()
         assertTrue(groupsFile.exists())
@@ -676,7 +676,7 @@ class ConfigManagerTest {
 
         configManager = ConfigManager(plugin)
         configManager.loadAll()
-        configManager.saveGroupsConfig()
+        configManager.saveGroupsConfig(configManager.groupsConfig)
 
         // Verify saved file
         val yaml = YamlConfiguration.loadConfiguration(groupsFile)
@@ -703,7 +703,7 @@ class ConfigManagerTest {
 
         configManager = ConfigManager(plugin)
         configManager.loadAll()
-        configManager.saveGroupsConfig()
+        configManager.saveGroupsConfig(configManager.groupsConfig)
 
         // Verify saved file
         val yaml = YamlConfiguration.loadConfiguration(groupsFile)

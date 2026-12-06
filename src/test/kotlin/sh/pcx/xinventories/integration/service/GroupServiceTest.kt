@@ -485,7 +485,7 @@ class GroupServiceTest {
 
             groupService.createGroup(name = "newgroup")
 
-            verify { configManager.saveGroupsConfig() }
+            verify { configManager.saveGroupsConfig(any()) }
         }
 
         @Test
@@ -552,7 +552,7 @@ class GroupServiceTest {
 
             groupService.deleteGroup("creative")
 
-            verify { configManager.saveGroupsConfig() }
+            verify { configManager.saveGroupsConfig(any()) }
         }
     }
 
@@ -679,7 +679,7 @@ class GroupServiceTest {
                 setPriority(50)
             }
 
-            verify { configManager.saveGroupsConfig() }
+            verify { configManager.saveGroupsConfig(any()) }
         }
     }
 
@@ -1277,7 +1277,7 @@ class GroupServiceTest {
 
             groupService.createGroup("new_group")
 
-            verify { configManager.saveGroupsConfig() }
+            verify { configManager.saveGroupsConfig(any()) }
         }
 
         @Test
@@ -1290,7 +1290,7 @@ class GroupServiceTest {
 
             groupService.deleteGroup("creative")
 
-            verify { configManager.saveGroupsConfig() }
+            verify { configManager.saveGroupsConfig(any()) }
         }
 
         @Test
@@ -1305,7 +1305,7 @@ class GroupServiceTest {
                 setPriority(50)
             }
 
-            verify { configManager.saveGroupsConfig() }
+            verify { configManager.saveGroupsConfig(any()) }
         }
 
         @Test
@@ -1318,7 +1318,7 @@ class GroupServiceTest {
 
             groupService.assignWorldToGroup("new_world", "survival")
 
-            verify { configManager.saveGroupsConfig() }
+            verify { configManager.saveGroupsConfig(any()) }
         }
 
         @Test
@@ -1331,7 +1331,7 @@ class GroupServiceTest {
 
             groupService.unassignWorld("world")
 
-            verify { configManager.saveGroupsConfig() }
+            verify { configManager.saveGroupsConfig(any()) }
         }
 
         @Test
@@ -1344,7 +1344,7 @@ class GroupServiceTest {
 
             groupService.addPattern("survival", "^new_.*")
 
-            verify { configManager.saveGroupsConfig() }
+            verify { configManager.saveGroupsConfig(any()) }
         }
 
         @Test
@@ -1357,7 +1357,7 @@ class GroupServiceTest {
 
             groupService.removePattern("survival", "^survival_.*")
 
-            verify { configManager.saveGroupsConfig() }
+            verify { configManager.saveGroupsConfig(any()) }
         }
     }
 

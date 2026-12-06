@@ -1,13 +1,49 @@
 package sh.pcx.xinventories.internal.config
 
 /**
- * Messages configuration model (messages.yml).
+ * Messages configuration model: messages.yml (English, [messages] and [prefix]) plus the
+ * translations in messages_<code>.yml ([languages], by lower-case code such as "de" or "pt_br").
+ *
+ * A message is looked up in the recipient's language (when [perPlayer] is on), then in
+ * [defaultLanguage], then in English; a translation that lacks a key falls back that way, and a key
+ * missing everywhere shows a visible marker.
  */
 data class MessagesConfig(
     val prefix: String = "<gradient:#5e4fa2:#9e7bb5><bold>xInventories</bold></gradient> <dark_gray>\u00bb</dark_gray> ",
-    val messages: Map<String, String> = defaultMessages()
+    val messages: Map<String, String> = defaultMessages(),
+    val languages: Map<String, Language> = emptyMap(),
+    val defaultLanguage: String = ENGLISH,
+    val perPlayer: Boolean = false
 ) {
+    /** One messages_<code>.yml: its prefix (null = English's) and messages. */
+    data class Language(val prefix: String?, val messages: Map<String, String>)
+
+    /**
+     * The languages to try for a recipient whose client is set to [locale] ("de_de"), most
+     * specific first: "de_de", "de", then the default language. English is always last and not listed.
+     */
+    fun languageChain(locale: String?): List<String> {
+        val chain = ArrayList<String>(4)
+        fun add(code: String) {
+            if (code != ENGLISH && code !in chain && code in languages) chain += code
+        }
+        if (perPlayer && !locale.isNullOrBlank()) {
+            val code = normalize(locale)
+            add(code)
+            add(code.substringBefore('_'))
+        }
+        add(defaultLanguage)
+        add(defaultLanguage.substringBefore('_'))
+        return chain
+    }
+
     companion object {
+        /** messages.yml's language. */
+        const val ENGLISH = "en"
+
+        /** "de_DE", "de-DE" -> "de_de". */
+        fun normalize(code: String): String = code.trim().replace('-', '_').lowercase(java.util.Locale.ROOT)
+
         fun defaultMessages(): Map<String, String> = mapOf(
             // General
             "no-permission" to "<red>You don't have permission to do this.",
@@ -152,7 +188,7 @@ data class MessagesConfig(
             "restriction-list-pattern-entry" to "<gray>  \u2022 <aqua>{pattern}</aqua>{status}",
             "restriction-list-strip-header" to "<gray>Strip on Exit:",
             "restriction-added" to "<green>Pattern <aqua>{pattern}</aqua> added to {mode} for group <aqua>{group}</aqua>.",
-            "restriction-removed" to "<green>Pattern <aqua>{pattern}</aqua> removed from group <aqua>{group}</aqua>.",
+            "restriction-pattern-removed" to "<green>Pattern <aqua>{pattern}</aqua> removed from group <aqua>{group}</aqua>.",
             "restriction-not-found" to "<red>Pattern <aqua>{pattern}</aqua> not found.",
             "restriction-mode-set" to "<green>Restriction mode set to <aqua>{mode}</aqua> for group <aqua>{group}</aqua>.",
             "restriction-mode-none" to "<red>Restriction mode is NONE. Set a mode first with /xinv restrict <group> mode <blacklist|whitelist>.",
@@ -203,9 +239,78 @@ data class MessagesConfig(
             "error-serialization" to "<red>Failed to serialize inventory data.",
             "error-deserialization" to "<red>Failed to load inventory data. It may be corrupted.",
             "admin-error" to "<dark_red>[xInventories Error]</dark_red> <red>{message}</red>",
-            "admin-warning" to "<gold>[xInventories Warning]</gold> <gray>{message}</gray>"
+            "admin-warning" to "<gold>[xInventories Warning]</gold> <gray>{message}</gray>",
+
+            // Versioning, death recovery, merge, export and import
+            "versioning-disabled" to "<red>Inventory versioning is disabled.",
+            "manual-snapshots-disabled" to "<red>Manual snapshots are disabled in the configuration.",
+            "player-must-be-online" to "<red>Player <aqua>{player}</aqua> must be online for this action.",
+            "no-versions-found" to "<gray>No inventory versions found for <aqua>{player}</aqua> in group <aqua>{group}</aqua>.",
+            "version-history-header" to "<gold><bold>Inventory History for {player}</bold></gold> <gray>({count} versions)</gray>",
+            "version-history-entry" to "<gray>{index}. <aqua>{id}</aqua> - {group} ({trigger}) - {relative_time}",
+            "version-history-footer" to "<gray>Use <aqua>{restore_usage}</aqua> to restore a version.",
+            "version-not-found" to "<red>Version <aqua>{version}</aqua> not found.",
+            "version-restored" to "<green>Restored version <aqua>{version}</aqua> for <aqua>{player}</aqua>.",
+            "version-restore-failed" to "<red>Failed to restore version for <aqua>{player}</aqua>: {error}",
+            "your-inventory-restored" to "<green>Your inventory has been restored to a previous version.",
+            "snapshot-created" to "<green>Created snapshot <aqua>{version}</aqua> for <aqua>{player}</aqua> in group <aqua>{group}</aqua>.",
+            "snapshot-failed" to "<red>Failed to create snapshot for <aqua>{player}</aqua>.",
+            "death-recovery-disabled" to "<red>Death recovery is disabled.",
+            "no-deaths-found" to "<gray>No death records found for <aqua>{player}</aqua>.",
+            "death-history-header" to "<gold><bold>Death History for {player}</bold></gold> <gray>({count} deaths)</gray>",
+            "death-history-entry" to "<gray>{index}. <aqua>{id}</aqua> - {location} - {cause} - {relative_time}",
+            "death-history-footer" to "<gray>Use <aqua>{restore_usage}</aqua> to restore a death inventory.",
+            "death-record-not-found" to "<red>Death record <aqua>{death_id}</aqua> not found.",
+            "death-record-detail-header" to "<gold><bold>Death Record for {player}</bold></gold>",
+            "death-record-detail-id" to "<gray>ID: <white>{id}</white>",
+            "death-record-detail-time" to "<gray>Time: <white>{time}</white> ({relative_time})",
+            "death-record-detail-location" to "<gray>Location: <white>{location}</white>",
+            "death-record-detail-cause" to "<gray>Cause: <white>{cause}</white>",
+            "death-record-detail-items" to "<gray>Items: <white>{items}</white>",
+            "death-inventory-restored" to "<green>Restored death inventory <aqua>{death_id}</aqua> for <aqua>{player}</aqua>.",
+            "death-restore-failed" to "<red>Failed to restore death inventory for <aqua>{player}</aqua>: {error}",
+            "your-death-inventory-restored" to "<green>Your death inventory has been restored.",
+            "merge-no-pending" to "<gray>No pending merge operation. Use <aqua>/xinv merge</aqua> to start one.",
+            "merge-unresolved-conflicts" to "<red>{count} conflict(s) still unresolved. Use the GUI or resolve all conflicts before confirming.",
+            "merge-confirmed" to "<green>Merge completed! <aqua>{player}</aqua>'s inventory merged from <aqua>{source}</aqua> to <aqua>{target}</aqua>.",
+            "merge-overflow-warning" to "<yellow>Warning: <aqua>{count}</aqua> item(s) could not fit and were dropped.",
+            "merge-failed" to "<red>Merge failed: {error}",
+            "merge-cancelled" to "<gray>Merge operation cancelled.",
+            "merge-same-group" to "<red>Source and target groups cannot be the same.",
+            "merge-preview-header" to "<gold><bold>Merge Preview</bold></gold> <gray>({player})</gray>",
+            "merge-conflicts-found" to "<yellow>Conflicts found: <aqua>{count}</aqua>",
+            "merge-overflow-preview" to "<yellow>Items that won't fit: <aqua>{count}</aqua>",
+            "merge-use-gui" to "<gray>Use <aqua>/xinv merge gui</aqua> to resolve conflicts manually.",
+            "merge-confirm-prompt" to "<gray>Use <aqua>/xinv merge confirm</aqua> to execute the merge, or <aqua>/xinv merge cancel</aqua> to cancel.",
+            "export-list-header" to "<gold><bold>Available Exports</bold></gold>",
+            "export-list-empty" to "<gray>No export files found.",
+            "export-list-entry" to "<gray>\u2022 <aqua>{name}</aqua> <gray>({time}, {size})</gray>",
+            "export-in-progress" to "<gray>Exporting {target}...",
+            "export-success" to "<green>Export complete! <aqua>{count}</aqua> player(s) exported.",
+            "export-player-success" to "<green>Exported <aqua>{player}</aqua> (group: <aqua>{group}</aqua>) to file.",
+            "export-failed" to "<red>Export failed: {error}",
+            "export-group-required" to "<red>Player is offline. Please specify a group: <aqua>/xinv export <player> <group></aqua>",
+            "import-validating" to "<gray>Validating file: <aqua>{file}</aqua>...",
+            "import-validation-success" to "<green>File is valid!",
+            "import-validation-failed" to "<red>File validation failed.",
+            "import-in-progress" to "<gray>Importing from <aqua>{file}</aqua>...",
+            "import-success" to "<green>Import complete! Imported: <aqua>{imported}</aqua>, Skipped: <aqua>{skipped}</aqua>, Failed: <aqua>{failed}</aqua>",
+            "import-failed" to "<red>Import failed: {error}",
+            "import-player-in-progress" to "<gray>Importing <aqua>{player}</aqua> from <aqua>{file}</aqua>...",
+            "import-player-success" to "<green>Successfully imported <aqua>{player}</aqua> to group <aqua>{group}</aqua>.",
+            "import-player-skipped" to "<yellow>Skipped <aqua>{player}</aqua> (data already exists, use --overwrite to replace)."
         )
     }
 
-    fun getMessage(key: String): String = messages[key] ?: "<red>Missing message: $key"
+    /** The text of [key] for a recipient whose client is set to [locale] (null: the default language). */
+    fun getMessage(key: String, locale: String? = null): String {
+        for (code in languageChain(locale)) languages[code]?.messages?.get(key)?.let { return it }
+        return messages[key] ?: "<red>Missing message: $key"
+    }
+
+    /** The prefix for a recipient whose client is set to [locale]. */
+    fun prefixFor(locale: String? = null): String {
+        for (code in languageChain(locale)) languages[code]?.prefix?.let { return it }
+        return prefix
+    }
 }

@@ -55,5 +55,8 @@ class PaperBridge(override val kind: PlatformKind) : PlatformBridge {
     @Suppress("DEPRECATION")
     override fun respawnLocation(player: Player): Location? = player.potentialBedLocation
 
+    // Paper's own accessor; Player.getLocale() is deprecated there.
+    override fun locale(player: Player): String = player.locale().toString().lowercase(java.util.Locale.ROOT)
+
     override fun limitations(): List<String> = emptyList()
 }

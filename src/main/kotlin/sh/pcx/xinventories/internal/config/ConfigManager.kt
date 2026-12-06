@@ -19,6 +19,14 @@ import java.io.File
  */
 class ConfigManager(private val plugin: PluginContext) {
 
+    private companion object {
+        /** Translations that ship in the jar (see README for which are machine-drafted). */
+        val BUNDLED_LANGUAGES = listOf("de", "es", "fr")
+
+        /** messages_<code>.yml */
+        val LANGUAGE_FILE = Regex("messages_([A-Za-z]{2,3}(?:[_-][A-Za-z0-9]{2,8})?)\\.yml")
+    }
+
     var mainConfig: MainConfig = MainConfig()
         private set
 
@@ -326,6 +334,8 @@ class ConfigManager(private val plugin: PluginContext) {
                 conditionRecheckSeconds = config.getInt("group-checks.condition-recheck-seconds", 0).coerceAtLeast(0)
             ),
             webhooks = loadWebhookConfig(config),
+            language = MessagesConfig.normalize(config.getString("language", MessagesConfig.ENGLISH)!!),
+            perPlayerLanguage = config.getBoolean("per-player-language", false),
             configVersion = config.getInt("config-version", 1),
             metrics = config.getBoolean("metrics", true),
             debug = config.getBoolean("debug", false)
@@ -637,15 +647,7 @@ class ConfigManager(private val plugin: PluginContext) {
         }
 
         val yaml = YamlConfiguration.loadConfiguration(messagesFile)
-        val messages = mutableMapOf<String, String>()
-
-        // Load all messages from the file
-        yaml.getConfigurationSection("messages")?.getKeys(true)?.forEach { key ->
-            val value = yaml.getString("messages.$key")
-            if (value != null) {
-                messages[key] = value
-            }
-        }
+        val messages = readMessages(yaml)
 
         // Merge with defaults (defaults take precedence for missing keys)
         val finalMessages = MessagesConfig.defaultMessages().toMutableMap()
@@ -653,12 +655,55 @@ class ConfigManager(private val plugin: PluginContext) {
             finalMessages[key] = value
         }
 
+        val languages = loadLanguages()
+        var defaultLanguage = mainConfig.language
+        if (defaultLanguage != MessagesConfig.ENGLISH && defaultLanguage !in languages &&
+            defaultLanguage.substringBefore('_') !in languages
+        ) {
+            Logging.warning("language: there is no messages_$defaultLanguage.yml; messages are in English (messages.yml)")
+            defaultLanguage = MessagesConfig.ENGLISH
+        }
+
         messagesConfig = MessagesConfig(
             prefix = yaml.getString("prefix", MessagesConfig().prefix)!!,
-            messages = finalMessages
+            messages = finalMessages,
+            languages = languages,
+            defaultLanguage = defaultLanguage,
+            perPlayer = mainConfig.perPlayerLanguage
         )
 
-        Logging.debug { "Loaded ${messages.size} custom messages" }
+        Logging.debug { "Loaded ${messages.size} custom messages and ${languages.size} translation(s): ${languages.keys.sorted()}" }
+    }
+
+    private fun readMessages(yaml: YamlConfiguration): Map<String, String> {
+        val messages = mutableMapOf<String, String>()
+        yaml.getConfigurationSection("messages")?.getKeys(true)?.forEach { key ->
+            yaml.getString("messages.$key")?.let { messages[key] = it }
+        }
+        return messages
+    }
+
+    /**
+     * The translations: every messages_<code>.yml in the plugin folder. The ones that ship with the
+     * plugin are written there on first start (and when deleted), never over an edited copy.
+     */
+    private fun loadLanguages(): Map<String, MessagesConfig.Language> {
+        val folder = plugin.plugin.dataFolder
+        for (code in BUNDLED_LANGUAGES) {
+            if (!File(folder, "messages_$code.yml").exists()) {
+                try {
+                    plugin.plugin.saveResource("messages_$code.yml", false)
+                } catch (e: IllegalArgumentException) {
+                    Logging.debug { "No bundled messages_$code.yml: ${e.message}" }
+                }
+            }
+        }
+        val files = folder.listFiles { file -> file.isFile && LANGUAGE_FILE.matches(file.name) } ?: return emptyMap()
+        return files.sortedBy { it.name }.associate { file ->
+            val code = MessagesConfig.normalize(LANGUAGE_FILE.matchEntire(file.name)!!.groupValues[1])
+            val yaml = YamlConfiguration.loadConfiguration(file)
+            code to MessagesConfig.Language(yaml.getString("prefix"), readMessages(yaml))
+        }
     }
 
     /**

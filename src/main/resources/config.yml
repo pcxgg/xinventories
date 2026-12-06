@@ -448,6 +448,15 @@ startup:
 # All data is anonymous and no personal information is collected.
 metrics: true
 
+# Language of player messages: "en" (messages.yml), or the code of a messages_<code>.yml file in
+# this folder, e.g. "de", "es", "fr" (shipped with the plugin) or one you add ("pt_br"). Keys a
+# translation lacks are taken from messages.yml. Console messages stay in English.
+language: en
+
+# Show each player messages in their own client's language when there is a messages_<code>.yml for
+# it ("de_de", then "de"); others get the language above.
+per-player-language: false
+
 # Debug mode (verbose logging)
 debug: false
 

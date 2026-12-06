@@ -114,7 +114,7 @@ class RestrictCommand : Subcommand {
                 group.restrictions = updatedConfig
                 groupService.saveToConfig()
 
-                messages.send(sender, "restriction-removed",
+                messages.send(sender, "restriction-pattern-removed",
                     "pattern" to pattern,
                     "group" to groupName
                 )

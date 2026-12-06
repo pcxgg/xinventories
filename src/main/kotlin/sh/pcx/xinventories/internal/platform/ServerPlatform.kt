@@ -77,6 +77,12 @@ interface PlatformBridge {
      */
     fun respawnLocation(player: Player): Location?
 
+    /**
+     * The language [player]'s client is set to, as Minecraft names it ("en_us", "de_de"), lower
+     * case. On the player's thread.
+     */
+    fun locale(player: Player): String
+
     /** What does not work, or works with less, on this platform; logged at startup. */
     fun limitations(): List<String>
 }

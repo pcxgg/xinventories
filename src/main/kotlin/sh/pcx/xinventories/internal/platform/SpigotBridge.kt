@@ -81,6 +81,8 @@ object SpigotBridge : PlatformBridge {
 
     override fun respawnLocation(player: Player): Location? = player.respawnLocation
 
+    override fun locale(player: Player): String = player.locale.lowercase(java.util.Locale.ROOT)
+
     override fun limitations(): List<String> = listOf(
         "Chat messages are sent as plain coloured text: click and hover actions are not available.",
         "Importing MyWorlds player files needs Paper; Multiverse-Inventories items stored in " +

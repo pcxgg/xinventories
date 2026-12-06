@@ -33,6 +33,10 @@ data class MainConfig(
     val antiDupe: AntiDupeConfig = AntiDupeConfig(),
     val groupChecks: GroupChecksConfig = GroupChecksConfig(),
     val webhooks: WebhookConfig = WebhookConfig(),
+    /** Language of player messages: "en" (messages.yml) or the code of a messages_<code>.yml. */
+    val language: String = MessagesConfig.ENGLISH,
+    /** Show each player messages in their client's language when there is a file for it. */
+    val perPlayerLanguage: Boolean = false,
     val configVersion: Int = 1,
     val metrics: Boolean = true,
     val debug: Boolean = false

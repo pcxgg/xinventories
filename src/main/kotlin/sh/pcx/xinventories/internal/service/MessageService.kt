@@ -7,9 +7,15 @@ import net.kyori.adventure.text.Component
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import sh.pcx.xinventories.internal.platform.sendMessage
+import sh.pcx.xinventories.internal.platform.ServerPlatform
 
 /**
  * Service for handling message formatting and sending using MiniMessage.
+ *
+ * Messages sent to someone ([send], [sendRaw], [broadcast], the admin notices) are in that
+ * recipient's language when per-player-language is on and a translation exists for their client's
+ * language; otherwise, and for text built without a recipient ([get]), in the configured
+ * `language`. See [sh.pcx.xinventories.internal.config.MessagesConfig] for the fallback order.
  */
 class MessageService(private val plugin: PluginContext) {
 
@@ -18,12 +24,47 @@ class MessageService(private val plugin: PluginContext) {
     /**
      * Gets the configured prefix.
      */
-    val prefix: Component get() = config.prefix.toComponent()
+    val prefix: Component get() = config.prefixFor(null).toComponent()
 
     /**
      * Gets a raw message string by key.
      */
     fun getRaw(key: String): String = config.getMessage(key)
+
+    /** The raw text of [key] in [recipient]'s language. */
+    fun getRawFor(recipient: CommandSender?, key: String): String = config.getMessage(key, localeOf(recipient))
+
+    /**
+     * The client language of [recipient] when messages follow it (a player, per-player-language
+     * on), null otherwise. Read on the recipient's thread, as sending to them is.
+     */
+    fun localeOf(recipient: CommandSender?): String? {
+        if (recipient !is Player || !config.perPlayer) return null
+        return try {
+            ServerPlatform.bridge.locale(recipient)
+        } catch (e: RuntimeException) {
+            null
+        }
+    }
+
+    /** [key] with [placeholders], in [recipient]'s language. */
+    fun getFor(recipient: CommandSender?, key: String, vararg placeholders: Pair<String, String>): Component =
+        format(config.getMessage(key, localeOf(recipient)), placeholders)
+
+    /** [getFor] with the prefix of [recipient]'s language. */
+    fun getWithPrefixFor(recipient: CommandSender?, key: String, vararg placeholders: Pair<String, String>): Component {
+        val locale = localeOf(recipient)
+        return Component.text()
+            .append(config.prefixFor(locale).toComponent())
+            .append(format(config.getMessage(key, locale), placeholders))
+            .build()
+    }
+
+    private fun format(text: String, placeholders: Array<out Pair<String, String>>): Component {
+        var message = text
+        placeholders.forEach { (placeholder, value) -> message = message.replace("{$placeholder}", value) }
+        return miniMessage.deserialize(message)
+    }
 
     /**
      * Gets a formatted message component.
@@ -32,25 +73,14 @@ class MessageService(private val plugin: PluginContext) {
      * @param placeholders Placeholder replacements
      * @return Formatted Component
      */
-    fun get(key: String, vararg placeholders: Pair<String, String>): Component {
-        var message = config.getMessage(key)
-
-        // Replace simple placeholders
-        placeholders.forEach { (placeholder, value) ->
-            message = message.replace("{$placeholder}", value)
-        }
-
-        return miniMessage.deserialize(message)
-    }
+    fun get(key: String, vararg placeholders: Pair<String, String>): Component =
+        format(config.getMessage(key), placeholders)
 
     /**
      * Gets a formatted message with prefix.
      */
     fun getWithPrefix(key: String, vararg placeholders: Pair<String, String>): Component {
-        return Component.text()
-            .append(prefix)
-            .append(get(key, *placeholders))
-            .build()
+        return getWithPrefixFor(null, key, *placeholders)
     }
 
     /**
@@ -61,14 +91,14 @@ class MessageService(private val plugin: PluginContext) {
      * @param placeholders Placeholder replacements
      */
     fun send(sender: CommandSender, key: String, vararg placeholders: Pair<String, String>) {
-        sender.sendMessage(getWithPrefix(key, *placeholders))
+        sender.sendMessage(getWithPrefixFor(sender, key, *placeholders))
     }
 
     /**
      * Sends a message without prefix.
      */
     fun sendRaw(sender: CommandSender, key: String, vararg placeholders: Pair<String, String>) {
-        sender.sendMessage(get(key, *placeholders))
+        sender.sendMessage(getFor(sender, key, *placeholders))
     }
 
     /**
@@ -89,18 +119,16 @@ class MessageService(private val plugin: PluginContext) {
      * Broadcasts a message to all online players with a specific permission.
      */
     fun broadcast(permission: String, key: String, vararg placeholders: Pair<String, String>) {
-        val message = getWithPrefix(key, *placeholders)
         plugin.plugin.server.onlinePlayers
             .filter { it.hasPermission(permission) }
-            .forEach { it.sendMessage(message) }
+            .forEach { it.sendMessage(getWithPrefixFor(it, key, *placeholders)) }
     }
 
     /**
      * Broadcasts a message to all online players.
      */
     fun broadcastAll(key: String, vararg placeholders: Pair<String, String>) {
-        val message = getWithPrefix(key, *placeholders)
-        plugin.plugin.server.onlinePlayers.forEach { it.sendMessage(message) }
+        plugin.plugin.server.onlinePlayers.forEach { it.sendMessage(getWithPrefixFor(it, key, *placeholders)) }
     }
 
     /**
@@ -109,10 +137,9 @@ class MessageService(private val plugin: PluginContext) {
     fun notifyAdmins(message: String) {
         if (!plugin.configManager.mainConfig.features.adminNotifications) return
 
-        val component = get("admin-error", "message" to message)
         plugin.plugin.server.onlinePlayers
             .filter { it.hasPermission("xinventories.admin") }
-            .forEach { it.sendMessage(component) }
+            .forEach { it.sendMessage(getFor(it, "admin-error", "message" to message)) }
     }
 
     /**
@@ -121,10 +148,9 @@ class MessageService(private val plugin: PluginContext) {
     fun warnAdmins(message: String) {
         if (!plugin.configManager.mainConfig.features.adminNotifications) return
 
-        val component = get("admin-warning", "message" to message)
         plugin.plugin.server.onlinePlayers
             .filter { it.hasPermission("xinventories.admin") }
-            .forEach { it.sendMessage(component) }
+            .forEach { it.sendMessage(getFor(it, "admin-warning", "message" to message)) }
     }
 
     /**

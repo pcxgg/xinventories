@@ -251,3 +251,74 @@ messages:
   import-player-in-progress: "<gray>Importing <aqua>{player}</aqua> from <aqua>{file}</aqua>..."
   import-player-success: "<green>Successfully imported <aqua>{player}</aqua> to group <aqua>{group}</aqua>."
   import-player-skipped: "<yellow>Skipped <aqua>{player}</aqua> (data already exists, use --overwrite to replace)."
+
+  # ═══════════════════════════════════════
+  # Templates
+  # ═══════════════════════════════════════
+  template-list-header: "<gold><bold>Inventory Templates</bold></gold>"
+  template-list-empty: "<gray>No templates available."
+  template-list-entry: "<gray>• <aqua>{name}</aqua> <gray>({display}) - by {creator} on {created}</gray>"
+  template-not-found: "<red>Template <aqua>{name}</aqua> not found."
+  template-already-exists: "<red>Template <aqua>{name}</aqua> already exists."
+  template-created: "<green>Template <aqua>{name}</aqua> created from <aqua>{player}</aqua>'s inventory."
+  template-create-failed: "<red>Failed to create template: {error}"
+  template-applied: "<green>Template <aqua>{name}</aqua> applied to <aqua>{player}</aqua>."
+  template-applied-target: "<gray>Template <aqua>{name}</aqua> has been applied to your inventory."
+  template-apply-failed: "<red>Failed to apply template <aqua>{name}</aqua>."
+  template-deleted: "<green>Template <aqua>{name}</aqua> deleted."
+  template-delete-failed: "<red>Failed to delete template <aqua>{name}</aqua>."
+  template-view-header: "<gold><bold>Template: {name}</bold></gold>"
+  template-view-display: "<gray>Display Name: <white>{value}</white>"
+  template-view-description: "<gray>Description: <white>{value}</white>"
+  template-view-creator: "<gray>Created By: <white>{value}</white>"
+  template-view-created: "<gray>Created: <white>{value}</white>"
+  template-view-items: "<gray>Items: <white>{count}</white>"
+  template-view-level: "<gray>Level: <white>{level}</white>"
+  template-view-effects: "<gray>Effects: <white>{count}</white>"
+  template-view-gui-hint: "<gray>Use the GUI to view template contents."
+  templates-reloaded: "<green>Reloaded <aqua>{count}</aqua> templates."
+  no-template-for-group: "<red>Group <aqua>{group}</aqua> does not have a template configured."
+  reset-not-allowed: "<red>Reset is not allowed for group <aqua>{group}</aqua>."
+  inventory-reset: "<green>Your inventory has been reset to the <aqua>{template}</aqua> template."
+  reset-failed: "<red>Failed to reset inventory."
+
+  # ═══════════════════════════════════════
+  # Item Restrictions
+  # ═══════════════════════════════════════
+  restriction-list-header: "<gold><bold>Restrictions for {group}</bold></gold>"
+  restriction-list-mode: "<gray>Mode: <white>{mode}</white>"
+  restriction-list-action: "<gray>On Violation: <white>{action}</white>"
+  restriction-list-empty: "<gray>No patterns configured."
+  restriction-list-patterns-header: "<gray>Patterns:"
+  restriction-list-pattern-entry: "<gray>  • <aqua>{pattern}</aqua>{status}"
+  restriction-list-strip-header: "<gray>Strip on Exit:"
+  restriction-added: "<green>Pattern <aqua>{pattern}</aqua> added to {mode} for group <aqua>{group}</aqua>."
+  restriction-pattern-removed: "<green>Pattern <aqua>{pattern}</aqua> removed from group <aqua>{group}</aqua>."
+  restriction-not-found: "<red>Pattern <aqua>{pattern}</aqua> not found."
+  restriction-mode-set: "<green>Restriction mode set to <aqua>{mode}</aqua> for group <aqua>{group}</aqua>."
+  restriction-mode-none: "<red>Restriction mode is NONE. Set a mode first with /xinv restrict <group> mode <blacklist|whitelist>."
+  invalid-pattern: "<red>Invalid pattern <aqua>{pattern}</aqua>: {error}"
+  invalid-mode: "<red>Invalid mode <aqua>{mode}</aqua>. Use blacklist, whitelist, or none."
+  hold-item-to-test: "<red>Hold an item in your main hand to test."
+  item-is-restricted: "<red>Item <aqua>{item}</aqua> is restricted by pattern <aqua>{pattern}</aqua> in group <aqua>{group}</aqua>."
+  item-not-restricted: "<green>Item <aqua>{item}</aqua> is not restricted in group <aqua>{group}</aqua>."
+  strip-pattern-added: "<green>Strip-on-exit pattern <aqua>{pattern}</aqua> added to group <aqua>{group}</aqua>."
+  strip-pattern-removed: "<green>Strip-on-exit pattern <aqua>{pattern}</aqua> removed from group <aqua>{group}</aqua>."
+  restriction-blocked: "<red>You cannot enter this area with restricted items: {items}"
+  restriction-removed: "<yellow>The following items were removed due to restrictions: {items}"
+  player-required: "<red>A player must be specified or run this command as a player."
+
+  # ═══════════════════════════════════════
+  # Economy
+  # ═══════════════════════════════════════
+  economy-disabled: "<red>Economy integration is not enabled."
+  economy-balance: "<gray>Balance in <aqua>{group}</aqua>: <green>{balance}</green>"
+  economy-balance-set: "<green>Set balance for <aqua>{player}</aqua> in <aqua>{group}</aqua> to <green>{balance}</green>."
+  economy-transfer-success: "<green>Transferred <aqua>{amount}</aqua> from <aqua>{from}</aqua> to <aqua>{to}</aqua>."
+  economy-transfer-failed: "<red>Failed to transfer. Insufficient funds or invalid groups."
+  economy-insufficient-funds: "<red>Insufficient funds in group <aqua>{group}</aqua>."
+
+  # ═══════════════════════════════════════
+  # Other
+  # ═══════════════════════════════════════
+  feature-not-implemented: "<red>Feature <aqua>{feature}</aqua> is not yet implemented."

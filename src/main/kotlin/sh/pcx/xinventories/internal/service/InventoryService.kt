@@ -1144,7 +1144,7 @@ class InventoryService(
         messageService.notifyAdmins(
             "${player.name} was disconnected: another server still held their inventory lock. See the console."
         )
-        val reason = messageService.stripTags(messageService.getRaw("inventory-locked-elsewhere"))
+        val reason = messageService.stripTags(messageService.getRawFor(player, "inventory-locked-elsewhere"))
         onPlayerThread(player) { p ->
             @Suppress("DEPRECATION") // kick(Component) is Paper-only; kickPlayer works on Spigot too
             p.kickPlayer(reason)

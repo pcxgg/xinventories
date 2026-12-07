@@ -11,7 +11,7 @@
 # No server older than 26.3 is started here: that needs the server to run under JDK 21 while the
 # build runs under JDK 25.
 #
-# Trigger: on PR to main (not every push to avoid excessive CI runs)
+# Trigger: on every pull request (not every push: the Build and Test workflows cover pushes)
 #
 # pcxgg forks: the Gradle build resolves the plugwright Gradle plugin 3.1.0-pcx.1 and MockBukkit
 # mockbukkit-v26.3:4.118.0-pcx.1 from mavenLocal (neither is published), so every job runs
@@ -22,7 +22,6 @@ name: Build, Unit Tests and Paper 26.3 Smoke Start
 
 on:
   pull_request:
-    branches: [ main ]
   # Allow manual trigger for testing
   workflow_dispatch:
 

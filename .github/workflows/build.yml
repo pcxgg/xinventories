@@ -6,10 +6,10 @@
 name: Build
 
 on:
+  # Every branch and every pull request, whatever branch it targets.
   push:
-    branches: [ main ]
+    branches: [ '**' ]
   pull_request:
-    branches: [ main ]
   workflow_dispatch:
 
 jobs:

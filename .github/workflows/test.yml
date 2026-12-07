@@ -1,4 +1,4 @@
-# Test workflow - Runs tests on PRs and pushes to main
+# Test workflow - Runs tests on every push and pull request
 # Ensures code quality by running the full test suite
 # Uses JUnit 5 with Kotlin test framework
 #
@@ -10,10 +10,10 @@
 name: Test
 
 on:
+  # Every branch and every pull request, whatever branch it targets.
   push:
-    branches: [ main ]
+    branches: [ '**' ]
   pull_request:
-    branches: [ main ]
 
 jobs:
   test:

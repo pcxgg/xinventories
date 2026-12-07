@@ -120,6 +120,16 @@ End-to-end suite (`./gradlew plugwrightTest`, real servers with mineflayer bots)
 
 Exact runs, newest first. Only what is listed here was run; nothing else is claimed.
 
+- 2026-12-07, `./gradlew build -x detekt --rerun-tasks` (JDK 25): 4335 cases, 0 failed, 63
+  skipped. Before the fix one full build failed `PlayerStateSwitchTest` "a respawn outside the
+  group is moved into it" with "World unloaded", although the class passed alone. MockBukkit gives
+  every new player a last death location in a WorldMock that nothing else holds, and a Location
+  holds its world only weakly, so a garbage collection during a long build clears it. Forcing
+  `System.gc()` in the test made it fail every time. The test's players now start with no last
+  death location, as on a real server, and with the forced collection still in place the class
+  passed. The plugin was not at fault: on Paper the location is built fresh, with no world if that
+  world is not loaded.
+
 - 2026-12-07, `./gradlew plugwrightTestLocal`, three times in a row, Paper 26.3 build 181: 87 cases
   each time, 59 passed, 0 failed, 28 skipped (the import specs). Run to check the fix for
   `/xinv mine death gives back what was lost at the last death`, which had failed about one run in

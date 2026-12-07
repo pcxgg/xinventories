@@ -195,7 +195,7 @@ class ExpirationService(
      */
     private fun saveExcludedPlayers() {
         plugin.plugin.config.set("expiration.excluded-players", excludedPlayers.map { it.toString() })
-        plugin.plugin.saveConfig()
+        plugin.configManager.saveBukkitConfig()
     }
 
     /**

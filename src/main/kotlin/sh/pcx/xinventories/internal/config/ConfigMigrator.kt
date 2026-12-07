@@ -104,8 +104,10 @@ class ConfigMigrator(private val plugin: PluginContext) {
             )
         }
 
+        // Parsed strictly: loadConfiguration would read a broken file as an empty one, and
+        // migrating that would write an empty config over the owner's file.
         val config = try {
-            YamlConfiguration.loadConfiguration(configFile)
+            YamlConfiguration().apply { load(configFile) }
         } catch (e: Exception) {
             Logging.error("Failed to load config for migration: ${configFile.name}", e)
             return MigrationResult.Failure(

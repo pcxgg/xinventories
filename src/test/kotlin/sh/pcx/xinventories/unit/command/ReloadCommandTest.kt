@@ -242,6 +242,18 @@ class ReloadCommandTest {
         }
 
         @Test
+        @DisplayName("A failed reload never switches the storage backend")
+        fun failedReloadKeepsTheBackend() = runTest {
+            val sender = createMockCommandSender()
+            every { plugin.reload() } returns false
+            every { plugin.configManager.problems } returns listOf("config.yml cannot be read: bad indent")
+
+            reloadCommand.execute(plugin, sender, emptyArray())
+
+            coVerify(exactly = 0) { serviceManager.storageService.switchToConfiguredBackend() }
+        }
+
+        @Test
         @DisplayName("Should return true even when reload fails")
         fun returnTrueOnFailure() = runTest {
             val sender = createMockCommandSender()

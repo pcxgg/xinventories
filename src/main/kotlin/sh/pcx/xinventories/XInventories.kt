@@ -108,6 +108,13 @@ class XInventories : JavaPlugin(), PluginContext {
         if (!configManager.loadAll()) {
             Logging.severe("Failed to load configuration! Plugin may not function correctly.")
         }
+        if (!configManager.usable) {
+            // A config.yml or groups.yml that cannot be read, with no last-good copy: the defaults
+            // would open the wrong storage or merge every group, so nothing runs (see the log above).
+            Logging.severe("xInventories is disabled until its configuration can be read.")
+            server.pluginManager.disablePlugin(this)
+            return
+        }
 
         // Update dispatcher pool size from config
         val poolSize = configManager.mainConfig.performance.threadPoolSize

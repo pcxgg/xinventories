@@ -425,6 +425,23 @@ messages:
   # ... more messages
 ```
 
+### A file that cannot be read
+
+config.yml, groups.yml, messages.yml and the `messages_<code>.yml` translations are parsed
+strictly; a file that is not valid YAML is never read as empty or as the defaults. Each file that
+loads is copied to `<name>.last-good.yml` (`config.last-good.yml`, `groups.last-good.yml`,
+`messages.last-good.yml`).
+
+- **At startup** a broken file is reported at SEVERE and its last-good copy is used instead. Without
+  a last-good copy, a broken config.yml or groups.yml keeps xInventories disabled until the file is
+  fixed (the defaults would open a different storage backend or put every world in one group); a
+  broken messages.yml uses the bundled messages.
+- **On `/xinv reload`** a broken file cancels the reload: every setting in force is kept, the
+  storage backend is not switched, and the reload command lists what could not be read.
+- While config.yml cannot be read, a change the plugin writes to it (shared slots, expiration
+  exemptions) first copies the broken file to `config.yml.unreadable-<time>`; groups.yml does the
+  same (`groups.yml.unreadable-<time>`).
+
 ## Storage Backends
 
 ### YAML (Default)

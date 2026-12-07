@@ -27,6 +27,9 @@ class ReloadCommand : Subcommand {
             messages.send(sender, "reloaded")
         } else {
             messages.send(sender, "reload-failed")
+            plugin.configManager.problems.forEach { sender.sendMessage("- $it") }
+            // A failed reload keeps the settings in force; never move storage on a partial one.
+            return true
         }
 
         // storage.type / storage.sqlite / storage.mysql changes (e.g. after /xinv convert) take

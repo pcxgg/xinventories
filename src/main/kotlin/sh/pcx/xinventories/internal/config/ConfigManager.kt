@@ -46,40 +46,133 @@ class ConfigManager(private val plugin: PluginContext) {
     val configMigrator: ConfigMigrator = ConfigMigrator(plugin)
 
     /**
+     * What the last [loadAll] found wrong with the files (one line each), for the console and the
+     * reload command. Empty when every file was read.
+     */
+    var problems: List<String> = emptyList()
+        private set
+
+    /**
+     * False when config.yml or groups.yml could not be read at startup and there is no last-good
+     * copy to start from. The plugin must not run then: the defaults would open the wrong storage
+     * backend or put every world in one group.
+     */
+    var usable: Boolean = true
+        private set
+
+    /** Whether a load has put settings in force; a later load (a reload) never replaces them with broken ones. */
+    private var inForce = false
+
+    /** True while config.yml cannot be read and the settings in force came from elsewhere. */
+    private var mainConfigBroken = false
+
+    /**
      * Loads all configuration files.
-     * Performs config migration if needed before loading.
+     *
+     * Every file is parsed strictly: a file that is not valid YAML never turns into defaults. A
+     * file that loads is copied to `<name>.last-good.yml`. At startup a broken file is replaced
+     * by its last-good copy; without one, a broken config.yml or groups.yml makes the plugin
+     * [unusable][usable] (messages.yml falls back to the bundled messages). On a reload a broken
+     * file cancels the reload and every setting in force is kept.
+     *
+     * @return true when every file was read as it is
      */
     fun loadAll(): Boolean {
+        val found = mutableListOf<String>()
+        problems = found
         return try {
-            // Check and apply migrations for main config
-            migrateConfigIfNeeded()
+            val config = readStrict(configFile)
+            val groups = readStrict(groupsFile, resource = "groups.yml")
+            val messages = readStrict(messagesFile, resource = "messages.yml")
 
-            loadMainConfig()
-            loadGroupsConfig()
-            loadMessagesConfig()
-            true
+            val broken = listOf(config, groups, messages).filterIsInstance<FileRead.Broken>()
+            broken.forEach { found += "${it.file.name} cannot be read: ${it.error}" }
+            if (config is FileRead.Broken) mainConfigBroken = true
+            if (broken.isNotEmpty() && inForce) {
+                found.forEach { Logging.severe(it) }
+                Logging.severe("Reload cancelled: every setting in force is kept until the file is fixed")
+                return false
+            }
+
+            if (!loadMainConfig(config, found) || !loadGroupsConfig(groups, found)) {
+                usable = false
+                return false
+            }
+            loadMessagesConfig(messages, found)
+            inForce = true
+            usable = true
+            broken.isEmpty()
         } catch (e: Exception) {
             Logging.error("Failed to load configuration", e)
+            found += "Failed to load configuration: ${e.message}"
             false
         }
     }
 
-    /**
-     * Checks if the main config needs migration and applies migrations if necessary.
-     */
-    private fun migrateConfigIfNeeded() {
-        if (!configFile.exists()) {
-            return
-        }
+    /** A configuration file as [readStrict] found it. */
+    private sealed interface FileRead {
+        val file: File
 
-        val result = configMigrator.migrate(configFile)
-        when (result) {
-            is MigrationResult.Success -> {
-                if (result.migrationsApplied > 0) {
-                    Logging.info("Config migration completed: v${result.fromVersion} -> v${result.toVersion}")
-                    // Reload the Bukkit config to pick up migrated values
-                    plugin.plugin.reloadConfig()
-                }
+        /** The file parsed. */
+        class Ok(override val file: File, val yaml: YamlConfiguration, val text: String) : FileRead
+
+        /** The file does not exist (and has no bundled copy to write). */
+        class Missing(override val file: File) : FileRead
+
+        /** The file exists but is not valid YAML, or cannot be read. */
+        class Broken(override val file: File, val error: String) : FileRead
+    }
+
+    /**
+     * Reads [file] strictly (unlike `YamlConfiguration.loadConfiguration`, which turns a file it
+     * cannot parse into an empty one). A missing file is written from the bundled [resource]
+     * first, when there is one.
+     */
+    private fun readStrict(file: File, resource: String? = null): FileRead {
+        if (!file.exists() && resource != null) plugin.plugin.saveResource(resource, false)
+        if (!file.exists()) return FileRead.Missing(file)
+        return try {
+            val text = file.readText(Charsets.UTF_8)
+            FileRead.Ok(file, YamlConfiguration().apply { loadFromString(text) }, text)
+        } catch (e: Exception) {
+            FileRead.Broken(file, firstLine(e.message ?: e.javaClass.simpleName))
+        }
+    }
+
+    private fun firstLine(text: String): String = text.lineSequence().first().trim()
+
+    /** The copy of [file] kept from the last time it loaded: `config.last-good.yml` for config.yml. */
+    fun lastGoodFile(file: File): File = File(file.parentFile, "${file.nameWithoutExtension}.last-good.yml")
+
+    /** Keeps [read] as the last-good copy of its file. Failing to is reported, never fatal. */
+    private fun saveLastGood(read: FileRead.Ok) {
+        try {
+            writeAtomically(lastGoodFile(read.file), read.text)
+        } catch (e: Exception) {
+            Logging.warning("Could not save ${lastGoodFile(read.file).name} (the fallback for a broken ${read.file.name}): ${e.message}")
+        }
+    }
+
+    /** The last-good copy of [broken]'s file, when there is one and it parses. */
+    private fun readLastGood(broken: FileRead.Broken, found: MutableList<String>): FileRead.Ok? {
+        val copy = lastGoodFile(broken.file)
+        if (!copy.isFile) return null
+        return when (val read = readStrict(copy)) {
+            is FileRead.Ok -> read
+            is FileRead.Broken -> null.also { found += "${copy.name} cannot be read either: ${read.error}" }
+            is FileRead.Missing -> null
+        }
+    }
+
+    /**
+     * Applies config migrations to config.yml (which has just parsed) and returns the file as it
+     * is afterwards.
+     */
+    private fun migrateConfig(read: FileRead.Ok): FileRead {
+        when (val result = configMigrator.migrate(configFile)) {
+            is MigrationResult.Success -> if (result.migrationsApplied > 0) {
+                Logging.info("Config migration completed: v${result.fromVersion} -> v${result.toVersion}")
+                return readStrict(configFile)
             }
             is MigrationResult.Failure -> {
                 Logging.error("Config migration failed: ${result.error}")
@@ -88,14 +181,28 @@ class ConfigManager(private val plugin: PluginContext) {
                 }
             }
         }
+        return read
     }
 
     /**
-     * Reloads all configuration files.
+     * Reloads all configuration files. A file that cannot be read cancels the reload and keeps
+     * the settings in force (see [loadAll]).
      */
-    fun reloadAll(): Boolean {
-        plugin.plugin.reloadConfig()
-        return loadAll()
+    fun reloadAll(): Boolean = loadAll()
+
+    /**
+     * Writes Bukkit's copy of config.yml (`plugin.config`) to the file. While config.yml cannot be
+     * read, that copy holds the last-good settings: the broken file is copied aside first
+     * (`config.yml.unreadable-<time>`) so the owner's edits are not lost.
+     */
+    fun saveBukkitConfig() {
+        if (mainConfigBroken && configFile.exists()) {
+            val aside = File(configFile.parentFile, "config.yml.unreadable-${System.currentTimeMillis()}")
+            configFile.copyTo(aside, overwrite = true)
+            Logging.warning("config.yml could not be read; kept a copy as ${aside.name} before writing the settings in force")
+            mainConfigBroken = false
+        }
+        plugin.plugin.saveConfig()
     }
 
     /**
@@ -289,9 +396,53 @@ class ConfigManager(private val plugin: PluginContext) {
         SqlSchema.DEFAULT_PREFIX
     }
 
-    private fun loadMainConfig() {
-        val config = plugin.plugin.config
+    /**
+     * Chooses what config.yml's settings come from: the file, its last-good copy at startup, or
+     * (when there is no file at all) Bukkit's own copy. Bukkit's copy (`plugin.config`, which some
+     * services read) is made to hold the same settings.
+     *
+     * @return false when there is nothing safe to load from
+     */
+    private fun loadMainConfig(read: FileRead, found: MutableList<String>): Boolean {
+        val bukkit = plugin.plugin.config
+        val config: org.bukkit.configuration.file.FileConfiguration = when (read) {
+            is FileRead.Missing -> {
+                if (inForce) plugin.plugin.reloadConfig()
+                mainConfigBroken = false
+                plugin.plugin.config
+            }
+            is FileRead.Ok -> {
+                val current = migrateConfig(read)
+                if (current !is FileRead.Ok) return loadMainConfig(current, found)
+                saveLastGood(current)
+                bukkit.loadFromString(current.text)
+                mainConfigBroken = false
+                current.yaml
+            }
+            is FileRead.Broken -> {
+                mainConfigBroken = true
+                val lastGood = readLastGood(read, found)
+                if (lastGood == null) {
+                    Logging.severe(
+                        "config.yml cannot be read (${read.error}) and there is no ${lastGoodFile(read.file).name} " +
+                            "to start from. xInventories will not start: the defaults could open the wrong storage " +
+                            "backend. Fix config.yml and restart the server."
+                    )
+                    return false
+                }
+                Logging.severe(
+                    "config.yml cannot be read (${read.error}). Starting from the last configuration that " +
+                        "loaded (${lastGoodFile(read.file).name}); fix config.yml, then run /xinv reload."
+                )
+                bukkit.loadFromString(lastGood.text)
+                lastGood.yaml
+            }
+        }
+        loadMainConfig(config)
+        return true
+    }
 
+    private fun loadMainConfig(config: org.bukkit.configuration.file.FileConfiguration) {
         val storageType = try {
             StorageType.valueOf(config.getString("storage.type", "YAML")!!.uppercase())
         } catch (e: Exception) {
@@ -400,12 +551,39 @@ class ConfigManager(private val plugin: PluginContext) {
         Logging.debug { "Loaded main configuration" }
     }
 
-    private fun loadGroupsConfig() {
-        if (!groupsFile.exists()) {
-            plugin.plugin.saveResource("groups.yml", false)
+    /**
+     * Loads groups.yml, or its last-good copy at startup when it cannot be read. A broken
+     * groups.yml is never read as "no groups".
+     *
+     * @return false when there is nothing safe to load from
+     */
+    private fun loadGroupsConfig(read: FileRead, found: MutableList<String>): Boolean {
+        val yaml = when (read) {
+            is FileRead.Missing -> YamlConfiguration()
+            is FileRead.Ok -> read.yaml.also { saveLastGood(read) }
+            is FileRead.Broken -> {
+                val lastGood = readLastGood(read, found)
+                if (lastGood == null) {
+                    Logging.severe(
+                        "groups.yml cannot be read (${read.error}) and there is no ${lastGoodFile(read.file).name} " +
+                            "to start from. xInventories will not start: without its groups every world would " +
+                            "share one inventory. Fix groups.yml and restart the server."
+                    )
+                    return false
+                }
+                Logging.severe(
+                    "groups.yml cannot be read (${read.error}). Starting from the last groups that loaded " +
+                        "(${lastGoodFile(read.file).name}); fix groups.yml, then run /xinv reload. Group changes " +
+                        "made by command meanwhile are written to groups.yml, and the broken file is kept aside."
+                )
+                lastGood.yaml
+            }
         }
+        loadGroupsConfig(yaml)
+        return true
+    }
 
-        val yaml = YamlConfiguration.loadConfiguration(groupsFile)
+    private fun loadGroupsConfig(yaml: YamlConfiguration) {
         val groups = mutableMapOf<String, GroupConfig>()
 
         yaml.getConfigurationSection("groups")?.getKeys(false)?.forEach { name ->
@@ -652,12 +830,35 @@ class ConfigManager(private val plugin: PluginContext) {
         )
     }
 
-    private fun loadMessagesConfig() {
-        if (!messagesFile.exists()) {
-            plugin.plugin.saveResource("messages.yml", false)
+    /**
+     * Loads messages.yml, or at startup its last-good copy when it cannot be read; without one the
+     * bundled messages are used.
+     */
+    private fun loadMessagesConfig(read: FileRead, found: MutableList<String>) {
+        val yaml = when (read) {
+            is FileRead.Missing -> YamlConfiguration()
+            is FileRead.Ok -> read.yaml.also { saveLastGood(read) }
+            is FileRead.Broken -> {
+                val lastGood = readLastGood(read, found)
+                if (lastGood != null) {
+                    Logging.severe(
+                        "messages.yml cannot be read (${read.error}). Using the last messages that loaded " +
+                            "(${lastGoodFile(read.file).name}); fix messages.yml, then run /xinv reload."
+                    )
+                    lastGood.yaml
+                } else {
+                    Logging.severe(
+                        "messages.yml cannot be read (${read.error}). Using the bundled messages; fix " +
+                            "messages.yml, then run /xinv reload."
+                    )
+                    YamlConfiguration()
+                }
+            }
         }
+        loadMessagesConfig(yaml, found)
+    }
 
-        val yaml = YamlConfiguration.loadConfiguration(messagesFile)
+    private fun loadMessagesConfig(yaml: YamlConfiguration, found: MutableList<String>) {
         val messages = readMessages(yaml)
 
         // Merge with defaults (defaults take precedence for missing keys)
@@ -666,7 +867,7 @@ class ConfigManager(private val plugin: PluginContext) {
             finalMessages[key] = value
         }
 
-        val languages = loadLanguages()
+        val languages = loadLanguages(found)
         var defaultLanguage = mainConfig.language
         if (defaultLanguage != MessagesConfig.ENGLISH && defaultLanguage !in languages &&
             defaultLanguage.substringBefore('_') !in languages
@@ -698,7 +899,7 @@ class ConfigManager(private val plugin: PluginContext) {
      * The translations: every messages_<code>.yml in the plugin folder. The ones that ship with the
      * plugin are written there on first start (and when deleted), never over an edited copy.
      */
-    private fun loadLanguages(): Map<String, MessagesConfig.Language> {
+    private fun loadLanguages(found: MutableList<String>): Map<String, MessagesConfig.Language> {
         val folder = plugin.plugin.dataFolder
         for (code in BUNDLED_LANGUAGES) {
             if (!File(folder, "messages_$code.yml").exists()) {
@@ -710,11 +911,25 @@ class ConfigManager(private val plugin: PluginContext) {
             }
         }
         val files = folder.listFiles { file -> file.isFile && LANGUAGE_FILE.matches(file.name) } ?: return emptyMap()
-        return files.sortedBy { it.name }.associate { file ->
+        val languages = linkedMapOf<String, MessagesConfig.Language>()
+        for (file in files.sortedBy { it.name }) {
             val code = MessagesConfig.normalize(LANGUAGE_FILE.matchEntire(file.name)!!.groupValues[1])
-            val yaml = YamlConfiguration.loadConfiguration(file)
-            code to MessagesConfig.Language(yaml.getString("prefix"), readMessages(yaml))
+            when (val read = readStrict(file)) {
+                is FileRead.Ok -> languages[code] = MessagesConfig.Language(read.yaml.getString("prefix"), readMessages(read.yaml))
+                is FileRead.Broken -> {
+                    // Keep the translation in force, if any; never an empty one in its place.
+                    val previous = messagesConfig.languages[code]
+                    val problem = "${file.name} cannot be read: ${read.error}"
+                    found += problem
+                    Logging.severe(
+                        problem + if (previous != null) "; keeping the copy in force" else "; that language falls back to English"
+                    )
+                    if (previous != null) languages[code] = previous
+                }
+                is FileRead.Missing -> {}
+            }
         }
+        return languages
     }
 
     /**
@@ -911,7 +1126,7 @@ class ConfigManager(private val plugin: PluginContext) {
             config.set("shared-slots.slots", slotsList)
 
             // Save the config file
-            plugin.plugin.saveConfig()
+            saveBukkitConfig()
 
             // Update the internal config reference
             mainConfig = updatedConfig

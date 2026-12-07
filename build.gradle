@@ -609,7 +609,7 @@ dependencies {
         apiCheckSpigotOldest it
     }
     apiCheckPaperNewest 'io.papermc.paper:paper-api:26.3.build.181-stable'
-    // Keep in sync with loader/Dependency.kt (JdbcDriverChecksumTest fails otherwise).
+    // Keep in sync with loader/Dependency.kt (JdbcDriversTest fails otherwise).
     jdbcDriverJars 'org.mariadb.jdbc:mariadb-java-client:3.5.11'
     jdbcDriverJars 'org.postgresql:postgresql:42.7.14'
 }

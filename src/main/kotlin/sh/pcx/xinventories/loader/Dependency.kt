@@ -3,9 +3,10 @@ package sh.pcx.xinventories.loader
 /**
  * Defines all runtime dependencies required by xInventories.
  *
- * IMPORTANT: Keep these versions in sync with build.gradle runtimeDeps!
- * The Java loader (XInventoriesLoader.java) uses RuntimeDependencies.java
- * which is generated from build.gradle. This Kotlin enum is used by tests.
+ * IMPORTANT: Keep these versions in sync with build.gradle runtimeDeps (and jdbcDriverJars)!
+ * The Java loader (XInventoriesLoader.java) uses RuntimeDependencies.java, which is generated
+ * from build.gradle; this enum is used by [DependencyManager] (JDBC drivers) and by tests.
+ * DependencyListTest fails when [ALL_DEPENDENCIES] and runtimeDeps differ.
  *
  * @property groupId Maven group ID
  * @property artifactId Maven artifact ID
@@ -30,36 +31,36 @@ enum class Dependency(
     KOTLINX_COROUTINES_CORE(
         "org.jetbrains.kotlinx",
         "kotlinx-coroutines-core-jvm",
-        "1.10.2",
-        "XKF1s43zMf1kFVs1zYyuElH6nuNpcJs21C4KKIzM4/0="
+        "1.11.0",
+        "0ddaoB3/u00cUg5n5MTn9fYXRxjny0YyQSUD8vDmBPo="
     ),
 
     KOTLINX_SERIALIZATION_CORE(
         "org.jetbrains.kotlinx",
         "kotlinx-serialization-core-jvm",
-        "1.10.0",
-        "FNbyfOKPYevEpRbVYvkRt7wBz75Tl/uITEXqDbBExjU="
+        "1.11.0",
+        "9KgBxkfUNRMnzZ4axBE+K+nqN6ZKsKuuJpwlpS4o810="
     ),
 
     KOTLINX_SERIALIZATION_JSON(
         "org.jetbrains.kotlinx",
         "kotlinx-serialization-json-jvm",
-        "1.10.0",
-        "rx4+Ho7jF2Ro4exynfhTsgZgcd6UqExBKtn6E1yzfzo="
+        "1.11.0",
+        "VjoltOtckSiunCR589GlxE3NF2ESuRzwNoLpBuulyTU="
     ),
 
     CAFFEINE(
         "com.github.ben-manes.caffeine",
         "caffeine",
-        "3.2.3",
-        "ynDJCl0c4VEYgM6ck9StIhCPYREdPa+R61J2K1cb0Xk="
+        "3.2.4",
+        "nZ0s/Wgf2Sct7T0nyZMNsS+J9zI0WXWqET68Iju/EiQ="
     ),
 
     HIKARICP(
         "com.zaxxer",
         "HikariCP",
-        "7.0.2",
-        "8eYS+ic0W+MQeoVDHoqK6yBcFTZKsvLUEeQKnXuwgJU="
+        "7.1.0",
+        "K+RcZBuEHoHfhykuGB8sIDUAxfDpoWdvE1knOH889As="
     ),
 
     SLF4J_API(
@@ -72,8 +73,8 @@ enum class Dependency(
     JEDIS(
         "redis.clients",
         "jedis",
-        "7.2.1",
-        "2gXptRjTbyZfUms55SF1bnYz+cRHKRaaMjXNvxxyF5A="
+        "7.5.2",
+        "/FoLQ33g4g9JTHfDaBFECZ8hsRq+jX6HNhx26DTwbyQ="
     ),
 
     COMMONS_POOL2(

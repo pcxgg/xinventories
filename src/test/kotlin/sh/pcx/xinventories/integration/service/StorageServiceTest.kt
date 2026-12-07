@@ -332,7 +332,7 @@ class StorageServiceTest {
         }
 
         @Test
-        fun `should not update cache when immediate save fails`() = testScope.runTest {
+        fun `should keep an immediate save storage refused pending`() = testScope.runTest {
             val config = createMainConfig(cacheEnabled = true)
             every { configManager.mainConfig } returns config
 
@@ -344,7 +344,8 @@ class StorageServiceTest {
             val result = service.savePlayerDataImmediate(data)
 
             assertFalse(result)
-            assertFalse(service.cache.contains(testUuid1, "world", GameMode.SURVIVAL))
+            assertTrue(data.dirty)
+            assertEquals(listOf(data), service.cache.getDirtyEntries())
         }
     }
 

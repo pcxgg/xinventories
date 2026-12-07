@@ -146,6 +146,54 @@ class PendingWritesTest {
     }
 
     @Test
+    fun `an immediate save storage refuses is kept, journalled and written later`() = runBlocking {
+        val service = service()
+        storageUp = false
+        val player = UUID.randomUUID()
+        val save = data(player)
+
+        assertFalse(service.savePlayerDataImmediate(save))
+
+        assertSame(save, service.cache.getDirtyEntries().single())
+        assertEquals(listOf(player), journalled().map { it.uuid })
+        assertSame(save, service.loadPlayerData(player, "survival", GameMode.SURVIVAL))
+
+        storageUp = true
+        assertEquals(1, service.flushDirtyEntries())
+        assertSame(save, written[player to "survival"])
+        assertFalse(journalFile.exists())
+    }
+
+    @Test
+    fun `a batch save storage refuses is kept, journalled and written later`() = runBlocking {
+        val service = service()
+        storageUp = false
+        val players = (1..3).map { UUID.randomUUID() }
+
+        assertEquals(0, service.savePlayerDataBatch(players.map { data(it) }))
+
+        assertEquals(players.toSet(), service.cache.getDirtyEntries().map { it.uuid }.toSet())
+        assertEquals(players.toSet(), journalled().map { it.uuid }.toSet())
+
+        storageUp = true
+        assertEquals(3, service.flushDirtyEntries())
+        assertEquals(players.toSet(), written.keys.map { it.first }.toSet())
+        assertFalse(journalFile.exists())
+    }
+
+    @Test
+    fun `a batch save storage takes is written at once and not left pending`() = runBlocking {
+        val service = service()
+        val players = (1..3).map { UUID.randomUUID() }
+
+        assertEquals(3, service.savePlayerDataBatch(players.map { data(it) }))
+
+        assertEquals(players.toSet(), written.keys.map { it.first }.toSet())
+        assertEquals(0, service.cache.getDirtyCount())
+        assertFalse(journalFile.exists())
+    }
+
+    @Test
     fun `no journal is written while storage takes every save`() = runBlocking {
         val service = service()
         service.savePlayerData(data(UUID.randomUUID()))

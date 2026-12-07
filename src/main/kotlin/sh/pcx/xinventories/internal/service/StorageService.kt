@@ -397,21 +397,15 @@ class StorageService(
     }
 
     /**
-     * Saves player data immediately (bypasses write-behind).
+     * Saves player data immediately (bypasses write-behind). A save storage refuses is kept
+     * pending (and journalled) and retried like any other; the caller is told it was not written.
      */
     suspend fun savePlayerDataImmediate(data: PlayerData): Boolean {
         normalizeSlot(data)
         stampVersion(data)
 
-        val success = storage.savePlayerData(data)
-        if (success) {
-            if (cache.isEnabled()) {
-                cache.put(data, markDirty = false)
-            }
-            // Broadcast update to other servers if sync is enabled
-            broadcastDataUpdate(data)
-        }
-        return success
+        cache.put(data, markDirty = true)
+        return writeNow(data)
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -705,21 +699,28 @@ class StorageService(
     suspend fun getPlayerGroups(uuid: UUID): Set<String> = storage.getPlayerGroups(uuid)
 
     /**
-     * Saves multiple player data in a batch.
+     * Saves multiple player data in a batch, written now. When storage does not take all of them,
+     * they all stay pending (and journalled) and are retried like any other save.
+     *
+     * @return how many storage reported written
      */
     suspend fun savePlayerDataBatch(dataList: List<PlayerData>): Int {
-        dataList.forEach { normalizeSlot(it) }
-
-        val count = storage.savePlayerDataBatch(dataList)
-
-        // Update cache
-        if (cache.isEnabled()) {
-            dataList.forEach { data ->
-                cache.put(data, markDirty = false)
-            }
+        if (dataList.isEmpty()) return 0
+        dataList.forEach { data ->
+            normalizeSlot(data)
+            stampVersion(data)
+            cache.put(data, markDirty = true)
         }
 
-        return count
+        val outcome = writePending(dataList, "Saving a batch of ${dataList.size} records failed")
+        if (!outcome.allSettled) {
+            Logging.warning(
+                "Storage took ${outcome.written}/${dataList.size} saves of a batch; " +
+                    "keeping them pending for retry"
+            )
+        }
+        afterWrite(outcome.allSettled)
+        return outcome.written
     }
 
     // Invalidating and clearing the cache (commands, the API) drop cached copies only. Saves not

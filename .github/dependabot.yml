@@ -26,10 +26,14 @@ updates:
         update-types:
           - "minor"
           - "patch"
-    # Ignore Kotlin 2.2+ until CodeQL supports it
+    # The server APIs are pinned old on purpose and must not be bumped: the jar compiles against
+    # spigot-api and paper-api 26.1.2, the oldest 26.x (Adventure 4), so that one jar runs on every
+    # server from 1.20.5 to 26.3, and ApiCompatibilityTest checks against the 1.20.6 APIs. Dependabot
+    # cannot tell those apart from the newest-server test API (paper-api 26.3), so that one is bumped
+    # by hand together with MockBukkit and the e2e server.
     ignore:
-      - dependency-name: "org.jetbrains.kotlin*"
-        versions: [">=2.2.0"]
+      - dependency-name: "io.papermc.paper:paper-api"
+      - dependency-name: "org.spigotmc:spigot-api"
 
   # GitHub Actions dependencies: the workflows and the local composite action. Actions are pinned
   # to commit SHAs with the version in a comment; Dependabot updates both.

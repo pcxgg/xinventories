@@ -115,9 +115,9 @@ End-to-end suite (`./gradlew plugwrightTest`, real servers with mineflayer bots)
   migration has not run on real MySQL.
 - The `schema_version` migrations on PostgreSQL: its one recorded run predates them
   (`SchemaMigratorTest` runs them on SQLite; the 2026-12-07 run on MariaDB below).
-- `ServerStorageTest`'s cases added after the recorded runs (the conditional save of a replayed
-  journal, the stored player names for the name index) have not run against any database server.
-  CI never runs `ServerStorageTest` against a server.
+- `ServerStorageTest`'s cases added since its 2026-12-05 PostgreSQL run (the conditional save of a
+  replayed journal, the stored player names for the name index) have run on MariaDB only, with
+  both drivers (see Recorded runs). CI never runs `ServerStorageTest` against a server.
 - Paper, Spigot and Folia from 1.20.5 to 26.2: only the API checks above cover them.
 - On Folia and Spigot, everything outside the three `SMOKE` specs.
 
@@ -125,6 +125,24 @@ End-to-end suite (`./gradlew plugwrightTest`, real servers with mineflayer bots)
 
 Exact runs, newest first. Only what is listed here was run; nothing else is claimed.
 
+- 2026-12-07, after the conditional save fix, `./gradlew build -x detekt --rerun-tasks` (JDK 25)
+  with `XINV_TEST_MYSQL` and `XINV_TEST_MARIADB` set to a MariaDB 10.11.14 server: 4370 cases,
+  0 failed, 49 skipped (the 9 PostgreSQL `ServerStorageTest` cases, the 8
+  `DependencyIntegrationTest` cases, and the 32 above). Detekt was not run (it needs a JDK 21
+  Gradle JVM).
+- 2026-12-07, `./gradlew test --tests '*ServerStorageTest' --rerun-tasks`, the same setup: 29 cases,
+  20 passed, 0 failed, 9 skipped (PostgreSQL). The database held no tables afterwards.
+- 2026-12-07, the same class before that fix: 18 passed, 2 failed, 9 skipped. "A conditional save
+  never replaces a newer row another handle wrote" failed for MySQL's and MariaDB's driver: a
+  conditional save of version 200 over a stored version 200 left the row alone but reported
+  `Written` instead of `NotNewer(200)`. Both drivers count found rows, so the upsert reported one
+  row whether it inserted or skipped, and the version read back matched. The save now also reads
+  the stored version before the upsert. The stored player names cases passed on both drivers, and
+  the cleanup left no tables, `schema_version` included.
+- 2026-12-07, end-to-end: `./gradlew plugwrightTest` (Paper 26.3): `local` 59 passed, 0 failed,
+  28 skipped; `imports` 18 passed, 0 failed, 69 skipped; `myworlds` 10 passed, 0 failed,
+  77 skipped. `./gradlew plugwrightTestFolia` and `./gradlew plugwrightTestSpigot` reported "All
+  tests passed!" (their per-suite counts were not recorded).
 - 2026-12-07, `./gradlew test` (JDK 25): 4370 cases, 0 failed, 69 skipped (the 29
   `ServerStorageTest` cases, the 8 `DependencyIntegrationTest` cases, and the 32 above).
 - 2026-12-07, `./gradlew test --tests '*ServerStorageTest'` with `XINV_TEST_MYSQL` and

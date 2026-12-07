@@ -143,8 +143,9 @@ class SqlSchema(val dialect: SqlDialect, prefix: String = DEFAULT_PREFIX) {
     /**
      * Like [upsertPlayerData], but an existing row is only updated when the new version is higher
      * than the stored one; parameters in [playerDataColumns] order. On SQLite and PostgreSQL a
-     * skipped update reports 0 rows. MySQL reports a matched row either way (Connector/J counts
-     * found rows), so the caller reads the version back with [selectPlayerDataVersion].
+     * skipped update reports 0 rows. MySQL and MariaDB report 1 for an insert and for a skipped
+     * update alike (their drivers count found rows) and 2 for an update, so the caller also reads
+     * the version before and after with [selectPlayerDataVersion].
      */
     val upsertPlayerDataIfNewer: String = run {
         val placeholders = playerDataColumnNames.joinToString(", ") { "?" }

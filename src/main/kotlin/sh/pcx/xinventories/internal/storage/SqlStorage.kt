@@ -7,6 +7,7 @@ import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.model.TemporaryGroupAssignment
 import sh.pcx.xinventories.internal.model.VersionTrigger
 import sh.pcx.xinventories.internal.util.ItemFormat
+import sh.pcx.xinventories.internal.storage.query.SqlDialect
 import sh.pcx.xinventories.internal.storage.query.SqlSchema
 import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.internal.util.PlayerDataSerializer
@@ -61,29 +62,40 @@ abstract class SqlStorage(
     /**
      * The conditional write is one statement ([SqlSchema.upsertPlayerDataIfNewer]), so a newer row
      * another server writes at the same moment is never replaced. The stored version is read back
-     * afterwards: it says whether this record is the one stored (MySQL's row count cannot).
+     * afterwards: it says whether this record is the one stored.
+     *
+     * MySQL and MariaDB need more: their drivers count found rows, so an upsert that left an
+     * existing row alone reports 1, the same as an insert, and a stored row of the same version
+     * reads back as this record's version. There a row count of 2 means the row was updated, and a
+     * count of 1 means a write only when no row existed before the statement.
      */
     override suspend fun savePlayerDataIfNewer(data: PlayerData): ConditionalSaveResult {
         check(initialized) { "$name storage is not initialized" }
         val row = PlayerDataSerializer.toSqlMap(data)
+        val mysql = schema.dialect == SqlDialect.MYSQL
         return db { conn ->
+            val before = if (mysql) storedVersion(conn, data) else null
             val changed = conn.prepareStatement(schema.upsertPlayerDataIfNewer).use { stmt ->
                 bindPlayerData(stmt, row)
                 stmt.executeUpdate()
             }
-            val stored = conn.prepareStatement(schema.selectPlayerDataVersion).use { stmt ->
-                stmt.setString(1, data.uuid.toString())
-                stmt.setString(2, data.group)
-                stmt.setString(3, data.storageGameMode?.name ?: PlayerDataSerializer.COMBINED_SLOT)
-                stmt.executeQuery().use { rs -> if (rs.next()) rs.getLong(1) else null }
+            val stored = storedVersion(conn, data)
+            val written = when {
+                stored != data.version -> false
+                !mysql -> changed > 0
+                else -> changed == MYSQL_ROW_UPDATED || (changed == 1 && before == null)
             }
-            if (changed > 0 && stored == data.version) {
-                ConditionalSaveResult.Written
-            } else {
-                ConditionalSaveResult.NotNewer(stored ?: -1)
-            }
+            if (written) ConditionalSaveResult.Written else ConditionalSaveResult.NotNewer(stored ?: -1)
         }
     }
+
+    private fun storedVersion(conn: Connection, data: PlayerData): Long? =
+        conn.prepareStatement(schema.selectPlayerDataVersion).use { stmt ->
+            stmt.setString(1, data.uuid.toString())
+            stmt.setString(2, data.group)
+            stmt.setString(3, data.storageGameMode?.name ?: PlayerDataSerializer.COMBINED_SLOT)
+            stmt.executeQuery().use { rs -> if (rs.next()) rs.getLong(1) else null }
+        }
 
     override suspend fun doSavePlayerDataBatch(dataList: List<PlayerData>): Int {
         // Serialised first: a failure must not leave a half-written transaction behind.
@@ -595,5 +607,10 @@ abstract class SqlStorage(
             Logging.error("Failed to parse temp group assignment from result set", e)
             null
         }
+    }
+
+    private companion object {
+        /** MySQL's row count for an ON DUPLICATE KEY UPDATE that changed the existing row. */
+        const val MYSQL_ROW_UPDATED = 2
     }
 }

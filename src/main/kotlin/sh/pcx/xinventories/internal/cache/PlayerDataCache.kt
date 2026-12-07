@@ -12,14 +12,20 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Specialized cache for player inventory data.
  * Provides convenient methods for player-specific operations.
+ *
+ * Saves not written to storage yet (dirty entries) are held in [pending], outside the
+ * size-capped, expiring cache: eviction or expiry can drop a written entry, never an unwritten
+ * one. Reads see a pending entry first. Only a write to storage ([markCleanIfCurrent] and
+ * friends) or an explicit delete of the player's data ([invalidate], [invalidatePlayer],
+ * [invalidatePlayerGroup], [invalidateGroup], [clear]) removes one.
  */
 class PlayerDataCache(config: CacheConfig) {
 
     private val cache: Cache<String, PlayerData>
     private val enabled: Boolean = config.enabled
 
-    // Track dirty entries for write-behind
-    private val dirtyEntries = ConcurrentHashMap.newKeySet<String>()
+    // Saves not written yet, by cache key. Kept here and not only in the cache, which may evict them.
+    private val pending = ConcurrentHashMap<String, PlayerData>()
 
     // Makes "replace an entry and mark it dirty" and "mark it clean if unchanged" atomic.
     private val dirtyLock = Any()
@@ -51,8 +57,9 @@ class PlayerDataCache(config: CacheConfig) {
      * @return Cached PlayerData or null
      */
     fun get(uuid: UUID, group: String, gameMode: GameMode?): PlayerData? {
-        if (!enabled) return null
         val key = makeKey(uuid, group, gameMode)
+        pending[key]?.let { return it }
+        if (!enabled) return null
         return cache.get(key)
     }
 
@@ -71,9 +78,10 @@ class PlayerDataCache(config: CacheConfig) {
         gameMode: GameMode?,
         loader: suspend () -> PlayerData?
     ): PlayerData? {
+        val key = makeKey(uuid, group, gameMode)
+        pending[key]?.let { return it }
         if (!enabled) return loader()
 
-        val key = makeKey(uuid, group, gameMode)
         return cache.get(key, loader)
     }
 
@@ -84,15 +92,24 @@ class PlayerDataCache(config: CacheConfig) {
      * @param markDirty Whether to mark as dirty for write-behind
      */
     fun put(data: PlayerData, markDirty: Boolean = false) {
-        if (!enabled) return
+        // A save waiting to be written is held even with caching off: it must not be lost.
+        if (!enabled && !markDirty) return
 
         val key = makeKey(data.uuid, data.group, data.storageGameMode)
         synchronized(dirtyLock) {
-            cache.put(key, data)
+            if (enabled) cache.put(key, data)
 
             if (markDirty) {
-                dirtyEntries.add(key)
+                pending[key] = data
                 data.dirty = true
+            } else {
+                // A written copy at least as new replaces what was waiting for this slot; an
+                // older one (a load that raced a save) never does.
+                val waiting = pending[key]
+                if (waiting != null && (waiting === data || data.version >= waiting.version)) {
+                    pending.remove(key)
+                    waiting.dirty = false
+                }
             }
         }
 
@@ -106,13 +123,12 @@ class PlayerDataCache(config: CacheConfig) {
      * @return Number of entries invalidated
      */
     fun invalidatePlayer(uuid: UUID): Int {
+        val prefix = uuid.toString()
+        // Also drop saves not written yet: this is a delete of the player's data.
+        pending.keys.removeIf { it.startsWith(prefix) }
         if (!enabled) return 0
 
-        val prefix = uuid.toString()
         val count = cache.invalidateIf { key -> key.startsWith(prefix) }
-
-        // Also remove from dirty tracking
-        dirtyEntries.removeIf { it.startsWith(prefix) }
 
         Logging.debug { "Invalidated $count cache entries for $uuid" }
         return count
@@ -127,11 +143,10 @@ class PlayerDataCache(config: CacheConfig) {
      * @return The invalidated data, or null
      */
     fun invalidate(uuid: UUID, group: String, gameMode: GameMode?): PlayerData? {
-        if (!enabled) return null
-
         val key = makeKey(uuid, group, gameMode)
-        dirtyEntries.remove(key)
-        return cache.invalidate(key)
+        val unwritten = pending.remove(key)
+        if (!enabled) return unwritten
+        return cache.invalidate(key) ?: unwritten
     }
 
     /**
@@ -141,11 +156,10 @@ class PlayerDataCache(config: CacheConfig) {
      * @return Number of entries invalidated
      */
     fun invalidateGroup(group: String): Int {
+        pending.keys.removeIf { isGroupKey(it, group) }
         if (!enabled) return 0
 
         val count = cache.invalidateIf { key -> isGroupKey(key, group) }
-
-        dirtyEntries.removeIf { isGroupKey(it, group) }
 
         Logging.debug { "Invalidated $count cache entries for group $group" }
         return count
@@ -157,12 +171,11 @@ class PlayerDataCache(config: CacheConfig) {
      * @return Number of entries invalidated
      */
     fun invalidatePlayerGroup(uuid: UUID, group: String): Int {
-        if (!enabled) return 0
-
         val prefix = "${uuid}_"
         val matches = { key: String -> key.startsWith(prefix) && isGroupKey(key, group) }
+        pending.keys.removeIf(matches)
+        if (!enabled) return 0
         val count = cache.invalidateIf(matches)
-        dirtyEntries.removeIf(matches)
 
         Logging.debug { "Invalidated $count cache entries for $uuid in group $group" }
         return count
@@ -180,8 +193,34 @@ class PlayerDataCache(config: CacheConfig) {
         val prefix = "${uuid}_"
         synchronized(dirtyLock) {
             return cache.invalidateIf { key ->
-                key.startsWith(prefix) && (group == null || isGroupKey(key, group)) && key !in dirtyEntries
+                key.startsWith(prefix) && (group == null || isGroupKey(key, group)) && !pending.containsKey(key)
             }
+        }
+    }
+
+    /**
+     * Drops the cached copy of one slot unless it is a save not written yet, which is kept.
+     *
+     * @return true when an entry was dropped
+     */
+    fun invalidateWritten(uuid: UUID, group: String, gameMode: GameMode?): Boolean {
+        if (!enabled) return false
+        val key = makeKey(uuid, group, gameMode)
+        synchronized(dirtyLock) {
+            if (pending.containsKey(key)) return false
+            return cache.invalidate(key) != null
+        }
+    }
+
+    /**
+     * Clears every cached entry except saves not written yet.
+     *
+     * @return Number of entries cleared
+     */
+    fun clearWritten(): Int {
+        if (!enabled) return 0
+        synchronized(dirtyLock) {
+            return cache.invalidateIf { !pending.containsKey(it) }
         }
     }
 
@@ -191,9 +230,9 @@ class PlayerDataCache(config: CacheConfig) {
      * @return Number of entries cleared
      */
     fun clear(): Int {
+        pending.clear()
         if (!enabled) return 0
 
-        dirtyEntries.clear()
         val count = cache.invalidateAll()
 
         Logging.debug { "Cleared $count cache entries" }
@@ -205,13 +244,7 @@ class PlayerDataCache(config: CacheConfig) {
      *
      * @return List of dirty PlayerData
      */
-    fun getDirtyEntries(): List<PlayerData> {
-        if (!enabled) return emptyList()
-
-        return dirtyEntries.mapNotNull { key ->
-            cache.get(key)?.takeIf { it.dirty }
-        }
-    }
+    fun getDirtyEntries(): List<PlayerData> = pending.values.toList()
 
     /**
      * Marks entries as clean after persistence.
@@ -219,9 +252,9 @@ class PlayerDataCache(config: CacheConfig) {
      * @param keys Keys that were persisted
      */
     fun markClean(keys: Collection<String>) {
-        dirtyEntries.removeAll(keys.toSet())
         keys.forEach { key ->
-            cache.get(key)?.dirty = false
+            pending.remove(key)?.dirty = false
+            if (enabled) cache.get(key)?.dirty = false
         }
     }
 
@@ -232,9 +265,11 @@ class PlayerDataCache(config: CacheConfig) {
     fun markCleanIfCurrent(data: PlayerData) {
         val key = makeKey(data.uuid, data.group, data.storageGameMode)
         synchronized(dirtyLock) {
-            if (cache.get(key) === data) {
-                dirtyEntries.remove(key)
+            if (pending[key] === data) {
+                pending.remove(key)
                 data.dirty = false
+                // Written now: an ordinary cached entry, which the cache may evict.
+                if (enabled) cache.put(key, data)
             }
         }
     }
@@ -248,9 +283,7 @@ class PlayerDataCache(config: CacheConfig) {
      * Marks a specific entry as clean.
      */
     fun markClean(uuid: UUID, group: String, gameMode: GameMode?) {
-        val key = makeKey(uuid, group, gameMode)
-        dirtyEntries.remove(key)
-        cache.get(key)?.dirty = false
+        markClean(listOf(makeKey(uuid, group, gameMode)))
     }
 
     /**
@@ -260,23 +293,23 @@ class PlayerDataCache(config: CacheConfig) {
      * @return Map of group_gamemode to PlayerData
      */
     fun getAllForPlayer(uuid: UUID): Map<String, PlayerData> {
-        if (!enabled) return emptyMap()
-
         val prefix = uuid.toString()
-        return cache.keys()
-            .filter { it.startsWith(prefix) }
-            .mapNotNull { key ->
-                cache.get(key)?.let { key to it }
-            }
-            .toMap()
+        val all = mutableMapOf<String, PlayerData>()
+        if (enabled) {
+            cache.keys().filter { it.startsWith(prefix) }.forEach { key -> cache.get(key)?.let { all[key] = it } }
+        }
+        pending.forEach { (key, data) -> if (key.startsWith(prefix)) all[key] = data }
+        return all
     }
 
     /**
      * Checks if data is cached.
      */
     fun contains(uuid: UUID, group: String, gameMode: GameMode?): Boolean {
+        val key = makeKey(uuid, group, gameMode)
+        if (pending.containsKey(key)) return true
         if (!enabled) return false
-        return cache.contains(makeKey(uuid, group, gameMode))
+        return cache.contains(key)
     }
 
     /**
@@ -289,7 +322,7 @@ class PlayerDataCache(config: CacheConfig) {
     /**
      * Gets the number of dirty entries.
      */
-    fun getDirtyCount(): Int = dirtyEntries.size
+    fun getDirtyCount(): Int = pending.size
 
     /**
      * Performs cache maintenance.

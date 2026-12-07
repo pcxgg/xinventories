@@ -57,6 +57,12 @@ class StorageService(
      */
     suspend fun initialize() {
         if (initialized) return
+        initialize(createStorage(plugin.configManager.mainConfig.storage))
+    }
+
+    /** [initialize] on the given (not yet initialized) backend. */
+    internal suspend fun initialize(backend: Storage) {
+        if (initialized) return
 
         val config = plugin.configManager.mainConfig
 
@@ -64,7 +70,7 @@ class StorageService(
         cache = PlayerDataCache(config.cache)
 
         // Initialize storage backend
-        storage = createStorage(config.storage)
+        storage = backend
 
         storage.initialize()
         activeBackend = backendKey(config.storage)
@@ -121,7 +127,8 @@ class StorageService(
             // A save that raced the flush above is newer than anything converted: keep it, in the
             // new backend, before dropping the old backend's view.
             flushDirtyEntries()
-            cache.clear()
+            // Saves the new backend has not taken yet stay pending and are written to it later.
+            cache.clearWritten()
         } finally {
             val cacheConfig = plugin.configManager.mainConfig.cache
             if (cacheConfig.enabled && cacheConfig.writeBehindSeconds > 0) {
@@ -573,25 +580,28 @@ class StorageService(
         return count
     }
 
+    // Invalidating and clearing the cache (commands, the API) drop cached copies only. Saves not
+    // written yet are kept: dropping them would lose them. Deletes drop those too.
+
     /**
      * Invalidates cache for a player.
      */
     fun invalidateCache(uuid: UUID) {
-        cache.invalidatePlayer(uuid)
+        cache.invalidateWrittenEntries(uuid, null)
     }
 
     /**
      * Invalidates specific cache entry.
      */
     fun invalidateCache(uuid: UUID, group: String, gameMode: GameMode?) {
-        cache.invalidate(uuid, group, storageGameMode(group, gameMode))
+        cache.invalidateWritten(uuid, group, storageGameMode(group, gameMode))
     }
 
     /**
      * Invalidates every cache entry a player has in a group, whatever slot it is in.
      */
     fun invalidateCacheForGroup(uuid: UUID, group: String) {
-        cache.invalidatePlayerGroup(uuid, group)
+        cache.invalidateWrittenEntries(uuid, group)
     }
 
     /**
@@ -608,7 +618,7 @@ class StorageService(
     /**
      * Clears all cache entries.
      */
-    fun clearCache(): Int = cache.clear()
+    fun clearCache(): Int = cache.clearWritten()
 
     /**
      * Gets cache statistics.

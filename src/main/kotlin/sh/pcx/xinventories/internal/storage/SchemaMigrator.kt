@@ -9,7 +9,7 @@ import java.sql.SQLException
 /**
  * One numbered step of the SQL schema. Every step must be safe to run again on a database that
  * already has it (a crash between the step and its row in `schema_version` runs it again, and a
- * database from before 1.2.2 has no `schema_version` at all and gets every step).
+ * database from before 1.3.0 has no `schema_version` at all and gets every step).
  */
 class SchemaMigration(
     val version: Int,
@@ -99,7 +99,7 @@ class SchemaMigrator(
 
     companion object {
 
-        /** Column sizes of player_name before 1.2.2 (MySQL VARCHAR(16)) are widened to this. */
+        /** Column sizes of player_name before 1.3.0 (MySQL VARCHAR(16)) are widened to this. */
         const val PLAYER_NAME_LENGTH = 64
 
         /**
@@ -134,7 +134,7 @@ class SchemaMigrator(
             }
         }
 
-        /** Widens player_name from VARCHAR(16) (before 1.2.2), which rejected Floodgate (Bedrock) names. */
+        /** Widens player_name from VARCHAR(16) (before 1.3.0), which rejected Floodgate (Bedrock) names. */
         private fun widenPlayerName(conn: Connection, schema: SqlSchema) {
             val size = conn.metaData.getColumns(conn.catalog, null, schema.playerData, "player_name").use { rs ->
                 if (rs.next()) rs.getInt("COLUMN_SIZE") else return

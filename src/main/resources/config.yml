@@ -160,7 +160,7 @@ performance:
   batch-size: 100
   # Async thread pool size
   thread-pool-size: 4
-  # No longer used (since 1.2.2): world changes are handled in the event itself so no tick is
+  # No longer used (since 1.3.0): world changes are handled in the event itself so no tick is
   # left in which items could be moved before the switch starts.
   save-delay-ticks: 1
 

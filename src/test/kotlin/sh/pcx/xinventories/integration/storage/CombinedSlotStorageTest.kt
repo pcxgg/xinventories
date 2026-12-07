@@ -50,7 +50,7 @@ import java.util.logging.Logger
 /**
  * Groups with `separate-gamemode-inventories: false` against real YAML and SQLite storage.
  *
- * Before 1.2.2 such a group was saved under the player's gamemode and loaded from the combined
+ * Before 1.3.0 such a group was saved under the player's gamemode and loaded from the combined
  * slot, so nothing saved was ever found again. These tests drive the real [StorageService] and the
  * real backends in a temp directory: one slot for saves and loads, and a fallback that finds the
  * data older versions wrote.

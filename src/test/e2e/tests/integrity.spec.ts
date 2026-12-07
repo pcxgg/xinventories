@@ -4,7 +4,7 @@ import { LOCAL_ONLY } from './support/environments.js';
 import { NETHER_GROUP, OVERWORLD_GROUP, spawnPos, toNether, toOverworld } from './support/worlds.js';
 import { countItem, offlineUuid, reloadXinv, runFile, useXinvGroups, waitFor, xinvPlayerFile } from './support/run-dir.js';
 
-// Data-integrity cases from 1.2.2: a group that keeps one inventory for every gamemode, shared slots
+// Data-integrity cases from 1.3.0: a group that keeps one inventory for every gamemode, shared slots
 // across a switch, a quick there-and-back switch, and dropping items while a switch is in flight.
 const ENV = 'local';
 

@@ -175,7 +175,7 @@ abstract class AbstractStorage(
     }
 
     /**
-     * Combined-slot fallback for data written before 1.2.2.
+     * Combined-slot fallback for data written before 1.3.0.
      *
      * Older versions saved a group that does not separate gamemode inventories under the player's
      * gamemode at save time (`<group>_SURVIVAL.yml`, a SURVIVAL row, ...) but loaded it from the

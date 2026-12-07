@@ -10,12 +10,15 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.bukkit.GameMode
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import sh.pcx.xinventories.internal.service.PendingJournal
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.attribute.BasicFileAttributes
 import sh.pcx.xinventories.XInventories
 import sh.pcx.xinventories.internal.config.CacheConfig
 import sh.pcx.xinventories.internal.config.ConfigManager
@@ -191,6 +194,27 @@ class PendingWritesTest {
         assertEquals(players.toSet(), written.keys.map { it.first }.toSet())
         assertEquals(0, service.cache.getDirtyCount())
         assertFalse(journalFile.exists())
+    }
+
+    @Test
+    fun `a save made during an outage is added to the journal, not rewritten into a new file`() = runBlocking {
+        val service = service()
+        storageUp = false
+        val early = UUID.randomUUID()
+        service.savePlayerData(data(early))
+        service.flushDirtyEntries() // refused: the journal starts
+        val identity = Files.readAttributes(journalFile.toPath(), BasicFileAttributes::class.java).fileKey()
+
+        val late = (1..3).map { UUID.randomUUID() }
+        late.forEach { service.savePlayerData(data(it)) }
+
+        assertEquals((late + early).toSet(), journalled().map { it.uuid }.toSet())
+        assumeTrue(identity != null, "the file system reports no file identity")
+        assertEquals(
+            identity,
+            Files.readAttributes(journalFile.toPath(), BasicFileAttributes::class.java).fileKey(),
+            "the saves were appended to the same file"
+        )
     }
 
     @Test

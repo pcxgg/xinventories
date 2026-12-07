@@ -474,8 +474,11 @@ loads is copied to `<name>.last-good.yml` (`config.last-good.yml`, `groups.last-
 Saves wait in memory for the write-behind flush (`cache.write-behind-seconds`), apart from the
 cache, so the cache's size cap and expiry never drop one. When storage refuses a write (the
 database is down), the waiting saves are also written to `plugins/xInventories/pending-writes.bin`
-and retried until storage takes them; the file is deleted once it has. If the server stops or
-crashes first, the next start writes them from that file. A `pending-writes.bin` that cannot be
+and retried until storage takes them; saves made during the outage are added to the end of the
+file, every write is forced to disk, and the file is deleted once storage has taken them all. If
+the server stops or crashes first, the next start writes them from that file, each only where
+storage does not hold a newer version of that record (one another server saved meanwhile is kept,
+and the older save skipped with a warning). A `pending-writes.bin` that cannot be
 read completely is moved to `pending-writes.bin.unreadable-<time>`, never deleted, and reported in
 the console; the saves that could be read from it are still written.
 

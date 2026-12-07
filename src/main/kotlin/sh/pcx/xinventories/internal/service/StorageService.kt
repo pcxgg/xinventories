@@ -104,9 +104,11 @@ class StorageService(
     // ═══════════════════════════════════════════════════════════════════
     //
     // Saves storage has not taken are held in the cache's pending map. While any of them failed to
-    // be written (storage is down), they are also kept on disk in pending-writes.bin, rewritten
-    // after every failed flush and every save made meanwhile, and deleted once storage took them
-    // all. A failed final flush therefore leaves them in the file, and the next start replays it.
+    // be written (storage is down), they are also kept on disk in pending-writes.bin: written in
+    // full when the first write fails and after every failed flush, a save made meanwhile appended
+    // to it, rewritten once storage took some and deleted once it took them all. Every write is
+    // forced to disk. A failed final flush therefore leaves them in the file, and the next start
+    // replays it.
     //
     // A replayed save can be older than the stored record: on a network, another server may have
     // saved the player after this one stopped. Replayed saves are therefore written only where
@@ -157,11 +159,19 @@ class StorageService(
     /**
      * Brings pending-writes.bin in line with the saves still waiting: writes them, or deletes the
      * file when there are none. Called after a write storage refused, and after every write and
-     * save while the file exists.
+     * save while the file exists. With [appended], a single save that is now waiting too, and a
+     * journal already holding the others, only that save is added at the end of the file.
      */
-    private fun updateJournal() {
+    private fun updateJournal(appended: PlayerData? = null) {
         val journal = journal ?: return
         synchronized(journalLock) {
+            if (appended != null && journalActive) {
+                try {
+                    if (journal.append(appended)) return
+                } catch (e: Exception) {
+                    Logging.warning("Could not add a save to ${PendingJournal.FILE_NAME} (${e.message}); rewriting it")
+                }
+            }
             val waiting = cache.getDirtyEntries()
             try {
                 if (waiting.isEmpty()) {
@@ -187,9 +197,12 @@ class StorageService(
         }
     }
 
-    /** Updates the journal after an attempt to write saves: always on failure, else when it exists. */
-    private fun afterWrite(allWritten: Boolean) {
-        if (!allWritten || journalActive) updateJournal()
+    /**
+     * Updates the journal after an attempt to write saves: always on failure, else when it exists.
+     * [refused] is the one save a single write tried, which is appended when that is enough.
+     */
+    private fun afterWrite(allWritten: Boolean, refused: PlayerData? = null) {
+        if (!allWritten) updateJournal(appended = refused) else if (journalActive) updateJournal()
     }
 
     /** Whether pending-writes.bin currently holds saves (for status output and tests). */
@@ -299,7 +312,7 @@ class StorageService(
             }
 
             // While storage is refusing writes, keep the journal current with this save too.
-            if (journalActive) updateJournal()
+            if (journalActive) updateJournal(appended = data)
 
             // Async saving: the data is cached and marked dirty, normally flushed by the write-behind
             // job. But if write-behind is NOT running (e.g. cache.writeBehindSeconds <= 0), nothing
@@ -334,7 +347,7 @@ class StorageService(
             // Broadcast update to other servers if sync is enabled
             broadcastDataUpdate(data)
         }
-        afterWrite(written)
+        afterWrite(written, refused = data)
         return written
     }
 

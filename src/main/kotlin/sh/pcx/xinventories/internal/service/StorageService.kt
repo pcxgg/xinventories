@@ -20,6 +20,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bukkit.GameMode
+import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -57,11 +58,17 @@ class StorageService(
      */
     suspend fun initialize() {
         if (initialized) return
-        initialize(createStorage(plugin.configManager.mainConfig.storage))
+        initialize(
+            createStorage(plugin.configManager.mainConfig.storage),
+            File(plugin.plugin.dataFolder, PendingJournal.FILE_NAME)
+        )
     }
 
-    /** [initialize] on the given (not yet initialized) backend. */
-    internal suspend fun initialize(backend: Storage) {
+    /**
+     * [initialize] on the given (not yet initialized) backend, journalling unwritten saves to
+     * [journalFile] (none when null).
+     */
+    internal suspend fun initialize(backend: Storage, journalFile: File?) {
         if (initialized) return
 
         val config = plugin.configManager.mainConfig
@@ -76,14 +83,103 @@ class StorageService(
         activeBackend = backendKey(config.storage)
         activeType = config.storage.type
 
-        // Start write-behind job if caching is enabled
-        if (config.cache.enabled && config.cache.writeBehindSeconds > 0) {
-            startWriteBehind()
-        }
+        journal = journalFile?.let(::PendingJournal)
+        val replayed = replayJournal()
+
+        startFlushing()
 
         initialized = true
         Logging.info("Storage service initialized with ${config.storage.type} backend")
+
+        if (replayed > 0) {
+            val written = flushDirtyEntries()
+            if (written >= replayed) Logging.info("Wrote the $replayed saves from ${PendingJournal.FILE_NAME}")
+        }
     }
+
+    // ═══════════════════════════════════════════════════════════════════
+    // Pending-writes journal
+    // ═══════════════════════════════════════════════════════════════════
+    //
+    // Saves storage has not taken are held in the cache's pending map. While any of them failed to
+    // be written (storage is down), they are also kept on disk in pending-writes.bin, rewritten
+    // after every failed flush and every save made meanwhile, and deleted once storage took them
+    // all. A failed final flush therefore leaves them in the file, and the next start replays it.
+
+    private var journal: PendingJournal? = null
+
+    /** True while pending-writes.bin holds saves (storage refused a write and has not caught up). */
+    @Volatile
+    private var journalActive = false
+
+    private val journalLock = Any()
+
+    /** Loads pending-writes.bin into the pending saves. @return how many saves were replayed */
+    private fun replayJournal(): Int {
+        val journal = journal ?: return 0
+        val loaded = journal.load()
+        if (loaded.damage != null) {
+            Logging.severe(
+                "${PendingJournal.FILE_NAME} could not be read completely (${loaded.damage}). " +
+                    (loaded.setAside?.let { "It was moved to ${it.name} and kept; " }
+                        ?: "It could not be moved aside; ") +
+                    "${loaded.records.size} save(s) read from it are replayed. Saves that could not be read " +
+                    "are not applied; the players' stored records are as they were before them."
+            )
+        }
+        if (loaded.records.isEmpty()) return 0
+        Logging.warning(
+            "Replaying ${loaded.records.size} save(s) storage had not taken before the last shutdown " +
+                "(${PendingJournal.FILE_NAME})"
+        )
+        loaded.records.forEach { data ->
+            noteLoaded(data)
+            cache.put(data, markDirty = true)
+        }
+        journalActive = true
+        return loaded.records.size
+    }
+
+    /**
+     * Brings pending-writes.bin in line with the saves still waiting: writes them, or deletes the
+     * file when there are none. Called after a write storage refused, and after every write and
+     * save while the file exists.
+     */
+    private fun updateJournal() {
+        val journal = journal ?: return
+        synchronized(journalLock) {
+            val waiting = cache.getDirtyEntries()
+            try {
+                if (waiting.isEmpty()) {
+                    journal.delete()
+                    if (journalActive) Logging.info("Storage has taken every pending save; ${PendingJournal.FILE_NAME} removed")
+                    journalActive = false
+                } else {
+                    journal.save(waiting)
+                    if (!journalActive) {
+                        Logging.warning(
+                            "Storage did not take ${waiting.size} save(s); they are kept in ${PendingJournal.FILE_NAME} " +
+                                "and retried until it does"
+                        )
+                    }
+                    journalActive = true
+                }
+            } catch (e: Exception) {
+                Logging.error(
+                    "Could not write ${PendingJournal.FILE_NAME}: ${waiting.size} unwritten save(s) are only in memory",
+                    e
+                )
+            }
+        }
+    }
+
+    /** Updates the journal after an attempt to write saves: always on failure, else when it exists. */
+    private fun afterWrite(allWritten: Boolean) {
+        if (!allWritten || journalActive) updateJournal()
+    }
+
+    /** Whether pending-writes.bin currently holds saves (for status output and tests). */
+    fun hasJournalledSaves(): Boolean = journalActive
 
     /** Identifies the configured backend: its type plus the settings that locate its data. */
     private var activeBackend: Any? = null
@@ -111,6 +207,8 @@ class StorageService(
 
         writeBehindJob?.cancel()
         writeBehindJob = null
+        retryJob?.cancel()
+        retryJob = null
         try {
             val pending = cache.getDirtyEntries().size
             val flushed = flushDirtyEntries()
@@ -130,10 +228,7 @@ class StorageService(
             // Saves the new backend has not taken yet stay pending and are written to it later.
             cache.clearWritten()
         } finally {
-            val cacheConfig = plugin.configManager.mainConfig.cache
-            if (cacheConfig.enabled && cacheConfig.writeBehindSeconds > 0) {
-                startWriteBehind()
-            }
+            startFlushing()
         }
 
         previous.shutdown()
@@ -150,9 +245,22 @@ class StorageService(
         // Stop write-behind
         writeBehindJob?.cancel()
         writeBehindJob = null
+        retryJob?.cancel()
+        retryJob = null
 
-        // Flush dirty cache entries
+        // Flush dirty cache entries; what storage refuses stays in the journal for the next start.
         flushDirtyEntries()
+        val left = cache.getDirtyCount()
+        if (left > 0) {
+            Logging.severe(
+                if (journal != null && journalActive) {
+                    "$left save(s) could not be written at shutdown; they are kept in ${PendingJournal.FILE_NAME} " +
+                        "and written at the next start"
+                } else {
+                    "$left save(s) could not be written at shutdown and could not be journalled; they are lost"
+                }
+            )
+        }
 
         // Shutdown storage
         storage.shutdown()
@@ -173,41 +281,47 @@ class StorageService(
 
             // If async saving is disabled, save immediately
             if (!plugin.configManager.mainConfig.features.asyncSaving) {
-                return storage.savePlayerData(data).also {
-                    if (it) {
-                        cache.markClean(data)
-                        // Broadcast update to other servers if sync is enabled
-                        broadcastDataUpdate(data)
-                    }
-                }
+                return writeNow(data)
             }
+
+            // While storage is refusing writes, keep the journal current with this save too.
+            if (journalActive) updateJournal()
 
             // Async saving: the data is cached and marked dirty, normally flushed by the write-behind
             // job. But if write-behind is NOT running (e.g. cache.writeBehindSeconds <= 0), nothing
             // would ever persist it until shutdown - so kick off a background write ourselves to
             // avoid silently losing the save on a crash/restart.
             if (!isWriteBehindActive()) {
-                scope.launch {
-                    try {
-                        if (storage.savePlayerData(data)) {
-                            cache.markClean(data)
-                            broadcastDataUpdate(data)
-                        }
-                    } catch (e: Exception) {
-                        Logging.error("Async persist failed for ${data.uuid} in group ${data.group}", e)
-                    }
-                }
+                scope.launch { writeNow(data) }
             }
 
             return true
         }
 
-        val success = storage.savePlayerData(data)
-        if (success) {
+        // No cache: write now. A save storage refuses is still kept pending (and journalled) and
+        // retried; the caller is told it was not written.
+        cache.put(data, markDirty = true)
+        return writeNow(data)
+    }
+
+    /**
+     * Writes the pending save [data] now. Written: no longer pending (unless a newer save replaced
+     * it meanwhile). Refused: stays pending and goes in the journal.
+     */
+    private suspend fun writeNow(data: PlayerData): Boolean {
+        val written = try {
+            storage.savePlayerData(data)
+        } catch (e: Exception) {
+            Logging.error("Saving ${data.uuid} in group ${data.group} failed", e)
+            false
+        }
+        if (written) {
+            cache.markCleanIfCurrent(data)
             // Broadcast update to other servers if sync is enabled
             broadcastDataUpdate(data)
         }
-        return success
+        afterWrite(written)
+        return written
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -653,7 +767,12 @@ class StorageService(
         // dirty. Do NOT increment again here, or persisted versions drift ahead of reality and trip
         // sync conflict detection.
 
-        val savedCount = storage.savePlayerDataBatch(dirty)
+        val savedCount = try {
+            storage.savePlayerDataBatch(dirty)
+        } catch (e: Exception) {
+            Logging.error("Write-behind flush failed", e)
+            0
+        }
 
         if (savedCount == dirty.size) {
             // Full success: mark clean and broadcast updates.
@@ -673,6 +792,7 @@ class StorageService(
                     "keeping the remainder dirty for retry"
             )
         }
+        afterWrite(savedCount == dirty.size)
 
         return savedCount
     }
@@ -687,15 +807,22 @@ class StorageService(
         val dirty = cache.getDirtyEntries().filter { it.uuid == uuid }
         if (dirty.isEmpty()) return true
 
-        val saved = storage.savePlayerDataBatch(dirty)
+        val saved = try {
+            storage.savePlayerDataBatch(dirty)
+        } catch (e: Exception) {
+            Logging.error("Writing the pending saves of $uuid failed", e)
+            0
+        }
         if (saved != dirty.size) {
             Logging.warning("Wrote $saved/${dirty.size} pending saves for $uuid; keeping them dirty for retry")
+            afterWrite(false)
             return false
         }
         dirty.forEach { data ->
             cache.markCleanIfCurrent(data)
             broadcastDataUpdate(data)
         }
+        afterWrite(true)
         return true
     }
 
@@ -704,6 +831,33 @@ class StorageService(
      * persist themselves rather than relying on a flush that will never happen.
      */
     private fun isWriteBehindActive(): Boolean = writeBehindJob?.isActive == true
+
+    // Retries pending saves when write-behind is off (saves are then written as they are made,
+    // and only one storage refused waits here).
+    private var retryJob: Job? = null
+
+    /** How often pending saves are retried when write-behind is off. */
+    internal var retryIntervalMillis = 30_000L
+
+    /** Starts write-behind when it is configured, otherwise the retry of refused saves. */
+    private fun startFlushing() {
+        val cacheConfig = plugin.configManager.mainConfig.cache
+        if (cacheConfig.enabled && cacheConfig.writeBehindSeconds > 0) {
+            startWriteBehind()
+            return
+        }
+        retryJob = scope.launch {
+            while (isActive) {
+                delay(retryIntervalMillis)
+                if (cache.getDirtyCount() == 0) continue
+                try {
+                    flushDirtyEntries()
+                } catch (e: Exception) {
+                    Logging.error("Retrying pending saves failed", e)
+                }
+            }
+        }
+    }
 
     /**
      * Starts the write-behind background job.

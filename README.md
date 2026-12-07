@@ -469,6 +469,16 @@ loads is copied to `<name>.last-good.yml` (`config.last-good.yml`, `groups.last-
   MariaDB `sslMode=trust`, PostgreSQL `sslmode=require`); `properties` add or override JDBC
   parameters, e.g. to verify the certificate.
 
+### Saves storage has not taken yet
+
+Saves wait in memory for the write-behind flush (`cache.write-behind-seconds`), apart from the
+cache, so the cache's size cap and expiry never drop one. When storage refuses a write (the
+database is down), the waiting saves are also written to `plugins/xInventories/pending-writes.bin`
+and retried until storage takes them; the file is deleted once it has. If the server stops or
+crashes first, the next start writes them from that file. A `pending-writes.bin` that cannot be
+read completely is moved to `pending-writes.bin.unreadable-<time>`, never deleted, and reported in
+the console; the saves that could be read from it are still written.
+
 ### Table prefix
 `storage.table-prefix` (default `xinventories_`, the names of every earlier release) is put in
 front of every table name, so several servers can keep separate data in one database. Letters,

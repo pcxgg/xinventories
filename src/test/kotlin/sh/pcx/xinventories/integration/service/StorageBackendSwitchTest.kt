@@ -29,6 +29,9 @@ import java.util.logging.Logger
 @DisplayName("Storage backend switch and migration of pending saves")
 class StorageBackendSwitchTest {
 
+    @org.junit.jupiter.api.io.TempDir
+    lateinit var dataFolder: java.nio.file.Path
+
     private lateinit var plugin: XInventories
     private lateinit var configManager: ConfigManager
     private lateinit var scope: CoroutineScope
@@ -46,6 +49,9 @@ class StorageBackendSwitchTest {
         every { Logging.error(any<String>(), any()) } just Runs
 
         plugin = mockk(relaxed = true)
+        // The pending-writes journal lives in the data folder.
+        every { plugin.plugin } returns plugin
+        every { plugin.dataFolder } returns dataFolder.toFile()
         configManager = mockk(relaxed = true)
         every { plugin.configManager } returns configManager
         every { plugin.serviceManager.groupService.getGroup(any()) } returns null

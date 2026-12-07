@@ -672,6 +672,19 @@ class StorageService(
     suspend fun getAllPlayerUUIDs(): Set<UUID> = storage.getAllPlayerUUIDs()
 
     /**
+     * The UUID of the player stored under [name] (see [Storage.findPlayerUuid]); null when there is
+     * no such record or storage cannot be read.
+     */
+    suspend fun findPlayerUuid(name: String): UUID? = try {
+        storage.findPlayerUuid(name)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logging.warning("Could not look up player '$name' in storage: ${e.message}")
+        null
+    }
+
+    /**
      * Gets groups for a player.
      */
     suspend fun getPlayerGroups(uuid: UUID): Set<String> = storage.getPlayerGroups(uuid)

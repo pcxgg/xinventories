@@ -103,6 +103,13 @@ interface Storage {
     suspend fun getAllPlayerUUIDs(): Set<UUID>
 
     /**
+     * The UUID stored with [name] (the player name saved in the records, case-insensitive), the
+     * most recently saved one when several players used it; null when no record has that name.
+     * Reads storage only: never a web lookup. Implementations without an index may scan.
+     */
+    suspend fun findPlayerUuid(name: String): UUID? = null
+
+    /**
      * Gets all groups that have data for a player.
      *
      * @param uuid Player UUID

@@ -164,6 +164,10 @@ class SqlSchema(val dialect: SqlDialect, prefix: String = DEFAULT_PREFIX) {
     val existsPlayerDataByGroup = "SELECT 1 FROM $playerData WHERE uuid = ? AND group_name = ? LIMIT 1"
     val selectAllUuids = "SELECT DISTINCT uuid FROM $playerData"
     val selectPlayerGroups = "SELECT DISTINCT group_name FROM $playerData WHERE uuid = ?"
+
+    /** The newest record's UUID for a player name; the parameter is the name in lower case. */
+    val selectUuidByName =
+        "SELECT uuid FROM $playerData WHERE LOWER(player_name) = ? ORDER BY timestamp DESC LIMIT 1"
     val countEntries = "SELECT COUNT(*) FROM $playerData"
 
     // ═══════════════════════════════════════════════════════════════════

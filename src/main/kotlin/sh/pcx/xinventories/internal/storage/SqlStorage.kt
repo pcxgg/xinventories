@@ -199,6 +199,18 @@ abstract class SqlStorage(
         result
     }
 
+    override suspend fun findPlayerUuid(name: String): UUID? {
+        if (!initialized) return null
+        return db { conn ->
+            conn.prepareStatement(schema.selectUuidByName).use { stmt ->
+                stmt.setString(1, name.lowercase())
+                stmt.executeQuery().use { rs ->
+                    if (rs.next()) runCatching { UUID.fromString(rs.getString("uuid")) }.getOrNull() else null
+                }
+            }
+        }
+    }
+
     override suspend fun doGetPlayerGroups(uuid: UUID): Set<String> = db { conn ->
         conn.prepareStatement(schema.selectPlayerGroups).use { stmt ->
             stmt.setString(1, uuid.toString())

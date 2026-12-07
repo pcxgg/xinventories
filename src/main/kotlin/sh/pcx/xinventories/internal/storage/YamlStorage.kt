@@ -220,6 +220,36 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
         }
     }
 
+    /**
+     * Scans the player folders, reading only the `player-name:` line of each player's newest file:
+     * there is no index by name in YAML storage.
+     */
+    override suspend fun findPlayerUuid(name: String): UUID? {
+        if (!initialized) return null
+        return withContext(Dispatchers.IO) {
+            val dirs = playersDir.listFiles { file -> file.isDirectory } ?: return@withContext null
+            var best: Pair<UUID, Long>? = null
+            for (dir in dirs) {
+                val uuid = runCatching { UUID.fromString(dir.name) }.getOrNull() ?: continue
+                val newest = dir.listFiles { file -> file.extension == "yml" }?.maxByOrNull { it.lastModified() }
+                    ?: continue
+                if (!storedName(newest).equals(name, ignoreCase = true)) continue
+                if (best == null || newest.lastModified() > best.second) best = uuid to newest.lastModified()
+            }
+            best?.first
+        }
+    }
+
+    /** The top-level `player-name` value of a record file, without parsing the whole file. */
+    private fun storedName(file: File): String? = try {
+        file.bufferedReader().useLines { lines ->
+            lines.firstOrNull { it.startsWith("player-name:") }
+                ?.substringAfter(':')?.trim()?.removeSurrounding("'")?.removeSurrounding("\"")
+        }
+    } catch (e: java.io.IOException) {
+        null
+    }
+
     override suspend fun doGetPlayerGroups(uuid: UUID): Set<String> {
         val playerDir = getPlayerDirectory(uuid)
 

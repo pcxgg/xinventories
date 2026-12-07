@@ -120,6 +120,21 @@ End-to-end suite (`./gradlew plugwrightTest`, real servers with mineflayer bots)
 
 Exact runs, newest first. Only what is listed here was run; nothing else is claimed.
 
+- 2026-12-07, `./gradlew plugwrightTestLocal`, three times in a row, Paper 26.3 build 181: 87 cases
+  each time, 59 passed, 0 failed, 28 skipped (the import specs). Run to check the fix for
+  `/xinv mine death gives back what was lost at the last death`, which had failed about one run in
+  five with "Expected 9 to be 0". The earlier server logs (kept in the Gradle daemon output) show
+  the cause: in passing runs the `kill @e[type=item]` two seconds after the death answered
+  "Killed Redstone Dust"; in the three failing runs found it answered nothing (no item left), so
+  the respawned bot had picked its 9 redstone up again once the 40-tick pickup delay ran out. The test
+  now removes the drops at once and checks the answers. Its `gamerule keepInventory false` did
+  nothing on 26.3: over RCON that server answers "Incorrect argument for command" for
+  `keepInventory` and "Game rule keep_inventory is currently set to false" for `keep_inventory`
+  (checked by hand on the same server). The plugin was not at fault.
+- 2026-12-07, `ChangelogSectionScriptTest` and `PluginDescriptorTest` (unit). The GitHub release
+  and CI workflows themselves have not run since they changed; `.github/scripts/changelog-section.sh`
+  was also run by hand against CHANGELOG.md (1.2.1 extracted; 1.2.2 and 1.3.0 refused as
+  Unreleased).
 - 2026-12-05, `./gradlew test` (JDK 25): 4280 cases, 0 failed, 63 skipped (the 23
   `ServerStorageTest` cases, the 8 `DependencyIntegrationTest` cases, and the 32 above).
 - 2026-12-05, `./gradlew plugwrightTestLocal`, twice in a row, Paper 26.3 build 181: 87 cases each

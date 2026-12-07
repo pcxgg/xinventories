@@ -4,7 +4,7 @@
   "version": "${version}",
   "description": "Tells xInventories backends when a player switches servers",
   "url": "https://github.com/pcxgg/xinventories",
-  "authors": ["PCX"],
+  "authors": ["Supatuck"],
   "dependencies": [],
   "main": "sh.pcx.xinventories.velocity.XInventoriesCompanion"
 }

@@ -85,12 +85,12 @@ Unit tests (`./gradlew test`, JUnit 5 + MockK + MockBukkit 26.3):
 - Run on the Paper 26.3 API in MockBukkit, on JDK 25. They do not start a server.
 - Storage: YAML and SQLite run for real in a temporary folder. MySQL, MariaDB and PostgreSQL run only
   in `ServerStorageTest`, and only when `XINV_TEST_MYSQL`, `XINV_TEST_MARIADB` or
-  `XINV_TEST_POSTGRESQL` point at a server (see the test's header); otherwise its 26 cases are
-  skipped. CI does not set them.
+  `XINV_TEST_POSTGRESQL` point at a server (see the test's header); otherwise its 29 cases are
+  skipped. CI does not set them. Each case drops the tables it created, `schema_version` included.
 - `DependencyIntegrationTest` (8 cases, runtime dependency downloads) runs only with
   `XINVENTORIES_INTEGRATION_TESTS=true`.
 - Of the other skipped cases, 23 are `@Disabled` and 9 skip themselves where MockBukkit throws
-  `UnimplementedOperationException` (as of the 4280-case run on 2026-12-05: 63 skipped in all).
+  `UnimplementedOperationException` (as of the 4370-case run on 2026-12-07: 69 skipped in all).
 - `ApiCompatibilityTest` checks the compiled main classes against the Paper and Spigot 1.20.6 APIs
   and the Paper 26.3 API; it does not run the plugin on those versions.
 - Stand-ins replace Redis (an embedded Redis or a mocked client), WorldGuard, Vault, Discord's HTTP
@@ -110,15 +110,33 @@ End-to-end suite (`./gradlew plugwrightTest`, real servers with mineflayer bots)
 - WorldGuard (region groups), Vault with an economy plugin (per-group balances, the death restore
   cost), a real Discord webhook, PlaceholderAPI and LuckPerms on a server.
 - Real HuskSync or MySQLPlayerDataBridge data.
-- MySQL, MariaDB and PostgreSQL servers, unless `XINV_TEST_*` is set for `ServerStorageTest` (CI
-  does not), including the `player_name` widening migration on MySQL and the `schema_version`
-  migrations on those servers (`SchemaMigratorTest` runs them on SQLite only).
+- A MySQL server. `ServerStorageTest`'s MySQL cases have run only with MySQL's driver
+  (Connector/J) against a MariaDB server (see Recorded runs), so the `player_name` widening
+  migration has not run on real MySQL.
+- The `schema_version` migrations on PostgreSQL: its one recorded run predates them
+  (`SchemaMigratorTest` runs them on SQLite; the 2026-12-07 run on MariaDB below).
+- `ServerStorageTest`'s cases added after the recorded runs (the conditional save of a replayed
+  journal, the stored player names for the name index) have not run against any database server.
+  CI never runs `ServerStorageTest` against a server.
 - Paper, Spigot and Folia from 1.20.5 to 26.2: only the API checks above cover them.
 - On Folia and Spigot, everything outside the three `SMOKE` specs.
 
 ## Recorded runs
 
 Exact runs, newest first. Only what is listed here was run; nothing else is claimed.
+
+- 2026-12-07, `./gradlew test` (JDK 25): 4370 cases, 0 failed, 69 skipped (the 29
+  `ServerStorageTest` cases, the 8 `DependencyIntegrationTest` cases, and the 32 above).
+- 2026-12-07, `./gradlew test --tests '*ServerStorageTest'` with `XINV_TEST_MYSQL` and
+  `XINV_TEST_MARIADB` both set to a MariaDB 10.11.14 server (no PostgreSQL): 23 cases (all the
+  class had then), 16 passed, 0 failed, 7 skipped (PostgreSQL). Passed for both MySQL's and
+  MariaDB's driver: a table created by 1.2.1 gains the new columns and the wider `player_name` and
+  keeps its rows, updates and key separation, a full record round trip, a batch in one
+  transaction, versions/deaths/temporary groups, Paper's byte item format, two prefixes and a
+  restart, and the item format conversion. Afterwards the test database still held
+  18 `<prefix>schema_version` tables: the cleanup dropped the other four tables of each prefix
+  only. It now drops every table the schema creates (`SqlSchema.tables`, which
+  `SqliteTablePrefixTest` checks against the tables a start creates).
 
 - 2026-12-07, `./gradlew build -x detekt --rerun-tasks` (JDK 25): 4335 cases, 0 failed, 63
   skipped. Before the fix one full build failed `PlayerStateSwitchTest` "a respawn outside the
@@ -144,7 +162,12 @@ Exact runs, newest first. Only what is listed here was run; nothing else is clai
 - 2026-12-07, `ChangelogSectionScriptTest` and `PluginDescriptorTest` (unit). The GitHub release
   and CI workflows themselves have not run since they changed; `.github/scripts/changelog-section.sh`
   was also run by hand against CHANGELOG.md (1.2.1 extracted; 1.2.2 and 1.3.0 refused as
-  Unreleased).
+  Unreleased). The 1.2.2 section has since been merged into 1.3.0.
+- 2026-12-05, `./gradlew test --tests '*ServerStorageTest'`, MySQL's and MariaDB's driver against
+  a MariaDB 10.11.14 server and PostgreSQL 17.10: the first run passed the 16 MySQL and MariaDB
+  cases and failed the 7 PostgreSQL cases at connection (the database `xinv_test` did not exist
+  on that server, a setup error); a second run with PostgreSQL alone passed its 7 cases. The class
+  then had no `schema_version` migrations.
 - 2026-12-05, `./gradlew test` (JDK 25): 4280 cases, 0 failed, 63 skipped (the 23
   `ServerStorageTest` cases, the 8 `DependencyIntegrationTest` cases, and the 32 above).
 - 2026-12-05, `./gradlew plugwrightTestLocal`, twice in a row, Paper 26.3 build 181: 87 cases each

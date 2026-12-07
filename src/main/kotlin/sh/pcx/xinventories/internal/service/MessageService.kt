@@ -1,6 +1,7 @@
 package sh.pcx.xinventories.internal.service
 
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.util.applyPlaceholders
 import sh.pcx.xinventories.internal.util.miniMessage
 import sh.pcx.xinventories.internal.util.toComponent
 import net.kyori.adventure.text.Component
@@ -60,11 +61,9 @@ class MessageService(private val plugin: PluginContext) {
             .build()
     }
 
-    private fun format(text: String, placeholders: Array<out Pair<String, String>>): Component {
-        var message = text
-        placeholders.forEach { (placeholder, value) -> message = message.replace("{$placeholder}", value) }
-        return miniMessage.deserialize(message)
-    }
+    /** [text] is MiniMessage from the messages files; placeholder values are plain text. */
+    private fun format(text: String, placeholders: Array<out Pair<String, String>>): Component =
+        miniMessage.deserialize(applyPlaceholders(text, placeholders))
 
     /**
      * Gets a formatted message component.
@@ -159,15 +158,9 @@ class MessageService(private val plugin: PluginContext) {
     fun parse(message: String): Component = miniMessage.deserialize(message)
 
     /**
-     * Parses a MiniMessage string with placeholders.
+     * Parses a MiniMessage string with placeholders, whose values are inserted as plain text.
      */
-    fun parse(message: String, vararg placeholders: Pair<String, String>): Component {
-        var result = message
-        placeholders.forEach { (key, value) ->
-            result = result.replace("{$key}", value)
-        }
-        return miniMessage.deserialize(result)
-    }
+    fun parse(message: String, vararg placeholders: Pair<String, String>): Component = format(message, placeholders)
 
     /**
      * Strips MiniMessage tags from a string.

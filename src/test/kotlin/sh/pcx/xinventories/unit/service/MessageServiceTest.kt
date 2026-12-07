@@ -25,6 +25,7 @@ import sh.pcx.xinventories.internal.config.MainConfig
 import sh.pcx.xinventories.internal.config.MessagesConfig
 import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.util.Logging
+import sh.pcx.xinventories.internal.util.toComponent
 import java.util.UUID
 import java.util.logging.Logger
 
@@ -1354,6 +1355,61 @@ class MessageServiceTest {
             assertTrue(text.contains("5"))
             assertTrue(text.contains("10"))
             assertTrue(text.contains("manual"))
+        }
+    }
+
+    @Nested
+    @DisplayName("Placeholder values are plain text")
+    inner class PlaceholderInjectionTests {
+
+        private val evil = "<red>Bob<click:run_command:'/op Bob'><hover:show_text:'x'>click</click> {player}"
+
+        // Any: ClickEvent is generic in Adventure 5 (test classpath) but not in 4 (main)
+        private fun Component.allClickEvents(): List<Any> =
+            listOfNotNull(clickEvent()) + children().flatMap { it.allClickEvents() }
+
+        private fun Component.allColors(): List<net.kyori.adventure.text.format.TextColor> =
+            listOfNotNull(color()) + children().flatMap { it.allColors() }
+
+        @Test
+        @DisplayName("tags and a click event in a value are shown, not parsed")
+        fun valueTagsAreNotParsed() {
+            val component = messageService.get("player-not-found", "player" to evil)
+
+            assertTrue(component.allClickEvents().isEmpty(), "a click event was injected")
+            assertTrue(plainSerializer.serialize(component).contains(evil), plainSerializer.serialize(component))
+        }
+
+        @Test
+        @DisplayName("formatting from the template still applies")
+        fun templateFormattingKept() {
+            val component = messageService.parse(
+                "<click:run_command:'/xinv help'><aqua>{player}</aqua></click>",
+                "player" to evil
+            )
+
+            val clicks = component.allClickEvents()
+            assertTrue(clicks.isNotEmpty())
+            assertTrue(clicks.all { "/xinv help" in it.toString() && "/op" !in it.toString() }, clicks.toString())
+            assertTrue(component.allColors().all { it == net.kyori.adventure.text.format.NamedTextColor.AQUA })
+            assertEquals(evil, plainSerializer.serialize(component))
+        }
+
+        @Test
+        @DisplayName("a value is not substituted again")
+        fun singlePass() {
+            val component = messageService.parse("{a} {b}", "a" to "{b}", "b" to "x")
+
+            assertEquals("{b} x", plainSerializer.serialize(component))
+        }
+
+        @Test
+        @DisplayName("String.toComponent inserts values as plain text")
+        fun toComponentIsSafe() {
+            val component = "<gray>{reason}".toComponent("reason" to evil)
+
+            assertTrue(component.allClickEvents().isEmpty())
+            assertEquals(evil, plainSerializer.serialize(component))
         }
     }
 }

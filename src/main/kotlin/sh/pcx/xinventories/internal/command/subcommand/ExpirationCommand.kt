@@ -57,7 +57,7 @@ class ExpirationCommand : Subcommand {
 
         messages.sendRaw(sender, "expiration-status-header")
         messages.sendRaw(sender, "expiration-status-enabled",
-            "enabled" to if (status.enabled) "<green>Enabled" else "<red>Disabled"
+            "enabled" to if (status.enabled) "Enabled" else "Disabled"
         )
         messages.sendRaw(sender, "expiration-status-days",
             "days" to status.inactivityDays.toString()
@@ -66,7 +66,7 @@ class ExpirationCommand : Subcommand {
             "permission" to status.excludePermission
         )
         messages.sendRaw(sender, "expiration-status-backup",
-            "backup" to if (status.backupBeforeDelete) "<green>Yes" else "<yellow>No"
+            "backup" to if (status.backupBeforeDelete) "Yes" else "No"
         )
         messages.sendRaw(sender, "expiration-status-schedule",
             "schedule" to status.schedule

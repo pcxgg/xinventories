@@ -257,7 +257,8 @@ class LockingService(
         // Build message
         var message = config.defaultMessage
         lock.reason?.let {
-            message += " <gray>Reason: <white>$it"
+            // The reason is typed by an admin: plain text, never MiniMessage
+            message += " <gray>Reason: <white>${miniMessage.escapeTags(it)}"
         }
         if (lock.expiresAt != null) {
             message += " <gray>Expires in: <white>${lock.getRemainingTimeString()}"

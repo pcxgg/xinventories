@@ -25,16 +25,29 @@ val miniMessage: MiniMessage = MiniMessage.miniMessage()
  */
 fun String.toComponent(): Component = miniMessage.deserialize(this)
 
+private val placeholderPattern = Regex("\\{([^{}\\s]+)}")
+
 /**
- * Parses a MiniMessage string with placeholders.
+ * [template] with every `{name}` from [placeholders] replaced by its value as plain text: tags in
+ * a value are escaped, so a player name, lock reason or item name containing `<click:...>` or
+ * `<red>` shows those characters and never becomes formatting or a click event. One pass, so a
+ * value that contains another `{name}` is not substituted again. Unknown names stay as they are.
  */
-fun String.toComponent(vararg placeholders: Pair<String, String>): Component {
-    var result = this
-    placeholders.forEach { (key, value) ->
-        result = result.replace("{$key}", value)
+fun applyPlaceholders(template: String, placeholders: Array<out Pair<String, String>>): String {
+    if (placeholders.isEmpty()) return template
+    val values = HashMap<String, String>(placeholders.size * 2)
+    placeholders.forEach { (key, value) -> values.putIfAbsent(key, value) }
+    return placeholderPattern.replace(template) { match ->
+        values[match.groupValues[1]]?.let { miniMessage.escapeTags(it) } ?: match.value
     }
-    return miniMessage.deserialize(result)
 }
+
+/**
+ * Parses a MiniMessage string with placeholders. The template is MiniMessage; placeholder values
+ * are inserted as plain text (see [applyPlaceholders]).
+ */
+fun String.toComponent(vararg placeholders: Pair<String, String>): Component =
+    miniMessage.deserialize(applyPlaceholders(this, placeholders))
 
 /**
  * Sends a MiniMessage formatted message to a CommandSender.

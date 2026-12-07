@@ -124,6 +124,39 @@ class HookManagerTest {
     inner class RegisterHooksTests {
 
         @Test
+        @DisplayName("A LinkageError from PlaceholderAPI is caught and leaves no hook")
+        fun placeholderApiLinkageErrorIsCaught() {
+            every { pluginManager.getPlugin("PlaceholderAPI") } returns mockk<Plugin>()
+            mockkConstructor(PlaceholderAPIHook::class)
+            try {
+                every { anyConstructed<PlaceholderAPIHook>().register() } throws NoSuchMethodError("me.clip.Foo.bar()")
+                val hookManager = HookManager(plugin)
+
+                assertDoesNotThrow { hookManager.registerHooks() }
+                assertFalse(hookManager.hasPlaceholderAPI())
+            } finally {
+                unmockkConstructor(PlaceholderAPIHook::class)
+            }
+        }
+
+        @Test
+        @DisplayName("A LinkageError from Vault is caught and leaves no hook")
+        fun vaultLinkageErrorIsCaught() {
+            every { pluginManager.getPlugin("Vault") } returns mockk<Plugin>()
+            mockkConstructor(VaultHook::class)
+            try {
+                every { anyConstructed<VaultHook>().initialize() } throws NoClassDefFoundError("net/milkbowl/vault/Foo")
+                val hookManager = HookManager(plugin)
+
+                assertDoesNotThrow { hookManager.registerHooks() }
+                assertFalse(hookManager.hasVault())
+                assertNull(hookManager.getVaultHook())
+            } finally {
+                unmockkConstructor(VaultHook::class)
+            }
+        }
+
+        @Test
         @DisplayName("Should not throw when no plugins are present")
         fun noThrowWhenNoPlugins() {
             val hookManager = HookManager(plugin)

@@ -27,7 +27,12 @@ class HookManager(private val plugin: PluginContext) {
                 placeholderAPIHook?.register()
                 Logging.info("PlaceholderAPI hook registered")
             } catch (e: Exception) {
+                placeholderAPIHook = null
                 Logging.warning("Failed to register PlaceholderAPI hook: ${e.message}")
+            } catch (e: LinkageError) {
+                // An installed PlaceholderAPI whose classes do not match the API compiled against
+                placeholderAPIHook = null
+                Logging.warning("Failed to register PlaceholderAPI hook (incompatible version?): $e")
             }
         }
 
@@ -45,7 +50,12 @@ class HookManager(private val plugin: PluginContext) {
                     registerEconomyProvider()
                 }
             } catch (e: Exception) {
+                vaultHook = null
                 Logging.warning("Failed to register Vault hook: ${e.message}")
+            } catch (e: LinkageError) {
+                // Vault present without the classes the hook needs (or an incompatible version)
+                vaultHook = null
+                Logging.warning("Failed to register Vault hook (incompatible version?): $e")
             }
         }
 
@@ -81,7 +91,11 @@ class HookManager(private val plugin: PluginContext) {
             )
             economyProvider?.register()
         } catch (e: Exception) {
+            economyProvider = null
             Logging.warning("Failed to register economy provider: ${e.message}")
+        } catch (e: LinkageError) {
+            economyProvider = null
+            Logging.warning("Failed to register economy provider (incompatible Vault?): $e")
         }
     }
 

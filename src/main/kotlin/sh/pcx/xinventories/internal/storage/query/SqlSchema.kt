@@ -137,6 +137,31 @@ class SqlSchema(val dialect: SqlDialect, prefix: String = DEFAULT_PREFIX) {
     /** Insert or update one player data row; parameters in [playerDataColumns] order. */
     val upsertPlayerData: String = upsert(playerData, playerDataColumnNames, playerDataKey)
 
+    /**
+     * Like [upsertPlayerData], but an existing row is only updated when the new version is higher
+     * than the stored one; parameters in [playerDataColumns] order. On SQLite and PostgreSQL a
+     * skipped update reports 0 rows. MySQL reports a matched row either way (Connector/J counts
+     * found rows), so the caller reads the version back with [selectPlayerDataVersion].
+     */
+    val upsertPlayerDataIfNewer: String = run {
+        val placeholders = playerDataColumnNames.joinToString(", ") { "?" }
+        val insert = "INSERT INTO $playerData (${playerDataColumnNames.joinToString(", ")}) VALUES ($placeholders)"
+        // version goes last: MySQL applies the assignments in order, and every condition must see
+        // the stored version, not the new one.
+        val updated = playerDataColumnNames.filter { it !in playerDataKey && it != "version" } + "version"
+        when (dialect) {
+            SqlDialect.MYSQL -> "$insert ON DUPLICATE KEY UPDATE " +
+                updated.joinToString(", ") { "$it = IF(VALUES(version) > version, VALUES($it), $it)" }
+            SqlDialect.SQLITE, SqlDialect.POSTGRESQL ->
+                "$insert ON CONFLICT(${playerDataKey.joinToString(", ")}) DO UPDATE SET " +
+                    updated.joinToString(", ") { "$it = excluded.$it" } +
+                    " WHERE $playerData.version < excluded.version"
+        }
+    }
+
+    /** The stored version of one row: key parameters uuid, group, gamemode. */
+    val selectPlayerDataVersion = "SELECT version FROM $playerData WHERE uuid = ? AND group_name = ? AND gamemode = ?"
+
     val selectPlayerData = "SELECT * FROM $playerData WHERE uuid = ? AND group_name = ? AND gamemode = ?"
 
     /**

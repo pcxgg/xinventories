@@ -51,6 +51,16 @@ class UnreadableRecordException(message: String, cause: Throwable? = null) : Exc
  */
 class StaleRecordException(message: String) : Exception(message)
 
+/** What [Storage.savePlayerDataIfNewer] did. */
+sealed interface ConditionalSaveResult {
+
+    /** The record was written. */
+    data object Written : ConditionalSaveResult
+
+    /** Storage holds [storedVersion], the same as the record's version or newer; nothing was written. */
+    data class NotNewer(val storedVersion: Long) : ConditionalSaveResult
+}
+
 /**
  * Every stored record of one player: the ones that were read ([data], keyed like
  * [Storage.loadAllPlayerData]) and the ones that exist but could not be read ([failures], keyed by

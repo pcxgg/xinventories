@@ -31,6 +31,7 @@ import sh.pcx.xinventories.internal.model.InventoryVersion
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.model.TemporaryGroupAssignment
 import sh.pcx.xinventories.internal.model.VersionTrigger
+import sh.pcx.xinventories.internal.storage.ConditionalSaveResult
 import sh.pcx.xinventories.internal.storage.PooledSqlStorage
 import sh.pcx.xinventories.internal.storage.SqlServer
 import sh.pcx.xinventories.internal.util.ItemCodec
@@ -293,6 +294,35 @@ class ServerStorageTest {
         assertEquals(setOf(other), storage.getAllPlayerUUIDs())
         assertTrue(storage.isHealthy())
         assertTrue(storage.getStorageSize() > 0, "storage size of ${server.displayName}")
+    }
+
+    @ParameterizedTest
+    @EnumSource(SqlServer::class)
+    @DisplayName("a conditional save never replaces a newer row another handle wrote")
+    fun conditionalSave(server: SqlServer) = runBlocking {
+        val prefix = randomPrefix()
+        val serverA = storage(server, prefix)
+        val serverB = storage(server, prefix)
+        assertTrue(serverB.savePlayerData(fullData().apply { version = 200; level = 50 }))
+
+        assertEquals(
+            ConditionalSaveResult.NotNewer(200),
+            serverA.savePlayerDataIfNewer(fullData().apply { version = 100; level = 10 })
+        )
+        assertEquals(
+            ConditionalSaveResult.NotNewer(200),
+            serverA.savePlayerDataIfNewer(fullData().apply { version = 200; level = 11 })
+        )
+        assertEquals(50, serverB.loadPlayerData(uuid, "survival", GameMode.SURVIVAL)?.level)
+
+        assertEquals(
+            ConditionalSaveResult.Written,
+            serverA.savePlayerDataIfNewer(fullData().apply { version = 300; level = 70 })
+        )
+        val stored = serverB.loadPlayerData(uuid, "survival", GameMode.SURVIVAL)!!
+        assertEquals(70, stored.level)
+        assertEquals(300, stored.version)
+        assertEquals(ConditionalSaveResult.Written, serverA.savePlayerDataIfNewer(fullData(id = other)))
     }
 
     @ParameterizedTest

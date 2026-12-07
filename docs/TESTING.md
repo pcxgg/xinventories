@@ -85,7 +85,7 @@ Unit tests (`./gradlew test`, JUnit 5 + MockK + MockBukkit 26.3):
 - Run on the Paper 26.3 API in MockBukkit, on JDK 25. They do not start a server.
 - Storage: YAML and SQLite run for real in a temporary folder. MySQL, MariaDB and PostgreSQL run only
   in `ServerStorageTest`, and only when `XINV_TEST_MYSQL`, `XINV_TEST_MARIADB` or
-  `XINV_TEST_POSTGRESQL` point at a server (see the test's header); otherwise its 23 cases are
+  `XINV_TEST_POSTGRESQL` point at a server (see the test's header); otherwise its 26 cases are
   skipped. CI does not set them.
 - `DependencyIntegrationTest` (8 cases, runtime dependency downloads) runs only with
   `XINVENTORIES_INTEGRATION_TESTS=true`.

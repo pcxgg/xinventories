@@ -23,6 +23,7 @@ import sh.pcx.xinventories.internal.config.FeaturesConfig
 import sh.pcx.xinventories.internal.config.MainConfig
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.service.StorageService
+import sh.pcx.xinventories.internal.storage.ConditionalSaveResult
 import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.internal.storage.Storage
 import sh.pcx.xinventories.internal.util.Logging
@@ -86,6 +87,13 @@ class PendingWritesTest {
         coEvery { storage.savePlayerData(any()) } answers {
             val data = firstArg<PlayerData>()
             if (!storageUp) false else true.also { written[data.uuid to data.group] = data }
+        }
+        // Replayed journal saves are written only over an older stored version; nothing is stored here.
+        coEvery { storage.savePlayerDataIfNewer(any()) } answers {
+            val data = firstArg<PlayerData>()
+            if (!storageUp) throw IllegalStateException("storage is down")
+            written[data.uuid to data.group] = data
+            ConditionalSaveResult.Written
         }
         coEvery { storage.loadPlayerDataResult(any(), any(), any()) } returns LoadResult.Missing
     }

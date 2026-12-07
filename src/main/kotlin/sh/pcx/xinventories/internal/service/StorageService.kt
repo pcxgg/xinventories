@@ -6,6 +6,7 @@ import sh.pcx.xinventories.internal.cache.PlayerDataCache
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.config.StorageConfig
 import sh.pcx.xinventories.internal.storage.AllPlayerDataResult
+import sh.pcx.xinventories.internal.storage.ConditionalSaveResult
 import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.internal.storage.StaleRecordException
 import sh.pcx.xinventories.internal.storage.Storage
@@ -13,6 +14,7 @@ import sh.pcx.xinventories.internal.storage.StorageFactory
 import sh.pcx.xinventories.internal.storage.UnreadableRecordException
 import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.internal.util.PlayerDataSerializer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -84,16 +86,16 @@ class StorageService(
         activeType = config.storage.type
 
         journal = journalFile?.let(::PendingJournal)
-        val replayed = replayJournal()
+        val replayCount = replayJournal()
 
         startFlushing()
 
         initialized = true
         Logging.info("Storage service initialized with ${config.storage.type} backend")
 
-        if (replayed > 0) {
-            val written = flushDirtyEntries()
-            if (written >= replayed) Logging.info("Wrote the $replayed saves from ${PendingJournal.FILE_NAME}")
+        if (replayCount > 0) {
+            flushDirtyEntries()
+            if (!journalActive) Logging.info("Settled the $replayCount saves from ${PendingJournal.FILE_NAME}")
         }
     }
 
@@ -105,6 +107,11 @@ class StorageService(
     // be written (storage is down), they are also kept on disk in pending-writes.bin, rewritten
     // after every failed flush and every save made meanwhile, and deleted once storage took them
     // all. A failed final flush therefore leaves them in the file, and the next start replays it.
+    //
+    // A replayed save can be older than the stored record: on a network, another server may have
+    // saved the player after this one stopped. Replayed saves are therefore written only where
+    // storage holds an older version of the slot (Storage.savePlayerDataIfNewer); the others are
+    // dropped with a warning, and the newer stored record stays.
 
     private var journal: PendingJournal? = null
 
@@ -113,6 +120,12 @@ class StorageService(
     private var journalActive = false
 
     private val journalLock = Any()
+
+    // The saves replayed from the journal that are still pending: cache key to version. A pending
+    // entry is a replay while its version is the one recorded here (a newer save replaces it).
+    private val replayed = ConcurrentHashMap<String, Long>()
+
+    private fun isReplay(data: PlayerData): Boolean = replayed[versionKey(data)] == data.version
 
     /** Loads pending-writes.bin into the pending saves. @return how many saves were replayed */
     private fun replayJournal(): Int {
@@ -134,6 +147,7 @@ class StorageService(
         )
         loaded.records.forEach { data ->
             noteLoaded(data)
+            replayed[versionKey(data)] = data.version
             cache.put(data, markDirty = true)
         }
         journalActive = true
@@ -344,6 +358,7 @@ class StorageService(
         val next = maxOf(maxOf(knownVersions[key] ?: 0L, data.version) + 1, clock())
         data.version = next
         knownVersions.merge(key, next, ::maxOf)
+        replayed.remove(key)
         savedVersions.getOrPut(data.uuid) { ConcurrentHashMap() }
             .merge(PlayerDataSerializer.slotKey(data), next, ::maxOf)
     }
@@ -780,34 +795,99 @@ class StorageService(
         // dirty. Do NOT increment again here, or persisted versions drift ahead of reality and trip
         // sync conflict detection.
 
-        val savedCount = try {
-            storage.savePlayerDataBatch(dirty)
-        } catch (e: Exception) {
-            Logging.error("Write-behind flush failed", e)
-            0
-        }
-
-        if (savedCount == dirty.size) {
-            // Full success: mark clean and broadcast updates.
-            dirty.forEach { data ->
-                // A save that replaced the entry during the write is not on disk yet.
-                cache.markCleanIfCurrent(data)
-                // Broadcast update to other servers if sync is enabled
-                broadcastDataUpdate(data)
-            }
-        } else {
-            // Partial/total failure. savePlayerDataBatch reports only a count, not which entries
-            // failed, so keep them ALL dirty for the next flush rather than marking them clean and
-            // silently dropping whatever did not persist. Re-saving the ones that succeeded is
-            // harmless (idempotent upsert).
+        val outcome = writePending(dirty, "Write-behind flush failed")
+        if (!outcome.allSettled) {
             Logging.warning(
-                "Write-behind flush persisted $savedCount/${dirty.size} entries; " +
+                "Write-behind flush persisted ${outcome.written}/${dirty.size} entries; " +
                     "keeping the remainder dirty for retry"
             )
         }
-        afterWrite(savedCount == dirty.size)
+        afterWrite(outcome.allSettled)
 
-        return savedCount
+        return outcome.written
+    }
+
+    /**
+     * What [writePending] did: [written] entries reached storage or were settled (a replayed save
+     * storage already had a newer version of); [allSettled] when none of them is still pending.
+     */
+    private class WriteOutcome(val written: Int, val allSettled: Boolean)
+
+    /**
+     * Writes the pending saves [entries]. Saves made on this server go in one batch; saves replayed
+     * from the journal are written one by one, only over an older stored version. A written save
+     * is marked clean (unless a newer save replaced it meanwhile) and broadcast; a replayed save
+     * storage has a newer version of is dropped. Everything else stays pending.
+     */
+    private suspend fun writePending(entries: List<PlayerData>, failureMessage: String): WriteOutcome {
+        val (replays, fresh) = entries.partition(::isReplay)
+        var written = 0
+        var allSettled = true
+
+        if (fresh.isNotEmpty()) {
+            val saved = try {
+                storage.savePlayerDataBatch(fresh)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logging.error(failureMessage, e)
+                0
+            }
+            written += saved
+            if (saved == fresh.size) {
+                fresh.forEach { data ->
+                    // A save that replaced the entry during the write is not on disk yet.
+                    cache.markCleanIfCurrent(data)
+                    broadcastDataUpdate(data)
+                }
+            } else {
+                // savePlayerDataBatch reports only a count, not which entries failed, so keep
+                // them ALL dirty for the next flush rather than dropping whatever did not persist.
+                // Re-saving the ones that succeeded is harmless (idempotent upsert).
+                allSettled = false
+            }
+        }
+
+        replays.forEach { data -> if (writeReplay(data)) written++ else allSettled = false }
+        return WriteOutcome(written, allSettled)
+    }
+
+    /**
+     * Writes a save replayed from the journal unless storage holds the same or a newer version of
+     * its slot. @return false when storage could not be asked (the save stays pending)
+     */
+    private suspend fun writeReplay(data: PlayerData): Boolean {
+        val result = try {
+            storage.savePlayerDataIfNewer(data)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logging.error("Writing the journalled save of ${data.uuid} in group '${data.group}' failed", e)
+            return false
+        }
+        val key = versionKey(data)
+        replayed.remove(key, data.version)
+        when (result) {
+            ConditionalSaveResult.Written -> {
+                cache.markCleanIfCurrent(data)
+                broadcastDataUpdate(data)
+            }
+            is ConditionalSaveResult.NotNewer -> {
+                if (result.storedVersion != data.version) {
+                    Logging.warning(
+                        "Skipped the journalled save of ${data.uuid} in group '${data.group}' " +
+                            "(${data.storageGameMode?.name ?: "combined slot"}, version ${data.version}): " +
+                            "storage holds version ${result.storedVersion}, saved after it, possibly by another " +
+                            "server. The newer stored record is kept."
+                    )
+                }
+                knownVersions.merge(key, result.storedVersion, ::maxOf)
+                // Drop the older copy so the next load reads the stored record.
+                cache.markCleanIfCurrent(data)
+                cache.invalidateWritten(data.uuid, data.group, data.storageGameMode)
+            }
+        }
+        return true
     }
 
     /**
@@ -820,23 +900,12 @@ class StorageService(
         val dirty = cache.getDirtyEntries().filter { it.uuid == uuid }
         if (dirty.isEmpty()) return true
 
-        val saved = try {
-            storage.savePlayerDataBatch(dirty)
-        } catch (e: Exception) {
-            Logging.error("Writing the pending saves of $uuid failed", e)
-            0
+        val outcome = writePending(dirty, "Writing the pending saves of $uuid failed")
+        if (!outcome.allSettled) {
+            Logging.warning("Wrote ${outcome.written}/${dirty.size} pending saves for $uuid; keeping them dirty for retry")
         }
-        if (saved != dirty.size) {
-            Logging.warning("Wrote $saved/${dirty.size} pending saves for $uuid; keeping them dirty for retry")
-            afterWrite(false)
-            return false
-        }
-        dirty.forEach { data ->
-            cache.markCleanIfCurrent(data)
-            broadcastDataUpdate(data)
-        }
-        afterWrite(true)
-        return true
+        afterWrite(outcome.allSettled)
+        return outcome.allSettled
     }
 
     /**

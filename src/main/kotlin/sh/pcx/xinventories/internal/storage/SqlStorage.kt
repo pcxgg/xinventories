@@ -58,6 +58,33 @@ abstract class SqlStorage(
         }
     }
 
+    /**
+     * The conditional write is one statement ([SqlSchema.upsertPlayerDataIfNewer]), so a newer row
+     * another server writes at the same moment is never replaced. The stored version is read back
+     * afterwards: it says whether this record is the one stored (MySQL's row count cannot).
+     */
+    override suspend fun savePlayerDataIfNewer(data: PlayerData): ConditionalSaveResult {
+        check(initialized) { "$name storage is not initialized" }
+        val row = PlayerDataSerializer.toSqlMap(data)
+        return db { conn ->
+            val changed = conn.prepareStatement(schema.upsertPlayerDataIfNewer).use { stmt ->
+                bindPlayerData(stmt, row)
+                stmt.executeUpdate()
+            }
+            val stored = conn.prepareStatement(schema.selectPlayerDataVersion).use { stmt ->
+                stmt.setString(1, data.uuid.toString())
+                stmt.setString(2, data.group)
+                stmt.setString(3, data.storageGameMode?.name ?: PlayerDataSerializer.COMBINED_SLOT)
+                stmt.executeQuery().use { rs -> if (rs.next()) rs.getLong(1) else null }
+            }
+            if (changed > 0 && stored == data.version) {
+                ConditionalSaveResult.Written
+            } else {
+                ConditionalSaveResult.NotNewer(stored ?: -1)
+            }
+        }
+    }
+
     override suspend fun doSavePlayerDataBatch(dataList: List<PlayerData>): Int {
         // Serialised first: a failure must not leave a half-written transaction behind.
         val rows = dataList.map { PlayerDataSerializer.toSqlMap(it) }

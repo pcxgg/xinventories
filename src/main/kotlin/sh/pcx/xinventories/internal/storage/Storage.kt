@@ -36,6 +36,33 @@ interface Storage {
     suspend fun savePlayerData(data: PlayerData): Boolean
 
     /**
+     * Writes [data] only when its slot holds no record, or one with a lower version: a record that
+     * this or another server saved after [data] was made is never replaced by it. Used for saves
+     * replayed from the pending-writes journal after a restart, which may be older than what a
+     * server of the network wrote meanwhile.
+     *
+     * The default reads the stored record and compares before writing (enough for storage one
+     * server owns, such as YAML); the SQL backends make the write itself conditional.
+     *
+     * @return [ConditionalSaveResult.Written], or [ConditionalSaveResult.NotNewer] when storage holds
+     *   the same version or a newer one (nothing was written)
+     * @throws Exception when storage could not be read or written: nothing is known to be written
+     */
+    suspend fun savePlayerDataIfNewer(data: PlayerData): ConditionalSaveResult {
+        when (val current = loadPlayerDataResult(data.uuid, data.group, data.storageGameMode)) {
+            is LoadResult.Found ->
+                if (current.data.version >= data.version) return ConditionalSaveResult.NotNewer(current.data.version)
+            LoadResult.Missing -> Unit
+            // A corrupt record that was copied to quarantine may be replaced; anything else may not.
+            is LoadResult.Failed -> if (current.quarantinedTo == null) {
+                throw IllegalStateException("the stored record could not be read to compare versions", current.error)
+            }
+        }
+        if (!savePlayerData(data)) throw IllegalStateException("$name storage did not take the save")
+        return ConditionalSaveResult.Written
+    }
+
+    /**
      * Loads player data for a specific group and gamemode.
      *
      * @param uuid Player UUID

@@ -35,33 +35,47 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build with Gradle
-        run: ./gradlew shadowJar :velocity-companion:jar
-
-      - name: Get version from tag
+      # The tag must name the version the build produces: v1.3.0 releases version '1.3.0'.
+      - name: Check the tag against the project version
         id: get_version
-        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          PROJECT_VERSION=$(./gradlew -q properties --property version | sed -n 's/^version: //p')
+          if [ "$VERSION" != "$PROJECT_VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the project version '$PROJECT_VERSION' in build.gradle"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
 
+      # The CHANGELOG.md section for the version (.github/scripts/changelog-section.sh): a missing or
+      # empty section, or one still marked Unreleased, stops the release.
       - name: Extract changelog for version
         id: changelog
+        env:
+          VERSION: ${{ steps.get_version.outputs.VERSION }}
         run: |
-          # Extract the changelog section for this version
-          VERSION="${{ steps.get_version.outputs.VERSION }}"
+          CHANGELOG=$(bash .github/scripts/changelog-section.sh "$VERSION" CHANGELOG.md)
+          {
+            echo "CHANGELOG<<CHANGELOG_EOF"
+            echo "$CHANGELOG"
+            echo "CHANGELOG_EOF"
+          } >> "$GITHUB_OUTPUT"
 
-          # Extract content between this version header and the next version header
-          CHANGELOG=$(awk -v ver="$VERSION" '
-            /^## \[/ {
-              if (found) exit
-              if (index($0, "[" ver "]")) found=1
-              next
-            }
-            found { print }
-          ' CHANGELOG.md)
+      # The full build: compile, unit tests of the plugin and the Velocity companion, both jars.
+      # Detekt is left out: 1.23.8 cannot run on JDK 25 (the Lint workflow runs it on JDK 21).
+      - name: Build and test with Gradle
+        run: ./gradlew build -x detekt
 
-          # Handle multi-line output
-          echo "CHANGELOG<<EOF" >> $GITHUB_OUTPUT
-          echo "$CHANGELOG" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+      - name: Check the jars were built
+        env:
+          VERSION: ${{ steps.get_version.outputs.VERSION }}
+        run: |
+          for jar in "build/libs/xInventories-$VERSION.jar" "velocity-companion/build/libs/xInventories-Velocity-$VERSION.jar"; do
+            if [ ! -s "$jar" ]; then
+              echo "::error::$jar is missing or empty"
+              exit 1
+            fi
+          done
 
       - name: Create Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
@@ -70,13 +84,14 @@ jobs:
           body: |
             ## Installation
 
-            1. Download `xInventories-${{ steps.get_version.outputs.VERSION }}.jar` below
-            2. Place in your server's `plugins/` folder
-            3. Restart your server (Paper will download dependencies automatically)
+            1. Download `xInventories-${{ steps.get_version.outputs.VERSION }}.jar` below and put it in your server's `plugins/` folder.
+            2. Start the server. On first start xInventories downloads the libraries the server does not already provide from Maven Central and checks each against its SHA-256.
+            3. On a network with sync enabled you can also put `xInventories-Velocity-${{ steps.get_version.outputs.VERSION }}.jar` on the Velocity proxy (optional).
 
             ### Requirements
-            - **Paper 1.20.5+** (1.20.5 - 26.3)
-            - **Java 21+** (Minecraft 26.1+ servers require Java 25; the jar runs on both)
+            - **Spigot, Paper or Folia 1.20.5 to 26.3** (one jar for all of them; Paper is recommended)
+            - **Java 21+** (Minecraft 26.x servers need Java 25)
+            - Optional companion: **Velocity 3.4.0+**
 
             ---
 
@@ -88,7 +103,8 @@ jobs:
 
             See [README](https://github.com/pcxgg/xinventories#readme) for full documentation.
           files: |
-            build/libs/xInventories-*.jar
-            velocity-companion/build/libs/xInventories-Velocity-*.jar
+            build/libs/xInventories-${{ steps.get_version.outputs.VERSION }}.jar
+            velocity-companion/build/libs/xInventories-Velocity-${{ steps.get_version.outputs.VERSION }}.jar
+          fail_on_unmatched_files: true
           draft: false
           prerelease: false

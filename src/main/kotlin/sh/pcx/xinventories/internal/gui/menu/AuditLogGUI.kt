@@ -153,7 +153,8 @@ class AuditLogGUI(
                                 player.sendMessage(Component.text("Player not found: $input", NamedTextColor.RED))
                                 AuditLogGUI(plugin, filterAction, filterPlayer, filterPlayerName, filterFrom, filterTo, currentPage).open(player)
                             } else {
-                                AuditLogGUI(plugin, filterAction, targetPlayer.uniqueId, targetPlayer.name ?: input, filterFrom, filterTo, 0).open(player)
+                                val shownName = PlayerLookup.shownName(targetPlayer, input)
+                                AuditLogGUI(plugin, filterAction, targetPlayer.uniqueId, shownName, filterFrom, filterTo, 0).open(player)
                             }
                         }
                     }

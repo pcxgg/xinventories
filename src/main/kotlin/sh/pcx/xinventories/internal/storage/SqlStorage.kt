@@ -221,6 +221,23 @@ abstract class SqlStorage(
         }
     }
 
+    override suspend fun loadPlayerNames(): List<StoredPlayerName> {
+        if (!initialized) return emptyList()
+        return db { conn ->
+            conn.createStatement().use { stmt ->
+                stmt.executeQuery(schema.selectPlayerNames).use { rs ->
+                    buildList {
+                        while (rs.next()) {
+                            val uuid = runCatching { UUID.fromString(rs.getString("uuid")) }.getOrNull() ?: continue
+                            val name = rs.getString("player_name") ?: continue
+                            add(StoredPlayerName(uuid, name, rs.getLong("saved_at")))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     override suspend fun doGetPlayerGroups(uuid: UUID): Set<String> = db { conn ->
         conn.prepareStatement(schema.selectPlayerGroups).use { stmt ->
             stmt.setString(1, uuid.toString())

@@ -22,7 +22,9 @@ import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.platform.PlatformBridge
 import sh.pcx.xinventories.internal.platform.ServerPlatform
 import sh.pcx.xinventories.internal.service.StorageService
+import sh.pcx.xinventories.internal.platform.SpigotBridge
 import sh.pcx.xinventories.internal.util.PlayerLookup
+import sh.pcx.xinventories.internal.util.PlayerNameIndex
 import java.util.UUID
 
 @DisplayName("PlayerLookup")
@@ -40,10 +42,12 @@ class PlayerLookupTest {
         ServerPlatform.override(bridge)
         every { plugin.serviceManager.storageService } returns storage
         coEvery { storage.findPlayerUuid(any()) } returns null
+        PlayerNameIndex.clear()
     }
 
     @AfterEach
     fun tearDown() {
+        PlayerNameIndex.clear()
         ServerPlatform.override(null)
         unmockkStatic(Bukkit::class)
     }
@@ -65,6 +69,43 @@ class PlayerLookupTest {
 
         assertSame(known, PlayerLookup.find(plugin, "Alex"))
         coVerify(exactly = 0) { storage.findPlayerUuid(any()) }
+    }
+
+    @Test
+    fun `then the plugin's name index, without waiting on storage`() = runBlocking {
+        val uuid = UUID.randomUUID()
+        val indexed = mockk<OfflinePlayer> { every { uniqueId } returns uuid }
+        PlayerNameIndex.record(uuid, "Notch")
+        every { Bukkit.getOfflinePlayer(uuid) } returns indexed
+
+        assertSame(indexed, PlayerLookup.known("notch"))
+        assertSame(indexed, PlayerLookup.find(plugin, "Notch"))
+        assertEquals(uuid, PlayerLookup.knownUuid("NOTCH"))
+        coVerify(exactly = 0) { storage.findPlayerUuid(any()) }
+    }
+
+    @Test
+    fun `on Spigot a known player comes from the index and player files are never scanned`() {
+        ServerPlatform.override(SpigotBridge)
+        val uuid = UUID.randomUUID()
+        val indexed = mockk<OfflinePlayer> { every { uniqueId } returns uuid }
+        PlayerNameIndex.record(uuid, "Jeb")
+        every { Bukkit.getOfflinePlayer(uuid) } returns indexed
+
+        assertSame(indexed, PlayerLookup.known("Jeb"))
+        assertNull(PlayerLookup.known("Dinnerbone"))
+        verify(exactly = 0) { Bukkit.getOfflinePlayers() }
+    }
+
+    @Test
+    fun `the name shown for an offline player comes from the index, not from the player`() {
+        val uuid = UUID.randomUUID()
+        val offline = mockk<OfflinePlayer>()
+        PlayerNameIndex.record(uuid, "Notch")
+
+        assertEquals("Notch", PlayerLookup.shownName(offline, "notch"))
+        assertEquals("typed", PlayerLookup.shownName(offline, "typed"))
+        verify(exactly = 0) { offline.name }
     }
 
     @Test

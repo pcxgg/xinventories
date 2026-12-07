@@ -4,6 +4,7 @@ import sh.pcx.xinventories.internal.platform.ServerPlatform
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.model.*
 import sh.pcx.xinventories.internal.util.Logging
+import sh.pcx.xinventories.internal.util.PlayerLookup
 import org.bukkit.Bukkit
 import org.bukkit.GameMode
 import org.bukkit.Material
@@ -174,7 +175,7 @@ class MviImportSource(private val plugin: PluginContext) : ImportSource {
     private fun resolvePlayerFile(baseName: String, namesToUuid: Map<String, UUID>): UUID? {
         parseUuid(baseName)?.let { return it }
         namesToUuid[baseName.lowercase()]?.let { return it }
-        return ServerPlatform.bridge.cachedOfflinePlayer(baseName)?.uniqueId
+        return PlayerLookup.known(baseName)?.uniqueId
     }
 
     private fun profileFiles(): List<File> {

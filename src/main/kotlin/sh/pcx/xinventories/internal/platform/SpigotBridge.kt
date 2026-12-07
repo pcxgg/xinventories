@@ -71,8 +71,12 @@ object SpigotBridge : PlatformBridge {
     override fun itemFromBytes(bytes: ByteArray): ItemStack =
         throw UnsupportedOperationException("Reading Paper's byte item format needs a Paper server")
 
-    override fun cachedOfflinePlayer(name: String): OfflinePlayer? =
-        Bukkit.getOfflinePlayers().firstOrNull { it.name.equals(name, ignoreCase = true) }
+    /**
+     * Always null: Spigot keeps no in-memory cache of players by name, and the alternative,
+     * `Bukkit.getOfflinePlayers()`, reads every saved player file on the calling thread.
+     * [sh.pcx.xinventories.internal.util.PlayerLookup] uses the plugin's own name index instead.
+     */
+    override fun cachedOfflinePlayer(name: String): OfflinePlayer? = null
 
     override fun minecraftVersion(): String = Bukkit.getBukkitVersion().substringBefore('-')
 

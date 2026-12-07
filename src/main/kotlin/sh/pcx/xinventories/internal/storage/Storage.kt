@@ -137,6 +137,14 @@ interface Storage {
     suspend fun findPlayerUuid(name: String): UUID? = null
 
     /**
+     * Every player name stored with the records, per player and name, with the time the newest
+     * record carrying it was saved. Read once at startup, off the server thread, to fill the
+     * in-memory name index ([sh.pcx.xinventories.internal.util.PlayerNameIndex]). Implementations
+     * without an index may scan.
+     */
+    suspend fun loadPlayerNames(): List<StoredPlayerName> = emptyList()
+
+    /**
      * Gets all groups that have data for a player.
      *
      * @param uuid Player UUID
@@ -337,3 +345,6 @@ interface Storage {
      */
     suspend fun pruneExpiredTempGroups(): Int
 }
+
+/** A player name stored with a player's records, and when the newest record with it was saved. */
+data class StoredPlayerName(val uuid: UUID, val name: String, val savedAt: Long)

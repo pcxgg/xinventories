@@ -14,8 +14,10 @@ import sh.pcx.xinventories.internal.storage.StorageFactory
 import sh.pcx.xinventories.internal.storage.UnreadableRecordException
 import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.internal.util.PlayerDataSerializer
+import sh.pcx.xinventories.internal.util.PlayerNameIndex
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -87,6 +89,7 @@ class StorageService(
 
         journal = journalFile?.let(::PendingJournal)
         val replayCount = replayJournal()
+        warmNameIndex()
 
         startFlushing()
 
@@ -96,6 +99,25 @@ class StorageService(
         if (replayCount > 0) {
             flushDirtyEntries()
             if (!journalActive) Logging.info("Settled the $replayCount saves from ${PendingJournal.FILE_NAME}")
+        }
+    }
+
+    /**
+     * Fills [PlayerNameIndex] from the names stored with the records, in the background (YAML
+     * storage reads a file per player), so name lookups never read storage on a server thread.
+     */
+    private fun warmNameIndex() {
+        val source = storage
+        scope.launch(Dispatchers.IO) {
+            try {
+                val names = source.loadPlayerNames()
+                names.forEach { PlayerNameIndex.record(it.uuid, it.name, it.savedAt) }
+                Logging.debug { "Player name index: ${names.size} stored names read" }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logging.warning("Could not read the stored player names for name lookups: ${e.message}")
+            }
         }
     }
 
@@ -249,6 +271,7 @@ class StorageService(
             storage = replacement
             activeBackend = backendKey(config)
             activeType = config.type
+            warmNameIndex()
             // A save that raced the flush above is newer than anything converted: keep it, in the
             // new backend, before dropping the old backend's view.
             flushDirtyEntries()
@@ -291,6 +314,7 @@ class StorageService(
 
         // Shutdown storage
         storage.shutdown()
+        PlayerNameIndex.clear()
 
         initialized = false
         Logging.info("Storage service shut down")
@@ -302,6 +326,7 @@ class StorageService(
     suspend fun savePlayerData(data: PlayerData, useCache: Boolean = true): Boolean {
         normalizeSlot(data)
         stampVersion(data)
+        PlayerNameIndex.record(data.uuid, data.playerName, data.timestamp.toEpochMilli())
 
         if (useCache && cache.isEnabled()) {
             cache.put(data, markDirty = true)
@@ -416,6 +441,7 @@ class StorageService(
     suspend fun savePlayerDataImmediate(data: PlayerData): Boolean {
         normalizeSlot(data)
         stampVersion(data)
+        PlayerNameIndex.record(data.uuid, data.playerName, data.timestamp.toEpochMilli())
 
         cache.put(data, markDirty = true)
         return writeNow(data)
@@ -722,6 +748,7 @@ class StorageService(
         dataList.forEach { data ->
             normalizeSlot(data)
             stampVersion(data)
+            PlayerNameIndex.record(data.uuid, data.playerName, data.timestamp.toEpochMilli())
             cache.put(data, markDirty = true)
         }
 

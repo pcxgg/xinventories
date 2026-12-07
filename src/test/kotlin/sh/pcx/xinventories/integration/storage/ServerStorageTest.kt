@@ -423,4 +423,26 @@ class ServerStorageTest {
             again.shutdown()
         }
     }
+
+    @ParameterizedTest
+    @EnumSource(SqlServer::class)
+    @DisplayName("the stored player names are listed for the name index, each with its newest save")
+    fun storedNames(server: SqlServer) = runBlocking {
+        val storage = storage(server)
+        storage.savePlayerData(fullData())
+        storage.savePlayerData(fullData(group = "nether").apply { timestamp = Instant.ofEpochMilli(1_700_000_500_000L) })
+        storage.savePlayerData(
+            PlayerData(other, "Second", "survival", GameMode.SURVIVAL).apply { timestamp = Instant.ofEpochMilli(5_000L) }
+        )
+
+        val names = storage.loadPlayerNames().associate { it.name to (it.uuid to it.savedAt) }
+
+        assertEquals(
+            mapOf(
+                "Bedrock_Player_With_A_Long_Name" to (uuid to 1_700_000_500_000L),
+                "Second" to (other to 5_000L)
+            ),
+            names
+        )
+    }
 }

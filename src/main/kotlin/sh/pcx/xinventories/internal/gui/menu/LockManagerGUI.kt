@@ -321,6 +321,7 @@ class LockManagerGUI(
                 LockManagerGUI(plugin, filterMode).open(player)
                 return@awaitChatInput
             }
+            val targetName = PlayerLookup.shownName(targetPlayer, playerName)
 
             player.sendMessage(Component.text("Enter lock duration (e.g., 30m, 1h, 1d, or 'permanent'):", NamedTextColor.YELLOW))
 
@@ -353,7 +354,7 @@ class LockManagerGUI(
                         )
                         withContext(plugin.dispatcherFor(player)) {
                             if (lock != null) {
-                                player.sendMessage(Component.text("Locked ${targetPlayer.name}'s inventory!", NamedTextColor.GREEN))
+                                player.sendMessage(Component.text("Locked $targetName's inventory!", NamedTextColor.GREEN))
                             } else {
                                 player.sendMessage(Component.text("Failed to lock inventory (may have been cancelled)", NamedTextColor.RED))
                             }

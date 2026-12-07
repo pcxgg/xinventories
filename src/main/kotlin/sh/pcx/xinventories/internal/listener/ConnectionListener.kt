@@ -2,6 +2,7 @@ package sh.pcx.xinventories.internal.listener
 
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.util.Logging
+import sh.pcx.xinventories.internal.util.PlayerNameIndex
 import kotlinx.coroutines.launch
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -24,6 +25,9 @@ class ConnectionListener(private val plugin: PluginContext) : Listener {
         val player = event.player
 
         Logging.debug { "Player ${player.name} joining, loading inventory..." }
+
+        // Name lookups (commands, Vault by name, menu prompts) answer from memory.
+        PlayerNameIndex.record(player.uniqueId, player.name)
 
         // Their per-group balances, so Vault and placeholders answer from memory.
         plugin.serviceManager.economyService.warm(player.uniqueId)

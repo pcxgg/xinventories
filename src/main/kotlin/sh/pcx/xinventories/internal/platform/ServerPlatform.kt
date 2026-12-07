@@ -59,7 +59,10 @@ interface PlatformBridge {
      */
     fun itemFromBytes(bytes: ByteArray): ItemStack
 
-    /** A known offline player by name, without a web lookup; null when the server has not seen them. */
+    /**
+     * A known offline player by name from the server's in-memory cache, without a web lookup or a
+     * disk read; null when the server has no such cache entry (always on Spigot, which has none).
+     */
     fun cachedOfflinePlayer(name: String): OfflinePlayer?
 
     /** The Minecraft version, e.g. "1.21.4" or "26.3". */

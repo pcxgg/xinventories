@@ -15,6 +15,7 @@ import sh.pcx.xinventories.internal.listener.ConnectionListener
 import sh.pcx.xinventories.internal.service.InventoryService
 import sh.pcx.xinventories.internal.service.ServiceManager
 import sh.pcx.xinventories.internal.util.Logging
+import sh.pcx.xinventories.internal.util.PlayerNameIndex
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -110,6 +111,18 @@ class ConnectionListenerTest {
             listener.onPlayerJoin(event)
 
             coVerify(exactly = 1) { inventoryService.handlePlayerJoin(player) }
+        }
+
+        @Test
+        @DisplayName("should put the joining player in the name index")
+        fun shouldIndexPlayerNameOnJoin() {
+            PlayerNameIndex.clear()
+            val player = server.addPlayer("IndexedPlayer")
+
+            listener.onPlayerJoin(PlayerJoinEvent(player, Component.text("joined")))
+
+            assertEquals(player.uniqueId, PlayerNameIndex.find("indexedplayer"))
+            PlayerNameIndex.clear()
         }
 
         @Test

@@ -2,6 +2,7 @@ package sh.pcx.xinventories.internal.util
 
 import org.bukkit.Bukkit
 import org.bukkit.OfflinePlayer
+import org.bukkit.entity.Player
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.platform.ServerPlatform
 import java.util.UUID
@@ -14,24 +15,37 @@ import java.util.UUID
  * server, and when that fails it returns a made-up offline-mode UUID that commands then locked,
  * edited or exported as if it were a real player.
  *
- * Order: an online player with exactly that name; a player the server already knows
- * ([sh.pcx.xinventories.internal.platform.PlatformBridge.cachedOfflinePlayer]: Paper's user cache,
- * the saved players on Spigot); then, where a coroutine can wait, the plugin's own records (the
- * player name saved with each inventory). Nothing found means null.
+ * Order: an online player with exactly that name; a player in the server's in-memory cache
+ * ([sh.pcx.xinventories.internal.platform.PlatformBridge.cachedOfflinePlayer]: Paper's user cache;
+ * Spigot has none); a player in the plugin's name index ([PlayerNameIndex]: names stored with the
+ * records, and everyone who joined since the start); then, where a coroutine can wait, a lookup in
+ * storage itself. Nothing found means null. [known] never reads a file or the network, so it is
+ * safe on any server thread.
  */
 object PlayerLookup {
 
-    /** An online or server-known player named [name] (any case); null otherwise. Never blocks on the network. */
+    /**
+     * An online, server-cached or indexed player named [name] (any case); null otherwise. Reads
+     * memory only: never the network, never player files.
+     */
     fun known(name: String): OfflinePlayer? {
         if (name.isBlank()) return null
         Bukkit.getPlayerExact(name)?.let { return it }
-        return try {
-            ServerPlatform.bridge.cachedOfflinePlayer(name)
+        try {
+            ServerPlatform.bridge.cachedOfflinePlayer(name)?.let { return it }
         } catch (e: RuntimeException) {
             Logging.debug { "Cached player lookup for '$name' failed: ${e.message}" }
-            null
         }
+        return PlayerNameIndex.find(name)?.let { Bukkit.getOfflinePlayer(it) }
     }
+
+    /**
+     * The name to show for [player], found by [known] from what was [typed], from memory only: the
+     * online player's name, else the spelling in the name index, else [typed]. Not
+     * `OfflinePlayer.name`, which on Spigot reads that player's file on the calling thread.
+     */
+    fun shownName(player: OfflinePlayer, typed: String): String =
+        (player as? Player)?.name ?: PlayerNameIndex.spelling(typed) ?: typed
 
     /**
      * [known], then the plugin's stored records (read off the calling thread). The player found

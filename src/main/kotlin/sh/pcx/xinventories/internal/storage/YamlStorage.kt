@@ -240,6 +240,20 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
         }
     }
 
+    /** The name in each player's newest record file (see [findPlayerUuid]: there is no index). */
+    override suspend fun loadPlayerNames(): List<StoredPlayerName> {
+        if (!initialized) return emptyList()
+        return withContext(Dispatchers.IO) {
+            val dirs = playersDir.listFiles { file -> file.isDirectory } ?: return@withContext emptyList()
+            dirs.mapNotNull { dir ->
+                val uuid = runCatching { UUID.fromString(dir.name) }.getOrNull() ?: return@mapNotNull null
+                val newest = dir.listFiles { file -> file.extension == "yml" }?.maxByOrNull { it.lastModified() }
+                    ?: return@mapNotNull null
+                storedName(newest)?.takeIf { it.isNotBlank() }?.let { StoredPlayerName(uuid, it, newest.lastModified()) }
+            }
+        }
+    }
+
     /** The top-level `player-name` value of a record file, without parsing the whole file. */
     private fun storedName(file: File): String? = try {
         file.bufferedReader().useLines { lines ->

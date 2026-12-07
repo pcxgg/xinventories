@@ -198,6 +198,10 @@ class SqlSchema(val dialect: SqlDialect, prefix: String = DEFAULT_PREFIX) {
         "SELECT uuid FROM $playerData WHERE LOWER(player_name) = ? ORDER BY timestamp DESC LIMIT 1"
     val countEntries = "SELECT COUNT(*) FROM $playerData"
 
+    /** Every (uuid, player name) pair with the newest timestamp it was saved at. */
+    val selectPlayerNames =
+        "SELECT uuid, player_name, MAX(timestamp) AS saved_at FROM $playerData GROUP BY uuid, player_name"
+
     // ═══════════════════════════════════════════════════════════════════
     // Versions, deaths, temporary groups
     // ═══════════════════════════════════════════════════════════════════

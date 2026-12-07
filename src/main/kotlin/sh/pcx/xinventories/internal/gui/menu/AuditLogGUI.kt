@@ -15,6 +15,7 @@ import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.model.AuditAction
 import sh.pcx.xinventories.internal.model.AuditEntry
 import sh.pcx.xinventories.internal.util.Logging
+import sh.pcx.xinventories.internal.util.PlayerLookup
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -147,8 +148,13 @@ class AuditLogGUI(
                         if (input.lowercase() == "cancel") {
                             AuditLogGUI(plugin, filterAction, filterPlayer, filterPlayerName, filterFrom, filterTo, currentPage).open(player)
                         } else {
-                            val targetPlayer = plugin.plugin.server.getOfflinePlayer(input)
-                            AuditLogGUI(plugin, filterAction, targetPlayer.uniqueId, input, filterFrom, filterTo, 0).open(player)
+                            val targetPlayer = PlayerLookup.known(input)
+                            if (targetPlayer == null) {
+                                player.sendMessage(Component.text("Player not found: $input", NamedTextColor.RED))
+                                AuditLogGUI(plugin, filterAction, filterPlayer, filterPlayerName, filterFrom, filterTo, currentPage).open(player)
+                            } else {
+                                AuditLogGUI(plugin, filterAction, targetPlayer.uniqueId, targetPlayer.name ?: input, filterFrom, filterTo, 0).open(player)
+                            }
                         }
                     }
                 }

@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.util.PlayerLookup
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.event.TemporaryGroupRemoveEvent
 import sh.pcx.xinventories.internal.model.TemporaryGroupAssignment
@@ -127,7 +128,7 @@ class TempGroupCommand : Subcommand {
         }
 
         val playerName = args[1]
-        val uuid = resolvePlayerUuid(playerName)
+        val uuid = resolvePlayerUuid(plugin, playerName)
 
         if (uuid == null) {
             messages.send(sender, "player-not-found", "player" to playerName)
@@ -154,7 +155,7 @@ class TempGroupCommand : Subcommand {
         }
     }
 
-    private fun handleList(
+    private suspend fun handleList(
         plugin: PluginContext,
         sender: CommandSender,
         args: Array<String>,
@@ -166,7 +167,7 @@ class TempGroupCommand : Subcommand {
         if (args.size >= 2) {
             // Show specific player
             val playerName = args[1]
-            val uuid = resolvePlayerUuid(playerName)
+            val uuid = resolvePlayerUuid(plugin, playerName)
 
             if (uuid == null) {
                 messages.send(sender, "player-not-found", "player" to playerName)
@@ -225,7 +226,7 @@ class TempGroupCommand : Subcommand {
         val playerName = args[1]
         val durationStr = args[2]
 
-        val uuid = resolvePlayerUuid(playerName)
+        val uuid = resolvePlayerUuid(plugin, playerName)
         if (uuid == null) {
             messages.send(sender, "player-not-found", "player" to playerName)
             return
@@ -263,7 +264,7 @@ class TempGroupCommand : Subcommand {
         )
     }
 
-    private fun handleInfo(
+    private suspend fun handleInfo(
         plugin: PluginContext,
         sender: CommandSender,
         args: Array<String>,
@@ -280,7 +281,7 @@ class TempGroupCommand : Subcommand {
         }
 
         val playerName = args[1]
-        val uuid = resolvePlayerUuid(playerName)
+        val uuid = resolvePlayerUuid(plugin, playerName)
 
         if (uuid == null) {
             messages.send(sender, "player-not-found", "player" to playerName)
@@ -328,29 +329,9 @@ class TempGroupCommand : Subcommand {
         }
     }
 
-    private fun resolvePlayerUuid(nameOrUuid: String): java.util.UUID? {
-        // Try UUID first
-        try {
-            return java.util.UUID.fromString(nameOrUuid)
-        } catch (e: Exception) {
-            // Not a UUID, try player name
-        }
-
-        // Try online player
-        val onlinePlayer = Bukkit.getPlayerExact(nameOrUuid)
-        if (onlinePlayer != null) {
-            return onlinePlayer.uniqueId
-        }
-
-        // Try offline player
-        @Suppress("DEPRECATION")
-        val offlinePlayer = Bukkit.getOfflinePlayer(nameOrUuid)
-        if (offlinePlayer.hasPlayedBefore()) {
-            return offlinePlayer.uniqueId
-        }
-
-        return null
-    }
+    /** A UUID, or the player of that name (online, known to the server, or in storage); never invented. */
+    private suspend fun resolvePlayerUuid(plugin: PluginContext, nameOrUuid: String): java.util.UUID? =
+        PlayerLookup.findUuid(plugin, nameOrUuid)
 
     override fun tabComplete(plugin: PluginContext, sender: CommandSender, args: Array<String>): List<String> {
         return when (args.size) {

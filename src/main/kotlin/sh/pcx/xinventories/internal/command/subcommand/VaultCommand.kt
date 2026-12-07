@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.util.PlayerLookup
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
@@ -68,7 +69,11 @@ class VaultCommand : Subcommand {
 
             args[0].equals("count", ignoreCase = true) -> {
                 val targetUuid = if (args.size > 1 && player.hasPermission("xinventories.command.vault.others")) {
-                    val targetPlayer = Bukkit.getOfflinePlayer(args[1])
+                    val targetPlayer = PlayerLookup.find(plugin, args[1])
+                    if (targetPlayer == null) {
+                        messages.send(sender, "player-not-found", "player" to args[1])
+                        return true
+                    }
                     targetPlayer.uniqueId
                 } else {
                     player.uniqueId
@@ -87,9 +92,9 @@ class VaultCommand : Subcommand {
                 }
 
                 val targetName = args[0]
-                val targetPlayer = Bukkit.getOfflinePlayer(targetName)
+                val targetPlayer = PlayerLookup.find(plugin, targetName)
 
-                if (!targetPlayer.hasPlayedBefore() && !targetPlayer.isOnline) {
+                if (targetPlayer == null) {
                     messages.send(sender, "player-not-found", "player" to targetName)
                     return true
                 }

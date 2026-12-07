@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.util.PlayerLookup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.bukkit.Bukkit
@@ -8,7 +9,6 @@ import sh.pcx.xinventories.PluginContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.UUID
 import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
@@ -49,7 +49,7 @@ class SyncCommand : Subcommand {
             "status" -> showStatus(plugin, sender, syncService)
             "servers" -> showServers(sender, syncService)
             "locks" -> showLocks(sender, syncService)
-            "lock" -> checkLock(sender, syncService, args.getOrNull(1))
+            "lock" -> checkLock(sender, plugin, syncService, args.getOrNull(1))
             "unlock" -> forceUnlock(sender, plugin, args.getOrNull(1))
             "invalidate" -> invalidateCache(sender, plugin, args.getOrNull(1))
             "stats" -> showStats(sender, syncService)
@@ -143,17 +143,17 @@ class SyncCommand : Subcommand {
         }
     }
 
-    private suspend fun checkLock(sender: CommandSender, syncService: sh.pcx.xinventories.internal.service.SyncService, playerName: String?) {
+    private suspend fun checkLock(sender: CommandSender, plugin: PluginContext, syncService: sh.pcx.xinventories.internal.service.SyncService, playerName: String?) {
         if (playerName == null) {
             sender.sendMessage("§cUsage: /xinv sync lock <player>")
             return
         }
 
         // Try to find player by name or UUID
-        val uuid = try {
-            UUID.fromString(playerName)
-        } catch (e: Exception) {
-            Bukkit.getOfflinePlayer(playerName).uniqueId
+        val uuid = PlayerLookup.findUuid(plugin, playerName)
+        if (uuid == null) {
+            sender.sendMessage("§cPlayer '$playerName' not found.")
+            return
         }
 
         val (isLocked, holder) = withContext(Dispatchers.IO) {
@@ -188,10 +188,10 @@ class SyncCommand : Subcommand {
             return
         }
 
-        val uuid = try {
-            UUID.fromString(playerName)
-        } catch (e: Exception) {
-            Bukkit.getOfflinePlayer(playerName).uniqueId
+        val uuid = PlayerLookup.findUuid(plugin, playerName)
+        if (uuid == null) {
+            sender.sendMessage("§cPlayer '$playerName' not found.")
+            return
         }
 
         if (!withContext(Dispatchers.IO) { syncService.isPlayerLocked(uuid) }) {
@@ -203,7 +203,7 @@ class SyncCommand : Subcommand {
         sender.sendMessage("§aForce released lock for $playerName ($uuid)")
     }
 
-    private fun invalidateCache(sender: CommandSender, plugin: PluginContext, playerName: String?) {
+    private suspend fun invalidateCache(sender: CommandSender, plugin: PluginContext, playerName: String?) {
         if (playerName == null) {
             sender.sendMessage("§cUsage: /xinv sync invalidate <player>")
             return
@@ -215,10 +215,10 @@ class SyncCommand : Subcommand {
             return
         }
 
-        val uuid = try {
-            UUID.fromString(playerName)
-        } catch (e: Exception) {
-            Bukkit.getOfflinePlayer(playerName).uniqueId
+        val uuid = PlayerLookup.findUuid(plugin, playerName)
+        if (uuid == null) {
+            sender.sendMessage("§cPlayer '$playerName' not found.")
+            return
         }
 
         // Invalidate locally

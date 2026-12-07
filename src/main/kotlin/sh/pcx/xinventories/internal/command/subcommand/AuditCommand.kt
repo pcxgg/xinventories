@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.util.PlayerLookup
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.event.HoverEvent
@@ -66,8 +67,8 @@ class AuditCommand : Subcommand {
         val limit = parseLimit(args)
 
         // Try to find player UUID
-        val offlinePlayer = Bukkit.getOfflinePlayer(playerName)
-        if (!offlinePlayer.hasPlayedBefore() && !offlinePlayer.isOnline) {
+        val offlinePlayer = PlayerLookup.find(plugin, playerName)
+        if (offlinePlayer == null) {
             sender.sendMessage(Component.text("Player '$playerName' not found.", NamedTextColor.RED))
             return
         }

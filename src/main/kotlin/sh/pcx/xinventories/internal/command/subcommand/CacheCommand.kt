@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.util.PlayerLookup
 import sh.pcx.xinventories.PluginContext
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
@@ -48,8 +49,7 @@ class CacheCommand : Subcommand {
                 if (args.size > 1) {
                     // Clear specific player
                     val playerName = args[1]
-                    val player = Bukkit.getPlayer(playerName)
-                        ?: Bukkit.getOfflinePlayer(playerName).takeIf { it.hasPlayedBefore() }
+                    val player = PlayerLookup.find(plugin, playerName)
 
                     if (player == null) {
                         messages.send(sender, "player-not-found", "player" to playerName)

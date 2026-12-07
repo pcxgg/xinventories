@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.util.PlayerLookup
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.util.toReadableSize
 import org.bukkit.Bukkit
@@ -108,9 +109,8 @@ class ExportCommand : Subcommand {
                 val fileName = args.getOrNull(2)
 
                 // Find player (offline lookup)
-                @Suppress("DEPRECATION")
-                val targetPlayer = Bukkit.getOfflinePlayer(playerName)
-                if (!targetPlayer.hasPlayedBefore() && !targetPlayer.isOnline) {
+                val targetPlayer = PlayerLookup.find(plugin, playerName)
+                if (targetPlayer == null) {
                     messages.send(sender, "player-not-found", "player" to playerName)
                     return true
                 }

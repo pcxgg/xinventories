@@ -4,6 +4,7 @@ import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.service.EconomyService
 import sh.pcx.xinventories.internal.service.GroupService
 import sh.pcx.xinventories.internal.util.Logging
+import sh.pcx.xinventories.internal.util.PlayerLookup
 import net.milkbowl.vault.economy.Economy
 import net.milkbowl.vault.economy.EconomyResponse
 import org.bukkit.Bukkit
@@ -146,9 +147,16 @@ class XInventoriesEconomyProvider(
     // Player Account Methods
     // ═══════════════════════════════════════════════════════════════════
 
+    // The name-based methods (deprecated in Vault) look the player up among online and
+    // server-known players only: Bukkit.getOfflinePlayer(name) could block on a web request and
+    // invent a UUID for an unknown name, whose balance would then be changed.
+
+    private fun unknownPlayer(playerName: String): EconomyResponse =
+        EconomyResponse(0.0, 0.0, EconomyResponse.ResponseType.FAILURE, "Unknown player: $playerName")
+
     @Deprecated("Use OfflinePlayer variant")
     override fun hasAccount(playerName: String): Boolean {
-        val player = Bukkit.getOfflinePlayer(playerName)
+        val player = PlayerLookup.known(playerName) ?: return false
         return hasAccount(player)
     }
 
@@ -159,7 +167,7 @@ class XInventoriesEconomyProvider(
 
     @Deprecated("Use OfflinePlayer variant")
     override fun hasAccount(playerName: String, worldName: String): Boolean {
-        val player = Bukkit.getOfflinePlayer(playerName)
+        val player = PlayerLookup.known(playerName) ?: return false
         return hasAccount(player, worldName)
     }
 
@@ -174,7 +182,7 @@ class XInventoriesEconomyProvider(
 
     @Deprecated("Use OfflinePlayer variant")
     override fun getBalance(playerName: String): Double {
-        val player = Bukkit.getOfflinePlayer(playerName)
+        val player = PlayerLookup.known(playerName) ?: return 0.0
         return getBalance(player)
     }
 
@@ -184,7 +192,7 @@ class XInventoriesEconomyProvider(
 
     @Deprecated("Use OfflinePlayer variant")
     override fun getBalance(playerName: String, worldName: String): Double {
-        val player = Bukkit.getOfflinePlayer(playerName)
+        val player = PlayerLookup.known(playerName) ?: return 0.0
         return getBalance(player, worldName)
     }
 
@@ -199,7 +207,7 @@ class XInventoriesEconomyProvider(
 
     @Deprecated("Use OfflinePlayer variant")
     override fun has(playerName: String, amount: Double): Boolean {
-        val player = Bukkit.getOfflinePlayer(playerName)
+        val player = PlayerLookup.known(playerName) ?: return false
         return has(player, amount)
     }
 
@@ -209,7 +217,7 @@ class XInventoriesEconomyProvider(
 
     @Deprecated("Use OfflinePlayer variant")
     override fun has(playerName: String, worldName: String, amount: Double): Boolean {
-        val player = Bukkit.getOfflinePlayer(playerName)
+        val player = PlayerLookup.known(playerName) ?: return false
         return has(player, worldName, amount)
     }
 
@@ -223,7 +231,7 @@ class XInventoriesEconomyProvider(
 
     @Deprecated("Use OfflinePlayer variant")
     override fun withdrawPlayer(playerName: String, amount: Double): EconomyResponse {
-        val player = Bukkit.getOfflinePlayer(playerName)
+        val player = PlayerLookup.known(playerName) ?: return unknownPlayer(playerName)
         return withdrawPlayer(player, amount)
     }
 
@@ -232,7 +240,7 @@ class XInventoriesEconomyProvider(
 
     @Deprecated("Use OfflinePlayer variant")
     override fun withdrawPlayer(playerName: String, worldName: String, amount: Double): EconomyResponse {
-        val player = Bukkit.getOfflinePlayer(playerName)
+        val player = PlayerLookup.known(playerName) ?: return unknownPlayer(playerName)
         return withdrawPlayer(player, worldName, amount)
     }
 
@@ -245,7 +253,7 @@ class XInventoriesEconomyProvider(
 
     @Deprecated("Use OfflinePlayer variant")
     override fun depositPlayer(playerName: String, amount: Double): EconomyResponse {
-        val player = Bukkit.getOfflinePlayer(playerName)
+        val player = PlayerLookup.known(playerName) ?: return unknownPlayer(playerName)
         return depositPlayer(player, amount)
     }
 
@@ -254,7 +262,7 @@ class XInventoriesEconomyProvider(
 
     @Deprecated("Use OfflinePlayer variant")
     override fun depositPlayer(playerName: String, worldName: String, amount: Double): EconomyResponse {
-        val player = Bukkit.getOfflinePlayer(playerName)
+        val player = PlayerLookup.known(playerName) ?: return unknownPlayer(playerName)
         return depositPlayer(player, worldName, amount)
     }
 

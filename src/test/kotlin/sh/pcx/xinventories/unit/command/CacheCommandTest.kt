@@ -15,6 +15,8 @@ import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.service.ServiceManager
 import sh.pcx.xinventories.internal.service.StorageService
 import sh.pcx.xinventories.internal.util.Logging
+import sh.pcx.xinventories.internal.platform.PlatformBridge
+import sh.pcx.xinventories.internal.platform.ServerPlatform
 import java.util.UUID
 import java.util.logging.Logger
 
@@ -36,6 +38,7 @@ class CacheCommandTest {
     private lateinit var plugin: XInventories
     private lateinit var serviceManager: ServiceManager
     private lateinit var storageService: StorageService
+    private lateinit var bridge: PlatformBridge
     private lateinit var messageService: MessageService
     private lateinit var cacheCommand: CacheCommand
 
@@ -74,19 +77,15 @@ class CacheCommandTest {
         // Mock Bukkit static methods
         mockkStatic(Bukkit::class)
 
-        // Default mock for getOfflinePlayer(String) to return a player that hasn't played before
-        // This prevents NoClassDefFoundError when the real Bukkit tries to resolve players
-        every { Bukkit.getOfflinePlayer(any<String>()) } answers {
-            val name = firstArg<String>()
-            mockk<OfflinePlayer>(relaxed = true) {
-                every { uniqueId } returns UUID.randomUUID()
-                every { this@mockk.name } returns name
-                every { hasPlayedBefore() } returns false
-            }
-        }
+        // Name lookups (PlayerLookup): online players, then the server's known players through the
+        // platform bridge, then storage. By default nobody is known.
+        bridge = mockk(relaxed = true)
+        every { bridge.cachedOfflinePlayer(any()) } returns null
+        ServerPlatform.override(bridge)
+        coEvery { storageService.findPlayerUuid(any()) } returns null
 
         // Default mock for getPlayer(String) to return null
-        every { Bukkit.getPlayer(any<String>()) } returns null
+        every { Bukkit.getPlayerExact(any<String>()) } returns null
 
         cacheCommand = CacheCommand()
     }
@@ -95,6 +94,7 @@ class CacheCommandTest {
     fun tearDown() {
         clearAllMocks()
         unmockkStatic(Bukkit::class)
+        ServerPlatform.override(null)
     }
 
     // =========================================================================
@@ -430,7 +430,7 @@ class CacheCommandTest {
             val targetUuid = UUID.randomUUID()
             val targetPlayer = createMockPlayer(uuid = targetUuid, name = "TargetPlayer")
 
-            every { Bukkit.getPlayer("TargetPlayer") } returns targetPlayer
+            every { Bukkit.getPlayerExact("TargetPlayer") } returns targetPlayer
 
             val result = cacheCommand.execute(plugin, sender, arrayOf("clear", "TargetPlayer"))
 
@@ -446,8 +446,8 @@ class CacheCommandTest {
             val targetUuid = UUID.randomUUID()
             val offlinePlayer = createMockOfflinePlayer(uuid = targetUuid, name = "OfflinePlayer", hasPlayedBefore = true)
 
-            every { Bukkit.getPlayer("OfflinePlayer") } returns null
-            every { Bukkit.getOfflinePlayer("OfflinePlayer") } returns offlinePlayer
+            every { Bukkit.getPlayerExact("OfflinePlayer") } returns null
+            every { bridge.cachedOfflinePlayer("OfflinePlayer") } returns offlinePlayer.takeIf { it.hasPlayedBefore() }
 
             val result = cacheCommand.execute(plugin, sender, arrayOf("clear", "OfflinePlayer"))
 
@@ -462,8 +462,8 @@ class CacheCommandTest {
             val sender = createMockCommandSender()
             val offlinePlayer = createMockOfflinePlayer(hasPlayedBefore = false)
 
-            every { Bukkit.getPlayer("NonExistent") } returns null
-            every { Bukkit.getOfflinePlayer("NonExistent") } returns offlinePlayer
+            every { Bukkit.getPlayerExact("NonExistent") } returns null
+            every { bridge.cachedOfflinePlayer("NonExistent") } returns offlinePlayer.takeIf { it.hasPlayedBefore() }
 
             val result = cacheCommand.execute(plugin, sender, arrayOf("clear", "NonExistent"))
 
@@ -481,8 +481,8 @@ class CacheCommandTest {
             val onlinePlayer = createMockPlayer(uuid = onlineUuid, name = "Player")
             val offlinePlayer = createMockOfflinePlayer(uuid = offlineUuid, hasPlayedBefore = true)
 
-            every { Bukkit.getPlayer("Player") } returns onlinePlayer
-            every { Bukkit.getOfflinePlayer("Player") } returns offlinePlayer
+            every { Bukkit.getPlayerExact("Player") } returns onlinePlayer
+            every { bridge.cachedOfflinePlayer("Player") } returns offlinePlayer.takeIf { it.hasPlayedBefore() }
 
             val result = cacheCommand.execute(plugin, sender, arrayOf("clear", "Player"))
 
@@ -499,7 +499,7 @@ class CacheCommandTest {
             val targetPlayer = createMockPlayer(uuid = targetUuid, name = "TestPlayer")
 
             // Bukkit.getPlayer is case-insensitive
-            every { Bukkit.getPlayer("testplayer") } returns targetPlayer
+            every { Bukkit.getPlayerExact("testplayer") } returns targetPlayer
 
             val result = cacheCommand.execute(plugin, sender, arrayOf("clear", "testplayer"))
 
@@ -515,7 +515,7 @@ class CacheCommandTest {
             val targetUuid = UUID.randomUUID()
             val targetPlayer = createMockPlayer(uuid = targetUuid, name = "Player_123")
 
-            every { Bukkit.getPlayer("Player_123") } returns targetPlayer
+            every { Bukkit.getPlayerExact("Player_123") } returns targetPlayer
 
             val result = cacheCommand.execute(plugin, sender, arrayOf("clear", "Player_123"))
 
@@ -530,11 +530,11 @@ class CacheCommandTest {
             val sender = createMockCommandSender()
             val onlinePlayer = createMockPlayer(name = "OnlinePlayer")
 
-            every { Bukkit.getPlayer("OnlinePlayer") } returns onlinePlayer
+            every { Bukkit.getPlayerExact("OnlinePlayer") } returns onlinePlayer
 
             cacheCommand.execute(plugin, sender, arrayOf("clear", "OnlinePlayer"))
 
-            verify(exactly = 0) { Bukkit.getOfflinePlayer(any<String>()) }
+            verify(exactly = 0) { bridge.cachedOfflinePlayer(any()) }
         }
     }
 
@@ -624,8 +624,8 @@ class CacheCommandTest {
             val sender = createMockCommandSender()
             val offlinePlayer = createMockOfflinePlayer(hasPlayedBefore = false)
 
-            every { Bukkit.getPlayer("NonExistent") } returns null
-            every { Bukkit.getOfflinePlayer("NonExistent") } returns offlinePlayer
+            every { Bukkit.getPlayerExact("NonExistent") } returns null
+            every { bridge.cachedOfflinePlayer("NonExistent") } returns offlinePlayer.takeIf { it.hasPlayedBefore() }
 
             val result = cacheCommand.execute(plugin, sender, arrayOf("clear", "NonExistent"))
 
@@ -638,7 +638,7 @@ class CacheCommandTest {
             val sender = createMockCommandSender()
             val player = createMockPlayer()
 
-            every { Bukkit.getPlayer("TestPlayer") } returns player
+            every { Bukkit.getPlayerExact("TestPlayer") } returns player
 
             val result = cacheCommand.execute(plugin, sender, arrayOf("clear", "TestPlayer"))
 
@@ -1002,13 +1002,13 @@ class CacheCommandTest {
             val sender = createMockCommandSender()
             val player = createMockPlayer(name = "TestPlayer")
 
-            every { Bukkit.getPlayer("TestPlayer") } returns player
+            every { Bukkit.getPlayerExact("TestPlayer") } returns player
 
             val result = cacheCommand.execute(plugin, sender, arrayOf("clear", "TestPlayer", "extra", "args"))
 
             assertTrue(result)
             // Only the first argument after "clear" should be used as player name
-            verify { Bukkit.getPlayer("TestPlayer") }
+            verify { Bukkit.getPlayerExact("TestPlayer") }
             verify { storageService.invalidateCache(any()) }
         }
 
@@ -1046,7 +1046,7 @@ class CacheCommandTest {
             val playerUuid = UUID.randomUUID()
             val playerSender = createMockPlayer(uuid = playerUuid, name = "SelfPlayer")
 
-            every { Bukkit.getPlayer("SelfPlayer") } returns playerSender
+            every { Bukkit.getPlayerExact("SelfPlayer") } returns playerSender
 
             val result = cacheCommand.execute(plugin, playerSender, arrayOf("clear", "SelfPlayer"))
 
@@ -1062,8 +1062,8 @@ class CacheCommandTest {
             val longName = "A".repeat(100)
             val offlinePlayer = createMockOfflinePlayer(hasPlayedBefore = false)
 
-            every { Bukkit.getPlayer(longName) } returns null
-            every { Bukkit.getOfflinePlayer(longName) } returns offlinePlayer
+            every { Bukkit.getPlayerExact(longName) } returns null
+            every { bridge.cachedOfflinePlayer(longName) } returns offlinePlayer.takeIf { it.hasPlayedBefore() }
 
             val result = cacheCommand.execute(plugin, sender, arrayOf("clear", longName))
 
@@ -1126,7 +1126,7 @@ class CacheCommandTest {
             val consoleSender = createMockCommandSender("CONSOLE")
             val targetPlayer = createMockPlayer(name = "Target")
 
-            every { Bukkit.getPlayer("Target") } returns targetPlayer
+            every { Bukkit.getPlayerExact("Target") } returns targetPlayer
 
             val result = cacheCommand.execute(plugin, consoleSender, arrayOf("clear", "Target"))
 
@@ -1168,7 +1168,7 @@ class CacheCommandTest {
             val targetUuid = UUID.randomUUID()
             val targetPlayer = createMockPlayer(uuid = targetUuid, name = "Target")
 
-            every { Bukkit.getPlayer("Target") } returns targetPlayer
+            every { Bukkit.getPlayerExact("Target") } returns targetPlayer
 
             val result = cacheCommand.execute(plugin, adminPlayer, arrayOf("clear", "Target"))
 
@@ -1221,7 +1221,7 @@ class CacheCommandTest {
             val sender = createMockCommandSender()
             val player = createMockPlayer(name = "Target")
 
-            every { Bukkit.getPlayer("Target") } returns player
+            every { Bukkit.getPlayerExact("Target") } returns player
 
             cacheCommand.execute(plugin, sender, arrayOf("clear", "Target"))
 
@@ -1234,8 +1234,8 @@ class CacheCommandTest {
             val sender = createMockCommandSender()
             val offlinePlayer = createMockOfflinePlayer(hasPlayedBefore = false)
 
-            every { Bukkit.getPlayer("Unknown") } returns null
-            every { Bukkit.getOfflinePlayer("Unknown") } returns offlinePlayer
+            every { Bukkit.getPlayerExact("Unknown") } returns null
+            every { bridge.cachedOfflinePlayer("Unknown") } returns offlinePlayer.takeIf { it.hasPlayedBefore() }
 
             cacheCommand.execute(plugin, sender, arrayOf("clear", "Unknown"))
 
@@ -1293,7 +1293,7 @@ class CacheCommandTest {
             val targetUuid = UUID.randomUUID()
             val targetPlayer = createMockPlayer(uuid = targetUuid)
 
-            every { Bukkit.getPlayer("Target") } returns targetPlayer
+            every { Bukkit.getPlayerExact("Target") } returns targetPlayer
 
             cacheCommand.execute(plugin, sender, arrayOf("clear", "Target"))
 
@@ -1319,8 +1319,8 @@ class CacheCommandTest {
             val sender = createMockCommandSender()
             val offlinePlayer = createMockOfflinePlayer(hasPlayedBefore = false)
 
-            every { Bukkit.getPlayer("Unknown") } returns null
-            every { Bukkit.getOfflinePlayer("Unknown") } returns offlinePlayer
+            every { Bukkit.getPlayerExact("Unknown") } returns null
+            every { bridge.cachedOfflinePlayer("Unknown") } returns offlinePlayer.takeIf { it.hasPlayedBefore() }
 
             cacheCommand.execute(plugin, sender, arrayOf("clear", "Unknown"))
 

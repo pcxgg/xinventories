@@ -11,6 +11,7 @@ import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.model.InventoryLock
 import sh.pcx.xinventories.internal.model.LockScope
 import sh.pcx.xinventories.internal.util.Logging
+import sh.pcx.xinventories.internal.util.PlayerLookup
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
@@ -313,8 +314,9 @@ class LockManagerGUI(
         player.sendMessage(Component.text("Enter the player name to lock:", NamedTextColor.YELLOW))
 
         plugin.inputManager.awaitChatInput(player) { playerName ->
-            val targetPlayer = Bukkit.getOfflinePlayer(playerName)
-            if (!targetPlayer.hasPlayedBefore() && !targetPlayer.isOnline) {
+            // Online or known to the server; a chat callback cannot wait for a storage lookup
+            val targetPlayer = PlayerLookup.known(playerName)
+            if (targetPlayer == null) {
                 player.sendMessage(Component.text("Player not found: $playerName", NamedTextColor.RED))
                 LockManagerGUI(plugin, filterMode).open(player)
                 return@awaitChatInput

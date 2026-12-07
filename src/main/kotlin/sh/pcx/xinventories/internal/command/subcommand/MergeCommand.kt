@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.util.PlayerLookup
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.gui.menu.MergePreviewGUI
 import sh.pcx.xinventories.internal.service.MergeStrategy
@@ -134,9 +135,8 @@ class MergeCommand : Subcommand {
                 }
 
                 // Find target player (offline lookup)
-                @Suppress("DEPRECATION")
-                val targetPlayer = Bukkit.getOfflinePlayer(targetPlayerName)
-                if (!targetPlayer.hasPlayedBefore() && !targetPlayer.isOnline) {
+                val targetPlayer = PlayerLookup.find(plugin, targetPlayerName)
+                if (targetPlayer == null) {
                     messages.send(sender, "player-not-found", "player" to targetPlayerName)
                     return true
                 }

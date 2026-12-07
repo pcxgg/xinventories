@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.util.PlayerLookup
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.service.ExpiredPlayerInfo
 import org.bukkit.Bukkit
@@ -199,7 +200,7 @@ class ExpirationCommand : Subcommand {
         }
 
         val playerName = args[1]
-        val uuid = resolvePlayer(playerName)
+        val uuid = resolvePlayer(plugin, playerName)
 
         if (uuid == null) {
             messages.send(sender, "player-not-found", "player" to playerName)
@@ -215,7 +216,7 @@ class ExpirationCommand : Subcommand {
         messages.send(sender, "expiration-excluded", "player" to playerName)
     }
 
-    private fun handleUnexclude(
+    private suspend fun handleUnexclude(
         plugin: PluginContext,
         sender: CommandSender,
         args: Array<String>,
@@ -229,7 +230,7 @@ class ExpirationCommand : Subcommand {
         }
 
         val playerName = args[1]
-        val uuid = resolvePlayer(playerName)
+        val uuid = resolvePlayer(plugin, playerName)
 
         if (uuid == null) {
             messages.send(sender, "player-not-found", "player" to playerName)
@@ -271,29 +272,9 @@ class ExpirationCommand : Subcommand {
         }
     }
 
-    private fun resolvePlayer(nameOrUuid: String): UUID? {
-        // Try UUID first
-        try {
-            return UUID.fromString(nameOrUuid)
-        } catch (e: Exception) {
-            // Not a UUID, try player name
-        }
-
-        // Try online player
-        val onlinePlayer = Bukkit.getPlayerExact(nameOrUuid)
-        if (onlinePlayer != null) {
-            return onlinePlayer.uniqueId
-        }
-
-        // Try offline player
-        @Suppress("DEPRECATION")
-        val offlinePlayer = Bukkit.getOfflinePlayer(nameOrUuid)
-        if (offlinePlayer.hasPlayedBefore()) {
-            return offlinePlayer.uniqueId
-        }
-
-        return null
-    }
+    /** A UUID, or the player of that name (online, known to the server, or in storage); never invented. */
+    private suspend fun resolvePlayer(plugin: PluginContext, nameOrUuid: String): UUID? =
+        PlayerLookup.findUuid(plugin, nameOrUuid)
 
     override fun tabComplete(plugin: PluginContext, sender: CommandSender, args: Array<String>): List<String> {
         return when (args.size) {

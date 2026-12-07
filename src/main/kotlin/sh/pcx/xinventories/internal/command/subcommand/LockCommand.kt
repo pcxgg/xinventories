@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.util.PlayerLookup
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.model.InventoryLock
 import net.kyori.adventure.text.Component
@@ -89,9 +90,9 @@ class LockCommand : Subcommand {
                 }
 
                 val targetName = args[1]
-                val target = Bukkit.getOfflinePlayer(targetName)
+                val target = PlayerLookup.find(plugin, targetName)
 
-                if (!target.hasPlayedBefore() && !target.isOnline) {
+                if (target == null) {
                     sender.sendMessage(Component.text("Player '$targetName' not found.", NamedTextColor.RED))
                     return true
                 }
@@ -141,9 +142,9 @@ class LockCommand : Subcommand {
             else -> {
                 // Lock a player: /xinv lock <player> [reason] [duration]
                 val targetName = args[0]
-                val target = Bukkit.getOfflinePlayer(targetName)
+                val target = PlayerLookup.find(plugin, targetName)
 
-                if (!target.hasPlayedBefore() && !target.isOnline) {
+                if (target == null) {
                     sender.sendMessage(Component.text("Player '$targetName' not found.", NamedTextColor.RED))
                     return true
                 }

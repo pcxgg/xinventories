@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.util.PlayerLookup
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.service.EconomyService
 import sh.pcx.xinventories.internal.service.GroupService
@@ -54,19 +55,19 @@ class BalanceCommand(
                     sender.sendMessage("Usage: /xinv balance set <player> <group> <amount>")
                     return true
                 }
-                return handleSet(sender, args.drop(1).toTypedArray(), messages)
+                return handleSet(plugin, sender, args.drop(1).toTypedArray(), messages)
             }
             "transfer" -> {
                 if (args.size < 5) {
                     sender.sendMessage("Usage: /xinv balance transfer <player> <from> <to> <amount>")
                     return true
                 }
-                return handleTransfer(sender, args.drop(1).toTypedArray(), messages)
+                return handleTransfer(plugin, sender, args.drop(1).toTypedArray(), messages)
             }
             else -> {
                 // First arg is player name
-                val target = Bukkit.getOfflinePlayer(args[0])
-                if (!target.hasPlayedBefore() && !target.isOnline) {
+                val target = PlayerLookup.find(plugin, args[0])
+                if (target == null) {
                     messages.send(sender, "player-not-found", "player" to args[0])
                     return true
                 }
@@ -148,7 +149,8 @@ class BalanceCommand(
         }
     }
 
-    private fun handleSet(
+    private suspend fun handleSet(
+        plugin: PluginContext,
         sender: CommandSender,
         args: Array<String>,
         messages: sh.pcx.xinventories.internal.service.MessageService
@@ -159,8 +161,8 @@ class BalanceCommand(
         }
 
         // args: player, group, amount
-        val target = Bukkit.getOfflinePlayer(args[0])
-        if (!target.hasPlayedBefore() && !target.isOnline) {
+        val target = PlayerLookup.find(plugin, args[0])
+        if (target == null) {
             messages.send(sender, "player-not-found", "player" to args[0])
             return true
         }
@@ -205,7 +207,8 @@ class BalanceCommand(
         return true
     }
 
-    private fun handleTransfer(
+    private suspend fun handleTransfer(
+        plugin: PluginContext,
         sender: CommandSender,
         args: Array<String>,
         messages: sh.pcx.xinventories.internal.service.MessageService
@@ -216,8 +219,8 @@ class BalanceCommand(
         }
 
         // args: player, from, to, amount
-        val target = Bukkit.getOfflinePlayer(args[0])
-        if (!target.hasPlayedBefore() && !target.isOnline) {
+        val target = PlayerLookup.find(plugin, args[0])
+        if (target == null) {
             messages.send(sender, "player-not-found", "player" to args[0])
             return true
         }

@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.util.PlayerLookup
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
@@ -167,7 +168,7 @@ class GUICommand : Subcommand {
         gui.open(sender)
     }
 
-    private fun handleEditor(plugin: PluginContext, sender: Player, args: Array<String>) {
+    private suspend fun handleEditor(plugin: PluginContext, sender: Player, args: Array<String>) {
         if (!sender.hasPermission("xinventories.admin.edit")) {
             sender.sendMessage(Component.text("You don't have permission to edit inventories.", NamedTextColor.RED))
             return
@@ -179,9 +180,9 @@ class GUICommand : Subcommand {
         }
 
         val playerName = args[0]
-        val player = Bukkit.getOfflinePlayer(playerName)
+        val player = PlayerLookup.find(plugin, playerName)
 
-        if (!player.hasPlayedBefore() && !player.isOnline) {
+        if (player == null) {
             sender.sendMessage(Component.text("Player '$playerName' not found.", NamedTextColor.RED))
             return
         }
@@ -206,7 +207,7 @@ class GUICommand : Subcommand {
         ).open(sender)
     }
 
-    private fun handleVersions(plugin: PluginContext, sender: Player, args: Array<String>) {
+    private suspend fun handleVersions(plugin: PluginContext, sender: Player, args: Array<String>) {
         if (!sender.hasPermission("xinventories.admin.versions")) {
             sender.sendMessage(Component.text("You don't have permission to view versions.", NamedTextColor.RED))
             return
@@ -218,9 +219,9 @@ class GUICommand : Subcommand {
         }
 
         val playerName = args[0]
-        val player = Bukkit.getOfflinePlayer(playerName)
+        val player = PlayerLookup.find(plugin, playerName)
 
-        if (!player.hasPlayedBefore() && !player.isOnline) {
+        if (player == null) {
             sender.sendMessage(Component.text("Player '$playerName' not found.", NamedTextColor.RED))
             return
         }
@@ -235,7 +236,7 @@ class GUICommand : Subcommand {
         ).open(sender)
     }
 
-    private fun handleDeaths(plugin: PluginContext, sender: Player, args: Array<String>) {
+    private suspend fun handleDeaths(plugin: PluginContext, sender: Player, args: Array<String>) {
         if (!sender.hasPermission("xinventories.admin.deaths")) {
             sender.sendMessage(Component.text("You don't have permission to view death records.", NamedTextColor.RED))
             return
@@ -247,9 +248,9 @@ class GUICommand : Subcommand {
         }
 
         val playerName = args[0]
-        val player = Bukkit.getOfflinePlayer(playerName)
+        val player = PlayerLookup.find(plugin, playerName)
 
-        if (!player.hasPlayedBefore() && !player.isOnline) {
+        if (player == null) {
             sender.sendMessage(Component.text("Player '$playerName' not found.", NamedTextColor.RED))
             return
         }
@@ -276,15 +277,15 @@ class GUICommand : Subcommand {
         val player2Name = args[1]
 
         // Resolve players
-        val player1 = Bukkit.getOfflinePlayer(player1Name)
-        val player2 = Bukkit.getOfflinePlayer(player2Name)
+        val player1 = PlayerLookup.find(plugin, player1Name)
+        val player2 = PlayerLookup.find(plugin, player2Name)
 
-        if (!player1.hasPlayedBefore() && !player1.isOnline) {
+        if (player1 == null) {
             sender.sendMessage(Component.text("Player '$player1Name' not found.", NamedTextColor.RED))
             return
         }
 
-        if (!player2.hasPlayedBefore() && !player2.isOnline) {
+        if (player2 == null) {
             sender.sendMessage(Component.text("Player '$player2Name' not found.", NamedTextColor.RED))
             return
         }

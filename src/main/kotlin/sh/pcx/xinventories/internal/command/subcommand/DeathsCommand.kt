@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.util.PlayerLookup
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import sh.pcx.xinventories.PluginContext
@@ -36,16 +37,15 @@ class DeathsCommand : Subcommand {
         }
 
         val playerName = args[0]
-        val targetPlayer = Bukkit.getPlayer(playerName)
-        val offlinePlayer = Bukkit.getOfflinePlayer(playerName)
-
-        val playerUuid = targetPlayer?.uniqueId ?: offlinePlayer.uniqueId
-        val displayName = targetPlayer?.name ?: offlinePlayer.name ?: playerName
-
-        if (!offlinePlayer.hasPlayedBefore() && targetPlayer == null) {
+        val target = PlayerLookup.find(plugin, playerName)
+        if (target == null) {
             messages.send(sender, "player-not-found", "player" to playerName)
             return true
         }
+
+        val playerUuid = target.uniqueId
+        val displayName = target.name ?: playerName
+        val targetPlayer = target.player
 
         val action = args.getOrNull(1)?.lowercase()
         val deathId = args.getOrNull(2)

@@ -60,14 +60,14 @@ class DependencyManagerTest {
     @Test
     fun `dependency file name is correct`() {
         val dep = Dependency.KOTLIN_STDLIB
-        assertEquals("kotlin-stdlib-2.3.0.jar", dep.fileName)
+        assertEquals("kotlin-stdlib-${dep.version}.jar", dep.fileName)
     }
 
     @Test
     fun `dependency maven path is correct`() {
         val dep = Dependency.KOTLIN_STDLIB
         assertEquals(
-            "org/jetbrains/kotlin/kotlin-stdlib/2.3.0/kotlin-stdlib-2.3.0.jar",
+            "org/jetbrains/kotlin/kotlin-stdlib/${dep.version}/kotlin-stdlib-${dep.version}.jar",
             dep.mavenPath
         )
     }
@@ -76,7 +76,7 @@ class DependencyManagerTest {
     fun `dependency maven central URL is correct`() {
         val dep = Dependency.KOTLIN_STDLIB
         assertTrue(dep.mavenCentralUrl.startsWith("https://repo1.maven.org/maven2/"))
-        assertTrue(dep.mavenCentralUrl.endsWith("kotlin-stdlib-2.3.0.jar"))
+        assertTrue(dep.mavenCentralUrl.endsWith("/kotlin-stdlib/${dep.version}/kotlin-stdlib-${dep.version}.jar"))
     }
 
     @Test

@@ -24,8 +24,8 @@ enum class Dependency(
     KOTLIN_STDLIB(
         "org.jetbrains.kotlin",
         "kotlin-stdlib",
-        "2.3.0",
-        "iHWHyRcTJQrVL+FK2RZtBCwzg1BJiQ6UN/NV/8WhlbE="
+        "2.5.0",
+        "YWPN1+Y10Bv58DKfm05/Z7tGRUSXwjXoLRKf7kcBg6c="
     ),
 
     KOTLINX_COROUTINES_CORE(

@@ -1,8 +1,8 @@
 import me.drownek.plugwright.local.LocalMode
 
 plugins {
-    id 'org.jetbrains.kotlin.jvm' version '2.3.0'
-    id 'org.jetbrains.kotlin.plugin.serialization' version '2.3.0'
+    id 'org.jetbrains.kotlin.jvm' version '2.5.0'
+    id 'org.jetbrains.kotlin.plugin.serialization' version '2.5.0'
     id 'org.jetbrains.dokka' version '1.9.20'
     id 'com.gradleup.shadow' version '9.4.2'
     id 'xyz.jpenilla.run-paper' version '3.0.2'
@@ -20,7 +20,7 @@ version = '1.3.0'
 
 // Library versions - used in both dependencies and plugin.yml
 ext {
-    kotlinVersion = '2.3.0'
+    kotlinVersion = '2.5.0'
     coroutinesVersion = '1.11.0'
     serializationVersion = '1.11.0'
     caffeineVersion = '3.2.4'
@@ -36,7 +36,7 @@ ext {
     // These are downloaded by XInventoriesLoader on servers without Paper's library loader
     runtimeDeps = [
         [group: 'org.jetbrains.kotlin', artifact: 'kotlin-stdlib', version: kotlinVersion,
-         sha256: 'iHWHyRcTJQrVL+FK2RZtBCwzg1BJiQ6UN/NV/8WhlbE='],
+         sha256: 'YWPN1+Y10Bv58DKfm05/Z7tGRUSXwjXoLRKf7kcBg6c='],
         [group: 'org.jetbrains.kotlinx', artifact: 'kotlinx-coroutines-core-jvm', version: coroutinesVersion,
          sha256: '0ddaoB3/u00cUg5n5MTn9fYXRxjny0YyQSUD8vDmBPo='],
         [group: 'org.jetbrains.kotlinx', artifact: 'kotlinx-serialization-core-jvm', version: serializationVersion,

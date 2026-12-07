@@ -3,12 +3,14 @@ import me.drownek.plugwright.local.LocalMode
 plugins {
     id 'org.jetbrains.kotlin.jvm' version '2.5.0'
     id 'org.jetbrains.kotlin.plugin.serialization' version '2.5.0'
-    id 'org.jetbrains.dokka' version '1.9.20'
-    id 'com.gradleup.shadow' version '9.4.2'
-    id 'xyz.jpenilla.run-paper' version '3.0.2'
+    id 'org.jetbrains.dokka' version '2.3.0'
+    id 'com.gradleup.shadow' version '9.6.1'
+    id 'xyz.jpenilla.run-paper' version '3.1.0'
     // Code coverage with JaCoCo
     id 'jacoco'
-    // Static analysis with Detekt
+    // Static analysis with Detekt. 1.23.8 is the latest stable release; detekt 2 (plugin id
+    // dev.detekt), the first line that runs on JDK 25, has only alpha builds so far (2.0.0-alpha.7
+    // on 2026-12-07). See the Detekt task below for running it on JDK 21.
     id 'io.gitlab.arturbosch.detekt' version '1.23.8'
     // End-to-end tests against a real Paper server (src/test/e2e). 3.1.0-pcx.1 is the pcxgg
     // fork that runs the bots on Minecraft 26.2/26.3; it comes from mavenLocal (see settings.gradle).
@@ -645,22 +647,21 @@ test {
 // ==================== Dokka Configuration ====================
 // API documentation generation
 
-tasks.dokkaHtml.configure {
+// Dokka 2 (Gradle plugin v2): ./gradlew dokkaGenerate writes the HTML to build/dokka/html.
+dokka {
     moduleName.set("xInventories")
-    dokkaSourceSets {
-        named("main") {
-            sourceLink {
-                localDirectory.set(file("src/main/kotlin"))
-                remoteUrl.set(uri("https://github.com/pcxgg/xinventories/tree/main/src/main/kotlin").toURL())
-                remoteLineSuffix.set("#L")
-            }
-            // Skip deprecated members
-            skipDeprecated.set(false)
-            // Report undocumented members
-            reportUndocumented.set(false)
-            // Suppress inherited members from external libraries
-            suppressInheritedMembers.set(true)
+    dokkaSourceSets.named("main") {
+        sourceLink {
+            localDirectory.set(file("src/main/kotlin"))
+            remoteUrl("https://github.com/pcxgg/xinventories/tree/main/src/main/kotlin")
+            remoteLineSuffix.set("#L")
         }
+        // Skip deprecated members
+        skipDeprecated.set(false)
+        // Report undocumented members
+        reportUndocumented.set(false)
+        // Suppress inherited members from external libraries
+        suppressInheritedMembers.set(true)
     }
 }
 
@@ -669,7 +670,7 @@ tasks.dokkaHtml.configure {
 
 jacoco {
     // 0.8.13+ is needed to instrument Java 25 class files (major version 69).
-    toolVersion = "0.8.15"
+    toolVersion = "0.8.16"
 }
 
 jacocoTestReport {

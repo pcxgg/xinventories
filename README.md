@@ -779,7 +779,7 @@ A: Yes. One jar runs on Spigot, Paper and Folia, with the differences listed und
 A: Point every server at the same MySQL, MariaDB or PostgreSQL database and enable `sync` with `mode: REDIS` in config.yml; see [Network Sync](#network-sync). Without Redis sync, two servers sharing a database can overwrite each other's saves. `MYSQL_NOTIFY` is not implemented, `PLUGIN_MESSAGING` was removed in 1.3.0, and neither are the `MERGE`/`PROMPT_ADMIN` conflict strategies implemented.
 
 **Q: Can I have different inventories for Creative and Survival in the same world?**
-A: Yes! Enable `separateGameModeInventories: true` in the group settings.
+A: Yes! Enable `separate-gamemode-inventories: true` in the group settings.
 
 **Q: How do I exclude certain players from inventory switching?**
 A: Give them the `xinventories.bypass` permission, or `xinventories.bypass.<groupname>` for specific groups.
@@ -797,7 +797,7 @@ A: Yes! Use `/xinv gui`, navigate to Player Management, select a player, and you
 A: Use `/xinv death list <player>` to see recent deaths, then `/xinv death restore <player> <id>` to restore.
 
 **Q: Can I have different balances per inventory group?**
-A: Yes! Enable Vault economy integration in config.yml with `economy.separateByGroup: true`.
+A: Yes! Enable Vault economy integration in config.yml with `economy.separate-by-group: true`.
 
 **Q: How do I import data from PerWorldInventory?**
 A: Run `/xinv import detect` to check for compatible plugins, then `/xinv import pwi` to start the import.

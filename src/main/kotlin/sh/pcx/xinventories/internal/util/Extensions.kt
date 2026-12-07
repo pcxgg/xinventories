@@ -38,8 +38,22 @@ fun applyPlaceholders(template: String, placeholders: Array<out Pair<String, Str
     val values = HashMap<String, String>(placeholders.size * 2)
     placeholders.forEach { (key, value) -> values.putIfAbsent(key, value) }
     return placeholderPattern.replace(template) { match ->
-        values[match.groupValues[1]]?.let { miniMessage.escapeTags(it) } ?: match.value
+        values[match.groupValues[1]]?.let(::escapeMiniMessage) ?: match.value
     }
+}
+
+/**
+ * [text] escaped so MiniMessage shows it as written: `<` and `\` get a backslash. (MiniMessage's
+ * own escapeTags leaves a trailing backslash alone, which then escapes the template's next tag.)
+ */
+fun escapeMiniMessage(text: String): String {
+    if (text.none { it == '<' || it == '\\' }) return text
+    val out = StringBuilder(text.length + 8)
+    for (c in text) {
+        if (c == '<' || c == '\\') out.append('\\')
+        out.append(c)
+    }
+    return out.toString()
 }
 
 /**

@@ -7,6 +7,7 @@ import sh.pcx.xinventories.internal.config.LockingConfig
 import sh.pcx.xinventories.internal.model.InventoryLock
 import sh.pcx.xinventories.internal.model.LockScope
 import sh.pcx.xinventories.internal.util.Logging
+import sh.pcx.xinventories.internal.util.escapeMiniMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -258,7 +259,7 @@ class LockingService(
         var message = config.defaultMessage
         lock.reason?.let {
             // The reason is typed by an admin: plain text, never MiniMessage
-            message += " <gray>Reason: <white>${miniMessage.escapeTags(it)}"
+            message += " <gray>Reason: <white>${escapeMiniMessage(it)}"
         }
         if (lock.expiresAt != null) {
             message += " <gray>Expires in: <white>${lock.getRemainingTimeString()}"

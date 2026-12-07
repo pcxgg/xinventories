@@ -1396,6 +1396,15 @@ class MessageServiceTest {
         }
 
         @Test
+        @DisplayName("a trailing backslash in a value does not escape the template's closing tag")
+        fun trailingBackslash() {
+            val component = messageService.parse("<aqua>{player}</aqua><red>!", "player" to "a\\")
+
+            assertEquals("a\\!", plainSerializer.serialize(component))
+            assertTrue(component.allColors().contains(net.kyori.adventure.text.format.NamedTextColor.RED))
+        }
+
+        @Test
         @DisplayName("a value is not substituted again")
         fun singlePass() {
             val component = messageService.parse("{a} {b}", "a" to "{b}", "b" to "x")

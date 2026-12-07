@@ -182,6 +182,10 @@ class PlayerStateSwitchTest {
         Fixture(type, File(tempDir.toFile(), "$name-$type").apply { mkdirs() }).start()
 
     fun player(world: World): PlayerMock = server.addPlayer().also {
+        // MockBukkit starts every player with a last death location in a throwaway WorldMock that
+        // nothing holds, so a GC can clear it and Location.getWorld() then throws "World unloaded".
+        // A player who has never died has none on a real server.
+        it.lastDeathLocation = null
         it.teleport(world.spawnLocation)
         it.gameMode = GameMode.SURVIVAL
     }

@@ -85,5 +85,7 @@ class SqliteTablePrefixTest {
             ),
             tables
         )
+        // What test cleanup drops (ServerStorageTest) must be every table a start creates.
+        assertEquals(tables, (lobby.schema.tables + survival.schema.tables).sorted())
     }
 }

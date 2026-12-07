@@ -42,6 +42,9 @@ class SqlSchema(val dialect: SqlDialect, prefix: String = DEFAULT_PREFIX) {
     /** One row per schema migration run on this database (see SchemaMigrator). */
     val schemaVersion = "${this.prefix}schema_version"
 
+    /** Every table this schema creates under its prefix, `schema_version` included. */
+    val tables: List<String> = listOf(playerData, versions, deaths, tempGroups, schemaVersion)
+
     /**
      * Index names are global to the database in SQLite and per schema in PostgreSQL, so two
      * prefixes in one database need their own. The default prefix keeps the historical names.

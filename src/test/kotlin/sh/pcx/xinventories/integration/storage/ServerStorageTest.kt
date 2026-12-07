@@ -59,7 +59,8 @@ import java.util.logging.Logger
  * and dialect. The MariaDB and PostgreSQL drivers are loaded the way the plugin loads them, in a
  * class loader of their own (from the jars in `jdbcDrivers.jars`).
  *
- * Every test uses fresh tables under a random prefix and drops them afterwards.
+ * Every test uses fresh tables under a random prefix and drops them afterwards, `schema_version`
+ * included.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DisplayName("Database server storage (MySQL, MariaDB, PostgreSQL)")
@@ -89,9 +90,7 @@ class ServerStorageTest {
             runCatching {
                 connect(storage.server).use { conn ->
                     conn.createStatement().use { stmt ->
-                        with(storage.schema) {
-                            listOf(playerData, versions, deaths, tempGroups).forEach { stmt.execute("DROP TABLE IF EXISTS $it") }
-                        }
+                        storage.schema.tables.forEach { stmt.execute("DROP TABLE IF EXISTS $it") }
                     }
                 }
             }

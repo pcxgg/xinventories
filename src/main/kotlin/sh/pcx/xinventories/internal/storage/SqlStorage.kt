@@ -35,30 +35,13 @@ abstract class SqlStorage(
      */
     protected abstract suspend fun <T> db(block: (Connection) -> T): T
 
-    /** Creates missing tables and indexes and adds columns that older schemas lack. */
-    protected fun createSchema(conn: Connection) {
-        conn.createStatement().use { stmt ->
-            schema.createStatements().forEach { stmt.execute(it) }
-        }
-        addMissingColumns(conn)
-    }
-
     /**
-     * Adds every player data column the table does not have yet (databases created by older
-     * releases), with the column's default for existing rows.
+     * Brings the database to the newest schema through [SchemaMigrator] (tables, indexes, columns
+     * that older releases lack), recorded in `<prefix>schema_version`.
+     * @throws SchemaTooNewException when a newer xInventories wrote the database
      */
-    private fun addMissingColumns(conn: Connection) {
-        val existing = conn.createStatement().use { stmt ->
-            stmt.executeQuery("SELECT * FROM ${schema.playerData} WHERE 1 = 0").use { rs ->
-                (1..rs.metaData.columnCount).map { rs.metaData.getColumnLabel(it).lowercase() }.toSet()
-            }
-        }
-        val missing = schema.playerDataColumns.filter { it.name !in existing }
-        if (missing.isEmpty()) return
-        Logging.info("Running database migration: adding column(s) ${missing.joinToString { it.name }}...")
-        conn.createStatement().use { stmt ->
-            missing.forEach { stmt.execute(schema.addColumn(schema.playerData, it)) }
-        }
+    protected fun createSchema(conn: Connection) {
+        SchemaMigrator(schema).migrate(conn)
     }
 
     // ═══════════════════════════════════════════════════════════════════

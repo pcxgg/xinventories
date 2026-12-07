@@ -122,10 +122,7 @@ class PooledSqlStorage(
                 HikariDataSource(hikariConfig)
             }
 
-            dataSource!!.connection.use { conn ->
-                createSchema(conn)
-                if (server.dialect == SqlDialect.MYSQL) widenPlayerNameIfNeeded(conn)
-            }
+            dataSource!!.connection.use { conn -> createSchema(conn) }
 
             Logging.debug { "${server.displayName} connection pool initialized" }
         }
@@ -135,21 +132,6 @@ class PooledSqlStorage(
         withContext(Dispatchers.IO) {
             dataSource?.close()
             dataSource = null
-        }
-    }
-
-    /** Widens player_name from VARCHAR(16) (before 1.2.2), which rejected Floodgate (Bedrock) names. */
-    private fun widenPlayerNameIfNeeded(conn: Connection) {
-        val size = conn.metaData.getColumns(conn.catalog, null, schema.playerData, "player_name").use { rs ->
-            if (rs.next()) rs.getInt("COLUMN_SIZE") else return
-        }
-        if (size >= PLAYER_NAME_LENGTH) return
-
-        Logging.info("Running database migration: widening player_name to $PLAYER_NAME_LENGTH characters...")
-        conn.createStatement().use { stmt ->
-            stmt.execute(
-                "ALTER TABLE ${schema.playerData} MODIFY COLUMN player_name VARCHAR($PLAYER_NAME_LENGTH) NOT NULL"
-            )
         }
     }
 
@@ -182,7 +164,7 @@ class PooledSqlStorage(
 
     companion object {
         /** Room for Floodgate names (a prefix plus a Bedrock gamertag) and other long names. */
-        const val PLAYER_NAME_LENGTH = 64
+        const val PLAYER_NAME_LENGTH = SchemaMigrator.PLAYER_NAME_LENGTH
 
         private const val HEALTH_CHECK_TIMEOUT_SECONDS = 5
 

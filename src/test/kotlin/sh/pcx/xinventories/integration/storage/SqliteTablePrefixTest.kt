@@ -79,8 +79,9 @@ class SqliteTablePrefixTest {
         }.filter { !it.startsWith("sqlite_") }
         assertEquals(
             listOf(
-                "lobby_deaths", "lobby_player_data", "lobby_temp_groups", "lobby_versions",
-                "survival_deaths", "survival_player_data", "survival_temp_groups", "survival_versions"
+                "lobby_deaths", "lobby_player_data", "lobby_schema_version", "lobby_temp_groups", "lobby_versions",
+                "survival_deaths", "survival_player_data", "survival_schema_version", "survival_temp_groups",
+                "survival_versions"
             ),
             tables
         )

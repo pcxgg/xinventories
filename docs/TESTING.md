@@ -111,7 +111,8 @@ End-to-end suite (`./gradlew plugwrightTest`, real servers with mineflayer bots)
   cost), a real Discord webhook, PlaceholderAPI and LuckPerms on a server.
 - Real HuskSync or MySQLPlayerDataBridge data.
 - MySQL, MariaDB and PostgreSQL servers, unless `XINV_TEST_*` is set for `ServerStorageTest` (CI
-  does not), including the `player_name` widening migration on MySQL.
+  does not), including the `player_name` widening migration on MySQL and the `schema_version`
+  migrations on those servers (`SchemaMigratorTest` runs them on SQLite only).
 - Paper, Spigot and Folia from 1.20.5 to 26.2: only the API checks above cover them.
 - On Folia and Spigot, everything outside the three `SMOKE` specs.
 

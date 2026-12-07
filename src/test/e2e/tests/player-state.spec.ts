@@ -185,16 +185,25 @@ test('/xinv mine death gives back what was lost at the last death', LOCAL_ONLY, 
     await player.makeOp();
     useXinvGroups(ENV, 'split');
     await reloadXinv(player);
-    await server.execute('gamerule keepInventory false');
+    // 26.x names the rule keep_inventory; the old keepInventory is rejected as an unknown rule.
+    expect(await server.execute('gamerule keep_inventory false')).toMatch(/keep_inventory/);
     await server.execute('kill @e[type=item]');
     await player.giveItem('redstone', 9);
     await expect(player).toContainItem('redstone');
 
     await server.execute(`kill ${player.username}`);
-    await sleep(2000);
-    // The drops are lost (as if they despawned or burned) before anyone picks them up.
-    await server.execute('kill @e[type=item]');
-    expect(countItem(player, 'redstone')).toBe(0);
+    // The drops are lost (as if they despawned or burned) before anyone picks them up. Removed
+    // at once, inside their 40-tick pickup delay: the bot respawns at a random point near spawn,
+    // which can be where it died, and would otherwise pick its own drops up again.
+    expect(await server.execute('kill @e[type=item]')).toMatch(/^Killed /);
+    expect(await server.execute(`clear ${player.username} redstone 0`)).toMatch(/^No items were found/);
+    // Respawned: @e (unlike @a) selects only living players.
+    const respawnBy = Date.now() + 10000;
+    while (!/passed/i.test(await server.execute(`execute if entity @e[type=player,name=${player.username}]`))) {
+        if (Date.now() > respawnBy) throw new Error('bot did not respawn');
+        await sleep(200);
+    }
+    await waitFor(() => countItem(player, 'redstone') === 0, 'no redstone on the respawned bot', 5000);
 
     const marker = player.getMessageBufferIndex();
     player.chat('/xinv mine death');

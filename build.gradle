@@ -137,6 +137,11 @@ sourceSets {
     test {
         compileClasspath += sourceSets.paper.output
         runtimeClasspath += sourceSets.paper.output
+        // The shared PCX unit-test kit (contracts and helpers the tests extend), ported from the
+        // pcx-plugin template's src/testFixtures. Test-only: the plugin jar never contains it. A
+        // source folder of the test source set rather than Gradle's java-test-fixtures, which
+        // would put the main jar on the test classpath in place of the classes directory.
+        java.srcDir 'src/testKit/java'
     }
 }
 
@@ -281,6 +286,18 @@ kotlin {
 // it loads on Java 21 servers. --release 21 also restricts to the Java 21 platform API.
 tasks.withType(JavaCompile).configureEach {
     options.release = 21
+}
+// ...except the tests' Java (the test kit): it compiles against the 26.3 test classpath (Java 25
+// bytecode) and uses Java 25 API (JFR method tracing in ServerThreadGuard). It never ships.
+tasks.named('compileTestJava') {
+    options.release = 25
+}
+// Kotlin and Java of one source set must target the same JVM: the tests are Java 25 too.
+tasks.named('compileTestKotlin') {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25)
+        freeCompilerArgs.set(freeCompilerArgs.get().findAll { it != '-Xjdk-release=21' } + '-Xjdk-release=25')
+    }
 }
 
 // Downtargeting to Java 21 (above) makes Gradle advertise this consumer as JVM 21, which would

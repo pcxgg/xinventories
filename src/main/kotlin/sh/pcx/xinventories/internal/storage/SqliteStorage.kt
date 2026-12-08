@@ -10,6 +10,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.sql.Connection
 import java.sql.DriverManager
+import java.sql.SQLException
 
 /**
  * SQLite storage: one file, one connection.
@@ -60,13 +61,29 @@ class SqliteStorage(
     /**
      * WAL lets readers (other tools, a backup) work while the plugin writes, and the busy timeout
      * makes a write wait for a lock held elsewhere instead of failing at once with SQLITE_BUSY.
+     *
+     * Switching the file to WAL does not wait for the busy timeout: when another connection opens
+     * the file at the same moment it fails at once with SQLITE_BUSY. It is retried for as long as
+     * the busy timeout would have waited.
      */
     private fun configureConnection(conn: Connection) {
         conn.createStatement().use { stmt ->
             stmt.execute("PRAGMA busy_timeout = $BUSY_TIMEOUT_MILLIS")
-            stmt.execute("PRAGMA journal_mode = WAL")
+            val deadline = System.nanoTime() + BUSY_TIMEOUT_MILLIS * 1_000_000L
+            while (true) {
+                try {
+                    stmt.execute("PRAGMA journal_mode = WAL")
+                    break
+                } catch (e: SQLException) {
+                    if (!isBusy(e) || System.nanoTime() > deadline) throw e
+                    Thread.sleep(BUSY_RETRY_MILLIS)
+                }
+            }
         }
     }
+
+    private fun isBusy(e: SQLException): Boolean =
+        e.errorCode == SQLITE_BUSY || e.message?.contains("SQLITE_BUSY") == true
 
     /** A consistent copy of the whole database file (VACUUM INTO works while the file is in use). */
     override suspend fun doBackupPlayerData(stamp: String): String {
@@ -91,5 +108,7 @@ class SqliteStorage(
 
     private companion object {
         const val BUSY_TIMEOUT_MILLIS = 5000
+        const val BUSY_RETRY_MILLIS = 20L
+        const val SQLITE_BUSY = 5
     }
 }

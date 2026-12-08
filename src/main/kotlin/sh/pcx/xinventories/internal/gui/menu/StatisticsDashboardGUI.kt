@@ -33,7 +33,7 @@ class StatisticsDashboardGUI(
     plugin: PluginContext
 ) : AbstractGUI(
     plugin,
-    Component.text("Statistics Dashboard", NamedTextColor.GOLD),
+    plugin.serviceManager.messageService.get("gui-stats-title"),
     45
 ) {
     private var metrics: PluginMetrics? = null
@@ -86,12 +86,11 @@ class StatisticsDashboardGUI(
         // Storage header
         setItem(1, 1, GUIItemBuilder()
             .material(Material.CHEST)
-            .name("Storage Statistics", NamedTextColor.AQUA)
-            .lore(Component.text("Backend: ${storage?.type ?: "Unknown"}", NamedTextColor.WHITE))
-            .lore(Component.empty())
-            .lore(Component.text("Total Players: ${storage?.playerCount ?: 0}", NamedTextColor.GRAY))
-            .lore(Component.text("Total Entries: ${storage?.entryCount ?: 0}", NamedTextColor.GRAY))
-            .lore(Component.text("Groups: ${storage?.groupCount ?: 0}", NamedTextColor.GRAY))
+            .name(messages.get("gui-stats-storage-statistics"))
+            .lore(messages.lines("gui-stats-storage-lore",
+                "backend" to (storage?.type ?: messages.getRaw("gui-stats-unknown")),
+                "players" to "${storage?.playerCount ?: 0}", "entries" to "${storage?.entryCount ?: 0}",
+                "groups" to "${storage?.groupCount ?: 0}"))
             .build()
         )
 
@@ -105,23 +104,20 @@ class StatisticsDashboardGUI(
 
         setItem(2, 1, GUIItemBuilder()
             .material(Material.PAPER)
-            .name(Component.text("Data Size", NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false))
-            .lore(Component.text(String.format("%.2f MB", sizeMB), sizeColor))
-            .lore(Component.empty())
-            .lore(Component.text("${storage?.sizeBytes ?: 0} bytes", NamedTextColor.DARK_GRAY))
+            .name(messages.get("gui-stats-data-size"))
+            .lore(messages.get("gui-stats-data-size-mb", "size" to String.format("%.2f", sizeMB)).colorIfAbsent(sizeColor))
+            .lore(messages.lines("gui-stats-data-size-bytes", "bytes" to "${storage?.sizeBytes ?: 0}"))
             .build()
         )
 
         // Health indicator
         val healthy = storage?.isHealthy ?: false
         val healthMaterial = if (healthy) Material.LIME_DYE else Material.RED_DYE
-        val healthColor = if (healthy) NamedTextColor.GREEN else NamedTextColor.RED
-        val healthText = if (healthy) "Healthy" else "Unhealthy"
 
         setItem(3, 1, GUIItemBuilder()
             .material(healthMaterial)
-            .name(Component.text("Storage Health", NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false))
-            .lore(Component.text(healthText, healthColor))
+            .name(messages.get("gui-stats-storage-health"))
+            .lore(messages.lines(if (healthy) "gui-stats-healthy" else "gui-stats-unhealthy"))
             .build()
         )
     }
@@ -135,12 +131,9 @@ class StatisticsDashboardGUI(
 
         setItem(1, 4, GUIItemBuilder()
             .material(cacheMaterial)
-            .name("Cache Performance", NamedTextColor.LIGHT_PURPLE)
-            .lore(Component.text("Status: ${if (cacheEnabled) "Enabled" else "Disabled"}",
-                if (cacheEnabled) NamedTextColor.GREEN else NamedTextColor.RED))
-            .lore(Component.empty())
-            .lore(Component.text("Size: ${cache?.size ?: 0}/${cache?.maxSize ?: 0}", NamedTextColor.GRAY))
-            .lore(Component.text("Dirty Entries: ${cache?.dirtyEntries ?: 0}", NamedTextColor.GRAY))
+            .name(messages.get("gui-stats-cache-performance"))
+            .lore(messages.lines(if (cacheEnabled) "gui-stats-cache-enabled" else "gui-stats-cache-disabled",
+                "size" to "${cache?.size ?: 0}", "max" to "${cache?.maxSize ?: 0}", "dirty" to "${cache?.dirtyEntries ?: 0}"))
             .build()
         )
 
@@ -154,21 +147,18 @@ class StatisticsDashboardGUI(
 
         setItem(2, 4, GUIItemBuilder()
             .material(Material.TARGET)
-            .name(Component.text("Cache Hit Rate", NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false))
+            .name(messages.get("gui-stats-hit-rate"))
             .lore(Component.text(String.format("%.1f%%", hitRate), hitRateColor))
-            .lore(Component.empty())
-            .lore(Component.text("Hits: ${cache?.hitCount ?: 0}", NamedTextColor.GRAY))
-            .lore(Component.text("Misses: ${cache?.missCount ?: 0}", NamedTextColor.GRAY))
+            .lore(messages.lines("gui-stats-hit-rate-lore", "hits" to "${cache?.hitCount ?: 0}", "misses" to "${cache?.missCount ?: 0}"))
             .build()
         )
 
         // Eviction count
         setItem(3, 4, GUIItemBuilder()
             .material(Material.HOPPER)
-            .name(Component.text("Cache Evictions", NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false))
-            .lore(Component.text("${cache?.evictionCount ?: 0}", NamedTextColor.YELLOW))
-            .lore(Component.empty())
-            .lore(Component.text("Write-behind delay: ${cache?.writeBehindDelayMs ?: 0}ms", NamedTextColor.DARK_GRAY))
+            .name(messages.get("gui-stats-evictions"))
+            .lore(messages.lines("gui-stats-evictions-lore",
+                "count" to "${cache?.evictionCount ?: 0}", "delay" to "${cache?.writeBehindDelayMs ?: 0}"))
             .build()
         )
     }
@@ -180,12 +170,11 @@ class StatisticsDashboardGUI(
         // Operations header
         setItem(1, 7, GUIItemBuilder()
             .material(Material.REDSTONE)
-            .name("Operation Metrics", NamedTextColor.RED)
-            .lore(Component.text("Saves/min: ${String.format("%.1f", perf?.savesPerMinute ?: 0.0)}", NamedTextColor.GRAY))
-            .lore(Component.text("Loads/min: ${String.format("%.1f", perf?.loadsPerMinute ?: 0.0)}", NamedTextColor.GRAY))
-            .lore(Component.empty())
-            .lore(Component.text("Total Saves: ${perf?.totalSaves ?: 0}", NamedTextColor.DARK_GRAY))
-            .lore(Component.text("Total Loads: ${perf?.totalLoads ?: 0}", NamedTextColor.DARK_GRAY))
+            .name(messages.get("gui-stats-operation-metrics"))
+            .lore(messages.lines("gui-stats-operations-lore",
+                "saves" to String.format("%.1f", perf?.savesPerMinute ?: 0.0),
+                "loads" to String.format("%.1f", perf?.loadsPerMinute ?: 0.0),
+                "total_saves" to "${perf?.totalSaves ?: 0}", "total_loads" to "${perf?.totalLoads ?: 0}"))
             .build()
         )
 
@@ -199,12 +188,12 @@ class StatisticsDashboardGUI(
 
         setItem(2, 7, GUIItemBuilder()
             .material(Material.CLOCK)
-            .name(Component.text("Timing Statistics", NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false))
-            .lore(Component.text("Avg Save: ${String.format("%.1f", avgSaveTime)}ms", timingColor))
-            .lore(Component.text("Avg Load: ${String.format("%.1f", perf?.avgLoadTimeMs ?: 0.0)}ms", NamedTextColor.GRAY))
-            .lore(Component.empty())
-            .lore(Component.text("Min/Max Save: ${perf?.minSaveTimeMs ?: 0}/${perf?.maxSaveTimeMs ?: 0}ms", NamedTextColor.DARK_GRAY))
-            .lore(Component.text("Min/Max Load: ${perf?.minLoadTimeMs ?: 0}/${perf?.maxLoadTimeMs ?: 0}ms", NamedTextColor.DARK_GRAY))
+            .name(messages.get("gui-stats-timing"))
+            .lore(messages.get("gui-stats-timing-save", "time" to String.format("%.1f", avgSaveTime)).colorIfAbsent(timingColor))
+            .lore(messages.lines("gui-stats-timing-lore",
+                "load" to String.format("%.1f", perf?.avgLoadTimeMs ?: 0.0),
+                "min_save" to "${perf?.minSaveTimeMs ?: 0}", "max_save" to "${perf?.maxSaveTimeMs ?: 0}",
+                "min_load" to "${perf?.minLoadTimeMs ?: 0}", "max_load" to "${perf?.maxLoadTimeMs ?: 0}"))
             .build()
         )
 
@@ -223,10 +212,9 @@ class StatisticsDashboardGUI(
 
         setItem(3, 7, GUIItemBuilder()
             .material(errorMaterial)
-            .name(Component.text("Error Rate", NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false))
+            .name(messages.get("gui-stats-error-rate"))
             .lore(Component.text(String.format("%.2f%%", errorRate), errorColor))
-            .lore(Component.empty())
-            .lore(Component.text("Total Errors: ${perf?.totalErrors ?: 0}", NamedTextColor.DARK_GRAY))
+            .lore(messages.lines("gui-stats-error-rate-lore", "count" to "${perf?.totalErrors ?: 0}"))
             .build()
         )
     }
@@ -238,16 +226,15 @@ class StatisticsDashboardGUI(
         if (syncEnabled) {
             setItem(4, 4, GUIItemBuilder()
                 .material(Material.ENDER_PEARL)
-                .name("Sync Status", NamedTextColor.DARK_AQUA)
-                .lore(Component.text("Status: Enabled", NamedTextColor.GREEN))
-                .lore(Component.text("Server ID: ${m?.syncServerId ?: "Unknown"}", NamedTextColor.GRAY))
+                .name(messages.get("gui-stats-sync-status"))
+                .lore(messages.lines("gui-stats-sync-enabled", "server" to (m?.syncServerId ?: messages.getRaw("gui-stats-unknown"))))
                 .build()
             )
         } else {
             setItem(4, 4, GUIItemBuilder()
                 .material(Material.BARRIER)
-                .name("Sync Status", NamedTextColor.DARK_AQUA)
-                .lore(Component.text("Status: Disabled", NamedTextColor.GRAY))
+                .name(messages.get("gui-stats-sync-status"))
+                .lore(messages.lines("gui-stats-sync-disabled"))
                 .build()
             )
         }
@@ -256,7 +243,7 @@ class StatisticsDashboardGUI(
         val metricsService = plugin.serviceManager.metricsService
         setItem(4, 2, GUIItemBuilder()
             .material(Material.EXPERIENCE_BOTTLE)
-            .name("Uptime", NamedTextColor.GREEN)
+            .name(messages.get("gui-stats-uptime"))
             .lore(Component.text(metricsService.getUptimeFormatted(), NamedTextColor.WHITE))
             .build()
         )
@@ -264,9 +251,9 @@ class StatisticsDashboardGUI(
         // Online players
         setItem(4, 6, GUIItemBuilder()
             .material(Material.PLAYER_HEAD)
-            .name("Online Players", NamedTextColor.AQUA)
-            .lore(Component.text("${m?.onlinePlayers ?: 0} online", NamedTextColor.WHITE))
-            .lore(Component.text("${m?.totalPlayersWithData ?: 0} total with data", NamedTextColor.GRAY))
+            .name(messages.get("gui-stats-online-players"))
+            .lore(messages.lines("gui-stats-players-lore",
+                "online" to "${m?.onlinePlayers ?: 0}", "total" to "${m?.totalPlayersWithData ?: 0}"))
             .build()
         )
     }
@@ -275,8 +262,8 @@ class StatisticsDashboardGUI(
         // Refresh button
         setItem(4, 0, GUIItemBuilder()
             .material(Material.SUNFLOWER)
-            .name("Refresh", NamedTextColor.YELLOW)
-            .lore("Click to refresh statistics")
+            .name(messages.get("gui-stats-refresh"))
+            .lore(messages.lines("gui-stats-refresh-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 StatisticsDashboardGUI(plugin).open(player)
@@ -287,8 +274,8 @@ class StatisticsDashboardGUI(
         // Audit log shortcut
         setItem(4, 1, GUIItemBuilder()
             .material(Material.WRITABLE_BOOK)
-            .name("View Audit Log", NamedTextColor.LIGHT_PURPLE)
-            .lore("Click to open audit log viewer")
+            .name(messages.get("gui-stats-view-audit-log"))
+            .lore(messages.lines("gui-stats-view-audit-log-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 AuditLogGUI(plugin).open(player)

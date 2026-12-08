@@ -30,6 +30,7 @@ internal object AdminMessageDefaults {
         putAll(menuDeathRecovery())
         putAll(menuInventoryEditor())
         putAll(menuInventoryComparison())
+        putAll(menuStatistics())
     }
 
     /** Menus: shared buttons. */
@@ -726,5 +727,43 @@ internal object AdminMessageDefaults {
         "gui-compare-match" to "<aqua>MATCH",
         "gui-compare-differ" to "<yellow>DIFFER",
         "gui-compare-stats-lore" to "Health: <green>{health}</green><white> vs </white><red>{other_health}\nFood: <green>{food}</green><white> vs </white><red>{other_food}\nLevel: <green>{level}</green><white> vs </white><red>{other_level}\nXP: <green>{xp}%</green><white> vs </white><red>{other_xp}%",
+    )
+
+    /** Menu: statistics. */
+    private fun menuStatistics(): Map<String, String> = mapOf(
+        "gui-stats-storage-statistics" to "<aqua>Storage Statistics",
+        "gui-stats-cache-performance" to "<light_purple>Cache Performance",
+        "gui-stats-operation-metrics" to "<red>Operation Metrics",
+        "gui-stats-sync-status" to "<dark_aqua>Sync Status",
+        "gui-stats-uptime" to "<green>Uptime",
+        "gui-stats-online-players" to "<aqua>Online Players",
+        "gui-stats-refresh" to "<yellow>Refresh",
+        "gui-stats-refresh-lore" to "Click to refresh statistics",
+        "gui-stats-view-audit-log" to "<light_purple>View Audit Log",
+        "gui-stats-view-audit-log-lore" to "Click to open audit log viewer",
+        "gui-stats-title" to "<gold>Statistics Dashboard",
+        "gui-stats-unknown" to "Unknown",
+        "gui-stats-storage-lore" to "<white>Backend: {backend}\n\nTotal Players: {players}\nTotal Entries: {entries}\nGroups: {groups}",
+        "gui-stats-data-size" to "<white>Data Size",
+        "gui-stats-data-size-mb" to "{size} MB",
+        "gui-stats-data-size-bytes" to "\n<dark_gray>{bytes} bytes",
+        "gui-stats-storage-health" to "<white>Storage Health",
+        "gui-stats-healthy" to "<green>Healthy",
+        "gui-stats-unhealthy" to "<red>Unhealthy",
+        "gui-stats-cache-enabled" to "<green>Status: Enabled\n\nSize: {size}/{max}\nDirty Entries: {dirty}",
+        "gui-stats-cache-disabled" to "<red>Status: Disabled\n\nSize: {size}/{max}\nDirty Entries: {dirty}",
+        "gui-stats-hit-rate" to "<white>Cache Hit Rate",
+        "gui-stats-hit-rate-lore" to "\nHits: {hits}\nMisses: {misses}",
+        "gui-stats-evictions" to "<white>Cache Evictions",
+        "gui-stats-evictions-lore" to "<yellow>{count}\n\n<dark_gray>Write-behind delay: {delay}ms",
+        "gui-stats-operations-lore" to "Saves/min: {saves}\nLoads/min: {loads}\n\n<dark_gray>Total Saves: {total_saves}\n<dark_gray>Total Loads: {total_loads}",
+        "gui-stats-timing" to "<white>Timing Statistics",
+        "gui-stats-timing-save" to "Avg Save: {time}ms",
+        "gui-stats-timing-lore" to "Avg Load: {load}ms\n\n<dark_gray>Min/Max Save: {min_save}/{max_save}ms\n<dark_gray>Min/Max Load: {min_load}/{max_load}ms",
+        "gui-stats-error-rate" to "<white>Error Rate",
+        "gui-stats-error-rate-lore" to "\n<dark_gray>Total Errors: {count}",
+        "gui-stats-sync-enabled" to "<green>Status: Enabled\nServer ID: {server}",
+        "gui-stats-sync-disabled" to "Status: Disabled",
+        "gui-stats-players-lore" to "<white>{online} online\n{total} total with data",
     )
 }

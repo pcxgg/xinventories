@@ -250,11 +250,14 @@ class GroupService(private val plugin: PluginContext) {
     fun getGroupForWorld(world: World): Group = getGroupForWorld(world.name)
 
     /**
-     * Gets the group for a world by name.
+     * Gets the group for a world by name. Groups with conditions are left out: they apply only to a
+     * player who meets them, which [getGroupForPlayer] checks.
      */
     fun getGroupForWorld(worldName: String): Group {
+        val unconditional = groups.values.filter { it.conditions?.hasConditions() != true }
+
         // Check explicit world assignments (highest priority first)
-        val explicitMatches = groups.values
+        val explicitMatches = unconditional
             .filter { it.worlds.contains(worldName) }
             .sortedByDescending { it.priority }
 
@@ -263,7 +266,7 @@ class GroupService(private val plugin: PluginContext) {
         }
 
         // Check pattern matches
-        val patternMatches = groups.values
+        val patternMatches = unconditional
             .filter { it.matchesPattern(worldName) }
             .sortedByDescending { it.priority }
 

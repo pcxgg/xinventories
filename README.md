@@ -815,7 +815,7 @@ when the service is slow, down or blocked. What the answer says goes to the cons
 with `xinventories.notify` are told when they join:
 
 - a newer release, with its download link;
-- announcements from the author, each shown once (an urgent one on every start);
+- announcements from the author, each shown once (a critical one on every start);
 - a warning when this Minecraft version needs a newer xInventories, or when the running version has
   a known problem.
 

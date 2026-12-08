@@ -69,6 +69,11 @@ class CommandManager(private val plugin: PluginContext) {
         registerSubcommand(ExpirationCommand())
         registerSubcommand(TempGroupCommand())
 
+        // PCX service (api.pcx.sh), each behind its switch under service: in config.yml
+        registerSubcommand(ChangelogCommand())
+        registerSubcommand(LanguageCommand())
+        registerSubcommand(ReportCommand())
+
         // Register main command executor
         val command: PluginCommand? = plugin.plugin.getCommand("xinventories")
         if (command != null) {

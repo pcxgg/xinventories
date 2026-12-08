@@ -59,6 +59,12 @@ interface Subcommand {
     fun tabComplete(plugin: PluginContext, sender: CommandSender, args: Array<String>): List<String> = emptyList()
 
     /**
+     * Whether the feature behind this subcommand is switched on. A subcommand whose feature is
+     * switched off in config.yml counts as missing: it is not run, listed or completed.
+     */
+    fun isEnabled(plugin: PluginContext): Boolean = true
+
+    /**
      * Checks if the sender has permission to use this subcommand.
      */
     fun hasPermission(sender: CommandSender): Boolean = sender.hasPermission(permission)

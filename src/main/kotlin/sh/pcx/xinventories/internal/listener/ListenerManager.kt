@@ -39,6 +39,7 @@ class ListenerManager(private val context: PluginContext) {
         listeners.add(SwitchGuardListener(context))
         listeners.add(groupCheck)
         listeners.add(DeathRestoreListener(context))
+        listeners.add(ServiceNoticeListener(context))
 
         if (watched) {
             watcher = WorldChangeWatcher({ context.scheduler }) { player, from, last ->

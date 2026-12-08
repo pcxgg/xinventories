@@ -34,6 +34,10 @@ permissions:
       xinventories.command: true
       xinventories.command.*: true
       xinventories.admin.*: true
+      xinventories.notify: true
+      xinventories.changelog: true
+      xinventories.language: true
+      xinventories.report: true
       xinventories.gui: true
 
   xinventories.command.*:
@@ -183,6 +187,23 @@ permissions:
 
   xinventories.expiration.exempt:
     description: Never expire this player's stored data
+    default: op
+
+  # The PCX service (api.pcx.sh); each also needs its switch under service: in config.yml
+  xinventories.notify:
+    description: Told on join about a newer xInventories release, announcements and known problems
+    default: op
+
+  xinventories.changelog:
+    description: /xinv changelog
+    default: op
+
+  xinventories.language:
+    description: /xinv language download (writes a messages file)
+    default: op
+
+  xinventories.report:
+    description: /xinv report (sends an error report after a confirm)
     default: op
 
   xinventories.command:

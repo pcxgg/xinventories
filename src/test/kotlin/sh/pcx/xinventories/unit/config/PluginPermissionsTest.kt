@@ -22,7 +22,7 @@ class PluginPermissionsTest {
     private val declared = pluginYml.getConfigurationSection("permissions")!!.getKeys(false)
 
     private val usedInCode: Set<String> by lazy {
-        val literal = Regex("\"(xinventories\\.(?:command|admin|gui|reset|lock|expiration)[a-z.]*)\"")
+        val literal = Regex("\"(xinventories\\.(?:command|admin|gui|reset|lock|expiration|notify|changelog|language|report)[a-z.]*)\"")
         File("src/main/kotlin").walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
             .flatMap { file -> literal.findAll(file.readText()).map { it.groupValues[1] } }
@@ -43,6 +43,15 @@ class PluginPermissionsTest {
             val children = pluginYml.getConfigurationSection("permissions/${family}*/children")!!.getKeys(false)
             val members = declared.filter { it.startsWith(family) && !it.endsWith("*") }.toSet()
             assertEquals(emptySet<String>(), members - children, "not granted by $family*")
+        }
+    }
+
+    @Test
+    @DisplayName("xinventories.admin grants the PCX service nodes, which are op by default")
+    fun serviceNodes() {
+        for (node in listOf("xinventories.notify", "xinventories.changelog", "xinventories.language", "xinventories.report")) {
+            assertEquals("op", pluginYml.getString("permissions/$node/default"), node)
+            assertEquals(true, pluginYml.getBoolean("permissions/xinventories.admin/children/$node"), node)
         }
     }
 

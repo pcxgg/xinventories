@@ -56,7 +56,7 @@ class XInventoriesCommand(
             return true
         }
 
-        val subcommand = commandManager.getSubcommand(subcommandName)
+        val subcommand = commandManager.getSubcommand(subcommandName)?.takeIf { it.isEnabled(plugin) }
 
         if (subcommand == null) {
             messages.send(sender, "unknown-command", "command" to subcommandName)
@@ -106,7 +106,7 @@ class XInventoriesCommand(
             val completions = mutableListOf("help")
             completions.addAll(
                 commandManager.getAllSubcommands()
-                    .filter { sender.hasPermission(it.permission) }
+                    .filter { it.isEnabled(plugin) && sender.hasPermission(it.permission) }
                     .map { it.name }
             )
             return completions
@@ -117,7 +117,7 @@ class XInventoriesCommand(
         // Handle help page completion
         if (args[0].equals("help", ignoreCase = true) && args.size == 2) {
             val subcommands = commandManager.getAllSubcommands()
-                .filter { sender.hasPermission(it.permission) }
+                .filter { it.isEnabled(plugin) && sender.hasPermission(it.permission) }
             val maxPage = (subcommands.size + COMMANDS_PER_PAGE - 1) / COMMANDS_PER_PAGE
             return (1..maxPage).map { it.toString() }
                 .filter { it.startsWith(args[1]) }
@@ -125,7 +125,7 @@ class XInventoriesCommand(
 
         // Delegate to subcommand
         val subcommand = commandManager.getSubcommand(args[0])
-        if (subcommand == null || !sender.hasPermission(subcommand.permission)) {
+        if (subcommand == null || !subcommand.isEnabled(plugin) || !sender.hasPermission(subcommand.permission)) {
             return emptyList()
         }
 
@@ -141,7 +141,7 @@ class XInventoriesCommand(
 
         // Get available subcommands grouped by category
         val subcommands = commandManager.getAllSubcommands()
-            .filter { sender.hasPermission(it.permission) }
+            .filter { it.isEnabled(plugin) && sender.hasPermission(it.permission) }
 
         // Define categories with their commands
         val categories = listOf(
@@ -151,7 +151,8 @@ class XInventoriesCommand(
             "Groups" to listOf("conditions", "whoami", "lock", "unlock", "tempgroup", "expiration"),
             "Utilities" to listOf("cache", "backup", "convert", "debug", "sync", "reset"),
             "Import/Export" to listOf("import", "export", "importjson", "merge", "balance"),
-            "Admin" to listOf("bulk", "audit", "stats")
+            "Admin" to listOf("bulk", "audit", "stats"),
+            "PCX Service" to listOf("changelog", "language", "report")
         )
 
         // Build flat list of (category, command) pairs for pagination

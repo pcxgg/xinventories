@@ -538,6 +538,7 @@ class ConfigManager(private val plugin: PluginContext) {
                 deathRestoreMaxAgeSeconds = config.getLong("self-service.death-restore.max-age-seconds", 600).coerceAtLeast(1),
                 deathRestoreCost = config.getDouble("self-service.death-restore.cost", 0.0).coerceAtLeast(0.0)
             ),
+            service = ServiceConfig.read(config),
             language = MessagesConfig.normalize(config.getString("language", MessagesConfig.ENGLISH)!!),
             perPlayerLanguage = config.getBoolean("per-player-language", false),
             configVersion = config.getInt("config-version", 1),

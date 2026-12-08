@@ -1,0 +1,70 @@
+package sh.pcx.xinventories.internal.command.subcommand
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.future.await
+import kotlinx.coroutines.withContext
+import org.bukkit.command.CommandSender
+import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.config.MessagesConfig
+import sh.pcx.xinventories.internal.pcxapi.LanguageFiles
+import sh.pcx.xinventories.internal.pcxapi.ServiceClient
+import java.util.Locale
+
+/**
+ * `/xinv language download <code>`: fetches a translation of the messages from the PCX service,
+ * checks it against its SHA-256 and saves it as `messages_<code>.yml` (an edited copy is backed
+ * up first). Nothing changes until the admin sets `language` or reloads. Behind
+ * `service.languages`.
+ */
+class LanguageCommand : Subcommand {
+
+    override val name = "language"
+    override val permission = "xinventories.language"
+    override val usage = "/xinv language download <code>"
+    override val description = "Download a translation of the messages"
+
+    override fun isEnabled(plugin: PluginContext): Boolean = plugin.configManager.mainConfig.service.languagesOn
+
+    override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
+        val messages = plugin.serviceManager.messageService
+        if (args.size != 2 || !args[0].equals("download", ignoreCase = true)) {
+            messages.send(sender, "invalid-syntax", "usage" to usage)
+            return true
+        }
+        val code = args[1].lowercase(Locale.ROOT)
+        if (code == MessagesConfig.ENGLISH) {
+            messages.send(sender, "language-english")
+            return true
+        }
+        if (!ServiceClient.LANGUAGE_CODE.matches(code)) {
+            messages.send(sender, "language-failed", "code" to args[1], "error" to "not a language code (such as de or pt_br)")
+            return true
+        }
+        messages.send(sender, "language-downloading", "code" to code)
+        val folder = plugin.plugin.dataFolder
+        val saved = try {
+            val file = plugin.serviceManager.pcxService.client.translation(code).await()
+            withContext(Dispatchers.IO) { LanguageFiles.save(folder, code, file.text) }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            messages.send(sender, "language-failed", "code" to code, "error" to ServiceFailures.describe(e))
+            return true
+        }
+        if (saved.unchanged) {
+            messages.send(sender, "language-unchanged", "file" to saved.file)
+            return true
+        }
+        val current = plugin.configManager.mainConfig.language == MessagesConfig.normalize(code)
+        if (current) {
+            messages.send(sender, "language-saved-current", "file" to saved.file, "code" to code)
+        } else {
+            messages.send(sender, "language-saved", "file" to saved.file, "code" to code)
+        }
+        saved.backup?.let { messages.send(sender, "language-backup", "backup" to it) }
+        return true
+    }
+
+    override fun tabComplete(plugin: PluginContext, sender: CommandSender, args: Array<String>): List<String> =
+        if (args.size == 1) listOf("download").filter { it.startsWith(args[0].lowercase(Locale.ROOT)) } else emptyList()
+}

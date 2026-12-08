@@ -486,6 +486,34 @@ startup:
   # Show plugin statistics (storage type, groups, sync status) on startup
   show-stats: true
 
+# ============================================================
+# PCX Service
+# ============================================================
+# The PCX service (api.pcx.sh), which tells xInventories about new releases and known problems. At
+# start-up and every six hours xInventories asks it one question: what is new for xInventories.
+# Nothing about this server is sent, nothing is downloaded or installed on its own, and when the
+# service cannot be reached nothing changes. What it says is logged in the console, and players
+# with the xinventories.notify permission are told when they join.
+# More: https://docs.pcx.sh/xinventories/
+service:
+  # Off: xInventories never contacts the service (the commands below are then unavailable).
+  enabled: true
+  # Tell admins about a newer release.
+  updates: true
+  # Show the author's announcements (each one once; urgent ones on every start).
+  announcements: true
+  # Warn when this Minecraft version needs a newer xInventories, or this version has a known
+  # problem.
+  compatibility: true
+  # /xinv changelog: the recent releases.
+  changelog: true
+  # /xinv language download <code>: get a translation of the messages.
+  languages: true
+  # /xinv report [notes]: send the last error, your config with passwords, addresses and links
+  # stripped, and your notes. You see everything first, and nothing is sent until you confirm
+  # with /xinv report confirm.
+  reports: true
+
 # Enable bStats metrics collection (https://bstats.org/plugin/bukkit/xInventories)
 # This helps us understand how the plugin is used and improve it.
 # All data is anonymous and no personal information is collected.

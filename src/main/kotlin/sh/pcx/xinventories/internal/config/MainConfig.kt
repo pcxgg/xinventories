@@ -33,6 +33,8 @@ data class MainConfig(
     val groupChecks: GroupChecksConfig = GroupChecksConfig(),
     val webhooks: WebhookConfig = WebhookConfig(),
     val selfService: SelfServiceConfig = SelfServiceConfig(),
+    /** The PCX service (api.pcx.sh): update notice, announcements, changelog, translations, reports. */
+    val service: ServiceConfig = ServiceConfig(),
     /** Language of player messages: "en" (messages.yml) or the code of a messages_<code>.yml. */
     val language: String = MessagesConfig.ENGLISH,
     /** Show each player messages in their client's language when there is a file for it. */

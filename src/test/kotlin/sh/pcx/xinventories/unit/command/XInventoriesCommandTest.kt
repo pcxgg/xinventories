@@ -136,6 +136,7 @@ class XInventoriesCommandTest {
             every { this@apply.aliases } returns aliases
             coEvery { execute(any(), any(), any()) } returns true
             every { tabComplete(any(), any(), any()) } returns emptyList()
+            every { isEnabled(any()) } returns true
         }
     }
 
@@ -323,6 +324,23 @@ class XInventoriesCommandTest {
             xInventoriesCommand.onCommand(sender, command, "xinv", arrayOf("foobar"))
 
             verify { messageService.send(sender, "unknown-command", "command" to "foobar") }
+        }
+
+        @Test
+        @DisplayName("A subcommand whose feature is switched off counts as missing: not run, completed or listed")
+        fun switchedOffSubcommandCountsAsMissing() {
+            val sender = createMockCommandSender()
+            val report = createMockSubcommand("report")
+            every { report.isEnabled(plugin) } returns false
+            every { commandManager.getSubcommand("report") } returns report
+            every { commandManager.getAllSubcommands() } returns listOf(report)
+
+            xInventoriesCommand.onCommand(sender, command, "xinv", arrayOf("report"))
+
+            verify { messageService.send(sender, "unknown-command", "command" to "report") }
+            coVerify(exactly = 0) { report.execute(any(), any(), any()) }
+            assertEquals(listOf("help"), xInventoriesCommand.onTabComplete(sender, command, "xinv", arrayOf("")))
+            assertTrue(xInventoriesCommand.onTabComplete(sender, command, "xinv", arrayOf("report", "")).isEmpty())
         }
     }
 

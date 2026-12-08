@@ -103,6 +103,10 @@ class ServiceManager(
     lateinit var webhookService: sh.pcx.xinventories.internal.webhook.WebhookService
         private set
 
+    /** The PCX service (api.pcx.sh): update notice, announcements, changelog, translations, reports. */
+    lateinit var pcxService: sh.pcx.xinventories.internal.pcxapi.PcxService
+        private set
+
     // Sync service (nullable - only initialized when sync is enabled)
     var syncService: SyncService? = null
         private set
@@ -125,6 +129,11 @@ class ServiceManager(
         Logging.debug { "Initializing services..." }
 
         // Initialize services in dependency order
+
+        // PCX service first, so /xinv report remembers errors from the rest of start-up. Asks
+        // api.pcx.sh off the main thread; nothing here waits for an answer.
+        pcxService = sh.pcx.xinventories.internal.pcxapi.PcxService(plugin)
+        pcxService.start()
 
         // Discord webhooks (audit entries, dupe detections); off unless configured
         webhookService = sh.pcx.xinventories.internal.webhook.WebhookService(plugin)
@@ -362,6 +371,7 @@ class ServiceManager(
      * Shuts down all services.
      */
     suspend fun shutdown() {
+        if (::pcxService.isInitialized) pcxService.stop()
         if (!initialized) return
 
         Logging.debug { "Shutting down services..." }

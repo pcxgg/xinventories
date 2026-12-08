@@ -21,10 +21,10 @@ class MessageKeysTest {
     /** Calls whose key is the second argument (after the recipient). */
     private val recipientFirst = setOf("send", "sendRaw", "getFor", "getRawFor", "getWithPrefixFor", "broadcast")
 
-    /** Calls whose key is the first argument. */
-    private val keyFirst = setOf("get", "getWithPrefix", "broadcastAll")
+    /** Calls whose key is the first argument (a PCX service Notice is sent by ServiceNoticeListener). */
+    private val keyFirst = setOf("get", "getWithPrefix", "broadcastAll", "Notice")
 
-    private val call = Regex("""(?:\b(?:messages|messageService)\??\.(\w+)|(?<![.\w])(getFor|getRawFor|getWithPrefixFor))\(""")
+    private val call = Regex("""(?:\b(?:messages|messageService)\??\.(\w+)|(?<![.\w])(getFor|getRawFor|getWithPrefixFor|Notice))\(""")
 
     /** The top-level arguments of the call whose opening parenthesis ends at [start]. */
     private fun arguments(text: String, start: Int): List<String> {
@@ -73,8 +73,9 @@ class MessageKeysTest {
     @Test
     fun `the scan finds the keys it should`() {
         val sent = sentKeys()
-        // A plain send, one in a conditional, and the admin notification sent from MessageService itself.
-        listOf("no-permission", "expiration-run-dryrun-start", "admin-error").forEach {
+        // A plain send, one in a conditional, the admin notification sent from MessageService itself,
+        // and a PCX service notice chosen in a conditional.
+        listOf("no-permission", "expiration-run-dryrun-start", "admin-error", "service-unsafe-unfixed").forEach {
             assertTrue(it in sent, "the scan missed $it")
         }
     }

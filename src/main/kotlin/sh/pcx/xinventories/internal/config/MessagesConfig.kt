@@ -333,6 +333,38 @@ data class MessagesConfig(
 
             // Item Filter
             "nbt-filter-removed" to "<yellow>The item filter of group <aqua>{group}</aqua> took <aqua>{count}</aqua> item(s) out of your inventory.",
+
+            // PCX service (update notice, announcements, changelog, translations, reports)
+            "update-available" to "<gold>xInventories <white>{latest}</white> is available; this server runs {version}. <gray>{url}",
+            "service-announcement" to "<gold>xInventories news:</gold> <white>{text}</white> <gray>{url}",
+            "service-announcement-critical" to "<red><bold>xInventories warning:</bold></red> <white>{text}</white> <gray>{url}",
+            "service-incompatible" to "<red>xInventories {version} does not support Minecraft {minecraft}; {required} or newer does. <gray>{url}",
+            "service-unsafe" to "<red>xInventories {version} has a known problem: {reason}. Update to {fixed}. <gray>{url}",
+            "service-unsafe-unfixed" to "<red>xInventories {version} has a known problem: {reason}. There is no fix yet. <gray>{url}",
+            "service-unreachable" to "<red>The PCX service could not be reached ({error}); try again later.",
+            "changelog-header" to "<gold><bold>xInventories</bold> releases</gold> <gray>(this server runs {version})",
+            "changelog-release" to "<yellow>{version}</yellow> <gray>{date}",
+            "changelog-note" to "<gray> - {note}",
+            "changelog-empty" to "<gray>No releases are listed yet.",
+            "language-downloading" to "<gray>Downloading the <white>{code}</white> messages...",
+            "language-saved" to "<green>Saved <white>{file}</white>. To use it, set <white>language: \"{code}\"</white> in config.yml and run <white>/xinv reload</white>.",
+            "language-saved-current" to "<green>Saved <white>{file}</white>. Run <white>/xinv reload</white> to use it.",
+            "language-backup" to "<yellow>The file had been edited; your copy is kept as <white>{backup}</white>.",
+            "language-unchanged" to "<gray>{file} is already up to date.",
+            "language-english" to "<yellow>English is built in; there is nothing to download.",
+            "language-failed" to "<red>The <white>{code}</white> messages could not be downloaded: {error}",
+            "report-header" to "<gold>This error report would be sent to the xInventories author:",
+            "report-summary" to "<gray>{plugin} {version} on {platform}, Minecraft {minecraft}, Java {java}",
+            "report-error" to "<gray>Error: <white>{error}</white> ({lines} lines)",
+            "report-config" to "<gray>config.yml: <white>{lines}</white> lines, with passwords, addresses and links stripped",
+            "report-notes" to "<gray>Your notes: <white>{notes}",
+            "report-file" to "<gray>Every line that would be sent is in <white>{file}</white>.",
+            "report-confirm" to "<yellow>Run <white>/xinv report confirm</white> within 5 minutes to send it. Nothing is sent otherwise.",
+            "report-nothing-pending" to "<red>No report is waiting; run <white>/xinv report [notes]</white> first.",
+            "report-sending" to "<gray>Sending the report...",
+            "report-sent" to "<green>Report sent: <white>{url}</white> (kept 30 days; anyone with the link can read it).",
+            "report-rate-limited" to "<red>Too many reports are being sent right now; try again in {seconds} seconds.",
+            "report-failed" to "<red>The report could not be sent: {error}",
         )
     }
 

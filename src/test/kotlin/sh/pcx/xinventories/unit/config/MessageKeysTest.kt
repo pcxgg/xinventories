@@ -25,9 +25,10 @@ class MessageKeysTest {
      * Calls whose key is the first argument (a PCX service Notice is sent by ServiceNoticeListener;
      * `lines` is a menu item's lore, `getRaw` a word put into another message).
      */
-    private val keyFirst = setOf("get", "getRaw", "lines", "getWithPrefix", "broadcastAll", "Notice")
+    private val keyFirst = setOf("get", "getRaw", "lines", "getWithPrefix", "broadcastAll", "Notice", "nameOf", "loreOf")
 
-    private val call = Regex("""(?:\b(?:messages|messageService)\??\.(\w+)|(?<![.\w])(getFor|getRawFor|getWithPrefixFor|Notice))\(""")
+    /** `nameOf` and `loreOf` are a menu's own shorthands for an item name and lore (AbstractGUI). */
+    private val call = Regex("""(?:\b(?:messages|messageService)\??\.(\w+)|(?<![.\w])(getFor|getRawFor|getWithPrefixFor|Notice|nameOf|loreOf))\(""")
 
     /** The top-level arguments of the call whose opening parenthesis ends at [start]. */
     private fun arguments(text: String, start: Int): List<String> {

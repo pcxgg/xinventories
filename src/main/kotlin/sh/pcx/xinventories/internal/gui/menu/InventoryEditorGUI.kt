@@ -476,8 +476,8 @@ class InventoryEditorGUI(
 class ConfirmationGUI(
     plugin: PluginContext,
     title: Component,
-    private val line1: String,
-    private val line2: String,
+    private val line1: Component,
+    private val line2: Component,
     private val onConfirm: () -> Unit,
     private val onCancel: () -> Unit
 ) : AbstractGUI(plugin, title, 27) {
@@ -493,17 +493,16 @@ class ConfirmationGUI(
         // Info
         setItem(13, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Confirmation Required", NamedTextColor.YELLOW)
-            .lore(line1)
-            .lore(line2)
+            .name(messages.get("gui-confirm-required"))
+            .lore(listOf(line1, line2))
             .build()
         )
 
         // Confirm button
         setItem(11, GUIItemBuilder()
             .material(Material.LIME_WOOL)
-            .name("Confirm", NamedTextColor.GREEN)
-            .lore("Click to confirm")
+            .name(messages.get("gui-confirm"))
+            .lore(messages.lines("gui-confirm-click"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
                 onConfirm()
@@ -514,8 +513,8 @@ class ConfirmationGUI(
         // Cancel button
         setItem(15, GUIItemBuilder()
             .material(Material.RED_WOOL)
-            .name("Cancel", NamedTextColor.RED)
-            .lore("Click to cancel")
+            .name(messages.get("gui-cancel"))
+            .lore(messages.lines("gui-cancel-click"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
                 onCancel()

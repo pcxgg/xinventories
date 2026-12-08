@@ -1,0 +1,114 @@
+package sh.pcx.xinventories.unit.gui
+
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.unmockkAll
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.bukkit.inventory.Inventory
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.mockbukkit.mockbukkit.MockBukkit
+import org.mockbukkit.mockbukkit.ServerMock
+import org.mockbukkit.mockbukkit.entity.PlayerMock
+import sh.pcx.xinventories.XInventories
+import sh.pcx.xinventories.internal.gui.AbstractGUI
+import sh.pcx.xinventories.internal.gui.GUIManager
+import sh.pcx.xinventories.internal.gui.menu.ConfirmationGUI
+import sh.pcx.xinventories.internal.gui.menu.DeathRecoveryGUI
+import sh.pcx.xinventories.internal.gui.menu.MainMenuGUI
+import sh.pcx.xinventories.internal.gui.menu.VersionBrowserGUI
+import sh.pcx.xinventories.internal.service.MessageService
+import sh.pcx.xinventories.testsupport.plain
+import sh.pcx.xinventories.testsupport.useRealMessages
+import java.util.UUID
+
+/** The admin menus show the text of the message files: titles, item names and lore. */
+@DisplayName("Menu text from the message files")
+class MenuTextTest {
+
+    private lateinit var server: ServerMock
+    private lateinit var admin: PlayerMock
+    private val plugin = mockk<XInventories>(relaxed = true)
+    private lateinit var messages: MessageService
+
+    @BeforeEach
+    fun setUp() {
+        server = MockBukkit.mock()
+        admin = server.addPlayer()
+        admin.isOp = true
+        every { plugin.scope } returns CoroutineScope(Dispatchers.Unconfined)
+        every { plugin.dispatcherFor(any()) } returns Dispatchers.Unconfined
+        every { plugin.guiManager } returns mockk<GUIManager>(relaxed = true)
+        messages = plugin.useRealMessages()
+    }
+
+    @AfterEach
+    fun tearDown() {
+        unmockkAll()
+        MockBukkit.unmock()
+    }
+
+    /** Every item name and lore line of [gui]'s inventory, as plain text. */
+    private fun texts(gui: AbstractGUI): List<String> = texts(gui.createInventory(admin))
+
+    private fun texts(inventory: Inventory): List<String> = inventory.contents.filterNotNull().flatMap { item ->
+        val meta = item.itemMeta ?: return@flatMap emptyList()
+        listOfNotNull(meta.displayName()?.let { plain(it) }) + (meta.lore() ?: emptyList()).map { plain(it) }
+    }
+
+    /** Opens [gui] (menus that load first fill themselves then) and returns its texts. */
+    private fun opened(gui: AbstractGUI): List<String> {
+        gui.open(admin)
+        return texts(gui)
+    }
+
+    private fun assertNoMissing(texts: List<String>) =
+        assertTrue(texts.none { it.contains("Missing message") }, texts.toString())
+
+    @Test
+    fun `main menu`() {
+        val gui = MainMenuGUI(plugin)
+        assertEquals("xInventories Admin", plain(gui.title))
+        val texts = texts(gui)
+        assertNoMissing(texts)
+        listOf("Manage Groups", "View and edit inventory groups", "Lock Manager", "inventory locks", "Close")
+            .forEach { assertTrue(it in texts, "$it in $texts") }
+    }
+
+    @Test
+    fun `version browser without versions`() {
+        coEvery { plugin.serviceManager.versioningService.getVersions(any(), any(), any()) } returns emptyList()
+        val gui = VersionBrowserGUI(plugin, UUID.randomUUID(), "Alex")
+        assertEquals("Versions: Alex", plain(gui.title))
+        val texts = opened(gui)
+        assertNoMissing(texts)
+        listOf("Version History", "Player: Alex", "All groups", "No Versions", "- Manual snapshots", "Showing all groups")
+            .forEach { assertTrue(it in texts, "$it in $texts") }
+    }
+
+    @Test
+    fun `death recovery without deaths`() {
+        coEvery { plugin.serviceManager.deathRecoveryService.getDeathRecords(any(), any()) } returns emptyList()
+        val gui = DeathRecoveryGUI(plugin, UUID.randomUUID(), "Alex")
+        assertEquals("Deaths: Alex", plain(gui.title))
+        val texts = opened(gui)
+        assertNoMissing(texts)
+        listOf("Death Recovery", "No Deaths Recorded", "No deaths recorded", "Total deaths: 0")
+            .forEach { assertTrue(it in texts, "$it in $texts") }
+    }
+
+    @Test
+    fun `confirmation dialog`() {
+        val gui = ConfirmationGUI(plugin, messages.get("gui-versions-delete-title"),
+            messages.get("gui-versions-delete-line1", "time" to "5 minutes ago"), messages.get("gui-versions-delete-line2"), {}, {})
+        assertEquals("Delete Version?", plain(gui.title))
+        assertEquals(listOf("Confirm", "Click to confirm", "Confirmation Required", "Delete version from 5 minutes ago",
+            "This action cannot be undone!", "Cancel", "Click to cancel"), texts(gui).filter { it.isNotBlank() })
+    }
+}

@@ -6,6 +6,8 @@ import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.NamedTextColor
+import net.kyori.adventure.text.format.TextDecoration
 import sh.pcx.xinventories.internal.platform.createInventory
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.InventoryClickEvent
@@ -26,6 +28,14 @@ abstract class AbstractGUI(
 
     /** Every word a menu shows comes from the messages files. */
     protected val messages: MessageService get() = plugin.serviceManager.messageService
+
+    /** [key] as an item name built by hand: not italic. */
+    protected fun nameOf(key: String, vararg placeholders: Pair<String, String>): Component =
+        messages.get(key, *placeholders).decoration(TextDecoration.ITALIC, false)
+
+    /** [key]'s lines as item lore built by hand: not italic, gray unless a line has a colour of its own. */
+    protected fun loreOf(key: String, vararg placeholders: Pair<String, String>): List<Component> =
+        messages.lines(key, *placeholders).map { it.colorIfAbsent(NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false) }
     protected var inventory: Inventory? = null
 
     override fun createInventory(player: Player): Inventory {

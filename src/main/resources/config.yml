@@ -156,7 +156,7 @@ backup:
 
 # Performance tuning
 performance:
-  # Batch size for bulk operations
+  # Players a bulk operation (/xinv bulk, the bulk menu) processes before it pauses for the server
   batch-size: 100
   # Async thread pool size
   thread-pool-size: 4

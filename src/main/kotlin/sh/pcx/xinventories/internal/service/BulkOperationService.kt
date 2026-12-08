@@ -107,6 +107,11 @@ class BulkOperationService(
     private var operationCounter = 0
 
     /**
+     * How many players an operation processes before it pauses for the server: `performance.batch-size`.
+     */
+    internal fun pauseEvery(): Int = plugin.configManager.mainConfig.performance.batchSize.coerceAtLeast(1)
+
+    /**
      * Gets all active bulk operations.
      */
     fun getActiveOperations(): List<BulkOperationProgress> {
@@ -184,7 +189,7 @@ class BulkOperationService(
                     onProgress?.invoke(progress)
 
                     // Yield to prevent blocking
-                    if (progress.processed % 10 == 0) {
+                    if (progress.processed % pauseEvery() == 0) {
                         delay(1)
                     }
                 }
@@ -327,7 +332,7 @@ class BulkOperationService(
                     onProgress?.invoke(progress)
 
                     // Yield to prevent blocking
-                    if (progress.processed % 10 == 0) {
+                    if (progress.processed % pauseEvery() == 0) {
                         delay(1)
                     }
                 }
@@ -428,7 +433,7 @@ class BulkOperationService(
                     onProgress?.invoke(progress)
 
                     // Yield to prevent blocking
-                    if (progress.processed % 10 == 0) {
+                    if (progress.processed % pauseEvery() == 0) {
                         delay(1)
                     }
                 }
@@ -539,7 +544,7 @@ class BulkOperationService(
                     onProgress?.invoke(progress)
 
                     // Yield to prevent blocking
-                    if (progress.processed % 10 == 0) {
+                    if (progress.processed % pauseEvery() == 0) {
                         delay(1)
                     }
                 }

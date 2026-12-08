@@ -1,7 +1,10 @@
 package sh.pcx.xinventories.integration
 
 import org.bukkit.plugin.java.JavaPlugin
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
 import sh.pcx.xinventories.XInventoriesBootstrap
 import sh.pcx.xinventories.loader.XInventoriesLoader
 import sh.pcx.xinventories.testkit.PluginContract
@@ -12,7 +15,7 @@ class PluginContractTest : PluginContract() {
 
     override fun pluginClass(): Class<out JavaPlugin> = XInventoriesLoader::class.java
 
-    /** The plugin behind the loader (XInventoriesBootstrap.getInstance is never set). */
+    /** The plugin behind the loader. */
     private fun bootstrap(): XInventoriesBootstrap =
         XInventoriesLoader::class.java.getDeclaredField("bootstrap").apply { isAccessible = true }.get(plugin)
             as XInventoriesBootstrap
@@ -46,4 +49,11 @@ class PluginContractTest : PluginContract() {
         "sh.pcx.xinventories.internal.config.ConfigMigrator.migrate",
         "sh.pcx.xinventories.internal.config.ConfigManager.writeAtomically"
     )
+
+    @Test
+    fun getInstanceIsThePluginWhileItIsEnabled() {
+        assertSame(bootstrap(), XInventoriesBootstrap.getInstance())
+        server.pluginManager.disablePlugin(plugin)
+        assertThrows(IllegalStateException::class.java) { XInventoriesBootstrap.getInstance() }
+    }
 }

@@ -124,6 +124,8 @@ class XInventoriesBootstrap : LoaderBootstrap, PluginContext {
             return
         }
 
+        setInstance(this)
+
         // Update dispatcher pool size from config
         val poolSize = configManager.mainConfig.performance.threadPoolSize
         if (poolSize != 4) {
@@ -232,6 +234,7 @@ class XInventoriesBootstrap : LoaderBootstrap, PluginContext {
             storageDispatcher.shutdown()
         }
 
+        setInstance(null)
         Logging.info("xInventories disabled.")
     }
 
@@ -325,7 +328,8 @@ class XInventoriesBootstrap : LoaderBootstrap, PluginContext {
     }
 
     companion object {
-        // Static reference for legacy compatibility
+        // Static reference for legacy compatibility: set while the plugin is enabled
+        @Volatile
         private var instance: XInventoriesBootstrap? = null
 
         /**

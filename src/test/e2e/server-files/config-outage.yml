@@ -1,0 +1,10 @@
+# E2E 'outage' environment (outage.spec.ts): MySQL settings pointing at a port nothing listens on,
+# so xInventories starts in protected mode. Every key not listed falls back to the bundled defaults.
+storage:
+  type: mysql
+  mysql:
+    host: "127.0.0.1"
+    port: 1
+# No outbound telemetry from the throwaway test server.
+metrics: false
+config-version: 1

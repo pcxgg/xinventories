@@ -445,6 +445,8 @@ def e2eFoliaPort = e2ePort('e2eFoliaPort', 25571)
 def e2eFoliaRconPort = e2ePort('e2eFoliaRconPort', 25581)
 def e2eSpigotPort = e2ePort('e2eSpigotPort', 25572)
 def e2eSpigotRconPort = e2ePort('e2eSpigotRconPort', 25582)
+def e2eOutagePort = e2ePort('e2eOutagePort', 25603)
+def e2eOutageRconPort = e2ePort('e2eOutageRconPort', 25613)
 def e2eSmokeVersion = '26.3'
 // The PCX service client: the local server asks a stand-in on this port (service.spec.ts starts it
 // while a test runs; set XINV_E2E_SERVICE_PORT to move both). Every other server asks port 1, where
@@ -520,6 +522,22 @@ plugwright {
                 fileTree(mvi).each { f ->
                     files.file("plugins/Multiverse-Inventories/${mvi.toPath().relativize(f.toPath()).toString().replace('\\', '/')}", f)
                 }
+            }
+        }
+        // Storage unreachable at start: the 'local' setup with MySQL settings pointing at a closed
+        // port, so xInventories starts in protected mode; outage.spec.ts then points it at SQLite
+        // with /xinv reload. Its own task, not part of ./gradlew plugwrightTest: run
+        // ./gradlew plugwrightTestOutage.
+        envs.create('outage', LocalMode.INSTANCE) { spec ->
+            spec.minecraftVersion.set('26.3')
+            spec.acceptEula.set(true)
+            spec.includeInMatrix.set(false)
+            spec.port.set(e2eOutagePort)
+            spec.rconPort.set(e2eOutageRconPort)
+            spec.jvmArgs.set(e2eJvmArgs)
+            spec.writeFiles { files ->
+                files.file('plugins/xInventories/groups.yml', file('src/test/e2e/server-files/groups.yml'))
+                files.file('plugins/xInventories/config.yml', file('src/test/e2e/server-files/config-outage.yml'))
             }
         }
         // Platform smoke runs: the same staged files as 'local', but the server jar is Folia or

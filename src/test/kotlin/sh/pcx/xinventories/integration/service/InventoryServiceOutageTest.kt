@@ -359,6 +359,70 @@ class InventoryServiceOutageTest {
         await("the arrival settled") { !arrivalsFile().exists() }
     }
 
+    /** A loaded player in alpha whose move to beta is held by a lost connection, then who quits there. */
+    private suspend fun quitInBetaHoldingAlpha(fx: Fixture, player: PlayerMock) {
+        fx.service.handlePlayerJoin(player)
+        player.inventory.setItem(0, ItemStack(Material.DIAMOND, 5))
+
+        outage.down = true
+        assertFalse(fx.service.saveInventory(player), "refused: storage is down")
+        await("the loss noticed") { fx.storage.availability == Availability.LOST }
+
+        player.teleport(worldB.spawnLocation)
+        fx.service.handleWorldChange(player, "world_a", "world_b")
+        assertEquals("alpha", fx.service.getCurrentGroup(player), "held")
+
+        fx.service.handlePlayerQuit(player, fx.service.capturePlayerData(player))
+        await("the departure on disk") { arrivalsFile().exists() }
+        assertEquals(1, fx.service.arrivals.departureCount)
+    }
+
+    @Test
+    fun `lost mid-run - a player who quits holding alpha in beta's world and rejoins there before storage is back is not duplicated into beta`() = runBlocking {
+        val player = player(worldA)
+        val fx = fixture()
+        quitInBetaHoldingAlpha(fx, player)
+
+        // Back in beta's world, still during the outage: what they carry is alpha's inventory.
+        fx.service.handlePlayerJoin(player)
+        assertEquals(mapOf(0 to (Material.DIAMOND to 5)), player.items(), "they keep what they carry")
+        assertEquals("alpha", fx.service.arrivals[player.uniqueId]?.group, "checked against alpha, the group they hold")
+        assertEquals(0, fx.service.arrivals.departureCount)
+
+        outage.down = false
+        await("storage back and the player in beta") {
+            fx.service.getCurrentGroup(player) == "beta" && !fx.service.isSwitching(player.uniqueId)
+        }
+
+        assertEquals(mapOf(0 to (Material.DIAMOND to 5)), stored(player, "alpha"), "the diamonds are alpha's")
+        assertTrue(stored(player, "beta").isNullOrEmpty(), "and not beta's too")
+        assertTrue(player.items().isEmpty(), "beta starts empty, as a first visit does")
+        await("the arrival settled") { !arrivalsFile().exists() }
+    }
+
+    @Test
+    fun `lost mid-run - a player who quits holding alpha in beta's world and rejoins there after storage is back does not carry alpha into beta`() = runBlocking {
+        val player = player(worldA)
+        val fx = fixture()
+        quitInBetaHoldingAlpha(fx, player)
+
+        // Storage comes back while they are away; the server restarts before they return.
+        outage.down = false
+        await("storage back") { fx.storage.availability == Availability.CONNECTED && !fx.storage.hasJournalledSaves() }
+        runBlocking { fx.storage.shutdown() }
+        storages -= fx.storage
+        val restarted = fixture(down = false)
+        assertEquals(1, restarted.service.arrivals.departureCount, "read back from ${OutageArrivals.FILE_NAME}")
+
+        restarted.service.handlePlayerJoin(player)
+
+        assertEquals("beta", restarted.service.getCurrentGroup(player))
+        assertTrue(player.items().isEmpty(), "alpha's diamonds stay in alpha")
+        assertEquals(mapOf(0 to (Material.DIAMOND to 5)), stored(player, "alpha"))
+        assertEquals(0, restarted.service.arrivals.departureCount)
+        await("the departure settled") { !arrivalsFile().exists() }
+    }
+
     private companion object {
         const val DB = "data/inventories.db"
     }

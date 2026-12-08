@@ -191,16 +191,25 @@ class InventoryService(
             return
         }
 
+        // The group whose inventory they carry, when it is not necessarily [group]'s: they joined
+        // during an earlier outage, or left during one holding another group (see OutageArrivals).
+        var carriedFrom: String? = null
+
         // They joined during an earlier outage: what they carry may be newer than their record.
         arrivals[player.uniqueId]?.let { arrival ->
             when (resumeArrival(player, arrival)) {
                 ArrivalOutcome.KEPT, ArrivalOutcome.STOPPED -> return
-                ArrivalOutcome.LOAD_STORED -> Unit
+                ArrivalOutcome.LOAD_STORED -> carriedFrom = arrival.group
             }
+        }
+        // They left during an outage: what they carry was saved as that group's inventory.
+        arrivals.departure(player.uniqueId)?.let { departure ->
+            if (carriedFrom == null) carriedFrom = departure.group
+            if (arrivals.removeDeparture(player.uniqueId)) persistArrivals()
         }
 
         // Load inventory
-        val outcome = load(player, group.toApiModel(), InventoryLoadEvent.LoadReason.JOIN)
+        val outcome = load(player, group.toApiModel(), InventoryLoadEvent.LoadReason.JOIN, carriedFrom)
         if (outcome == LoadOutcome.UNAVAILABLE) {
             holdForStorage(player, group)
             return
@@ -224,20 +233,24 @@ class InventoryService(
     /**
      * Protected mode: [player] joined (or their load found storage gone) while storage cannot be
      * reached. They keep what they carry, nothing is saved for them, and what they arrived with
-     * is remembered so it can be checked against their record once storage is back.
+     * is remembered so it can be checked against their record once storage is back: the record of
+     * [group], or of the group whose inventory they took away when they left during an outage
+     * (wherever they arrive now, that is the inventory they carry).
      */
     private suspend fun holdForStorage(player: Player, group: Group) {
+        val departure = arrivals.departure(player.uniqueId)
         val arrival = onPlayerThread(player) { p ->
-            val carried = PlayerData.fromPlayer(p, group.name)
+            val carried = PlayerData.fromPlayer(p, departure?.group ?: group.name)
             plugin.serviceManager.sharedSlotService.excludeSharedSlotsFromData(carried)
             OutageArrivals.Arrival(
-                group = group.name,
-                gameMode = storageService.storageGameMode(group.name, p.gameMode),
+                group = departure?.group ?: group.name,
+                gameMode = if (departure != null) departure.gameMode else storageService.storageGameMode(group.name, p.gameMode),
                 fingerprint = OutageArrivals.fingerprint(carried),
                 since = System.currentTimeMillis()
             )
         } ?: return
-        if (arrivals.recordIfAbsent(player.uniqueId, arrival)) persistArrivals()
+        val recorded = arrivals.recordIfAbsent(player.uniqueId, arrival)
+        if (arrivals.removeDeparture(player.uniqueId) || recorded) persistArrivals()
         val heldGroup = arrivals[player.uniqueId]?.group ?: group.name
         notLoadedOnJoin[player.uniqueId] = NotLoaded.AwaitingStorage(heldGroup)
         Logging.warning(
@@ -434,6 +447,17 @@ class InventoryService(
 
             // Clear version tracking for this player
             plugin.serviceManager.versioningService.clearPlayerTracking(player.uniqueId)
+
+            // Leaving during an outage: remember whose inventory they take away. A held switch
+            // means it is not the group of the world they leave from (see OutageArrivals).
+            if (!storageService.isAvailable) {
+                val mode = capturedData?.gameMode ?: heldGameModes[player.uniqueId] ?: player.gameMode
+                arrivals.recordDeparture(
+                    player.uniqueId,
+                    OutageArrivals.Departure(groupName, storageService.storageGameMode(groupName, mode), System.currentTimeMillis())
+                )
+                persistArrivals()
+            }
 
             // Save current inventory. Prefer the snapshot captured synchronously at quit time so we
             // never persist an empty/partial inventory read after the player has been removed.
@@ -688,10 +712,16 @@ class InventoryService(
      */
     private enum class LoadOutcome { APPLIED, CANCELLED, FAILED, UNAVAILABLE, GONE }
 
+    /**
+     * @param carriedFrom the group whose inventory the player carries, when it may not be [group]'s
+     *   (see [joinLocked]): with no record in [group] they then start it empty, as on a switch,
+     *   instead of carrying that inventory into it.
+     */
     private suspend fun load(
         player: Player,
         group: InventoryGroup,
-        reason: InventoryLoadEvent.LoadReason
+        reason: InventoryLoadEvent.LoadReason,
+        carriedFrom: String? = null
     ): LoadOutcome {
         // StorageService maps the gamemode to the group's slot (combined or per gamemode), the
         // same way it does for saves. A gamemode the group enforces on entry (join only) decides
@@ -729,7 +759,7 @@ class InventoryService(
         onPlayerThread(player) { p ->
             if (data != null) {
                 data.applyToPlayer(p, groupService.effectiveSettings(group))
-            } else if (groupService.effectiveSettings(group).clearOnJoin) {
+            } else if (groupService.effectiveSettings(group).clearOnJoin || (carriedFrom != null && carriedFrom != group.name)) {
                 clearPlayerInventory(p, groupService.effectiveSettings(group))
             }
             activeSnapshots[p.uniqueId] = eventResult

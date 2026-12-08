@@ -31,6 +31,45 @@ The test JVM sets `-Dxinventories.service.url=http://127.0.0.1:1`, where nothing
 test reaches the PCX service (api.pcx.sh). The tests that need its answers (`unit/pcxapi`,
 `ServiceCommandsTest`) run a local `HttpServer` standing in for it.
 
+### The PCX unit-test kit
+
+`src/testKit/java` (a source folder of the test source set, never in a jar) holds the contract tests
+every PCX plugin runs, ported from the pcx-plugin template's `src/testFixtures` to xInventories' own
+classes: where a contract names a template class (`SqlDataStorage`, `DataService`, `ConfigReader`,
+`Scheduler`), the port has a hook instead, and the assertions are the template's. The tests that
+extend them:
+
+| Contract | Test | Runs on |
+|---|---|---|
+| `StorageContract` | `SqliteStorageContractTest`, `MysqlStorageContractTest` | `SqlStorage` and `SchemaMigrator` (SQLite; MySQL/MariaDB when `XINVENTORIES_TEST_MYSQL_URL` is set) |
+| `DataServiceContract` | `DataServiceContractTest` | `StorageService` (inventory records) on SQLite behind `OutageStorage` |
+| `ConfigContract` | `ConfigContractTest` | config.yml and its readers (`ConfigManager.readMainConfig`, `ExpirationService`, the HuskSync and MPDB importers), through `RecordingYaml` |
+| `DescriptorContract` | `DescriptorContractTest` | plugin.yml and the permissions the code checks |
+| `MessagesContract` | `MessagesContractTest` | messages.yml, its translations and the code that sends them |
+| `SchedulerContract` | `BukkitSchedulerContractTest`, `RegionSchedulerContractTest` | `BukkitPlatformScheduler`, `RegionPlatformScheduler` (Folia, as MockBukkit provides it) |
+| `PluginContract` | `PluginContractTest` | the whole plugin on MockBukkit, with `ServerThreadGuard` (JFR) watching the server thread |
+
+What the contracts allow, each with its reason in the test: no read-only storage client and no
+database clock (`StorageContractTest`); no start without the database (`DataServiceContractTest`);
+`/xinv reload` reading its files on the command's thread (`PluginContractTest`); and the English
+text the admin commands and menus write into the code, listed in
+`src/test/resources/testkit/player-text-in-code.txt` (`MessagesContractTest`: a new line fails, and
+so does a listed line that is gone; `TESTKIT_UPDATE_BASELINE=true ./gradlew test --tests
+'*MessagesContractTest'` rewrites the list).
+
+The MySQL half of the storage contract:
+
+```bash
+XINVENTORIES_TEST_MYSQL_URL='mysql://user:password@127.0.0.1:3306/xinventories_test' \
+  ./gradlew test --tests '*StorageContractTest'
+```
+
+Every case uses its own table prefix and drops its tables afterwards.
+
+`./gradlew check` also runs `verifyShadedJar` on both shipped jars: every class in the plugin jar is
+under `sh/pcx/xinventories/`, Java 21 at most, with bStats relocated; the Velocity companion's
+classes are Java 17 at most.
+
 ## End-to-end tests
 
 `src/test/e2e` holds a [plugwright](https://github.com/Drownek/plugwright) suite that starts real Paper 26.3 servers (newest build) with the plugin, connects mineflayer bots and checks per-world inventory separation, commands, permissions, the admin GUI, storage conversion and the importers. Needs JDK 25 and Node 22 + npm on `PATH` (the convert spec reads the SQLite file with Node's built-in `node:sqlite`).
@@ -93,10 +132,14 @@ Unit tests (`./gradlew test`, JUnit 5 + MockK + MockBukkit 26.3):
   in `ServerStorageTest`, and only when `XINV_TEST_MYSQL`, `XINV_TEST_MARIADB` or
   `XINV_TEST_POSTGRESQL` point at a server (see the test's header); otherwise its 29 cases are
   skipped. CI does not set them. Each case drops the tables it created, `schema_version` included.
+  The kit's `MysqlStorageContractTest` (8 cases, MySQL's driver) runs only with
+  `XINVENTORIES_TEST_MYSQL_URL` set; CI does not set it either.
 - `DependencyIntegrationTest` (8 cases, runtime dependency downloads) runs only with
   `XINVENTORIES_INTEGRATION_TESTS=true`.
-- Of the other skipped cases, 23 are `@Disabled` and 9 skip themselves where MockBukkit throws
-  `UnimplementedOperationException` (as of the 4370-case run on 2026-12-07: 69 skipped in all).
+- Of the other skipped cases, 25 are `@Disabled` (two of them kit contract cases allowed with a
+  reason, see above) and 9 skip themselves where MockBukkit throws `UnimplementedOperationException`
+  (as of the 4538-case run on 2026-12-08: 79 skipped in all without a database server, 53 with
+  MariaDB, where `MysqlStorageContractTest` skips its own 2 allowed cases).
 - `ApiCompatibilityTest` checks the compiled main classes against the Paper and Spigot 1.20.6 APIs
   and the Paper 26.3 API; it does not run the plugin on those versions.
 - Stand-ins replace Redis (an embedded Redis or a mocked client), WorldGuard, Vault, Discord's HTTP
@@ -130,6 +173,19 @@ End-to-end suite (`./gradlew plugwrightTest`, real servers with mineflayer bots)
 ## Recorded runs
 
 Exact runs, newest first. Only what is listed here was run; nothing else is claimed.
+
+- 2026-12-08, after the unit-test kit came in: `./gradlew test :velocity-companion:test
+  --rerun-tasks` (JDK 25) with `XINVENTORIES_TEST_MYSQL_URL`, `XINV_TEST_MYSQL` and
+  `XINV_TEST_MARIADB` set to a throwaway MariaDB 10.11.14 server: 4538 cases, 0 failed, 53 skipped
+  (the 9 PostgreSQL `ServerStorageTest` cases, the 8 `DependencyIntegrationTest` cases, the 34
+  above and the 2 allowed `MysqlStorageContractTest` cases); the Velocity companion's 2 cases
+  passed. The kit's contracts: storage 8 on SQLite (1 allowed) and 8 on MariaDB with MySQL's
+  driver (2 allowed), data service 7 (1 allowed), config 6, descriptor 6, messages 6, scheduler 19
+  (Bukkit and Folia), plugin 3; none failed. The database held no tables afterwards.
+  `verifyShadedJar`: the plugin jar (1448 classes) and the companion jar (2) passed. End-to-end,
+  unchanged suites on the same build: `local` 62 passed, `imports` 18 passed, `myworlds` 10
+  passed, `folia` (Folia 26.3 build 30) and `spigot` (Spigot 26.3, BuildTools build 4665) "All
+  tests passed!"; none failed.
 
 - 2026-12-08, after the dependency updates, end-to-end: `local` (Paper 26.3) 59 passed, `imports`
   18 passed, `myworlds` 10 passed, `folia` (Folia 26.3) 9 passed, `spigot` (Spigot 26.3) 9 passed;

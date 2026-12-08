@@ -40,7 +40,7 @@ class BrokenConfigTest {
 
     private val broken = "storage:\n  type: mysql\n   bad-indent: [\n"
 
-    private val mysqlConfig = "config-version: 1\nstorage:\n  type: MYSQL\n  mysql:\n    host: db.example\n"
+    private val mysqlConfig = "config-version: ${sh.pcx.xinventories.internal.config.ConfigMigrator.CURRENT_VERSION}\nstorage:\n  type: MYSQL\n  mysql:\n    host: db.example\n"
     private val twoGroups = """
         groups:
           creative:

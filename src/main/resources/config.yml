@@ -231,8 +231,6 @@ shared-slots:
 # Separate Vault economy balances per inventory group.
 economy:
   enabled: true
-  # Economy provider: VAULT
-  provider: VAULT
   # Whether to separate balances by group
   separate-by-group: true
 
@@ -490,4 +488,4 @@ debug: false
 # Internal Configuration
 # ============================================================
 # DO NOT MODIFY THIS VALUE - it is used for automatic config migration
-config-version: 1
+config-version: 2

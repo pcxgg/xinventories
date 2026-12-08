@@ -516,7 +516,6 @@ class ConfigManager(private val plugin: PluginContext) {
             sharedSlots = loadSharedSlotsConfig(config),
             economy = EconomyConfig(
                 enabled = config.getBoolean("economy.enabled", true),
-                provider = config.getString("economy.provider", "VAULT")!!,
                 separateByGroup = config.getBoolean("economy.separate-by-group", true)
             ),
             sync = loadSyncConfig(config),
@@ -524,7 +523,6 @@ class ConfigManager(private val plugin: PluginContext) {
                 showBanner = config.getBoolean("startup.show-banner", true),
                 showStats = config.getBoolean("startup.show-stats", true)
             ),
-            gui = loadGUIConfig(config),
             audit = loadAuditConfig(config),
             antiDupe = loadAntiDupeConfig(config),
             groupChecks = GroupChecksConfig(
@@ -988,20 +986,6 @@ class ConfigManager(private val plugin: PluginContext) {
         } catch (e: Exception) {
             MergeRule.NEWER
         }
-    }
-
-    /**
-     * Loads GUI configuration from the main config.
-     */
-    private fun loadGUIConfig(config: org.bukkit.configuration.file.FileConfiguration): GUIConfigSection {
-        return GUIConfigSection(
-            theme = config.getString("gui.theme", "DEFAULT") ?: "DEFAULT",
-            sounds = GUISoundsConfigSection(
-                click = config.getString("gui.sounds.click", "UI_BUTTON_CLICK") ?: "UI_BUTTON_CLICK",
-                success = config.getString("gui.sounds.success", "ENTITY_PLAYER_LEVELUP") ?: "ENTITY_PLAYER_LEVELUP",
-                error = config.getString("gui.sounds.error", "ENTITY_VILLAGER_NO") ?: "ENTITY_VILLAGER_NO"
-            )
-        )
     }
 
     /**

@@ -28,7 +28,6 @@ data class MainConfig(
     val economy: EconomyConfig = EconomyConfig(),
     val sync: NetworkSyncConfig = NetworkSyncConfig(),
     val startup: StartupConfig = StartupConfig(),
-    val gui: GUIConfigSection = GUIConfigSection(),
     val audit: AuditConfig = AuditConfig(),
     val antiDupe: AntiDupeConfig = AntiDupeConfig(),
     val groupChecks: GroupChecksConfig = GroupChecksConfig(),
@@ -102,8 +101,6 @@ data class PlayerConfig(
 data class EconomyConfig(
     /** Whether economy integration is enabled */
     val enabled: Boolean = true,
-    /** Economy provider to use (VAULT) */
-    val provider: String = "VAULT",
     /** Whether to separate balances by group */
     val separateByGroup: Boolean = true
 )
@@ -342,65 +339,6 @@ data class HeartbeatSyncConfig(
     val intervalSeconds: Int = 30,
     val timeoutSeconds: Int = 90
 )
-
-// ============================================================
-// GUI Configuration
-// ============================================================
-
-/**
- * Configuration section for GUI customization in config.yml.
- */
-data class GUIConfigSection(
-    /** The color theme for GUIs */
-    val theme: String = "DEFAULT",
-    /** Sound settings for GUI interactions */
-    val sounds: GUISoundsConfigSection = GUISoundsConfigSection()
-) {
-    /**
-     * Converts to the internal GUIConfig model.
-     */
-    fun toGUIConfig(): GUIConfig {
-        val guiTheme = try {
-            GUITheme.valueOf(theme.uppercase())
-        } catch (e: IllegalArgumentException) {
-            GUITheme.DEFAULT
-        }
-
-        return GUIConfig(
-            theme = guiTheme,
-            sounds = sounds.toGUISoundConfig()
-        )
-    }
-}
-
-/**
- * Sound configuration section for GUI interactions.
- */
-data class GUISoundsConfigSection(
-    /** Sound played when clicking a button */
-    val click: String = "UI_BUTTON_CLICK",
-    /** Sound played on successful action */
-    val success: String = "ENTITY_PLAYER_LEVELUP",
-    /** Sound played on error */
-    val error: String = "ENTITY_VILLAGER_NO"
-) {
-    /**
-     * Converts to the internal GUISoundConfig model.
-     */
-    fun toGUISoundConfig(): GUISoundConfig {
-        val clickSound = sh.pcx.xinventories.internal.compat.ApiShapeCompat.sound(click) ?: org.bukkit.Sound.UI_BUTTON_CLICK
-
-        val successSound = sh.pcx.xinventories.internal.compat.ApiShapeCompat.sound(success) ?: org.bukkit.Sound.ENTITY_PLAYER_LEVELUP
-
-        val errorSound = sh.pcx.xinventories.internal.compat.ApiShapeCompat.sound(error) ?: org.bukkit.Sound.ENTITY_VILLAGER_NO
-
-        return GUISoundConfig(
-            click = clickSound,
-            success = successSound,
-            error = errorSound
-        )
-    }
-}
 
 // ============================================================
 // Audit Configuration

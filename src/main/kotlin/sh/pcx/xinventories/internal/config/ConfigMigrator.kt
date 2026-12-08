@@ -46,7 +46,7 @@ class ConfigMigrator(private val plugin: PluginContext) {
          * The current configuration version.
          * Increment this when making breaking config changes.
          */
-        const val CURRENT_VERSION = 1
+        const val CURRENT_VERSION = 2
 
         /**
          * The config key that stores the version number.
@@ -63,8 +63,7 @@ class ConfigMigrator(private val plugin: PluginContext) {
      * Registry of all available migrations, sorted by fromVersion.
      */
     private val migrations: List<ConfigMigration> = listOf<ConfigMigration>(
-        // Add migrations here as they are created
-        // Migration_1_to_2
+        Migration_1_to_2
     ).sortedBy { it.fromVersion }
 
     /**

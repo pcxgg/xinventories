@@ -760,3 +760,101 @@ tasks.withType(io.gitlab.arturbosch.detekt.Detekt).configureEach {
         txt.required = false
     }
 }
+
+// ==================== Shaded jar check ====================
+// verifyShadedJar (part of check) reads every class in a module's shipped jar and fails the build
+// when one is not under sh/pcx/xinventories/ (a library shaded without relocation, which would
+// clash with another plugin's copy), is compiled for a Java above the module's release (21 for the
+// plugin, which must load on 1.20.5-1.21.x servers on Java 21; META-INF/versions/<n>/ classes may
+// use Java <n>), or still refers to a package the module relocates (slashed or dotted, as in a
+// class loaded by name), unless it is a class allowed to use the original. Each shipping module
+// calls it at the end of its build file. From the pcx-plugin template's root build.gradle, with two
+// options it does not have: `jarTask` (the Velocity companion ships its plain jar) and `release`
+// (the companion is Java 17).
+//   relocated:  packages the module's shadowJar relocates, e.g. ['org/bstats']
+//   nativeUse:  [package: [class prefixes that may refer to it unrelocated]]
+//   forbidden:  [class prefix: [packages it must not refer to]]
+//   jarTask:    the task that builds the shipped jar (default shadowJar)
+//   release:    the Java release the classes must not be above (default 21)
+ext.verifyShadedJar = { Project module, Map options ->
+    def jar = module.tasks.named((options.jarTask ?: 'shadowJar') as String).flatMap { it.archiveFile }
+    def own = 'sh/pcx/xinventories/'
+    int baseRelease = (options.release ?: 21) as int
+    List<String> relocated = (options.relocated ?: []) as List<String>
+    Map<String, List<String>> nativeUse = (options.nativeUse ?: [:]) as Map<String, List<String>>
+    Map<String, List<String>> forbidden = (options.forbidden ?: [:]) as Map<String, List<String>>
+    def verify = module.tasks.register('verifyShadedJar') {
+        description = 'Checks the shipped jar: own or relocated classes only, the module\'s Java release, relocations applied'
+        group = 'verification'
+        inputs.file(jar)
+        inputs.property('relocated', relocated)
+        inputs.property('nativeUse', nativeUse)
+        inputs.property('forbidden', forbidden)
+        inputs.property('release', baseRelease)
+        def done = module.layout.buildDirectory.file('verify/shaded-jar.txt')
+        outputs.file(done)
+        doLast {
+            def problems = []
+            int classes = 0
+            def file = jar.get().asFile
+            new java.util.zip.ZipFile(file).withCloseable { zip ->
+                zip.entries().each { entry ->
+                    String name = entry.name
+                    if (!name.endsWith('.class') || name.endsWith('module-info.class')) {
+                        return
+                    }
+                    classes++
+                    int release = baseRelease
+                    String path = name
+                    def versioned = name =~ /^META-INF\/versions\/(\d+)\/(.+)$/
+                    if (versioned.matches()) {
+                        release = Math.max(baseRelease, versioned.group(1) as int)
+                        path = versioned.group(2)
+                    }
+                    if (!path.startsWith(own)) {
+                        problems << "${name}: not under ${own}; a library shaded without relocation"
+                        return
+                    }
+                    byte[] bytes = zip.getInputStream(entry).bytes
+                    int major = ((bytes[6] & 0xff) << 8) | (bytes[7] & 0xff)
+                    if (major > 44 + release) {
+                        problems << "${name}: compiled for Java ${major - 44}, above Java ${release}"
+                    }
+                    String text = new String(bytes, 'ISO-8859-1')
+                    relocated.each { original ->
+                        String slashed = original.endsWith('/') ? original : original + '/'
+                        boolean mayUse = nativeUse[original]?.any { path.startsWith(it) } ?: false
+                        // A dotted name in the plugin's own classes is a class loaded by name; inside
+                        // a shaded library it is only ever a message.
+                        boolean dotted = !path.startsWith(own + 'lib/') && text.contains(slashed.replace('/', '.'))
+                        if (!mayUse && (text.contains(slashed) || dotted)) {
+                            problems << "${name}: refers to ${original} without the relocation"
+                        }
+                    }
+                    forbidden.each { prefix, packages ->
+                        if (path.startsWith(prefix)) {
+                            packages.findAll { text.contains(it) }.each {
+                                problems << "${name}: refers to ${it}, which ${prefix} classes must not use"
+                            }
+                        }
+                    }
+                }
+            }
+            if (classes == 0) {
+                problems << "${file.name} holds no classes"
+            }
+            if (!problems.isEmpty()) {
+                throw new GradleException("${file.name} failed the shaded jar check:\n  " + problems.join('\n  '))
+            }
+            def out = done.get().asFile
+            out.parentFile.mkdirs()
+            out.text = "${file.name}: ${classes} classes checked\n"
+        }
+    }
+    module.tasks.named('check') {
+        dependsOn verify
+    }
+}
+
+// The plugin jar: bStats is its one shaded library.
+verifyShadedJar(project, [relocated: ['org/bstats']])

@@ -44,3 +44,6 @@ processResources {
 jar {
     archiveBaseName = 'xInventories-Velocity'
 }
+
+// The companion ships its plain jar (no libraries) and must load on Velocity's oldest Java, 17.
+rootProject.verifyShadedJar(project, [jarTask: 'jar', release: 17])

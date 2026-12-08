@@ -6,7 +6,6 @@ import sh.pcx.xinventories.internal.util.toReadableSize
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
-import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Debug and diagnostic commands.
@@ -35,45 +34,47 @@ class DebugCommand : Subcommand {
         val config = plugin.configManager.mainConfig
         val groupService = plugin.serviceManager.groupService
         val storageService = plugin.serviceManager.storageService
+        val messages = plugin.serviceManager.messageService
 
-        sender.sendMessage("§6§l=== xInventories Debug Info ===")
-        sender.sendMessage("§7Version: §f${plugin.plugin.description.version}")
-        sender.sendMessage("§7Storage Type: §f${config.storage.type}")
-        sender.sendMessage("§7Cache Enabled: §f${config.cache.enabled}")
-        sender.sendMessage("§7Groups: §f${groupService.getAllGroups().size}")
-        sender.sendMessage("§7Default Group: §f${groupService.getDefaultGroup().name}")
-        sender.sendMessage("§7Online Players: §f${Bukkit.getOnlinePlayers().size}")
+        messages.sendRaw(sender, "debug-info-header")
+        messages.sendRaw(sender, "debug-version", "version" to plugin.plugin.description.version)
+        messages.sendRaw(sender, "debug-storage-type", "type" to config.storage.type.toString())
+        messages.sendRaw(sender, "debug-cache-enabled", "enabled" to config.cache.enabled.toString())
+        messages.sendRaw(sender, "debug-groups", "count" to groupService.getAllGroups().size.toString())
+        messages.sendRaw(sender, "debug-default-group", "group" to groupService.getDefaultGroup().name)
+        messages.sendRaw(sender, "debug-online-players", "count" to Bukkit.getOnlinePlayers().size.toString())
 
         // Cache stats
         val cacheStats = storageService.getCacheStats()
-        sender.sendMessage("§7Cache Size: §f${cacheStats.size}/${cacheStats.maxSize}")
-        sender.sendMessage("§7Cache Hit Rate: §f${String.format("%.1f", cacheStats.hitRate * 100)}%")
+        messages.sendRaw(sender, "debug-cache-size", "size" to cacheStats.size.toString(), "max" to cacheStats.maxSize.toString())
+        messages.sendRaw(sender, "debug-cache-hit-rate", "rate" to String.format("%.1f", cacheStats.hitRate * 100))
 
         // Storage stats
         val entryCount = storageService.getEntryCount()
         val storageSize = storageService.getStorageSize()
-        sender.sendMessage("§7Storage Entries: §f$entryCount")
+        messages.sendRaw(sender, "debug-storage-entries", "count" to entryCount.toString())
         if (storageSize >= 0) {
-            sender.sendMessage("§7Storage Size: §f${storageSize.toReadableSize()}")
+            messages.sendRaw(sender, "debug-storage-size", "size" to storageSize.toReadableSize())
         }
 
         // Health
         val healthy = storageService.isHealthy()
-        sender.sendMessage("§7Storage Health: ${if (healthy) "§aHealthy" else "§cUnhealthy"}")
+        messages.sendRaw(sender, if (healthy) "debug-storage-healthy" else "debug-storage-unhealthy")
     }
 
     private fun showPlayerInfo(plugin: PluginContext, sender: CommandSender, playerName: String?) {
+        val messages = plugin.serviceManager.messageService
         val target = if (playerName != null) {
             Bukkit.getPlayer(playerName)
         } else if (sender is Player) {
             sender
         } else {
-            sender.sendMessage("§cSpecify a player name.")
+            messages.sendRaw(sender, "debug-specify-player")
             return
         }
 
         if (target == null) {
-            sender.sendMessage("§cPlayer not found.")
+            messages.sendRaw(sender, "debug-player-not-found")
             return
         }
 
@@ -85,50 +86,51 @@ class DebugCommand : Subcommand {
         val activeSnapshot = inventoryService.getActiveSnapshot(target)
         val hasBypass = inventoryService.hasBypass(target)
 
-        sender.sendMessage("§6§l=== Player Debug: ${target.name} ===")
-        sender.sendMessage("§7UUID: §f${target.uniqueId}")
-        sender.sendMessage("§7World: §f${target.world.name}")
-        sender.sendMessage("§7GameMode: §f${target.gameMode}")
-        sender.sendMessage("§7Current Group: §f$currentGroup")
-        sender.sendMessage("§7Has Bypass: §f$hasBypass")
+        messages.sendRaw(sender, "debug-player-header", "player" to target.name)
+        messages.sendRaw(sender, "debug-uuid", "uuid" to target.uniqueId.toString())
+        messages.sendRaw(sender, "debug-world", "world" to target.world.name)
+        messages.sendRaw(sender, "debug-gamemode", "gamemode" to target.gameMode.toString())
+        messages.sendRaw(sender, "debug-current-group", "group" to currentGroup)
+        messages.sendRaw(sender, "debug-bypass", "bypass" to hasBypass.toString())
 
         if (activeSnapshot != null) {
-            sender.sendMessage("§7Snapshot Group: §f${activeSnapshot.group}")
-            sender.sendMessage("§7Snapshot GameMode: §f${activeSnapshot.gameMode}")
-            sender.sendMessage("§7Snapshot Items: §f${activeSnapshot.contents.totalItems()}")
-            sender.sendMessage("§7Snapshot Time: §f${activeSnapshot.timestamp}")
+            messages.sendRaw(sender, "debug-snapshot-group", "group" to activeSnapshot.group)
+            messages.sendRaw(sender, "debug-snapshot-gamemode", "gamemode" to activeSnapshot.gameMode.toString())
+            messages.sendRaw(sender, "debug-snapshot-items", "count" to activeSnapshot.contents.totalItems().toString())
+            messages.sendRaw(sender, "debug-snapshot-time", "time" to activeSnapshot.timestamp.toString())
         } else {
-            sender.sendMessage("§7Active Snapshot: §cnone")
+            messages.sendRaw(sender, "debug-snapshot-none")
         }
 
         // Group info
         val group = groupService.getGroupForWorld(target.world)
-        sender.sendMessage("§7World Group: §f${group.name}")
-        sender.sendMessage("§7Separate GM Inventories: §f${group.settings.separateGameModeInventories}")
+        messages.sendRaw(sender, "debug-world-group", "group" to group.name)
+        messages.sendRaw(sender, "debug-separate-gamemodes", "value" to group.settings.separateGameModeInventories.toString())
     }
 
     private suspend fun showStorageInfo(plugin: PluginContext, sender: CommandSender) {
         val storageService = plugin.serviceManager.storageService
         val config = plugin.configManager.mainConfig
+        val messages = plugin.serviceManager.messageService
 
-        sender.sendMessage("§6§l=== Storage Debug Info ===")
-        sender.sendMessage("§7Type: §f${config.storage.type}")
+        messages.sendRaw(sender, "debug-storage-header")
+        messages.sendRaw(sender, "debug-type", "type" to config.storage.type.toString())
 
         when (config.storage.type) {
             sh.pcx.xinventories.api.model.StorageType.YAML -> {
-                sender.sendMessage("§7Location: §fplugins/xInventories/data/players/")
+                messages.sendRaw(sender, "debug-location", "path" to "plugins/xInventories/data/players/")
             }
             sh.pcx.xinventories.api.model.StorageType.SQLITE -> {
-                sender.sendMessage("§7File: §f${config.storage.sqlite.file}")
-                sender.sendMessage("§7Table prefix: §f${config.storage.tablePrefix}")
+                messages.sendRaw(sender, "debug-file", "file" to config.storage.sqlite.file)
+                messages.sendRaw(sender, "debug-table-prefix", "prefix" to config.storage.tablePrefix)
             }
             else -> {
                 val server = StorageFactory.sqlServer(config.storage.type)!!
                 val settings = StorageFactory.serverConfig(config.storage, server)
-                sender.sendMessage("§7Host: §f${settings.host}:${settings.port}")
-                sender.sendMessage("§7Database: §f${settings.database}")
-                sender.sendMessage("§7Pool Size: §f${settings.pool.maximumPoolSize}")
-                sender.sendMessage("§7Table prefix: §f${config.storage.tablePrefix}")
+                messages.sendRaw(sender, "debug-host", "host" to settings.host, "port" to settings.port.toString())
+                messages.sendRaw(sender, "debug-database", "database" to settings.database)
+                messages.sendRaw(sender, "debug-pool-size", "size" to settings.pool.maximumPoolSize.toString())
+                messages.sendRaw(sender, "debug-table-prefix", "prefix" to config.storage.tablePrefix)
             }
         }
 
@@ -137,15 +139,15 @@ class DebugCommand : Subcommand {
         val playerCount = storageService.getAllPlayerUUIDs().size
         val healthy = storageService.isHealthy()
 
-        sender.sendMessage("§7Total Entries: §f$entryCount")
-        sender.sendMessage("§7Unique Players: §f$playerCount")
+        messages.sendRaw(sender, "debug-total-entries", "count" to entryCount.toString())
+        messages.sendRaw(sender, "debug-unique-players", "count" to playerCount.toString())
         if (storageSize >= 0) {
-            sender.sendMessage("§7Storage Size: §f${storageSize.toReadableSize()}")
+            messages.sendRaw(sender, "debug-storage-size", "size" to storageSize.toReadableSize())
         }
-        sender.sendMessage("§7Health: ${if (healthy) "§aHealthy" else "§cUnhealthy"}")
+        messages.sendRaw(sender, if (healthy) "debug-health-healthy" else "debug-health-unhealthy")
 
         // Cache info
-        sender.sendMessage("§7Cache Dirty Entries: §f${storageService.cache.getDirtyCount()}")
+        messages.sendRaw(sender, "debug-dirty-entries", "count" to storageService.cache.getDirtyCount().toString())
     }
 
     override fun tabComplete(plugin: PluginContext, sender: CommandSender, args: Array<String>): List<String> {

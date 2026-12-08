@@ -13,6 +13,7 @@ internal object AdminMessageDefaults {
         putAll(xinvImport())
         putAll(xinvBulk())
         putAll(xinvSync())
+        putAll(xinvDebug())
     }
 
     /** Menus: shared buttons. */
@@ -161,5 +162,50 @@ internal object AdminMessageDefaults {
         "sync-invalidate-usage" to "<red>Usage: /xinv sync invalidate <player>",
         "sync-invalidated" to "<green>Invalidated cache for {player} ({uuid}) across all servers",
         "sync-stats" to "<gold><bold>=== Sync Statistics ===</bold></gold>\n\n<gray>Messages Published: <white>{published}\n<gray>Messages Received: <white>{received}\n<gray>Locks Acquired: <white>{acquired}\n<gray>Locks Released: <white>{released}\n<gray>Lock Conflicts: <white>{conflicts}\n<gray>Connected Servers: <white>{servers}",
+    )
+
+    /** /xinv debug. */
+    private fun xinvDebug(): Map<String, String> = mapOf(
+        "debug-info-header" to "<gold><bold>=== xInventories Debug Info ===",
+        "debug-version" to "<gray>Version: <white>{version}",
+        "debug-storage-type" to "<gray>Storage Type: <white>{type}",
+        "debug-cache-enabled" to "<gray>Cache Enabled: <white>{enabled}",
+        "debug-groups" to "<gray>Groups: <white>{count}",
+        "debug-default-group" to "<gray>Default Group: <white>{group}",
+        "debug-online-players" to "<gray>Online Players: <white>{count}",
+        "debug-cache-size" to "<gray>Cache Size: <white>{size}/{max}",
+        "debug-cache-hit-rate" to "<gray>Cache Hit Rate: <white>{rate}%",
+        "debug-storage-entries" to "<gray>Storage Entries: <white>{count}",
+        "debug-storage-size" to "<gray>Storage Size: <white>{size}",
+        "debug-storage-healthy" to "<gray>Storage Health: <green>Healthy",
+        "debug-storage-unhealthy" to "<gray>Storage Health: <red>Unhealthy",
+        "debug-specify-player" to "<red>Specify a player name.",
+        "debug-player-not-found" to "<red>Player not found.",
+        "debug-player-header" to "<gold><bold>=== Player Debug: {player} ===",
+        "debug-uuid" to "<gray>UUID: <white>{uuid}",
+        "debug-world" to "<gray>World: <white>{world}",
+        "debug-gamemode" to "<gray>GameMode: <white>{gamemode}",
+        "debug-current-group" to "<gray>Current Group: <white>{group}",
+        "debug-bypass" to "<gray>Has Bypass: <white>{bypass}",
+        "debug-snapshot-group" to "<gray>Snapshot Group: <white>{group}",
+        "debug-snapshot-gamemode" to "<gray>Snapshot GameMode: <white>{gamemode}",
+        "debug-snapshot-items" to "<gray>Snapshot Items: <white>{count}",
+        "debug-snapshot-time" to "<gray>Snapshot Time: <white>{time}",
+        "debug-snapshot-none" to "<gray>Active Snapshot: <red>none",
+        "debug-world-group" to "<gray>World Group: <white>{group}",
+        "debug-separate-gamemodes" to "<gray>Separate GM Inventories: <white>{value}",
+        "debug-storage-header" to "<gold><bold>=== Storage Debug Info ===",
+        "debug-type" to "<gray>Type: <white>{type}",
+        "debug-location" to "<gray>Location: <white>{path}",
+        "debug-file" to "<gray>File: <white>{file}",
+        "debug-table-prefix" to "<gray>Table prefix: <white>{prefix}",
+        "debug-host" to "<gray>Host: <white>{host}:{port}",
+        "debug-database" to "<gray>Database: <white>{database}",
+        "debug-pool-size" to "<gray>Pool Size: <white>{size}",
+        "debug-total-entries" to "<gray>Total Entries: <white>{count}",
+        "debug-unique-players" to "<gray>Unique Players: <white>{count}",
+        "debug-health-healthy" to "<gray>Health: <green>Healthy",
+        "debug-health-unhealthy" to "<gray>Health: <red>Unhealthy",
+        "debug-dirty-entries" to "<gray>Cache Dirty Entries: <white>{count}",
     )
 }

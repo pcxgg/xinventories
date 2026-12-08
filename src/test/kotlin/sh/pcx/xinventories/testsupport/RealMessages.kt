@@ -14,8 +14,11 @@ import sh.pcx.xinventories.internal.service.MessageService
  * commands under test show the text a server shows. Returns the service.
  */
 fun PluginContext.useRealMessages(config: MessagesConfig = MessagesConfig()): MessageService {
+    // The managers are read outside `every`, so stubs a test made on them stay.
+    val configManager = configManager
     every { configManager.messagesConfig } returns config
     val service = MessageService(this)
+    val serviceManager = serviceManager
     every { serviceManager.messageService } returns service
     return service
 }

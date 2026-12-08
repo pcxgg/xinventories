@@ -32,6 +32,9 @@ import sh.pcx.xinventories.internal.service.ServiceManager
 import sh.pcx.xinventories.internal.service.StorageService
 import sh.pcx.xinventories.internal.util.Logging
 import java.time.Instant
+import net.kyori.adventure.text.Component
+import sh.pcx.xinventories.testsupport.plain
+import sh.pcx.xinventories.testsupport.useRealMessages
 import java.util.UUID
 import java.util.logging.Logger
 
@@ -102,6 +105,7 @@ class DebugCommandTest {
         every { serviceManager.groupService } returns groupService
         every { serviceManager.inventoryService } returns inventoryService
         every { storageService.cache } returns cache
+        plugin.useRealMessages()
 
         // Mock Bukkit static methods
         mockkStatic(Bukkit::class)
@@ -270,9 +274,9 @@ class DebugCommandTest {
             val result = debugCommand.execute(plugin, sender, arrayOf("info"))
 
             assertTrue(result)
-            verify { sender.sendMessage(match<String> { it.contains("Debug Info") }) }
-            verify { sender.sendMessage(match<String> { it.contains("Version") }) }
-            verify { sender.sendMessage(match<String> { it.contains("Storage Type") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Debug Info") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Version") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Storage Type") } }) }
         }
 
         @Test
@@ -295,7 +299,7 @@ class DebugCommandTest {
             val result = debugCommand.execute(plugin, sender, emptyArray())
 
             assertTrue(result)
-            verify { sender.sendMessage(match<String> { it.contains("Debug Info") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Debug Info") } }) }
         }
 
         @Test
@@ -318,7 +322,7 @@ class DebugCommandTest {
             val result = debugCommand.execute(plugin, sender, arrayOf("unknown"))
 
             assertTrue(result)
-            verify { sender.sendMessage(match<String> { it.contains("Debug Info") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Debug Info") } }) }
         }
 
         @Test
@@ -340,7 +344,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("info"))
 
-            verify { sender.sendMessage(match<String> { it.contains("2.5.0") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("2.5.0") } }) }
         }
 
         @Test
@@ -362,7 +366,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("info"))
 
-            verify { sender.sendMessage(match<String> { it.contains("SQLITE") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("SQLITE") } }) }
         }
 
         @Test
@@ -384,7 +388,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("info"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Cache Enabled") && it.contains("false") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Cache Enabled") && it.contains("false") } }) }
         }
 
         @Test
@@ -410,7 +414,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("info"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Groups") && it.contains("3") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Groups") && it.contains("3") } }) }
         }
 
         @Test
@@ -432,7 +436,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("info"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Default Group") && it.contains("default_group") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Default Group") && it.contains("default_group") } }) }
         }
 
         @Test
@@ -459,7 +463,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("info"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Online Players") && it.contains("3") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Online Players") && it.contains("3") } }) }
         }
 
         @Test
@@ -488,8 +492,8 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("info"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Cache Size") && it.contains("75") && it.contains("500") }) }
-            verify { sender.sendMessage(match<String> { it.contains("Cache Hit Rate") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Cache Size") && it.contains("75") && it.contains("500") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Cache Hit Rate") } }) }
         }
 
         @Test
@@ -511,7 +515,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("info"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Storage Health") && it.contains("Healthy") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Storage Health") && it.contains("Healthy") } }) }
         }
 
         @Test
@@ -533,7 +537,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("info"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Storage Health") && it.contains("Unhealthy") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Storage Health") && it.contains("Unhealthy") } }) }
         }
 
         @Test
@@ -557,7 +561,7 @@ class DebugCommandTest {
 
             assertTrue(result)
             // Storage size message should not be sent when size is negative
-            verify(exactly = 0) { sender.sendMessage(match<String> { it.contains("Storage Size") }) }
+            verify(exactly = 0) { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Storage Size") } }) }
         }
 
         @Test
@@ -580,7 +584,7 @@ class DebugCommandTest {
             val result = debugCommand.execute(plugin, sender, arrayOf("INFO"))
 
             assertTrue(result)
-            verify { sender.sendMessage(match<String> { it.contains("Debug Info") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Debug Info") } }) }
         }
     }
 
@@ -610,10 +614,10 @@ class DebugCommandTest {
             val result = debugCommand.execute(plugin, sender, arrayOf("player", "TargetPlayer"))
 
             assertTrue(result)
-            verify { sender.sendMessage(match<String> { it.contains("Player Debug") && it.contains("TargetPlayer") }) }
-            verify { sender.sendMessage(match<String> { it.contains("UUID") }) }
-            verify { sender.sendMessage(match<String> { it.contains("World") }) }
-            verify { sender.sendMessage(match<String> { it.contains("GameMode") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Player Debug") && it.contains("TargetPlayer") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("UUID") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("World") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("GameMode") } }) }
         }
 
         @Test
@@ -632,7 +636,7 @@ class DebugCommandTest {
             val result = debugCommand.execute(plugin, playerSender, arrayOf("player"))
 
             assertTrue(result)
-            verify { playerSender.sendMessage(match<String> { it.contains("Player Debug") && it.contains("PlayerSender") }) }
+            verify { playerSender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Player Debug") && it.contains("PlayerSender") } }) }
         }
 
         @Test
@@ -643,7 +647,7 @@ class DebugCommandTest {
             val result = debugCommand.execute(plugin, sender, arrayOf("player"))
 
             assertTrue(result)
-            verify { sender.sendMessage(match<String> { it.contains("Specify a player name") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Specify a player name") } }) }
         }
 
         @Test
@@ -656,7 +660,7 @@ class DebugCommandTest {
             val result = debugCommand.execute(plugin, sender, arrayOf("player", "NonExistent"))
 
             assertTrue(result)
-            verify { sender.sendMessage(match<String> { it.contains("Player not found") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Player not found") } }) }
         }
 
         @Test
@@ -674,7 +678,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("player", "Target"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Current Group") && it.contains("creative") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Current Group") && it.contains("creative") } }) }
         }
 
         @Test
@@ -692,7 +696,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("player", "Target"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Current Group") && it.contains("skyblock_group") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Current Group") && it.contains("skyblock_group") } }) }
         }
 
         @Test
@@ -710,7 +714,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("player", "Target"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Has Bypass") && it.contains("true") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Has Bypass") && it.contains("true") } }) }
         }
 
         @Test
@@ -728,7 +732,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("player", "Target"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Has Bypass") && it.contains("false") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Has Bypass") && it.contains("false") } }) }
         }
 
         @Test
@@ -753,10 +757,10 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("player", "Target"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Snapshot Group") && it.contains("survival") }) }
-            verify { sender.sendMessage(match<String> { it.contains("Snapshot GameMode") && it.contains("CREATIVE") }) }
-            verify { sender.sendMessage(match<String> { it.contains("Snapshot Items") && it.contains("42") }) }
-            verify { sender.sendMessage(match<String> { it.contains("Snapshot Time") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Snapshot Group") && it.contains("survival") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Snapshot GameMode") && it.contains("CREATIVE") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Snapshot Items") && it.contains("42") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Snapshot Time") } }) }
         }
 
         @Test
@@ -774,7 +778,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("player", "Target"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Active Snapshot") && it.contains("none") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Active Snapshot") && it.contains("none") } }) }
         }
 
         @Test
@@ -792,8 +796,8 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("player", "Target"))
 
-            verify { sender.sendMessage(match<String> { it.contains("World Group") && it.contains("nether_group") }) }
-            verify { sender.sendMessage(match<String> { it.contains("Separate GM Inventories") && it.contains("true") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("World Group") && it.contains("nether_group") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Separate GM Inventories") && it.contains("true") } }) }
         }
 
         @Test
@@ -812,7 +816,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("player", "Target"))
 
-            verify { sender.sendMessage(match<String> { it.contains("UUID") && it.contains("12345678-1234-1234-1234-123456789012") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("UUID") && it.contains("12345678-1234-1234-1234-123456789012") } }) }
         }
 
         @Test
@@ -830,7 +834,7 @@ class DebugCommandTest {
             every { targetPlayer.gameMode } returns GameMode.SURVIVAL
 
             val group = createMockGroup("survival")
-            val sentMessages = mutableListOf<String>()
+            val sentMessages = mutableListOf<Component>()
 
             every { Bukkit.getPlayer("Target") } returns targetPlayer
             every { groupService.getGroupForWorld(world) } returns group
@@ -842,7 +846,7 @@ class DebugCommandTest {
             debugCommand.execute(plugin, sender, arrayOf("player", "Target"))
 
             // Verify that "World:" message contains the world name
-            assertTrue(sentMessages.any { it.contains("World:") && it.contains("test_world_123") },
+            assertTrue(sentMessages.map { plain(it) }.any { it.contains("World:") && it.contains("test_world_123") },
                 "Expected message containing 'World:' and 'test_world_123', but got: $sentMessages")
         }
 
@@ -861,7 +865,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("player", "Target"))
 
-            verify { sender.sendMessage(match<String> { it.contains("GameMode") && it.contains("ADVENTURE") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("GameMode") && it.contains("ADVENTURE") } }) }
         }
     }
 
@@ -888,9 +892,9 @@ class DebugCommandTest {
             val result = debugCommand.execute(plugin, sender, arrayOf("storage"))
 
             assertTrue(result)
-            verify { sender.sendMessage(match<String> { it.contains("Storage Debug Info") }) }
-            verify { sender.sendMessage(match<String> { it.contains("Type") && it.contains("YAML") }) }
-            verify { sender.sendMessage(match<String> { it.contains("plugins/xInventories/data/players/") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Storage Debug Info") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Type") && it.contains("YAML") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("plugins/xInventories/data/players/") } }) }
         }
 
         @Test
@@ -911,8 +915,8 @@ class DebugCommandTest {
             val result = debugCommand.execute(plugin, sender, arrayOf("storage"))
 
             assertTrue(result)
-            verify { sender.sendMessage(match<String> { it.contains("Type") && it.contains("SQLITE") }) }
-            verify { sender.sendMessage(match<String> { it.contains("File") && it.contains("data/custom.db") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Type") && it.contains("SQLITE") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("File") && it.contains("data/custom.db") } }) }
         }
 
         @Test
@@ -938,10 +942,10 @@ class DebugCommandTest {
             val result = debugCommand.execute(plugin, sender, arrayOf("storage"))
 
             assertTrue(result)
-            verify { sender.sendMessage(match<String> { it.contains("Type") && it.contains("MYSQL") }) }
-            verify { sender.sendMessage(match<String> { it.contains("Host") && it.contains("db.example.com:3306") }) }
-            verify { sender.sendMessage(match<String> { it.contains("Database") && it.contains("xinventories") }) }
-            verify { sender.sendMessage(match<String> { it.contains("Pool Size") && it.contains("15") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Type") && it.contains("MYSQL") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Host") && it.contains("db.example.com:3306") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Database") && it.contains("xinventories") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Pool Size") && it.contains("15") } }) }
         }
 
         @Test
@@ -958,7 +962,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("storage"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Total Entries") && it.contains("2500") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Total Entries") && it.contains("2500") } }) }
         }
 
         @Test
@@ -981,7 +985,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("storage"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Unique Players") && it.contains("5") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Unique Players") && it.contains("5") } }) }
         }
 
         @Test
@@ -998,7 +1002,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("storage"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Storage Size") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Storage Size") } }) }
         }
 
         @Test
@@ -1015,7 +1019,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("storage"))
 
-            verify(exactly = 0) { sender.sendMessage(match<String> { it.contains("Storage Size") }) }
+            verify(exactly = 0) { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Storage Size") } }) }
         }
 
         @Test
@@ -1032,7 +1036,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("storage"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Health") && it.contains("Healthy") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Health") && it.contains("Healthy") } }) }
         }
 
         @Test
@@ -1049,7 +1053,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("storage"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Health") && it.contains("Unhealthy") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Health") && it.contains("Unhealthy") } }) }
         }
 
         @Test
@@ -1066,7 +1070,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("storage"))
 
-            verify { sender.sendMessage(match<String> { it.contains("Cache Dirty Entries") && it.contains("25") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Cache Dirty Entries") && it.contains("25") } }) }
         }
 
         @Test
@@ -1084,7 +1088,7 @@ class DebugCommandTest {
             val result = debugCommand.execute(plugin, sender, arrayOf("STORAGE"))
 
             assertTrue(result)
-            verify { sender.sendMessage(match<String> { it.contains("Storage Debug Info") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Storage Debug Info") } }) }
         }
     }
 
@@ -1413,7 +1417,7 @@ class DebugCommandTest {
             val result = debugCommand.execute(plugin, sender, arrayOf("info", "extra", "args", "ignored"))
 
             assertTrue(result)
-            verify { sender.sendMessage(match<String> { it.contains("Debug Info") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Debug Info") } }) }
         }
 
         @Test
@@ -1436,7 +1440,7 @@ class DebugCommandTest {
             val resultMixed = debugCommand.execute(plugin, sender, arrayOf("InFo"))
 
             assertTrue(resultMixed)
-            verify { sender.sendMessage(match<String> { it.contains("Debug Info") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Debug Info") } }) }
         }
 
         @Test
@@ -1454,7 +1458,7 @@ class DebugCommandTest {
             val result = debugCommand.execute(plugin, playerSender, arrayOf("player"))
 
             assertTrue(result)
-            verify { playerSender.sendMessage(match<String> { it.contains("SelfPlayer") }) }
+            verify { playerSender.sendMessage(match<Component> { c -> plain(c).let { it.contains("SelfPlayer") } }) }
         }
 
         @Test
@@ -1477,7 +1481,7 @@ class DebugCommandTest {
             val result = debugCommand.execute(plugin, sender, arrayOf("info"))
 
             assertTrue(result)
-            verify { sender.sendMessage(match<String> { it.contains("Cache Size") && it.contains("0") }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Cache Size") && it.contains("0") } }) }
         }
 
         @Test
@@ -1527,7 +1531,7 @@ class DebugCommandTest {
             val result = debugCommand.execute(plugin, consoleSender, arrayOf("info"))
 
             assertTrue(result)
-            verify { consoleSender.sendMessage(match<String> { it.contains("Debug Info") }) }
+            verify { consoleSender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Debug Info") } }) }
         }
 
         @Test
@@ -1545,7 +1549,7 @@ class DebugCommandTest {
             val result = debugCommand.execute(plugin, player, arrayOf("storage"))
 
             assertTrue(result)
-            verify { player.sendMessage(match<String> { it.contains("Storage Debug Info") }) }
+            verify { player.sendMessage(match<Component> { c -> plain(c).let { it.contains("Storage Debug Info") } }) }
         }
     }
 }

@@ -23,7 +23,7 @@ class GroupWorldsGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    Component.text("Worlds: $groupName", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-worlds-title", "group" to groupName),
     54
 ) {
 
@@ -74,20 +74,16 @@ class GroupWorldsGUI(
         // Info
         setItem(40, GUIItemBuilder()
             .material(Material.BOOK)
-            .name("World Assignment", NamedTextColor.AQUA)
-            .lore("Green = Assigned to this group")
-            .lore("Yellow = Assigned to another group")
-            .lore("Gray = Uses pattern/default")
-            .lore("")
-            .lore("Click a world to toggle assignment")
+            .name(messages.get("gui-worlds-world-assignment"))
+            .lore(messages.lines("gui-worlds-world-assignment-lore"))
             .build()
         )
 
         // Navigation - Back button
         setItem(45, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to group editor")
+            .name(messages.get("gui-worlds-back"))
+            .lore(messages.lines("gui-worlds-back-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupEditorGUI(plugin, groupName).open(player)
@@ -99,7 +95,7 @@ class GroupWorldsGUI(
         if (page > 0) {
             setItem(48, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Previous Page", NamedTextColor.AQUA)
+                .name(messages.get("gui-worlds-previous-page"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     GroupWorldsGUI(plugin, groupName, page - 1).open(player)
@@ -111,8 +107,8 @@ class GroupWorldsGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Page ${page + 1}/${maxPage + 1}", NamedTextColor.AQUA)
-            .lore("${allWorlds.size} worlds")
+            .name(messages.get("gui-worlds-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
+            .lore(messages.lines("gui-worlds-page-lore", "count" to allWorlds.size.toString()))
             .build()
         )
 
@@ -120,7 +116,7 @@ class GroupWorldsGUI(
         if (page < maxPage) {
             setItem(50, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Next Page", NamedTextColor.AQUA)
+                .name(messages.get("gui-worlds-next-page"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     GroupWorldsGUI(plugin, groupName, page + 1).open(player)
@@ -132,7 +128,7 @@ class GroupWorldsGUI(
         // Close button
         setItem(53, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-worlds-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -154,18 +150,17 @@ class GroupWorldsGUI(
         }
 
         val statusLore = when {
-            world.assignedToThisGroup -> "Assigned to this group"
-            world.isPatternMatch -> "Matched by pattern (${world.currentGroupName})"
-            world.currentGroupName == groupName -> "Using default group"
-            else -> "Assigned to: ${world.currentGroupName}"
+            world.assignedToThisGroup -> messages.lines("gui-worlds-assigned-here")
+            world.isPatternMatch -> messages.lines("gui-worlds-pattern-match", "group" to world.currentGroupName.toString())
+            world.currentGroupName == groupName -> messages.lines("gui-worlds-default")
+            else -> messages.lines("gui-worlds-assigned-to", "group" to world.currentGroupName.toString())
         }
 
         return GUIItemBuilder()
             .material(material)
             .name(world.name, color)
             .lore(statusLore)
-            .lore("")
-            .lore(if (world.assignedToThisGroup) "Click to remove from group" else "Click to add to group")
+            .lore(messages.lines(if (world.assignedToThisGroup) "gui-worlds-click-remove" else "gui-worlds-click-add"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 val groupService = plugin.serviceManager.groupService
@@ -175,11 +170,11 @@ class GroupWorldsGUI(
                     groupService.modifyGroup(groupName) {
                         removeWorld(world.name)
                     }
-                    player.sendMessage(Component.text("Removed '${world.name}' from group '$groupName'", NamedTextColor.AQUA))
+                    messages.sendRaw(player, "gui-worlds-removed", "world" to world.name, "group" to groupName)
                 } else {
                     // Add to this group (removes from others)
                     groupService.assignWorldToGroup(world.name, groupName)
-                    player.sendMessage(Component.text("Added '${world.name}' to group '$groupName'", NamedTextColor.GREEN))
+                    messages.sendRaw(player, "gui-worlds-added", "world" to world.name, "group" to groupName)
                 }
 
                 // Refresh

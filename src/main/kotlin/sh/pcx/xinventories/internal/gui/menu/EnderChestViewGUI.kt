@@ -26,7 +26,7 @@ class EnderChestViewGUI(
     private val gameMode: GameMode
 ) : AbstractGUI(
     plugin,
-    Component.text("$targetName - Ender Chest", NamedTextColor.DARK_PURPLE),
+    plugin.serviceManager.messageService.get("gui-ender-title", "player" to targetName),
     36
 ) {
 
@@ -50,15 +50,15 @@ class EnderChestViewGUI(
         if (data == null) {
             setItem(13, GUIItemBuilder()
                 .material(Material.BARRIER)
-                .name("No Data", NamedTextColor.RED)
-                .lore("No ender chest data found")
+                .name(messages.get("gui-ender-no-data"))
+                .lore(messages.lines("gui-ender-no-data-lore"))
                 .build()
             )
 
             setItem(31, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Back", NamedTextColor.GRAY)
-                .lore("Return to inventory view")
+                .name(messages.get("gui-ender-back"))
+                .lore(messages.lines("gui-ender-back-lore"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     InventoryViewGUI(plugin, targetUUID, targetName, groupName, gameMode).open(player)
@@ -84,17 +84,16 @@ class EnderChestViewGUI(
         // Info
         setItem(27, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Ender Chest", NamedTextColor.LIGHT_PURPLE)
-            .lore("Group: $groupName")
-            .lore("GameMode: $gameMode")
+            .name(messages.get("gui-ender-ender-chest"))
+            .lore(messages.lines("gui-ender-ender-chest-lore", "group" to groupName.toString(), "gamemode" to gameMode.toString()))
             .build()
         )
 
         // Back button
         setItem(31, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to inventory view")
+            .name(messages.get("gui-ender-back"))
+            .lore(messages.lines("gui-ender-back-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 InventoryViewGUI(plugin, targetUUID, targetName, groupName, gameMode).open(player)
@@ -105,7 +104,7 @@ class EnderChestViewGUI(
         // Close button
         setItem(35, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-ender-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }

@@ -2078,3 +2078,152 @@ messages:
   gui-players-showing-all: "<yellow>Showing All"
   gui-players-entry-online: "Status: Online\n\n<yellow>Click to view inventory data"
   gui-players-entry-offline: "Status: Offline\n\n<yellow>Click to view inventory data"
+
+  # ═══════════════════════════════════════
+  # Menu: GroupWorlds
+  # ═══════════════════════════════════════
+  gui-worlds-world-assignment: "<aqua>World Assignment"
+  gui-worlds-world-assignment-lore: "Green = Assigned to this group\nYellow = Assigned to another group\nGray = Uses pattern/default\n\nClick a world to toggle assignment"
+  gui-worlds-back: "<gray>Back"
+  gui-worlds-back-lore: "Return to group editor"
+  gui-worlds-previous-page: "<aqua>Previous Page"
+  gui-worlds-page: "<aqua>Page {page}/{pages}"
+  gui-worlds-page-lore: "{count} worlds"
+  gui-worlds-next-page: "<aqua>Next Page"
+  gui-worlds-close: "<red>Close"
+  gui-worlds-title: "<dark_aqua>Worlds: {group}"
+  gui-worlds-assigned-here: "Assigned to this group"
+  gui-worlds-pattern-match: "Matched by pattern ({group})"
+  gui-worlds-default: "Using default group"
+  gui-worlds-assigned-to: "Assigned to: {group}"
+  gui-worlds-click-remove: "\nClick to remove from group"
+  gui-worlds-click-add: "\nClick to add to group"
+  gui-worlds-removed: "<aqua>Removed '{world}' from group '{group}'"
+  gui-worlds-added: "<green>Added '{world}' to group '{group}'"
+
+  # ═══════════════════════════════════════
+  # Menu: WorldManager
+  # ═══════════════════════════════════════
+  gui-worldmgr-world-assignments: "<aqua>World Assignments"
+  gui-worldmgr-world-assignments-lore: "Click a world to cycle through groups\n\nGreen = Explicitly assigned\nYellow = Pattern match\nGray = Using default group"
+  gui-worldmgr-back: "<gray>Back"
+  gui-worldmgr-back-lore: "Return to main menu"
+  gui-worldmgr-previous-page: "<aqua>Previous Page"
+  gui-worldmgr-page: "<aqua>Page {page}/{pages}"
+  gui-worldmgr-page-lore: "{count} worlds"
+  gui-worldmgr-next-page: "<aqua>Next Page"
+  gui-worldmgr-close: "<red>Close"
+  gui-worldmgr-lore-group: "Group: {group}"
+  gui-worldmgr-lore-left-click-cycle: "\nLeft-click: Cycle to next group\nRight-click: Remove assignment"
+  gui-worldmgr-title: "<dark_aqua>World Management"
+  gui-worldmgr-explicit: "Explicitly assigned"
+  gui-worldmgr-pattern: "Matched by pattern"
+  gui-worldmgr-removed: "<aqua>Removed assignment for '{world}'"
+  gui-worldmgr-assigned: "<green>Assigned '{world}' to group '{group}'"
+
+  # ═══════════════════════════════════════
+  # Menu: InventoryView
+  # ═══════════════════════════════════════
+  gui-view-no-data: "<red>No Data"
+  gui-view-no-data-lore: "No inventory data found for this group"
+  gui-view-back: "<gray>Back"
+  gui-view-back-lore: "Return to player details"
+  gui-view-experience: "<green>Experience"
+  gui-view-experience-lore: "Level: {level}\nProgress: {progress}%"
+  gui-view-health-food: "<red>Health & Food"
+  gui-view-health-food-lore: "Health: {health}\nFood: {food}\nSaturation: {saturation}"
+  gui-view-gamemode: "<aqua>GameMode: {gamemode}"
+  gui-view-gamemode-lore: "Click to cycle through modes"
+  gui-view-view-ender-chest: "<dark_purple>View Ender Chest"
+  gui-view-view-ender-chest-lore: "Click to view ender chest"
+  gui-view-close: "<red>Close"
+  gui-view-title: "<dark_aqua>{player} - {group}"
+
+  # ═══════════════════════════════════════
+  # Menu: GroupSettings
+  # ═══════════════════════════════════════
+  gui-settings-group-not-found: "<red>Group Not Found"
+  gui-settings-group-settings: "<aqua>Group Settings"
+  gui-settings-group-settings-lore: "Configure what data is saved\nand restored for this group.\n\nClick a setting to toggle it."
+  gui-settings-close: "<red>Close"
+  gui-settings-lore-status-click-to: "\nStatus: {status}\nClick to toggle"
+  gui-settings-back: "<gray>Back"
+  gui-settings-back-lore: "Return to group editor"
+  gui-settings-title: "<dark_aqua>Settings: {group}"
+  gui-settings-enabled: "ENABLED"
+  gui-settings-disabled: "DISABLED"
+  # {setting}: the setting's name.
+  gui-settings-turned-on: "<aqua>{setting} enabled"
+  gui-settings-turned-off: "<aqua>{setting} disabled"
+  gui-settings-save-health: "Save Health"
+  gui-settings-save-health-lore: "Save player health when switching"
+  gui-settings-save-hunger: "Save Hunger"
+  gui-settings-save-hunger-lore: "Save food level when switching"
+  gui-settings-save-saturation: "Save Saturation"
+  gui-settings-save-saturation-lore: "Save saturation when switching"
+  gui-settings-save-exhaustion: "Save Exhaustion"
+  gui-settings-save-exhaustion-lore: "Save exhaustion when switching"
+  gui-settings-save-experience: "Save Experience"
+  gui-settings-save-experience-lore: "Save XP level when switching"
+  gui-settings-save-potion-effects: "Save Potion Effects"
+  gui-settings-save-potion-effects-lore: "Save active effects when switching"
+  gui-settings-save-ender-chest: "Save Ender Chest"
+  gui-settings-save-ender-chest-lore: "Save ender chest contents"
+  gui-settings-separate-gamemode-inventories: "Separate GameMode Inventories"
+  gui-settings-separate-gamemode-inventories-lore: "Keep different inventories per gamemode"
+  gui-settings-save-gamemode: "Save GameMode"
+  gui-settings-save-gamemode-lore: "Restore gamemode when returning"
+  gui-settings-clear-on-death: "Clear on Death"
+  gui-settings-clear-on-death-lore: "Clear inventory when player dies"
+  gui-settings-clear-on-join: "Clear on Join"
+  gui-settings-clear-on-join-lore: "Clear inventory when entering group"
+
+  # ═══════════════════════════════════════
+  # Menu: GroupList
+  # ═══════════════════════════════════════
+  gui-groups-back: "<gray>Back"
+  gui-groups-back-lore: "Return to main menu"
+  gui-groups-create-group: "<green>Create Group"
+  gui-groups-create-group-lore: "Create a new inventory group\n\nUse command:\n/xinv group create <name>"
+  gui-groups-previous-page: "<yellow>Previous Page"
+  gui-groups-previous-page-lore: "Go to page {page}"
+  gui-groups-page: "<yellow>Page {page}/{pages}"
+  gui-groups-page-lore: "{count} total groups"
+  gui-groups-next-page: "<yellow>Next Page"
+  gui-groups-next-page-lore: "Go to page {page}"
+  gui-groups-close: "<red>Close"
+  gui-groups-lore-worlds-patterns-priority: "Worlds: {worlds}\nPatterns: {patterns}\nPriority: {priority}\n"
+  gui-groups-lore-click-to-edit: "Click to edit this group"
+  gui-groups-title: "<dark_aqua>Inventory Groups"
+  gui-groups-default: "Default group"
+
+  # ═══════════════════════════════════════
+  # Menu: GroupDetail
+  # ═══════════════════════════════════════
+  gui-groupdetail-group-not-found: "<red>Group Not Found"
+  gui-groupdetail-settings: "<yellow>Settings"
+  gui-groupdetail-settings-lore: "Separate GameMode Inventories: {separate}\nSave Ender Chest: {ender_chest}"
+  gui-groupdetail-worlds: "<green>Worlds ({worlds})"
+  gui-groupdetail-patterns: "<aqua>Patterns ({patterns})"
+  gui-groupdetail-statistics: "<light_purple>Statistics"
+  gui-groupdetail-statistics-lore: "Players with data in this group\nUse /xinv debug for more info"
+  gui-groupdetail-back: "<red>Back"
+  gui-groupdetail-back-lore: "Return to group list"
+  gui-groupdetail-close: "<red>Close"
+  gui-groupdetail-default: "Default Group"
+  gui-groupdetail-no-worlds: "No explicit worlds"
+  gui-groupdetail-entry: "- {value}"
+  gui-groupdetail-more: "... and {count} more"
+  gui-patterns-none-defined-lore: "No patterns defined"
+
+  # ═══════════════════════════════════════
+  # Menu: EnderChestView
+  # ═══════════════════════════════════════
+  gui-ender-no-data: "<red>No Data"
+  gui-ender-no-data-lore: "No ender chest data found"
+  gui-ender-back: "<gray>Back"
+  gui-ender-back-lore: "Return to inventory view"
+  gui-ender-ender-chest: "<light_purple>Ender Chest"
+  gui-ender-ender-chest-lore: "Group: {group}\nGameMode: {gamemode}"
+  gui-ender-close: "<red>Close"
+  gui-ender-title: "<dark_purple>{player} - Ender Chest"

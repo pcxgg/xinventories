@@ -21,7 +21,7 @@ class GroupListGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    Component.text("Inventory Groups", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-groups-title"),
     54
 ) {
 
@@ -44,8 +44,8 @@ class GroupListGUI(
         // Navigation - Back button
         setItem(45, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to main menu")
+            .name(messages.get("gui-groups-back"))
+            .lore(messages.lines("gui-groups-back-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 MainMenuGUI(plugin).open(player)
@@ -56,11 +56,8 @@ class GroupListGUI(
         // Create group button
         setItem(46, GUIItemBuilder()
             .material(Material.EMERALD)
-            .name("Create Group", NamedTextColor.GREEN)
-            .lore("Create a new inventory group")
-            .lore("")
-            .lore("Use command:")
-            .lore("/xinv group create <name>")
+            .name(messages.get("gui-groups-create-group"))
+            .lore(messages.lines("gui-groups-create-group-lore"))
             .build()
         )
 
@@ -68,8 +65,8 @@ class GroupListGUI(
         if (page > 0) {
             setItem(48, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Previous Page", NamedTextColor.YELLOW)
-                .lore("Go to page $page")
+                .name(messages.get("gui-groups-previous-page"))
+                .lore(messages.lines("gui-groups-previous-page-lore", "page" to page.toString()))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     GroupListGUI(plugin, page - 1).open(player)
@@ -81,8 +78,8 @@ class GroupListGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Page ${page + 1}/${maxPage + 1}", NamedTextColor.YELLOW)
-            .lore("${groups.size} total groups")
+            .name(messages.get("gui-groups-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
+            .lore(messages.lines("gui-groups-page-lore", "count" to groups.size.toString()))
             .build()
         )
 
@@ -90,8 +87,8 @@ class GroupListGUI(
         if (page < maxPage) {
             setItem(50, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Next Page", NamedTextColor.YELLOW)
-                .lore("Go to page ${page + 2}")
+                .name(messages.get("gui-groups-next-page"))
+                .lore(messages.lines("gui-groups-next-page-lore", "page" to (page + 2).toString()))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     GroupListGUI(plugin, page + 1).open(player)
@@ -103,7 +100,7 @@ class GroupListGUI(
         // Close button
         setItem(53, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-groups-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -129,12 +126,9 @@ class GroupListGUI(
         return GUIItemBuilder()
             .material(material)
             .name(group.name, color)
-            .lore("Worlds: ${group.worlds.size}")
-            .lore("Patterns: ${group.patterns.size}")
-            .lore("Priority: ${group.priority}")
-            .lore("")
-            .lore(if (group.isDefault) "Default group" else "")
-            .lore("Click to edit this group")
+            .lore(messages.lines("gui-groups-lore-worlds-patterns-priority", "worlds" to group.worlds.size.toString(), "patterns" to group.patterns.size.toString(), "priority" to group.priority.toString()))
+            .lore(messages.lines(if (group.isDefault) "gui-groups-default" else "gui-bulk-blank"))
+            .lore(messages.lines("gui-groups-lore-click-to-edit"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupEditorGUI(plugin, group.name).open(player)

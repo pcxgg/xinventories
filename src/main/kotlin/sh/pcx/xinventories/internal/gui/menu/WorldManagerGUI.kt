@@ -23,7 +23,7 @@ class WorldManagerGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    Component.text("World Management", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-worldmgr-title"),
     54
 ) {
 
@@ -77,20 +77,16 @@ class WorldManagerGUI(
         // Info
         setItem(40, GUIItemBuilder()
             .material(Material.BOOK)
-            .name("World Assignments", NamedTextColor.AQUA)
-            .lore("Click a world to cycle through groups")
-            .lore("")
-            .lore("Green = Explicitly assigned")
-            .lore("Yellow = Pattern match")
-            .lore("Gray = Using default group")
+            .name(messages.get("gui-worldmgr-world-assignments"))
+            .lore(messages.lines("gui-worldmgr-world-assignments-lore"))
             .build()
         )
 
         // Back button
         setItem(45, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to main menu")
+            .name(messages.get("gui-worldmgr-back"))
+            .lore(messages.lines("gui-worldmgr-back-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 MainMenuGUI(plugin).open(player)
@@ -102,7 +98,7 @@ class WorldManagerGUI(
         if (page > 0) {
             setItem(48, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Previous Page", NamedTextColor.AQUA)
+                .name(messages.get("gui-worldmgr-previous-page"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     WorldManagerGUI(plugin, page - 1).open(player)
@@ -114,8 +110,8 @@ class WorldManagerGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Page ${page + 1}/${maxPage + 1}", NamedTextColor.AQUA)
-            .lore("${allWorlds.size} worlds")
+            .name(messages.get("gui-worldmgr-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
+            .lore(messages.lines("gui-worldmgr-page-lore", "count" to allWorlds.size.toString()))
             .build()
         )
 
@@ -123,7 +119,7 @@ class WorldManagerGUI(
         if (page < maxPage) {
             setItem(50, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Next Page", NamedTextColor.AQUA)
+                .name(messages.get("gui-worldmgr-next-page"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     WorldManagerGUI(plugin, page + 1).open(player)
@@ -135,7 +131,7 @@ class WorldManagerGUI(
         // Close button
         setItem(53, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-worldmgr-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -157,19 +153,17 @@ class WorldManagerGUI(
         }
 
         val assignmentLore = when (world.assignmentType) {
-            AssignmentType.EXPLICIT -> "Explicitly assigned"
-            AssignmentType.PATTERN -> "Matched by pattern"
-            AssignmentType.DEFAULT -> "Using default group"
+            AssignmentType.EXPLICIT -> messages.lines("gui-worldmgr-explicit")
+            AssignmentType.PATTERN -> messages.lines("gui-worldmgr-pattern")
+            AssignmentType.DEFAULT -> messages.lines("gui-worlds-default")
         }
 
         return GUIItemBuilder()
             .material(material)
             .name(world.name, color)
-            .lore("Group: ${world.groupName}")
+            .lore(messages.lines("gui-worldmgr-lore-group", "group" to world.groupName.toString()))
             .lore(assignmentLore)
-            .lore("")
-            .lore("Left-click: Cycle to next group")
-            .lore("Right-click: Remove assignment")
+            .lore(messages.lines("gui-worldmgr-lore-left-click-cycle"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 val groupService = plugin.serviceManager.groupService
@@ -177,7 +171,7 @@ class WorldManagerGUI(
                 if (event.isRightClick) {
                     // Remove explicit assignment
                     groupService.unassignWorld(world.name)
-                    player.sendMessage(Component.text("Removed assignment for '${world.name}'", NamedTextColor.AQUA))
+                    messages.sendRaw(player, "gui-worldmgr-removed", "world" to world.name)
                 } else {
                     // Cycle to next group
                     val sortedGroups = groups.sortedBy { it.name }
@@ -186,7 +180,7 @@ class WorldManagerGUI(
                     val nextGroup = sortedGroups[nextIndex]
 
                     groupService.assignWorldToGroup(world.name, nextGroup.name)
-                    player.sendMessage(Component.text("Assigned '${world.name}' to group '${nextGroup.name}'", NamedTextColor.GREEN))
+                    messages.sendRaw(player, "gui-worldmgr-assigned", "world" to world.name, "group" to nextGroup.name)
                 }
 
                 // Refresh

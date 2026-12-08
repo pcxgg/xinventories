@@ -22,7 +22,7 @@ class GroupSettingsGUI(
     private val groupName: String
 ) : AbstractGUI(
     plugin,
-    Component.text("Settings: $groupName", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-settings-title", "group" to groupName),
     54
 ) {
 
@@ -37,7 +37,7 @@ class GroupSettingsGUI(
         if (group == null) {
             setItem(22, GUIItemBuilder()
                 .material(Material.BARRIER)
-                .name("Group Not Found", NamedTextColor.RED)
+                .name(messages.get("gui-settings-group-not-found"))
                 .build()
             )
             setItem(49, createBackButton())
@@ -50,102 +50,102 @@ class GroupSettingsGUI(
 
         // Row 1: Save settings
         setItem(10, createToggleItem(
-            "Save Health",
+            messages.getRaw("gui-settings-save-health"),
             Material.RED_DYE,
             settings.saveHealth,
-            "Save player health when switching"
+            messages.lines("gui-settings-save-health-lore")
         ) { newValue ->
             updateSetting { it.copy(saveHealth = newValue) }
         })
 
         setItem(11, createToggleItem(
-            "Save Hunger",
+            messages.getRaw("gui-settings-save-hunger"),
             Material.COOKED_BEEF,
             settings.saveHunger,
-            "Save food level when switching"
+            messages.lines("gui-settings-save-hunger-lore")
         ) { newValue ->
             updateSetting { it.copy(saveHunger = newValue) }
         })
 
         setItem(12, createToggleItem(
-            "Save Saturation",
+            messages.getRaw("gui-settings-save-saturation"),
             Material.GOLDEN_CARROT,
             settings.saveSaturation,
-            "Save saturation when switching"
+            messages.lines("gui-settings-save-saturation-lore")
         ) { newValue ->
             updateSetting { it.copy(saveSaturation = newValue) }
         })
 
         setItem(13, createToggleItem(
-            "Save Exhaustion",
+            messages.getRaw("gui-settings-save-exhaustion"),
             Material.ROTTEN_FLESH,
             settings.saveExhaustion,
-            "Save exhaustion when switching"
+            messages.lines("gui-settings-save-exhaustion-lore")
         ) { newValue ->
             updateSetting { it.copy(saveExhaustion = newValue) }
         })
 
         setItem(14, createToggleItem(
-            "Save Experience",
+            messages.getRaw("gui-settings-save-experience"),
             Material.EXPERIENCE_BOTTLE,
             settings.saveExperience,
-            "Save XP level when switching"
+            messages.lines("gui-settings-save-experience-lore")
         ) { newValue ->
             updateSetting { it.copy(saveExperience = newValue) }
         })
 
         setItem(15, createToggleItem(
-            "Save Potion Effects",
+            messages.getRaw("gui-settings-save-potion-effects"),
             Material.POTION,
             settings.savePotionEffects,
-            "Save active effects when switching"
+            messages.lines("gui-settings-save-potion-effects-lore")
         ) { newValue ->
             updateSetting { it.copy(savePotionEffects = newValue) }
         })
 
         setItem(16, createToggleItem(
-            "Save Ender Chest",
+            messages.getRaw("gui-settings-save-ender-chest"),
             Material.ENDER_CHEST,
             settings.saveEnderChest,
-            "Save ender chest contents"
+            messages.lines("gui-settings-save-ender-chest-lore")
         ) { newValue ->
             updateSetting { it.copy(saveEnderChest = newValue) }
         })
 
         // Row 2: GameMode settings
         setItem(28, createToggleItem(
-            "Separate GameMode Inventories",
+            messages.getRaw("gui-settings-separate-gamemode-inventories"),
             Material.COMMAND_BLOCK,
             settings.separateGameModeInventories,
-            "Keep different inventories per gamemode"
+            messages.lines("gui-settings-separate-gamemode-inventories-lore")
         ) { newValue ->
             updateSetting { it.copy(separateGameModeInventories = newValue) }
         })
 
         setItem(30, createToggleItem(
-            "Save GameMode",
+            messages.getRaw("gui-settings-save-gamemode"),
             Material.IRON_SWORD,
             settings.saveGameMode,
-            "Restore gamemode when returning"
+            messages.lines("gui-settings-save-gamemode-lore")
         ) { newValue ->
             updateSetting { it.copy(saveGameMode = newValue) }
         })
 
         // Row 3: Special settings
         setItem(32, createToggleItem(
-            "Clear on Death",
+            messages.getRaw("gui-settings-clear-on-death"),
             Material.SKELETON_SKULL,
             settings.clearOnDeath,
-            "Clear inventory when player dies"
+            messages.lines("gui-settings-clear-on-death-lore")
         ) { newValue ->
             updateSetting { it.copy(clearOnDeath = newValue) }
         })
 
         setItem(34, createToggleItem(
-            "Clear on Join",
+            messages.getRaw("gui-settings-clear-on-join"),
             Material.BARRIER,
             settings.clearOnJoin,
-            "Clear inventory when entering group"
+            messages.lines("gui-settings-clear-on-join-lore")
         ) { newValue ->
             updateSetting { it.copy(clearOnJoin = newValue) }
         })
@@ -153,11 +153,8 @@ class GroupSettingsGUI(
         // Info
         setItem(4, GUIItemBuilder()
             .material(Material.BOOK)
-            .name("Group Settings", NamedTextColor.AQUA)
-            .lore("Configure what data is saved")
-            .lore("and restored for this group.")
-            .lore("")
-            .lore("Click a setting to toggle it.")
+            .name(messages.get("gui-settings-group-settings"))
+            .lore(messages.lines("gui-settings-group-settings-lore"))
             .build()
         )
 
@@ -167,7 +164,7 @@ class GroupSettingsGUI(
         // Close button
         setItem(53, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-settings-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -179,23 +176,21 @@ class GroupSettingsGUI(
         name: String,
         material: Material,
         enabled: Boolean,
-        description: String,
+        description: List<Component>,
         onToggle: (Boolean) -> Unit
     ): GUIItem {
         val color = if (enabled) NamedTextColor.GREEN else NamedTextColor.RED
-        val status = if (enabled) "ENABLED" else "DISABLED"
+        val status = messages.getRaw(if (enabled) "gui-settings-enabled" else "gui-settings-disabled")
 
         return GUIItemBuilder()
             .material(material)
             .name(name, color)
             .lore(description)
-            .lore("")
-            .lore("Status: $status")
-            .lore("Click to toggle")
+            .lore(messages.lines("gui-settings-lore-status-click-to", "status" to status.toString()))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 onToggle(!enabled)
-                player.sendMessage(Component.text("$name ${if (!enabled) "enabled" else "disabled"}", NamedTextColor.AQUA))
+                messages.sendRaw(player, if (!enabled) "gui-settings-turned-on" else "gui-settings-turned-off", "setting" to name)
                 GroupSettingsGUI(plugin, groupName).open(player)
             }
             .build()
@@ -211,8 +206,8 @@ class GroupSettingsGUI(
     private fun createBackButton(): GUIItem {
         return GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to group editor")
+            .name(messages.get("gui-settings-back"))
+            .lore(messages.lines("gui-settings-back-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupEditorGUI(plugin, groupName).open(player)

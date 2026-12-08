@@ -51,6 +51,13 @@ internal object AdminMessageDefaults {
         putAll(menuPlayerdetail())
         putAll(menuSharedslotseditor())
         putAll(menuPlayerlist())
+        putAll(menuGroupworlds())
+        putAll(menuWorldmanager())
+        putAll(menuInventoryview())
+        putAll(menuGroupsettings())
+        putAll(menuGrouplist())
+        putAll(menuGroupdetail())
+        putAll(menuEnderchestview())
     }
 
     /** Menus: shared buttons. */
@@ -1626,5 +1633,153 @@ internal object AdminMessageDefaults {
         "gui-players-showing-all" to "<yellow>Showing All",
         "gui-players-entry-online" to "Status: Online\n\n<yellow>Click to view inventory data",
         "gui-players-entry-offline" to "Status: Offline\n\n<yellow>Click to view inventory data",
+    )
+
+    /** Menu: GroupWorlds. */
+    private fun menuGroupworlds(): Map<String, String> = mapOf(
+        "gui-worlds-world-assignment" to "<aqua>World Assignment",
+        "gui-worlds-world-assignment-lore" to "Green = Assigned to this group\nYellow = Assigned to another group\nGray = Uses pattern/default\n\nClick a world to toggle assignment",
+        "gui-worlds-back" to "<gray>Back",
+        "gui-worlds-back-lore" to "Return to group editor",
+        "gui-worlds-previous-page" to "<aqua>Previous Page",
+        "gui-worlds-page" to "<aqua>Page {page}/{pages}",
+        "gui-worlds-page-lore" to "{count} worlds",
+        "gui-worlds-next-page" to "<aqua>Next Page",
+        "gui-worlds-close" to "<red>Close",
+        "gui-worlds-title" to "<dark_aqua>Worlds: {group}",
+        "gui-worlds-assigned-here" to "Assigned to this group",
+        "gui-worlds-pattern-match" to "Matched by pattern ({group})",
+        "gui-worlds-default" to "Using default group",
+        "gui-worlds-assigned-to" to "Assigned to: {group}",
+        "gui-worlds-click-remove" to "\nClick to remove from group",
+        "gui-worlds-click-add" to "\nClick to add to group",
+        "gui-worlds-removed" to "<aqua>Removed '{world}' from group '{group}'",
+        "gui-worlds-added" to "<green>Added '{world}' to group '{group}'",
+    )
+
+    /** Menu: WorldManager. */
+    private fun menuWorldmanager(): Map<String, String> = mapOf(
+        "gui-worldmgr-world-assignments" to "<aqua>World Assignments",
+        "gui-worldmgr-world-assignments-lore" to "Click a world to cycle through groups\n\nGreen = Explicitly assigned\nYellow = Pattern match\nGray = Using default group",
+        "gui-worldmgr-back" to "<gray>Back",
+        "gui-worldmgr-back-lore" to "Return to main menu",
+        "gui-worldmgr-previous-page" to "<aqua>Previous Page",
+        "gui-worldmgr-page" to "<aqua>Page {page}/{pages}",
+        "gui-worldmgr-page-lore" to "{count} worlds",
+        "gui-worldmgr-next-page" to "<aqua>Next Page",
+        "gui-worldmgr-close" to "<red>Close",
+        "gui-worldmgr-lore-group" to "Group: {group}",
+        "gui-worldmgr-lore-left-click-cycle" to "\nLeft-click: Cycle to next group\nRight-click: Remove assignment",
+        "gui-worldmgr-title" to "<dark_aqua>World Management",
+        "gui-worldmgr-explicit" to "Explicitly assigned",
+        "gui-worldmgr-pattern" to "Matched by pattern",
+        "gui-worldmgr-removed" to "<aqua>Removed assignment for '{world}'",
+        "gui-worldmgr-assigned" to "<green>Assigned '{world}' to group '{group}'",
+    )
+
+    /** Menu: InventoryView. */
+    private fun menuInventoryview(): Map<String, String> = mapOf(
+        "gui-view-no-data" to "<red>No Data",
+        "gui-view-no-data-lore" to "No inventory data found for this group",
+        "gui-view-back" to "<gray>Back",
+        "gui-view-back-lore" to "Return to player details",
+        "gui-view-experience" to "<green>Experience",
+        "gui-view-experience-lore" to "Level: {level}\nProgress: {progress}%",
+        "gui-view-health-food" to "<red>Health & Food",
+        "gui-view-health-food-lore" to "Health: {health}\nFood: {food}\nSaturation: {saturation}",
+        "gui-view-gamemode" to "<aqua>GameMode: {gamemode}",
+        "gui-view-gamemode-lore" to "Click to cycle through modes",
+        "gui-view-view-ender-chest" to "<dark_purple>View Ender Chest",
+        "gui-view-view-ender-chest-lore" to "Click to view ender chest",
+        "gui-view-close" to "<red>Close",
+        "gui-view-title" to "<dark_aqua>{player} - {group}",
+    )
+
+    /** Menu: GroupSettings. */
+    private fun menuGroupsettings(): Map<String, String> = mapOf(
+        "gui-settings-group-not-found" to "<red>Group Not Found",
+        "gui-settings-group-settings" to "<aqua>Group Settings",
+        "gui-settings-group-settings-lore" to "Configure what data is saved\nand restored for this group.\n\nClick a setting to toggle it.",
+        "gui-settings-close" to "<red>Close",
+        "gui-settings-lore-status-click-to" to "\nStatus: {status}\nClick to toggle",
+        "gui-settings-back" to "<gray>Back",
+        "gui-settings-back-lore" to "Return to group editor",
+        "gui-settings-title" to "<dark_aqua>Settings: {group}",
+        "gui-settings-enabled" to "ENABLED",
+        "gui-settings-disabled" to "DISABLED",
+        "gui-settings-turned-on" to "<aqua>{setting} enabled",
+        "gui-settings-turned-off" to "<aqua>{setting} disabled",
+        "gui-settings-save-health" to "Save Health",
+        "gui-settings-save-health-lore" to "Save player health when switching",
+        "gui-settings-save-hunger" to "Save Hunger",
+        "gui-settings-save-hunger-lore" to "Save food level when switching",
+        "gui-settings-save-saturation" to "Save Saturation",
+        "gui-settings-save-saturation-lore" to "Save saturation when switching",
+        "gui-settings-save-exhaustion" to "Save Exhaustion",
+        "gui-settings-save-exhaustion-lore" to "Save exhaustion when switching",
+        "gui-settings-save-experience" to "Save Experience",
+        "gui-settings-save-experience-lore" to "Save XP level when switching",
+        "gui-settings-save-potion-effects" to "Save Potion Effects",
+        "gui-settings-save-potion-effects-lore" to "Save active effects when switching",
+        "gui-settings-save-ender-chest" to "Save Ender Chest",
+        "gui-settings-save-ender-chest-lore" to "Save ender chest contents",
+        "gui-settings-separate-gamemode-inventories" to "Separate GameMode Inventories",
+        "gui-settings-separate-gamemode-inventories-lore" to "Keep different inventories per gamemode",
+        "gui-settings-save-gamemode" to "Save GameMode",
+        "gui-settings-save-gamemode-lore" to "Restore gamemode when returning",
+        "gui-settings-clear-on-death" to "Clear on Death",
+        "gui-settings-clear-on-death-lore" to "Clear inventory when player dies",
+        "gui-settings-clear-on-join" to "Clear on Join",
+        "gui-settings-clear-on-join-lore" to "Clear inventory when entering group",
+    )
+
+    /** Menu: GroupList. */
+    private fun menuGrouplist(): Map<String, String> = mapOf(
+        "gui-groups-back" to "<gray>Back",
+        "gui-groups-back-lore" to "Return to main menu",
+        "gui-groups-create-group" to "<green>Create Group",
+        "gui-groups-create-group-lore" to "Create a new inventory group\n\nUse command:\n/xinv group create <name>",
+        "gui-groups-previous-page" to "<yellow>Previous Page",
+        "gui-groups-previous-page-lore" to "Go to page {page}",
+        "gui-groups-page" to "<yellow>Page {page}/{pages}",
+        "gui-groups-page-lore" to "{count} total groups",
+        "gui-groups-next-page" to "<yellow>Next Page",
+        "gui-groups-next-page-lore" to "Go to page {page}",
+        "gui-groups-close" to "<red>Close",
+        "gui-groups-lore-worlds-patterns-priority" to "Worlds: {worlds}\nPatterns: {patterns}\nPriority: {priority}\n",
+        "gui-groups-lore-click-to-edit" to "Click to edit this group",
+        "gui-groups-title" to "<dark_aqua>Inventory Groups",
+        "gui-groups-default" to "Default group",
+    )
+
+    /** Menu: GroupDetail. */
+    private fun menuGroupdetail(): Map<String, String> = mapOf(
+        "gui-groupdetail-group-not-found" to "<red>Group Not Found",
+        "gui-groupdetail-settings" to "<yellow>Settings",
+        "gui-groupdetail-settings-lore" to "Separate GameMode Inventories: {separate}\nSave Ender Chest: {ender_chest}",
+        "gui-groupdetail-worlds" to "<green>Worlds ({worlds})",
+        "gui-groupdetail-patterns" to "<aqua>Patterns ({patterns})",
+        "gui-groupdetail-statistics" to "<light_purple>Statistics",
+        "gui-groupdetail-statistics-lore" to "Players with data in this group\nUse /xinv debug for more info",
+        "gui-groupdetail-back" to "<red>Back",
+        "gui-groupdetail-back-lore" to "Return to group list",
+        "gui-groupdetail-close" to "<red>Close",
+        "gui-groupdetail-default" to "Default Group",
+        "gui-groupdetail-no-worlds" to "No explicit worlds",
+        "gui-groupdetail-entry" to "- {value}",
+        "gui-groupdetail-more" to "... and {count} more",
+        "gui-patterns-none-defined-lore" to "No patterns defined",
+    )
+
+    /** Menu: EnderChestView. */
+    private fun menuEnderchestview(): Map<String, String> = mapOf(
+        "gui-ender-no-data" to "<red>No Data",
+        "gui-ender-no-data-lore" to "No ender chest data found",
+        "gui-ender-back" to "<gray>Back",
+        "gui-ender-back-lore" to "Return to inventory view",
+        "gui-ender-ender-chest" to "<light_purple>Ender Chest",
+        "gui-ender-ender-chest-lore" to "Group: {group}\nGameMode: {gamemode}",
+        "gui-ender-close" to "<red>Close",
+        "gui-ender-title" to "<dark_purple>{player} - Ender Chest",
     )
 }

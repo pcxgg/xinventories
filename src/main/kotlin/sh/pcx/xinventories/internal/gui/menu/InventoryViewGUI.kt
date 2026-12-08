@@ -29,7 +29,7 @@ class InventoryViewGUI(
     private val gameMode: GameMode = GameMode.SURVIVAL
 ) : AbstractGUI(
     plugin,
-    Component.text("$targetName - $groupName", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-view-title", "player" to targetName, "group" to groupName),
     54
 ) {
 
@@ -54,16 +54,16 @@ class InventoryViewGUI(
             // No data
             setItem(22, GUIItemBuilder()
                 .material(Material.BARRIER)
-                .name("No Data", NamedTextColor.RED)
-                .lore("No inventory data found for this group")
+                .name(messages.get("gui-view-no-data"))
+                .lore(messages.lines("gui-view-no-data-lore"))
                 .build()
             )
 
             // Back button - even when no data exists
             setItem(49, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Back", NamedTextColor.GRAY)
-                .lore("Return to player details")
+                .name(messages.get("gui-view-back"))
+                .lore(messages.lines("gui-view-back-lore"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     PlayerDetailGUI(plugin, targetUUID, targetName).open(player)
@@ -90,10 +90,10 @@ class InventoryViewGUI(
                 setItem(armorSlot, GUIItem(item.clone()))
             } else {
                 val placeholder = when (index) {
-                    0 -> createArmorPlaceholder("Helmet", Material.LEATHER_HELMET)
-                    1 -> createArmorPlaceholder("Chestplate", Material.LEATHER_CHESTPLATE)
-                    2 -> createArmorPlaceholder("Leggings", Material.LEATHER_LEGGINGS)
-                    3 -> createArmorPlaceholder("Boots", Material.LEATHER_BOOTS)
+                    0 -> createArmorPlaceholder(nameOf("gui-empty-helmet"), Material.LEATHER_HELMET)
+                    1 -> createArmorPlaceholder(nameOf("gui-empty-chestplate"), Material.LEATHER_CHESTPLATE)
+                    2 -> createArmorPlaceholder(nameOf("gui-empty-leggings"), Material.LEATHER_LEGGINGS)
+                    3 -> createArmorPlaceholder(nameOf("gui-empty-boots"), Material.LEATHER_BOOTS)
                     else -> GUIComponents.filler()
                 }
                 setItem(armorSlot, placeholder)
@@ -105,7 +105,7 @@ class InventoryViewGUI(
         if (offhandItem.type != Material.AIR) {
             setItem(40, GUIItem(offhandItem.clone()))
         } else {
-            setItem(40, createArmorPlaceholder("Offhand", Material.SHIELD))
+            setItem(40, createArmorPlaceholder(nameOf("gui-empty-offhand"), Material.SHIELD))
         }
 
         // Info panel (bottom row)
@@ -116,26 +116,23 @@ class InventoryViewGUI(
         // Stats info
         setItem(45, GUIItemBuilder()
             .material(Material.EXPERIENCE_BOTTLE)
-            .name("Experience", NamedTextColor.GREEN)
-            .lore("Level: ${data.level}")
-            .lore("Progress: ${String.format("%.1f", data.experience * 100)}%")
+            .name(messages.get("gui-view-experience"))
+            .lore(messages.lines("gui-view-experience-lore", "level" to data.level.toString(), "progress" to String.format("%.1f", data.experience * 100)))
             .build()
         )
 
         setItem(46, GUIItemBuilder()
             .material(Material.GOLDEN_APPLE)
-            .name("Health & Food", NamedTextColor.RED)
-            .lore("Health: ${String.format("%.1f", data.health)}")
-            .lore("Food: ${data.foodLevel}")
-            .lore("Saturation: ${String.format("%.1f", data.saturation)}")
+            .name(messages.get("gui-view-health-food"))
+            .lore(messages.lines("gui-view-health-food-lore", "health" to String.format("%.1f", data.health), "food" to data.foodLevel.toString(), "saturation" to String.format("%.1f", data.saturation)))
             .build()
         )
 
         // GameMode selector
         setItem(47, GUIItemBuilder()
             .material(getMaterialForGameMode(gameMode))
-            .name("GameMode: $gameMode", NamedTextColor.AQUA)
-            .lore("Click to cycle through modes")
+            .name(messages.get("gui-view-gamemode", "gamemode" to gameMode.toString()))
+            .lore(messages.lines("gui-view-gamemode-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 val nextMode = getNextGameMode(gameMode)
@@ -147,8 +144,8 @@ class InventoryViewGUI(
         // Back button
         setItem(49, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to player details")
+            .name(messages.get("gui-view-back"))
+            .lore(messages.lines("gui-view-back-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 PlayerDetailGUI(plugin, targetUUID, targetName).open(player)
@@ -159,8 +156,8 @@ class InventoryViewGUI(
         // Ender chest button
         setItem(51, GUIItemBuilder()
             .material(Material.ENDER_CHEST)
-            .name("View Ender Chest", NamedTextColor.DARK_PURPLE)
-            .lore("Click to view ender chest")
+            .name(messages.get("gui-view-view-ender-chest"))
+            .lore(messages.lines("gui-view-view-ender-chest-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 EnderChestViewGUI(plugin, targetUUID, targetName, groupName, gameMode).open(player)
@@ -171,7 +168,7 @@ class InventoryViewGUI(
         // Close button
         setItem(53, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-view-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -179,14 +176,10 @@ class InventoryViewGUI(
         )
     }
 
-    private fun createArmorPlaceholder(name: String, material: Material): GUIItem {
+    private fun createArmorPlaceholder(name: Component, material: Material): GUIItem {
         val item = ItemStack(material)
         val meta = item.itemMeta!!
-        meta.displayName(
-            Component.text("Empty $name Slot")
-                .color(NamedTextColor.DARK_GRAY)
-                .decoration(TextDecoration.ITALIC, false)
-        )
+        meta.displayName(name)
         item.itemMeta = meta
         return GUIItem(item)
     }

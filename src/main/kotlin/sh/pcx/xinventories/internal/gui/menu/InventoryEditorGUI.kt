@@ -45,7 +45,7 @@ class InventoryEditorGUI(
     private val gameMode: GameMode = GameMode.SURVIVAL
 ) : AbstractGUI(
     plugin,
-    Component.text("Editing: $targetName", NamedTextColor.GOLD),
+    plugin.serviceManager.messageService.get("gui-editor-title", "player" to targetName),
     54
 ) {
 
@@ -94,23 +94,21 @@ class InventoryEditorGUI(
             setItem(22, if (failed != null) {
                 GUIItemBuilder()
                     .material(Material.BARRIER)
-                    .name("Unreadable Data", NamedTextColor.RED)
-                    .lore("The stored inventory could not be read")
-                    .lore("and is left as it is. See the console.")
+                    .name(messages.get("gui-editor-unreadable-data"))
+                    .lore(messages.lines("gui-editor-unreadable-data-lore"))
                     .build()
             } else {
                 GUIItemBuilder()
                     .material(Material.BARRIER)
-                    .name("No Data", NamedTextColor.RED)
-                    .lore("No inventory data found for this group")
-                    .lore("Cannot edit non-existent data")
+                    .name(messages.get("gui-editor-no-data"))
+                    .lore(messages.lines("gui-editor-no-data-lore"))
                     .build()
             })
 
             setItem(49, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Back", NamedTextColor.GRAY)
-                .lore("Return to player details")
+                .name(messages.get("gui-editor-back"))
+                .lore(messages.lines("gui-editor-back-lore"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     PlayerDetailGUI(plugin, targetUUID, targetName).open(player)
@@ -137,10 +135,10 @@ class InventoryEditorGUI(
                 setItem(armorSlot, GUIItem(readOnlyCopy(item)))
             } else {
                 val placeholder = when (index) {
-                    0 -> createArmorPlaceholder("Helmet", Material.LEATHER_HELMET)
-                    1 -> createArmorPlaceholder("Chestplate", Material.LEATHER_CHESTPLATE)
-                    2 -> createArmorPlaceholder("Leggings", Material.LEATHER_LEGGINGS)
-                    3 -> createArmorPlaceholder("Boots", Material.LEATHER_BOOTS)
+                    0 -> createArmorPlaceholder(nameOf("gui-editor-view-only-helmet"), Material.LEATHER_HELMET)
+                    1 -> createArmorPlaceholder(nameOf("gui-editor-view-only-chestplate"), Material.LEATHER_CHESTPLATE)
+                    2 -> createArmorPlaceholder(nameOf("gui-editor-view-only-leggings"), Material.LEATHER_LEGGINGS)
+                    3 -> createArmorPlaceholder(nameOf("gui-editor-view-only-boots"), Material.LEATHER_BOOTS)
                     else -> GUIComponents.filler()
                 }
                 setItem(armorSlot, placeholder)
@@ -152,7 +150,7 @@ class InventoryEditorGUI(
         if (offhandItem != null && offhandItem.type != Material.AIR) {
             setItem(40, GUIItem(readOnlyCopy(offhandItem)))
         } else {
-            setItem(40, createArmorPlaceholder("Offhand", Material.SHIELD))
+            setItem(40, createArmorPlaceholder(nameOf("gui-editor-view-only-offhand"), Material.SHIELD))
         }
 
         // Control panel (bottom row)
@@ -171,15 +169,13 @@ class InventoryEditorGUI(
         // Save button
         setItem(45, GUIItemBuilder()
             .material(Material.LIME_WOOL)
-            .name("Save Changes", NamedTextColor.GREEN)
-            .lore("Click to save now")
-            .lore("Changes are also saved when you close")
-            .lore("")
-            .lore(if (hasUnsavedChanges) "You have unsaved changes!" else "No changes to save")
+            .name(messages.get("gui-editor-save-changes"))
+            .lore(messages.lines("gui-editor-save-changes-lore"))
+            .lore(messages.lines(if (hasUnsavedChanges) "gui-editor-unsaved" else "gui-editor-nothing-to-save"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 if (!hasUnsavedChanges) {
-                    player.sendMessage(Component.text("No changes to save.", NamedTextColor.YELLOW))
+                    messages.sendRaw(player, "gui-editor-no-changes-chat")
                 } else {
                     saveChanges(player, thenClose = false)
                 }
@@ -190,8 +186,8 @@ class InventoryEditorGUI(
         // Back button
         setItem(46, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Save and return to player details")
+            .name(messages.get("gui-editor-back-2"))
+            .lore(messages.lines("gui-editor-back-2-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 // Navigating away closes this inventory, and the close hook saves.
@@ -203,23 +199,17 @@ class InventoryEditorGUI(
         // Clear inventory button
         setItem(47, GUIItemBuilder()
             .material(Material.TNT)
-            .name("Clear Inventory", NamedTextColor.DARK_RED)
-            .lore("Remove all items from inventory")
-            .lore("")
-            .lore("Shift-click to confirm")
+            .name(messages.get("gui-editor-clear-inventory"))
+            .lore(messages.lines("gui-editor-clear-inventory-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 if (event.click == ClickType.SHIFT_LEFT || event.click == ClickType.SHIFT_RIGHT) {
                     clearEditableSlots()
                     hasUnsavedChanges = true
                     refreshControls()
-                    player.sendMessage(
-                        Component.text("Inventory cleared. It is saved when you close the editor.", NamedTextColor.YELLOW)
-                    )
+                    messages.sendRaw(player, "gui-editor-cleared")
                 } else {
-                    player.sendMessage(
-                        Component.text("Shift-click to confirm clearing inventory.", NamedTextColor.RED)
-                    )
+                    messages.sendRaw(player, "gui-editor-clear-confirm")
                 }
             }
             .build()
@@ -227,37 +217,28 @@ class InventoryEditorGUI(
 
         // Unsaved changes indicator
         val indicatorMaterial = if (hasUnsavedChanges) Material.YELLOW_WOOL else Material.GREEN_WOOL
-        val indicatorName = if (hasUnsavedChanges) "Unsaved Changes" else "No Changes"
-        val indicatorColor = if (hasUnsavedChanges) NamedTextColor.YELLOW else NamedTextColor.GREEN
-
         setItem(49, GUIItemBuilder()
             .material(indicatorMaterial)
-            .name(indicatorName, indicatorColor)
-            .lore(if (hasUnsavedChanges) "Saved when you click Save or close" else "All changes saved")
+            .name(messages.get(if (hasUnsavedChanges) "gui-editor-unsaved-changes" else "gui-editor-no-changes"))
+            .lore(messages.lines(if (hasUnsavedChanges) "gui-editor-unsaved-changes-lore" else "gui-editor-no-changes-lore"))
             .build()
         )
 
         // Instructions
         val builder = GUIItemBuilder()
             .material(Material.BOOK)
-            .name("Instructions", NamedTextColor.AQUA)
-            .lore("Move items like in a chest:")
-            .lore("Click, drag, split or shift-click them")
-            .lore("in and out of your own inventory.")
-            .lore("Armor and offhand are view only.")
-            .lore("")
-            .lore("Changes are saved when you close.")
+            .name(messages.get("gui-editor-instructions"))
+            .lore(messages.lines("gui-editor-instructions-lore"))
         if (targetLive) {
-            builder.lore("$targetName is online in this group:")
-                .lore("their inventory is replaced on save.")
+            builder.lore(messages.lines("gui-editor-instructions-online", "player" to targetName))
         }
         setItem(51, builder.build())
 
         // Close button
         setItem(53, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
-            .lore("Save and close")
+            .name(messages.get("gui-editor-close"))
+            .lore(messages.lines("gui-editor-close-lore"))
             .onClick { event ->
                 (event.whoClicked as Player).closeInventory()
             }
@@ -280,29 +261,17 @@ class InventoryEditorGUI(
         val meta = copy.itemMeta ?: return copy
         val lore = meta.lore()?.toMutableList() ?: mutableListOf()
         lore.add(Component.empty())
-        lore.add(
-            Component.text("View only")
-                .color(NamedTextColor.DARK_GRAY)
-                .decoration(TextDecoration.ITALIC, false)
-        )
+        lore += loreOf("gui-editor-view-only")
         meta.lore(lore)
         copy.itemMeta = meta
         return copy
     }
 
-    private fun createArmorPlaceholder(name: String, material: Material): GUIItem {
+    private fun createArmorPlaceholder(name: Component, material: Material): GUIItem {
         val item = ItemStack(material)
         val meta = item.itemMeta!!
-        meta.displayName(
-            Component.text("$name (View Only)")
-                .color(NamedTextColor.DARK_GRAY)
-                .decoration(TextDecoration.ITALIC, false)
-        )
-        meta.lore(listOf(
-            Component.text("Armor editing not supported")
-                .color(NamedTextColor.GRAY)
-                .decoration(TextDecoration.ITALIC, false)
-        ))
+        meta.displayName(name)
+        meta.lore(loreOf("gui-editor-armor-not-editable"))
         item.itemMeta = meta
         return GUIItem(item)
     }
@@ -426,21 +395,18 @@ class InventoryEditorGUI(
 
                 withContext(plugin.dispatcherFor(player)) {
                     originalData = updatedData
-                    player.sendMessage(
-                        Component.text(
-                            if (applied) "Changes saved and applied to $targetName." else "Changes saved successfully!",
-                            NamedTextColor.GREEN
-                        )
-                    )
+                    if (applied) {
+                        messages.sendRaw(player, "gui-editor-saved-applied", "player" to targetName)
+                    } else {
+                        messages.sendRaw(player, "gui-editor-saved")
+                    }
                     if (!thenClose) refreshControls()
                 }
             } catch (e: Exception) {
                 Logging.error("Failed to save inventory changes for $targetName", e)
                 withContext(plugin.dispatcherFor(player)) {
                     hasUnsavedChanges = true
-                    player.sendMessage(
-                        Component.text("Failed to save changes: ${e.message}", NamedTextColor.RED)
-                    )
+                    messages.sendRaw(player, "gui-editor-save-failed", "error" to e.message.toString())
                 }
             } finally {
                 saving = false

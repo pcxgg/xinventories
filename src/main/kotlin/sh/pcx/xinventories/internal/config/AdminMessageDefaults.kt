@@ -28,6 +28,7 @@ internal object AdminMessageDefaults {
         putAll(menuMain())
         putAll(menuInventoryVersions())
         putAll(menuDeathRecovery())
+        putAll(menuInventoryEditor())
     }
 
     /** Menus: shared buttons. */
@@ -643,5 +644,46 @@ internal object AdminMessageDefaults {
         "gui-deaths-teleported" to "<green>Teleported to death location: {location}",
         "gui-deaths-teleport-failed" to "<red>Could not teleport to the death location",
         "gui-deaths-teleport-failed-reason" to "<red>Could not teleport to the death location: {error}",
+    )
+
+    /** Menu: inventory editor. */
+    private fun menuInventoryEditor(): Map<String, String> = mapOf(
+        "gui-editor-unreadable-data" to "<red>Unreadable Data",
+        "gui-editor-unreadable-data-lore" to "The stored inventory could not be read\nand is left as it is. See the console.",
+        "gui-editor-no-data" to "<red>No Data",
+        "gui-editor-no-data-lore" to "No inventory data found for this group\nCannot edit non-existent data",
+        "gui-editor-back" to "<gray>Back",
+        "gui-editor-back-lore" to "Return to player details",
+        "gui-editor-save-changes" to "<green>Save Changes",
+        "gui-editor-save-changes-lore" to "Click to save now\nChanges are also saved when you close\n",
+        "gui-editor-back-2" to "<gray>Back",
+        "gui-editor-back-2-lore" to "Save and return to player details",
+        "gui-editor-clear-inventory" to "<dark_red>Clear Inventory",
+        "gui-editor-clear-inventory-lore" to "Remove all items from inventory\n\nShift-click to confirm",
+        "gui-editor-instructions" to "<aqua>Instructions",
+        "gui-editor-instructions-lore" to "Move items like in a chest:\nClick, drag, split or shift-click them\nin and out of your own inventory.\nArmor and offhand are view only.\n\nChanges are saved when you close.",
+        "gui-editor-close" to "<red>Close",
+        "gui-editor-close-lore" to "Save and close",
+        "gui-editor-title" to "<gold>Editing: {player}",
+        "gui-editor-unsaved" to "You have unsaved changes!",
+        "gui-editor-nothing-to-save" to "No changes to save",
+        "gui-editor-no-changes-chat" to "<yellow>No changes to save.",
+        "gui-editor-cleared" to "<yellow>Inventory cleared. It is saved when you close the editor.",
+        "gui-editor-clear-confirm" to "<red>Shift-click to confirm clearing inventory.",
+        "gui-editor-unsaved-changes" to "<yellow>Unsaved Changes",
+        "gui-editor-unsaved-changes-lore" to "Saved when you click Save or close",
+        "gui-editor-no-changes" to "<green>No Changes",
+        "gui-editor-no-changes-lore" to "All changes saved",
+        "gui-editor-instructions-online" to "{player} is online in this group:\ntheir inventory is replaced on save.",
+        "gui-editor-view-only" to "\n<dark_gray>View only",
+        "gui-editor-view-only-helmet" to "<dark_gray>Helmet (View Only)",
+        "gui-editor-view-only-chestplate" to "<dark_gray>Chestplate (View Only)",
+        "gui-editor-view-only-leggings" to "<dark_gray>Leggings (View Only)",
+        "gui-editor-view-only-boots" to "<dark_gray>Boots (View Only)",
+        "gui-editor-view-only-offhand" to "<dark_gray>Offhand (View Only)",
+        "gui-editor-armor-not-editable" to "Armor editing not supported",
+        "gui-editor-saved-applied" to "<green>Changes saved and applied to {player}.",
+        "gui-editor-saved" to "<green>Changes saved successfully!",
+        "gui-editor-save-failed" to "<red>Failed to save changes: {error}",
     )
 }

@@ -195,14 +195,6 @@ src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryComparisonGUI.kt	
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryComparisonGUI.kt	lore.add(Component.text("MATCH", NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryComparisonGUI.kt	lore.add(Component.text("UNIQUE - Other player missing", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryComparisonGUI.kt	lore.add(Component.text("UNIQUE", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryEditorGUI.kt	Component.text("$name (View Only)")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryEditorGUI.kt	Component.text("Armor editing not supported")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryEditorGUI.kt	Component.text("Editing: $targetName", NamedTextColor.GOLD),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryEditorGUI.kt	Component.text("Failed to save changes: ${e.message}", NamedTextColor.RED)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryEditorGUI.kt	Component.text("Inventory cleared. It is saved when you close the editor.", NamedTextColor.YELLOW)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryEditorGUI.kt	Component.text("Shift-click to confirm clearing inventory.", NamedTextColor.RED)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryEditorGUI.kt	Component.text("View only")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryEditorGUI.kt	player.sendMessage(Component.text("No changes to save.", NamedTextColor.YELLOW))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	Component.text("Inventory Search", NamedTextColor.DARK_AQUA),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	Component.text("Search Results (${results.size})", NamedTextColor.DARK_AQUA),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	Component.text("Select Enchantment", NamedTextColor.DARK_AQUA),

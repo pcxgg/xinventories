@@ -222,10 +222,10 @@ dependencies {
 
     // Testing - use kotlin-test-junit5 to bridge kotlin.test to JUnit 5
     testImplementation "org.jetbrains.kotlin:kotlin-test-junit5:${kotlinVersion}"
-    testImplementation 'org.junit.jupiter:junit-jupiter:6.1.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:6.1.3'
     // Reference Snappy implementation (HuskSync's compressor) to check the importer's own decoder
-    testImplementation 'org.xerial.snappy:snappy-java:1.1.10.7'
-    testImplementation 'io.mockk:mockk:1.14.11'
+    testImplementation 'org.xerial.snappy:snappy-java:1.1.10.12'
+    testImplementation 'io.mockk:mockk:1.14.13'
     testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:${coroutinesVersion}"
 
     // Runtime dependencies needed for tests (downloaded by Paper's library loader at runtime)
@@ -244,10 +244,10 @@ dependencies {
         exclude group: 'org.jetbrains.kotlin'
         exclude group: 'org.jetbrains.kotlinx'
     }
-    testImplementation 'org.xerial:sqlite-jdbc:3.53.2.0'
+    testImplementation 'org.xerial:sqlite-jdbc:3.54.1.0'
     // MySQL's driver, which Spigot and Paper ship, for the MySQL tests against a real server
     // (ServerStorageTest, skipped unless one is configured).
-    testRuntimeOnly 'com.mysql:mysql-connector-j:9.7.0'
+    testRuntimeOnly 'com.mysql:mysql-connector-j:26.10.0'
     // Vault API for economy tests
     testImplementation('com.github.MilkBowl:VaultAPI:1.7.1') {
         exclude group: 'org.bukkit', module: 'bukkit'
@@ -258,7 +258,7 @@ dependencies {
     testImplementation 'me.clip:placeholderapi:2.12.2'
 
     // Embedded Redis for sync tests
-    testImplementation 'com.github.codemonstur:embedded-redis:1.4.3'
+    testImplementation 'com.github.codemonstur:embedded-redis:1.4.4'
 }
 
 kotlin {

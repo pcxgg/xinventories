@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.serializer
 
+import sh.pcx.xinventories.internal.util.modernMaterials
 import org.bukkit.Material
 import org.bukkit.Statistic
 import org.bukkit.entity.EntityType
@@ -35,8 +36,7 @@ object StatisticsSerializer {
                     }
                     Statistic.Type.BLOCK, Statistic.Type.ITEM -> {
                         // Iterate through all materials for block/item statistics
-                        for (material in Material.entries) {
-                            if (material.isLegacy) continue
+                        for (material in modernMaterials) {
                             if (statistic.type == Statistic.Type.BLOCK && !material.isBlock) continue
                             if (statistic.type == Statistic.Type.ITEM && !material.isItem) continue
 
@@ -106,8 +106,7 @@ object StatisticsSerializer {
                         player.setStatistic(statistic, 0)
                     }
                     Statistic.Type.BLOCK, Statistic.Type.ITEM -> {
-                        for (material in Material.entries) {
-                            if (material.isLegacy) continue
+                        for (material in modernMaterials) {
                             if (statistic.type == Statistic.Type.BLOCK && !material.isBlock) continue
                             if (statistic.type == Statistic.Type.ITEM && !material.isItem) continue
                             try {

@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.util.modernMaterials
 import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.util.PlayerLookup
 import net.kyori.adventure.text.Component
@@ -342,7 +343,7 @@ class GUICommand : Subcommand {
                     .map { it.name }
                     .filter { it.startsWith(args[2], ignoreCase = true) }
                 "search" -> when (args[1].lowercase()) {
-                    "material" -> Material.entries
+                    "material" -> modernMaterials
                         .filter { it.isItem && !it.isAir }
                         .map { it.name.lowercase() }
                         .filter { it.startsWith(args[2], ignoreCase = true) }

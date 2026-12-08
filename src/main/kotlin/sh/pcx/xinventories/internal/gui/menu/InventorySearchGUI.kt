@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.gui.menu
 
+import sh.pcx.xinventories.internal.util.modernMaterials
 import kotlinx.coroutines.launch
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
@@ -141,24 +142,24 @@ class MaterialSelectorGUI(
 
     private fun getMaterialsForCategory(category: MaterialCategory): List<Material> {
         return when (category) {
-            MaterialCategory.ALL -> Material.entries.filter { !it.isAir && it.isItem }
-            MaterialCategory.WEAPONS -> Material.entries.filter {
+            MaterialCategory.ALL -> modernMaterials.filter { !it.isAir && it.isItem }
+            MaterialCategory.WEAPONS -> modernMaterials.filter {
                 it.name.contains("SWORD") || it.name.contains("BOW") ||
                         it.name.contains("CROSSBOW") || it.name.contains("TRIDENT") ||
                         it.name.contains("AXE")
             }
-            MaterialCategory.ARMOR -> Material.entries.filter {
+            MaterialCategory.ARMOR -> modernMaterials.filter {
                 it.name.contains("HELMET") || it.name.contains("CHESTPLATE") ||
                         it.name.contains("LEGGINGS") || it.name.contains("BOOTS") ||
                         it.name.contains("SHIELD") || it.name.contains("ELYTRA")
             }
-            MaterialCategory.TOOLS -> Material.entries.filter {
+            MaterialCategory.TOOLS -> modernMaterials.filter {
                 it.name.contains("PICKAXE") || it.name.contains("SHOVEL") ||
                         it.name.contains("HOE") || it.name.contains("SHEARS") ||
                         it.name.contains("FLINT_AND_STEEL") || it.name.contains("FISHING_ROD")
             }
-            MaterialCategory.BLOCKS -> Material.entries.filter { it.isBlock && it.isItem }
-            MaterialCategory.FOOD -> Material.entries.filter { it.isEdible }
+            MaterialCategory.BLOCKS -> modernMaterials.filter { it.isBlock && it.isItem }
+            MaterialCategory.FOOD -> modernMaterials.filter { it.isEdible }
             MaterialCategory.VALUABLE -> listOf(
                 Material.DIAMOND, Material.DIAMOND_BLOCK, Material.EMERALD, Material.EMERALD_BLOCK,
                 Material.GOLD_INGOT, Material.GOLD_BLOCK, Material.IRON_INGOT, Material.IRON_BLOCK,

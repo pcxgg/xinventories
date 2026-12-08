@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.util.modernMaterials
 import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.model.RestrictionConfig
@@ -279,7 +280,7 @@ class RestrictCommand : Subcommand {
                     .filter { it.startsWith(args[2].lowercase()) }
                 "add", "remove" -> {
                     // Suggest common materials
-                    Material.entries
+                    modernMaterials
                         .take(50)
                         .map { it.name }
                         .filter { it.lowercase().startsWith(args[2].lowercase()) }
@@ -289,7 +290,7 @@ class RestrictCommand : Subcommand {
             4 -> when (args[1].lowercase()) {
                 "strip" -> {
                     if (args[2].lowercase() in listOf("add", "remove")) {
-                        Material.entries
+                        modernMaterials
                             .take(50)
                             .map { it.name }
                             .filter { it.lowercase().startsWith(args[3].lowercase()) }

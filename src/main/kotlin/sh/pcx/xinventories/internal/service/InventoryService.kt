@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.service
 
+import sh.pcx.xinventories.internal.util.modernMaterials
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.event.GroupChangeEvent
 import sh.pcx.xinventories.api.event.InventoryLoadEvent
@@ -1348,12 +1349,12 @@ class InventoryService(
                         when (stat.type) {
                             org.bukkit.Statistic.Type.UNTYPED -> p.setStatistic(stat, 0)
                             org.bukkit.Statistic.Type.BLOCK -> {
-                                org.bukkit.Material.entries.filter { it.isBlock }.forEach { material ->
+                                modernMaterials.filter { it.isBlock }.forEach { material ->
                                     try { p.setStatistic(stat, material, 0) } catch (_: Exception) {}
                                 }
                             }
                             org.bukkit.Statistic.Type.ITEM -> {
-                                org.bukkit.Material.entries.filter { it.isItem }.forEach { material ->
+                                modernMaterials.filter { it.isItem }.forEach { material ->
                                     try { p.setStatistic(stat, material, 0) } catch (_: Exception) {}
                                 }
                             }

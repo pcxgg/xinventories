@@ -19,7 +19,15 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock
 import sh.pcx.xinventories.XInventories
 import sh.pcx.xinventories.internal.gui.AbstractGUI
 import sh.pcx.xinventories.internal.gui.GUIManager
+import sh.pcx.xinventories.internal.gui.menu.BulkOperationsGUI
 import sh.pcx.xinventories.internal.gui.menu.ConfirmationGUI
+import sh.pcx.xinventories.internal.gui.menu.ExportToolGUI
+import sh.pcx.xinventories.internal.gui.menu.GroupListGUI
+import sh.pcx.xinventories.internal.gui.menu.ImportWizardGUI
+import sh.pcx.xinventories.internal.gui.menu.InventorySearchGUI
+import sh.pcx.xinventories.internal.gui.menu.PlayerLookupGUI
+import sh.pcx.xinventories.internal.gui.menu.SharedSlotsEditorGUI
+import sh.pcx.xinventories.internal.gui.menu.WorldManagerGUI
 import sh.pcx.xinventories.internal.gui.menu.DeathRecoveryGUI
 import sh.pcx.xinventories.internal.gui.menu.MainMenuGUI
 import sh.pcx.xinventories.internal.gui.menu.VersionBrowserGUI
@@ -110,5 +118,27 @@ class MenuTextTest {
         assertEquals("Delete Version?", plain(gui.title))
         assertEquals(listOf("Confirm", "Click to confirm", "Confirmation Required", "Delete version from 5 minutes ago",
             "This action cannot be undone!", "Cancel", "Click to cancel"), texts(gui).filter { it.isNotBlank() })
+    }
+
+    /** Menus that open without arguments: each shows a title and items from the message files, none missing. */
+    @Test
+    fun `the other admin menus open with their English text`() {
+        val menus: List<Pair<() -> AbstractGUI, String>> = listOf(
+            { GroupListGUI(plugin) } to "Inventory Groups",
+            { BulkOperationsGUI(plugin) } to "Bulk Operations",
+            { InventorySearchGUI(plugin) } to "Inventory Search",
+            { SharedSlotsEditorGUI(plugin) } to "Shared Slots Editor",
+            { WorldManagerGUI(plugin) } to "World Management",
+            { PlayerLookupGUI(plugin) } to "Player Lookup",
+            { ExportToolGUI(plugin) } to "Export Tool",
+            { ImportWizardGUI(plugin) } to "Import Wizard - Step 1: Detect Sources",
+        )
+        for ((make, title) in menus) {
+            val gui = make()
+            assertEquals(title, plain(gui.title))
+            val texts = opened(gui)
+            assertNoMissing(texts)
+            assertTrue(texts.isNotEmpty(), "$title shows no text")
+        }
     }
 }

@@ -32,7 +32,7 @@ class PlayerDetailGUI(
     private val targetName: String
 ) : AbstractGUI(
     plugin,
-    Component.text("Player: $targetName", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-player-title", "player" to targetName),
     54
 ) {
 
@@ -64,14 +64,7 @@ class PlayerDetailGUI(
         )
 
         val isOnline = Bukkit.getPlayer(targetUUID) != null
-        headMeta.lore(listOf(
-            Component.text("UUID: ${targetUUID}")
-                .color(NamedTextColor.GRAY)
-                .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
-            Component.text("Status: ${if (isOnline) "Online" else "Offline"}")
-                .color(if (isOnline) NamedTextColor.GREEN else NamedTextColor.RED)
-                .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)
-        ))
+        headMeta.lore(loreOf(if (isOnline) "gui-player-head-online" else "gui-player-head-offline", "uuid" to targetUUID.toString()))
         headItem.itemMeta = headMeta
         setItem(1, 4, GUIItem(headItem))
 
@@ -97,9 +90,7 @@ class PlayerDetailGUI(
             setItem(slot, GUIItemBuilder()
                 .material(material)
                 .name(group.name, color)
-                .lore(if (hasData) "Has inventory data" else "No data stored")
-                .lore("")
-                .lore(if (hasData) "Click to view inventory" else "")
+                .lore(messages.lines(if (hasData) "gui-player-group-data" else "gui-player-group-no-data"))
                 .onClick { event ->
                     if (hasData) {
                         val player = event.whoClicked as Player
@@ -119,8 +110,8 @@ class PlayerDetailGUI(
         if (isOnline) {
             setItem(5, 2, GUIItemBuilder()
                 .material(Material.CHEST_MINECART)
-                .name("Force Save", NamedTextColor.GREEN)
-                .lore("Save player's current inventory")
+                .name(messages.get("gui-player-force-save"))
+                .lore(messages.lines("gui-player-force-save-lore"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     val target = Bukkit.getPlayer(targetUUID)
@@ -128,7 +119,7 @@ class PlayerDetailGUI(
                         plugin.scope.launch(plugin.dispatcherFor(target)) {
                             plugin.serviceManager.inventoryService.saveInventory(target)
                             kotlinx.coroutines.withContext(plugin.dispatcherFor(player)) {
-                                player.sendMessage(Component.text("Saved ${targetName}'s inventory.", NamedTextColor.GREEN))
+                                messages.sendRaw(player, "gui-player-saved", "player" to targetName)
                             }
                         }
                     }
@@ -138,8 +129,8 @@ class PlayerDetailGUI(
 
             setItem(5, 4, GUIItemBuilder()
                 .material(Material.HOPPER_MINECART)
-                .name("Force Load", NamedTextColor.AQUA)
-                .lore("Reload player's inventory from storage")
+                .name(messages.get("gui-player-force-load"))
+                .lore(messages.lines("gui-player-force-load-lore"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     val target = Bukkit.getPlayer(targetUUID)
@@ -154,7 +145,7 @@ class PlayerDetailGUI(
                                 sh.pcx.xinventories.api.event.InventoryLoadEvent.LoadReason.COMMAND
                             )
                             kotlinx.coroutines.withContext(plugin.dispatcherFor(player)) {
-                                player.sendMessage(Component.text("Reloaded ${targetName}'s inventory.", NamedTextColor.AQUA))
+                                messages.sendRaw(player, "gui-player-reloaded", "player" to targetName)
                             }
                         }
                     }
@@ -166,8 +157,8 @@ class PlayerDetailGUI(
         // Back button - explicitly set after all other items to ensure it's not overwritten
         val backButton = GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to player list")
+            .name(messages.get("gui-player-back"))
+            .lore(messages.lines("gui-player-back-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 PlayerListGUI(plugin).open(player)
@@ -178,7 +169,7 @@ class PlayerDetailGUI(
         // Close button
         setItem(5, 8, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-player-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }

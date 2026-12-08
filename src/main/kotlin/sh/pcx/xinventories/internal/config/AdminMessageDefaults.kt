@@ -47,6 +47,10 @@ internal object AdminMessageDefaults {
         putAll(menuItemrestrictions())
         putAll(menuGrouppatterns())
         putAll(menuGroupeditor())
+        putAll(menuMergepreview())
+        putAll(menuPlayerdetail())
+        putAll(menuSharedslotseditor())
+        putAll(menuPlayerlist())
     }
 
     /** Menus: shared buttons. */
@@ -1513,5 +1517,114 @@ internal object AdminMessageDefaults {
         "gui-groupedit-deleted" to "<green>Group '{group}' deleted!",
         "gui-groupedit-delete-failed" to "<red>Failed to delete group: {error}",
         "gui-groupedit-delete-confirm" to "<gray>Shift+click to confirm deletion",
+    )
+
+    /** Menu: MergePreview. */
+    private fun menuMergepreview(): Map<String, String> = mapOf(
+        "gui-merge-player" to "<gold>Player: {player}",
+        "gui-merge-player-lore" to "Merging inventories between groups",
+        "gui-merge-source" to "<aqua>Source: {group}",
+        "gui-merge-source-lore" to "Items: {items}\nArmor: {armor} pieces\nLevel: {level}",
+        "gui-merge-strategy" to "<yellow>Strategy: {strategy}",
+        "gui-merge-target" to "<green>Target: {group}",
+        "gui-merge-target-lore" to "Items: {items}\nArmor: {armor} pieces\nLevel: {level}",
+        "gui-merge-source-inventory" to "<aqua>Source Inventory",
+        "gui-merge-target-inventory" to "<green>Target Inventory",
+        "gui-merge-cancel" to "<red>Cancel",
+        "gui-merge-cancel-lore" to "Cancel the merge operation",
+        "gui-merge-keep-all-source" to "<aqua>Keep All Source",
+        "gui-merge-keep-all-source-lore" to "Resolve all conflicts by keeping source items",
+        "gui-merge-keep-all-target" to "<green>Keep All Target",
+        "gui-merge-keep-all-target-lore" to "Resolve all conflicts by keeping target items",
+        "gui-merge-combine-all" to "<yellow>Combine All",
+        "gui-merge-combine-all-lore" to "Try to combine items where possible",
+        "gui-merge-lore-source-x-target" to "Source: {source} x{source_amount}\nTarget: {target} x{target_amount}\n\nClick to cycle resolution",
+        "gui-merge-title" to "<gold>Merge: <aqua>{source}</aqua><gray> -> </gray><green>{target}",
+        "gui-merge-empty" to "Empty",
+        "gui-merge-no-conflicts" to "No Conflicts",
+        "gui-merge-conflicts" to "{count} Conflict(s)",
+        "gui-merge-unresolved" to "{count} unresolved",
+        "gui-merge-all-resolved" to "All resolved",
+        "gui-merge-conflict-source" to "<red>CONFLICT - Slot {slot}\n<aqua>Click to keep SOURCE item",
+        "gui-merge-conflict-target" to "<red>CONFLICT - Slot {slot}\n<green>Click to keep TARGET item",
+        "gui-merge-resolution-pending" to "Unresolved",
+        "gui-merge-resolution-source" to "Keep Source",
+        "gui-merge-resolution-target" to "Keep Target",
+        "gui-merge-resolution-combine" to "Combine",
+        "gui-merge-slot" to "Slot {slot}: {status}",
+        "gui-merge-strategy-combine" to "Add items, stack where possible",
+        "gui-merge-strategy-replace" to "Replace target with source",
+        "gui-merge-strategy-keep-higher" to "Keep higher count per slot",
+        "gui-merge-strategy-manual" to "Resolve conflicts manually",
+        "gui-merge-confirm" to "<green>Confirm Merge",
+        "gui-merge-confirm-lore" to "Click to execute the merge",
+        "gui-merge-resolve-first" to "<gray>Resolve Conflicts First",
+        "gui-merge-resolve-first-lore" to "{count} conflict(s) unresolved",
+    )
+
+    /** Menu: PlayerDetail. */
+    private fun menuPlayerdetail(): Map<String, String> = mapOf(
+        "gui-player-force-save" to "<green>Force Save",
+        "gui-player-force-save-lore" to "Save player's current inventory",
+        "gui-player-force-load" to "<aqua>Force Load",
+        "gui-player-force-load-lore" to "Reload player's inventory from storage",
+        "gui-player-back" to "<gray>Back",
+        "gui-player-back-lore" to "Return to player list",
+        "gui-player-close" to "<red>Close",
+        "gui-player-title" to "<dark_aqua>Player: {player}",
+        "gui-player-head-online" to "UUID: {uuid}\n<green>Status: Online",
+        "gui-player-head-offline" to "UUID: {uuid}\n<red>Status: Offline",
+        "gui-player-group-data" to "Has inventory data\n\nClick to view inventory",
+        "gui-player-group-no-data" to "No data stored\n\n",
+        "gui-player-saved" to "<green>Saved {player}'s inventory.",
+        "gui-player-reloaded" to "<aqua>Reloaded {player}'s inventory.",
+    )
+
+    /** Menu: SharedSlotsEditor. */
+    private fun menuSharedslotseditor(): Map<String, String> = mapOf(
+        "gui-shared-preset-share-hotbar" to "<gold>Preset: Share Hotbar",
+        "gui-shared-preset-share-hotbar-lore" to "Click to toggle all hotbar slots\nas shared (PRESERVE mode)",
+        "gui-shared-preset-share-armor" to "<aqua>Preset: Share Armor",
+        "gui-shared-preset-share-armor-lore" to "Click to toggle all armor slots\nas shared (PRESERVE mode)",
+        "gui-shared-preset-share-all" to "<light_purple>Preset: Share All",
+        "gui-shared-preset-share-all-lore" to "Click to toggle ALL slots\nas shared (PRESERVE mode)",
+        "gui-shared-clear-all-shared-slots" to "<red>Clear All Shared Slots",
+        "gui-shared-clear-all-shared-slots-lore" to "Click to remove all shared slots",
+        "gui-shared-cancel" to "<red>Cancel",
+        "gui-shared-cancel-lore" to "Discard all changes",
+        "gui-shared-lore-click-to-toggle" to "Click to toggle",
+        "gui-shared-slot-mode-info" to "<aqua>Slot Mode Info",
+        "gui-shared-slot-mode-info-lore" to "PRESERVE: Keep items across group switches\nLOCK: Keep items AND prevent modification\nSYNC: Sync items across all groups\n\nLeft-click: Toggle shared status\nRight-click: Cycle slot mode",
+        "gui-shared-lore-status-left-click" to "Status: {status}\n\nLeft-click: Toggle shared\nRight-click: Cycle mode",
+        "gui-shared-title" to "<dark_green>Shared Slots Editor",
+        "gui-shared-save-lore" to "Click to save shared slots config",
+        "gui-shared-saved" to "<green>Shared slots configuration saved!",
+        "gui-shared-enabled" to "<green>Shared Slots: ENABLED",
+        "gui-shared-disabled" to "<gray>Shared Slots: DISABLED",
+        "gui-shared-inv-slot" to "Inv Slot {slot}",
+        "gui-shared-hotbar-slot" to "Hotbar {slot}",
+        "gui-shared-status-shared" to "SHARED ({mode})",
+        "gui-shared-status-not-shared" to "Not Shared",
+        "gui-shared-unsaved-close" to "<yellow>Warning: You have unsaved changes to shared slots!",
+    )
+
+    /** Menu: PlayerList. */
+    private fun menuPlayerlist(): Map<String, String> = mapOf(
+        "gui-players-back" to "<gray>Back",
+        "gui-players-back-lore" to "Return to main menu",
+        "gui-players-lore-click-to-toggle" to "Click to toggle",
+        "gui-players-previous-page" to "<yellow>Previous Page",
+        "gui-players-previous-page-lore" to "Go to page {page}",
+        "gui-players-page" to "<yellow>Page {page}/{pages}",
+        "gui-players-page-lore" to "{count} total players",
+        "gui-players-next-page" to "<yellow>Next Page",
+        "gui-players-next-page-lore" to "Go to page {page}",
+        "gui-players-close" to "<red>Close",
+        "gui-players-title-online" to "<dark_aqua>Online Players",
+        "gui-players-title-all" to "<dark_aqua>All Players",
+        "gui-players-showing-online" to "<yellow>Showing Online",
+        "gui-players-showing-all" to "<yellow>Showing All",
+        "gui-players-entry-online" to "Status: Online\n\n<yellow>Click to view inventory data",
+        "gui-players-entry-offline" to "Status: Offline\n\n<yellow>Click to view inventory data",
     )
 }

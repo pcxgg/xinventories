@@ -8,23 +8,6 @@ src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupWorldsGUI.kt	player.s
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupWorldsGUI.kt	player.sendMessage(Component.text("Removed '${world.name}' from group '$groupName'", NamedTextColor.AQUA))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryViewGUI.kt	Component.text("$targetName - $groupName", NamedTextColor.DARK_AQUA),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryViewGUI.kt	Component.text("Empty $name Slot")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/MergePreviewGUI.kt	.append(Component.text("Merge: ", NamedTextColor.GOLD))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/MergePreviewGUI.kt	existingLore.add(Component.text("CONFLICT - Slot $slot", NamedTextColor.RED).decoration(TextDecoration.ITALIC, false))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/MergePreviewGUI.kt	existingLore.add(Component.text("CONFLICT - Slot $slot", NamedTextColor.RED).decoration(TextDecoration.ITALIC, false))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/MergePreviewGUI.kt	existingLore.add(Component.text("Click to keep SOURCE item", NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/MergePreviewGUI.kt	existingLore.add(Component.text("Click to keep TARGET item", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerDetailGUI.kt	Component.text("Player: $targetName", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerDetailGUI.kt	Component.text("Status: ${if (isOnline) "Online" else "Offline"}")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerDetailGUI.kt	Component.text("UUID: ${targetUUID}")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerDetailGUI.kt	player.sendMessage(Component.text("Reloaded ${targetName}'s inventory.", NamedTextColor.AQUA))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerDetailGUI.kt	player.sendMessage(Component.text("Saved ${targetName}'s inventory.", NamedTextColor.GREEN))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerListGUI.kt	Component.text("Click to view inventory data")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerListGUI.kt	Component.text("Status: $status")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerListGUI.kt	Component.text(if (showOnlineOnly) "Online Players" else "All Players", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/SharedSlotsEditorGUI.kt	Component.text("Shared Slots Editor", NamedTextColor.DARK_GREEN),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/SharedSlotsEditorGUI.kt	Component.text("Warning: You have unsaved changes to shared slots!", NamedTextColor.YELLOW)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/SharedSlotsEditorGUI.kt	player.sendMessage(Component.text("Changes discarded.", NamedTextColor.YELLOW))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/SharedSlotsEditorGUI.kt	player.sendMessage(Component.text("Shared slots configuration saved!", NamedTextColor.GREEN))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/WorldManagerGUI.kt	Component.text("World Management", NamedTextColor.DARK_AQUA),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/WorldManagerGUI.kt	player.sendMessage(Component.text("Assigned '${world.name}' to group '${nextGroup.name}'", NamedTextColor.GREEN))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/WorldManagerGUI.kt	player.sendMessage(Component.text("Removed assignment for '${world.name}'", NamedTextColor.AQUA))

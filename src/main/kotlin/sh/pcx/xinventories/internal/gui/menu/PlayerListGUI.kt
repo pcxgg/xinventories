@@ -26,7 +26,7 @@ class PlayerListGUI(
     private val showOnlineOnly: Boolean = true
 ) : AbstractGUI(
     plugin,
-    Component.text(if (showOnlineOnly) "Online Players" else "All Players", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get(if (showOnlineOnly) "gui-players-title-online" else "gui-players-title-all"),
     54
 ) {
 
@@ -67,8 +67,8 @@ class PlayerListGUI(
         // Back button - set explicitly with slot number
         val backButton = GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to main menu")
+            .name(messages.get("gui-players-back"))
+            .lore(messages.lines("gui-players-back-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 MainMenuGUI(plugin).open(player)
@@ -79,8 +79,8 @@ class PlayerListGUI(
         // Toggle online/all
         setItem(46, GUIItemBuilder()
             .material(if (showOnlineOnly) Material.LIME_DYE else Material.GRAY_DYE)
-            .name(if (showOnlineOnly) "Showing Online" else "Showing All", NamedTextColor.YELLOW)
-            .lore("Click to toggle")
+            .name(messages.get(if (showOnlineOnly) "gui-players-showing-online" else "gui-players-showing-all"))
+            .lore(messages.lines("gui-players-lore-click-to-toggle"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 PlayerListGUI(plugin, 0, !showOnlineOnly).open(player)
@@ -92,8 +92,8 @@ class PlayerListGUI(
         if (page > 0) {
             setItem(48, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Previous Page", NamedTextColor.YELLOW)
-                .lore("Go to page $page")
+                .name(messages.get("gui-players-previous-page"))
+                .lore(messages.lines("gui-players-previous-page-lore", "page" to page.toString()))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     PlayerListGUI(plugin, page - 1, showOnlineOnly).open(player)
@@ -105,8 +105,8 @@ class PlayerListGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Page ${page + 1}/${maxPage + 1}", NamedTextColor.YELLOW)
-            .lore("${players.size} total players")
+            .name(messages.get("gui-players-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
+            .lore(messages.lines("gui-players-page-lore", "count" to players.size.toString()))
             .build()
         )
 
@@ -114,8 +114,8 @@ class PlayerListGUI(
         if (page < maxPage) {
             setItem(50, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Next Page", NamedTextColor.YELLOW)
-                .lore("Go to page ${page + 2}")
+                .name(messages.get("gui-players-next-page"))
+                .lore(messages.lines("gui-players-next-page-lore", "page" to (page + 2).toString()))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     PlayerListGUI(plugin, page + 1, showOnlineOnly).open(player)
@@ -127,7 +127,7 @@ class PlayerListGUI(
         // Close button
         setItem(53, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-players-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -154,7 +154,6 @@ class PlayerListGUI(
         meta.owningPlayer = offlinePlayer
 
         val statusColor = if (entry.online) NamedTextColor.GREEN else NamedTextColor.GRAY
-        val status = if (entry.online) "Online" else "Offline"
 
         meta.displayName(
             Component.text(entry.name)
@@ -162,16 +161,7 @@ class PlayerListGUI(
                 .decoration(TextDecoration.ITALIC, false)
         )
 
-        meta.lore(listOf(
-            Component.text("Status: $status")
-                .color(NamedTextColor.GRAY)
-                .decoration(TextDecoration.ITALIC, false),
-            Component.text("")
-                .decoration(TextDecoration.ITALIC, false),
-            Component.text("Click to view inventory data")
-                .color(NamedTextColor.YELLOW)
-                .decoration(TextDecoration.ITALIC, false)
-        ))
+        meta.lore(loreOf(if (entry.online) "gui-players-entry-online" else "gui-players-entry-offline"))
 
         item.itemMeta = meta
 

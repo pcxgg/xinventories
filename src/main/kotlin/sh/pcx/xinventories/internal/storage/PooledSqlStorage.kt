@@ -11,12 +11,13 @@ import sh.pcx.xinventories.loader.Dependency
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.sql.Connection
+import java.sql.SQLException
 
 /**
  * A database server reached over the network, through a HikariCP pool.
  *
  * @property driver the JDBC driver to download, or null when the server ships it (MySQL's
- *   Connector/J is part of Spigot and Paper)
+ *   Connector/J is in the libraries of Spigot, Paper and Folia; see [JdbcDrivers.SERVER_MYSQL_DRIVERS])
  */
 enum class SqlServer(
     val displayName: String,
@@ -72,13 +73,16 @@ enum class SqlServer(
  *
  * @param driverLoader the class loader holding [SqlServer.driver]'s classes; looked up (and the jar
  *   downloaded) through [JdbcDrivers] when null
+ * @param serverLoader the class loader that sees the server's libraries, where a driver the server
+ *   ships ([SqlServer.MYSQL]) is looked for
  */
 class PooledSqlStorage(
     plugin: PluginContext,
     val server: SqlServer,
     private val config: SqlServerConfig,
     tablePrefix: String = SqlSchema.DEFAULT_PREFIX,
-    private val driverLoader: ClassLoader? = null
+    private val driverLoader: ClassLoader? = null,
+    private val serverLoader: ClassLoader = PooledSqlStorage::class.java.classLoader
 ) : SqlStorage(plugin, SqlSchema(server.dialect, tablePrefix)) {
 
     override val name = server.displayName
@@ -92,16 +96,30 @@ class PooledSqlStorage(
 
     override suspend fun doInitialize() {
         withContext(Dispatchers.IO) {
-            val loader = driverLoader ?: server.driver?.let { driver ->
+            val downloaded = driverLoader ?: server.driver?.let { driver ->
                 JdbcDrivers.classLoader(
                     driver,
                     plugin.plugin.dataFolder.toPath().resolve("libraries"),
                     plugin.plugin.logger
                 )
             }
+            // A downloaded driver is in its own class loader; MySQL's is the server's, found through
+            // the plugin's class loader (whose parent sees the server's libraries). Either way the
+            // class is named to HikariCP: DriverManager does not offer the server's driver to a
+            // plugin ("Failed to get driver instance").
+            val loader = downloaded ?: serverLoader
+            val driverClass = if (downloaded != null) {
+                server.driverClass
+            } else {
+                JdbcDrivers.findDriver(JdbcDrivers.SERVER_MYSQL_DRIVERS, loader)
+                    ?: throw SQLException(JdbcDrivers.noMysqlDriverMessage())
+            }
+            // MariaDB's driver (a server that ships it instead of MySQL's) takes its own URL and settings.
+            val protocol = if (driverClass == JdbcDrivers.MARIADB_DRIVER) SqlServer.MARIADB else server
+            Logging.debug { "${server.displayName}: JDBC driver $driverClass" }
 
             val hikariConfig = HikariConfig().apply {
-                jdbcUrl = server.jdbcUrl(config)
+                jdbcUrl = protocol.jdbcUrl(config)
                 username = config.username
                 password = config.password
 
@@ -112,13 +130,11 @@ class PooledSqlStorage(
                 maxLifetime = config.pool.maxLifetime
 
                 poolName = "xInventories-${server.displayName}"
-                driverProperties(server).forEach { (key, value) -> addDataSourceProperty(key, value) }
+                driverProperties(protocol).forEach { (key, value) -> addDataSourceProperty(key, value) }
             }
 
             dataSource = JdbcDrivers.withContextClassLoader(loader) {
-                // A downloaded driver is named explicitly: it is not registered where
-                // DriverManager (used for the server's own MySQL driver) would find it.
-                if (loader != null) hikariConfig.driverClassName = server.driverClass
+                hikariConfig.driverClassName = driverClass
                 HikariDataSource(hikariConfig)
             }
 

@@ -15,7 +15,7 @@ test('/xinv import detect reports nothing on a plain server', LOCAL_ONLY, async 
     const detect = await importDetect(player);
     expect(detect.none).toBe(true);
     expect([...detect.sources.keys()]).toEqual([]);
-    expect(detect.lines.some(l => l.includes('Checked for: PerWorldInventory, Multiverse-Inventories, MyWorlds'))).toBe(true);
+    expect(detect.lines.some(l => l.includes('Checked for: Multiverse-Inventories, MySQLPlayerDataBridge, PerWorldInventory, MyWorlds, HuskSync'))).toBe(true);
 });
 
 test('vanilla <world>/playerdata files are not mistaken for MyWorlds data', LOCAL_ONLY, async ({ player, server, cleanup }) => {

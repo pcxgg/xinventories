@@ -518,7 +518,7 @@ class BulkOperationConfirmGUI(
         messages.sendRaw(player, "gui-bulk-starting", "operation" to getOperationName().lowercase())
 
         // The operation runs in the background; its report comes back on the player's thread.
-        plugin.scope.launch(plugin.dispatcherFor(player)) {
+        launchFor(player) {
             val result = when (operationType) {
                 BulkOperationType.CLEAR -> {
                     plugin.serviceManager.bulkOperationService.clearGroup(player, group.name)

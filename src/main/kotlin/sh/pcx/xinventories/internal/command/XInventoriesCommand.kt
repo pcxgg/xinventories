@@ -2,6 +2,7 @@ package sh.pcx.xinventories.internal.command
 
 import sh.pcx.xinventories.PluginContext
 import kotlinx.coroutines.launch
+import sh.pcx.xinventories.internal.storage.StorageUnavailableException
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.event.HoverEvent
@@ -88,6 +89,9 @@ class XInventoriesCommand(
         plugin.scope.launch(plugin.dispatcherForSender(sender)) {
             try {
                 subcommand.execute(plugin, sender, subArgs)
+            } catch (e: StorageUnavailableException) {
+                // Protected mode: say so, rather than "no data" or a generic error.
+                messages.send(sender, "storage-unavailable-command", "reason" to plugin.serviceManager.storageService.unavailableReason())
             } catch (e: Exception) {
                 plugin.plugin.logger.severe("Error executing command ${subcommand.name}: ${e.message}")
                 e.printStackTrace()

@@ -1,6 +1,7 @@
 package sh.pcx.xinventories.internal.service
 
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.storage.StorageUnavailableException
 import sh.pcx.xinventories.internal.util.CronExpression
 import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.coroutines.CoroutineScope
@@ -209,6 +210,8 @@ class ExpirationService(
      * @return List of players that would be deleted with their last activity
      */
     suspend fun previewExpired(days: Int? = null): List<ExpiredPlayerInfo> {
+        // An outage would show nobody (or only part) as stored: refused instead.
+        storageService.requireAvailable()
         val threshold = Duration.ofDays((days ?: config.inactivityDays).toLong())
         val cutoff = Instant.now().minus(threshold)
 
@@ -282,11 +285,15 @@ class ExpirationService(
         // Delete expired data
         if (!dryRun) {
             for (player in expired) {
+                // Storage lost meanwhile: stop here (StorageUnavailableException) rather than go on.
+                storageService.requireAvailable()
                 try {
                     val deleted = storageService.deleteAllPlayerData(player.uuid)
                     totalDeleted += deleted
                     lastActivityCache.remove(player.uuid)
                     Logging.debug { "Deleted ${player.groupCount} groups for expired player ${player.name} (${player.uuid})" }
+                } catch (e: StorageUnavailableException) {
+                    throw e
                 } catch (e: Exception) {
                     errors.add("Failed to delete data for ${player.uuid}: ${e.message}")
                     Logging.error("Failed to delete expired data for ${player.uuid}", e)
@@ -374,6 +381,9 @@ class ExpirationService(
                         Logging.warning("Expiration cleanup completed with errors: ${result.errors.joinToString(", ")}")
                     }
 
+                } catch (e: StorageUnavailableException) {
+                    // Nothing is deleted while storage cannot be reached; the next scheduled run tries again.
+                    Logging.warning("Scheduled expiration cleanup skipped: ${e.message}")
                 } catch (e: Exception) {
                     if (isActive) {
                         Logging.error("Error in expiration cleanup task", e)

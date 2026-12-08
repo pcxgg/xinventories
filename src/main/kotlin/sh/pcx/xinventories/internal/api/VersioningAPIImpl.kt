@@ -1,6 +1,5 @@
 package sh.pcx.xinventories.internal.api
 
-import kotlinx.coroutines.runBlocking
 import org.bukkit.entity.Player
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.InventoryVersionInfo
@@ -30,7 +29,7 @@ class VersioningAPIImpl(private val plugin: PluginContext) : InventoryVersioning
         limit: Int
     ): CompletableFuture<List<InventoryVersionInfo>> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
+            storageCall {
                 versioningService.getVersions(playerUuid, group, limit)
                     .map { it.toApiModel() }
             }
@@ -39,7 +38,7 @@ class VersioningAPIImpl(private val plugin: PluginContext) : InventoryVersioning
 
     override fun getVersion(versionId: String): CompletableFuture<InventoryVersionInfo?> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
+            storageCall {
                 versioningService.getVersion(versionId)?.toApiModel()
             }
         }
@@ -50,7 +49,7 @@ class VersioningAPIImpl(private val plugin: PluginContext) : InventoryVersioning
         metadata: Map<String, String>
     ): CompletableFuture<InventoryVersionInfo?> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
+            storageCall {
                 versioningService.createVersion(
                     player,
                     InternalVersionTrigger.MANUAL,
@@ -67,7 +66,7 @@ class VersioningAPIImpl(private val plugin: PluginContext) : InventoryVersioning
         createBackup: Boolean
     ): CompletableFuture<Result<Unit>> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
+            storageCall {
                 versioningService.restoreVersion(player, versionId, createBackup)
             }
         }
@@ -75,7 +74,7 @@ class VersioningAPIImpl(private val plugin: PluginContext) : InventoryVersioning
 
     override fun deleteVersion(versionId: String): CompletableFuture<Boolean> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
+            storageCall {
                 versioningService.deleteVersion(versionId)
             }
         }
@@ -83,7 +82,8 @@ class VersioningAPIImpl(private val plugin: PluginContext) : InventoryVersioning
 
     override fun pruneVersions(olderThan: Instant): CompletableFuture<Int> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
+            storageCall {
+                plugin.serviceManager.storageService.requireAvailable()
                 plugin.serviceManager.storageService.storage.pruneVersions(olderThan)
             }
         }
@@ -91,7 +91,7 @@ class VersioningAPIImpl(private val plugin: PluginContext) : InventoryVersioning
 
     override fun getVersionCount(playerUuid: UUID, group: String?): CompletableFuture<Int> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
+            storageCall {
                 versioningService.getVersionCount(playerUuid, group)
             }
         }

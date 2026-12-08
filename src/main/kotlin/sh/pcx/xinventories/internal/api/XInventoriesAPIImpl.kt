@@ -1,6 +1,8 @@
 package sh.pcx.xinventories.internal.api
 
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.api.exception.StorageException
+import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.api.*
 import sh.pcx.xinventories.api.event.*
 import sh.pcx.xinventories.api.model.*
@@ -75,15 +77,22 @@ class XInventoriesAPIImpl(private val plugin: PluginContext) : XInventoriesAPI {
 
     override fun getPlayerData(uuid: UUID, group: String, gameMode: GameMode?): CompletableFuture<PlayerInventorySnapshot?> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
-                plugin.serviceManager.storageService.loadPlayerData(uuid, group, gameMode)?.toSnapshot()
+            storageCall {
+                // Unreadable or unreachable is not "no data": the future fails with StorageException.
+                when (val result = plugin.serviceManager.storageService.loadPlayerDataResult(uuid, group, gameMode)) {
+                    is LoadResult.Found -> result.data.toSnapshot()
+                    LoadResult.Missing -> null
+                    is LoadResult.Failed -> throw StorageException(
+                        "the '$group' inventory of $uuid could not be read: ${result.error.message}", result.error
+                    )
+                }
             }
         }
     }
 
     override fun getAllPlayerData(uuid: UUID): CompletableFuture<Map<String, PlayerInventorySnapshot>> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
+            storageCall {
                 plugin.serviceManager.storageService.loadAllPlayerData(uuid)
                     .mapValues { it.value.toSnapshot() }
             }

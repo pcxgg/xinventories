@@ -36,6 +36,8 @@ messages:
   storage-unavailable-switch: "<yellow>Le stockage des inventaires est injoignable pour le moment, ton inventaire n'a donc pas été changé. Il le sera dès son retour."
   storage-restored: "<green>Le stockage des inventaires est revenu ; ton inventaire est à jour."
   storage-unavailable-admin: "<red>xInventories ne peut pas joindre son stockage (<white>{reason}</white>). Les inventaires ne sont ni changés, ni chargés, ni écrasés jusqu'à son retour ; la connexion est retentée en arrière-plan. Voir <aqua>/xinv status</aqua>."
+  storage-unavailable-command: "<red>Le stockage des inventaires est injoignable pour le moment (<white>{reason}</white>), donc cela ne peut pas être fait : rien n'a été lu, modifié ni supprimé. Réessaie quand <aqua>/xinv status</aqua> l'indique connecté."
+  placeholder-unavailable: "indisponible"
   storage-restored-admin: "<green>xInventories joint de nouveau son stockage ; les sauvegardes en attente sont écrites et les joueurs en ligne mis à jour."
   status-header: "<gold><bold>État de xInventories</bold></gold>"
   status-storage-connected: "<gray>Stockage : <white>{type}</white>, <green>connecté</green>"

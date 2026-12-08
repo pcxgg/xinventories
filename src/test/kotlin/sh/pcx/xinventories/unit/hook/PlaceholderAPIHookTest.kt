@@ -113,6 +113,7 @@ class PlaceholderAPIHookTest {
         every { serviceManager.inventoryService } returns inventoryService
         every { serviceManager.groupService } returns groupService
         every { serviceManager.storageService } returns storageService
+        every { storageService.isAvailable } returns true
         every { serviceManager.lockingService } returns lockingService
         every { serviceManager.versioningService } returns versioningService
         every { serviceManager.deathRecoveryService } returns deathRecoveryService
@@ -447,6 +448,21 @@ class PlaceholderAPIHookTest {
     @Nested
     @DisplayName("Version & Death Count Placeholders")
     inner class VersionDeathCountTests {
+
+        @Test
+        @DisplayName("version_count and death_count say unavailable, not 0, while storage cannot be reached")
+        fun unavailableDuringOutage() {
+            val offlinePlayer = createMockOfflinePlayer()
+            val messageService = mockk<MessageService>(relaxed = true)
+            every { serviceManager.messageService } returns messageService
+            every { messageService.getRawFor(any(), "placeholder-unavailable") } returns "unavailable"
+            every { messageService.stripTags(any()) } answers { firstArg() }
+            every { storageService.isAvailable } returns false
+
+            assertEquals("unavailable", hook.onRequest(offlinePlayer, "version_count"))
+            assertEquals("unavailable", hook.onRequest(offlinePlayer, "death_count"))
+            coVerify(exactly = 0) { versioningService.getVersionCount(any(), any()) }
+        }
 
         @Test
         @DisplayName("version_count returns correct count")

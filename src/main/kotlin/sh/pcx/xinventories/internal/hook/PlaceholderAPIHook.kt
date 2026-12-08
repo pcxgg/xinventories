@@ -37,7 +37,8 @@ import java.time.format.DateTimeFormatter
  *
  * version_count and death_count come from storage. Placeholders are resolved on the server
  * thread, so those are read in the background and the last value is shown (refreshed at most
- * every [COUNT_MAX_AGE_MILLIS]; "0" until the first read is done).
+ * every [COUNT_MAX_AGE_MILLIS]; "0" until the first read is done). While storage cannot be
+ * reached they show the `placeholder-unavailable` message, not a count.
  */
 class PlaceholderAPIHook(
     private val plugin: PluginContext,
@@ -147,11 +148,13 @@ class PlaceholderAPIHook(
 
             "version_count" -> {
                 if (player == null) return "0"
+                if (!plugin.serviceManager.storageService.isAvailable) return unavailable(player)
                 getVersionCount(player)
             }
 
             "death_count" -> {
                 if (player == null) return "0"
+                if (!plugin.serviceManager.storageService.isAvailable) return unavailable(player)
                 getDeathCount(player)
             }
 
@@ -260,6 +263,12 @@ class PlaceholderAPIHook(
         }
 
         return count.toString()
+    }
+
+    /** What a storage placeholder shows while storage cannot be reached, in [player]'s language. */
+    private fun unavailable(player: OfflinePlayer): String {
+        val messages = plugin.serviceManager.messageService
+        return messages.stripTags(messages.getRawFor(player.player, "placeholder-unavailable"))
     }
 
     /**

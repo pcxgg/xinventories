@@ -36,6 +36,8 @@ messages:
   storage-unavailable-switch: "<yellow>Der Inventarspeicher ist gerade nicht erreichbar, deshalb wurde dein Inventar nicht gewechselt. Das geschieht, sobald er wieder da ist."
   storage-restored: "<green>Der Inventarspeicher ist wieder da; dein Inventar ist auf dem neuesten Stand."
   storage-unavailable-admin: "<red>xInventories erreicht seinen Speicher nicht (<white>{reason}</white>). Inventare werden nicht gewechselt, geladen oder überschrieben, bis er wieder da ist; die Verbindung wird im Hintergrund erneut versucht. Siehe <aqua>/xinv status</aqua>."
+  storage-unavailable-command: "<red>Der Inventarspeicher ist gerade nicht erreichbar (<white>{reason}</white>), daher geht das nicht: nichts wurde gelesen, geändert oder gelöscht. Versuche es erneut, sobald <aqua>/xinv status</aqua> ihn als verbunden zeigt."
+  placeholder-unavailable: "nicht verfügbar"
   storage-restored-admin: "<green>xInventories erreicht seinen Speicher wieder; wartende Speicherungen werden geschrieben und Spieler online auf den neuesten Stand gebracht."
   status-header: "<gold><bold>xInventories-Status</bold></gold>"
   status-storage-connected: "<gray>Speicher: <white>{type}</white>, <green>verbunden</green>"

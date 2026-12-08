@@ -146,6 +146,8 @@ class BulkOperationService(
     ): BulkOperationResult {
         val operationId = generateOperationId()
         val storageService = plugin.serviceManager.storageService
+        // Never on what an outage leaves visible: refused while storage cannot be reached.
+        storageService.requireAvailable()
         val auditService = plugin.serviceManager.auditService
 
         // Get all players with data in this group
@@ -169,6 +171,8 @@ class BulkOperationService(
         val job = scope.launch {
             try {
                 for (uuid in playersInGroup) {
+                    // Storage lost meanwhile: stop (the operation fails) rather than count each player as failed or done.
+                    storageService.requireAvailable()
                     if (!isActive) {
                         progress.complete(BulkOperationStatus.CANCELLED)
                         break
@@ -243,6 +247,8 @@ class BulkOperationService(
     ): BulkOperationResult {
         val operationId = generateOperationId()
         val storageService = plugin.serviceManager.storageService
+        // Never on what an outage leaves visible: refused while storage cannot be reached.
+        storageService.requireAvailable()
         val templateService = plugin.serviceManager.templateService
         val auditService = plugin.serviceManager.auditService
 
@@ -281,6 +287,8 @@ class BulkOperationService(
         val job = scope.launch {
             try {
                 for (uuid in playersInGroup) {
+                    // Storage lost meanwhile: stop (the operation fails) rather than count each player as failed or done.
+                    storageService.requireAvailable()
                     if (!isActive) {
                         progress.complete(BulkOperationStatus.CANCELLED)
                         break
@@ -386,6 +394,8 @@ class BulkOperationService(
     ): BulkOperationResult {
         val operationId = generateOperationId()
         val storageService = plugin.serviceManager.storageService
+        // Never on what an outage leaves visible: refused while storage cannot be reached.
+        storageService.requireAvailable()
         val auditService = plugin.serviceManager.auditService
 
         // Get all players with data in this group
@@ -409,6 +419,8 @@ class BulkOperationService(
         val job = scope.launch {
             try {
                 for (uuid in playersInGroup) {
+                    // Storage lost meanwhile: stop (the operation fails) rather than count each player as failed or done.
+                    storageService.requireAvailable()
                     if (!isActive) {
                         progress.complete(BulkOperationStatus.CANCELLED)
                         break
@@ -487,6 +499,8 @@ class BulkOperationService(
     ): BulkOperationResult {
         val operationId = generateOperationId()
         val storageService = plugin.serviceManager.storageService
+        // Never on what an outage leaves visible: refused while storage cannot be reached.
+        storageService.requireAvailable()
         val auditService = plugin.serviceManager.auditService
 
         // Get all players with data in this group
@@ -512,6 +526,8 @@ class BulkOperationService(
                 val exportData = mutableListOf<Map<String, Any?>>()
 
                 for (uuid in playersInGroup) {
+                    // Storage lost meanwhile: stop (the operation fails) rather than count each player as failed or done.
+                    storageService.requireAvailable()
                     if (!isActive) {
                         progress.complete(BulkOperationStatus.CANCELLED)
                         break

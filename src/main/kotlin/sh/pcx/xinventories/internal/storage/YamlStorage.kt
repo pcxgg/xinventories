@@ -7,6 +7,7 @@ import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.model.TemporaryGroupAssignment
 import sh.pcx.xinventories.internal.model.VersionTrigger
 import sh.pcx.xinventories.internal.util.ItemFormat
+import sh.pcx.xinventories.internal.util.HistorySerializer
 import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.internal.util.PlayerDataSerializer
 import kotlinx.coroutines.Dispatchers
@@ -456,18 +457,7 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
             fileMutex.withLock {
                 playerVersionsDir.mkdirs()
                 val yaml = YamlConfiguration()
-
-                yaml.set("id", version.id)
-                yaml.set("playerUuid", version.playerUuid.toString())
-                yaml.set("group", version.group)
-                yaml.set("gameMode", version.gameMode?.name)
-                yaml.set("timestamp", version.timestamp.toEpochMilli())
-                yaml.set("trigger", version.trigger.name)
-                yaml.set("metadata", version.metadata)
-
-                // Save player data inline
-                PlayerDataSerializer.toYaml(version.data, yaml.createSection("data"))
-
+                HistorySerializer.versionToYaml(version, yaml)
                 yaml.save(file)
             }
         }
@@ -571,31 +561,7 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
         }
     }
 
-    private fun parseVersionFromYaml(yaml: YamlConfiguration): InventoryVersion? {
-        val id = yaml.getString("id") ?: return null
-        val playerUuid = yaml.getString("playerUuid")?.let { UUID.fromString(it) } ?: return null
-        val group = yaml.getString("group") ?: return null
-        val gameMode = yaml.getString("gameMode")?.let {
-            try { GameMode.valueOf(it) } catch (e: IllegalArgumentException) { null }
-        }
-        val timestamp = Instant.ofEpochMilli(yaml.getLong("timestamp"))
-        val trigger = yaml.getString("trigger")?.let {
-            try { VersionTrigger.valueOf(it) } catch (e: IllegalArgumentException) { VersionTrigger.MANUAL }
-        } ?: VersionTrigger.MANUAL
-
-        @Suppress("UNCHECKED_CAST")
-        val metadata = yaml.getConfigurationSection("metadata")?.getValues(false)
-            ?.mapValues { it.value.toString() } ?: emptyMap()
-
-        val dataSection = yaml.getConfigurationSection("data")
-        val data = if (dataSection != null) {
-            PlayerDataSerializer.fromYamlSection(dataSection, playerUuid, group, gameMode ?: GameMode.SURVIVAL)
-        } else {
-            null
-        } ?: return null
-
-        return InventoryVersion.fromStorage(id, playerUuid, group, gameMode, timestamp, trigger, data, metadata)
-    }
+    private fun parseVersionFromYaml(yaml: YamlConfiguration): InventoryVersion? = HistorySerializer.versionFromYaml(yaml)
 
     // ═══════════════════════════════════════════════════════════════════
     // Death Record Storage
@@ -609,23 +575,7 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
             fileMutex.withLock {
                 playerDeathsDir.mkdirs()
                 val yaml = YamlConfiguration()
-
-                yaml.set("id", record.id)
-                yaml.set("playerUuid", record.playerUuid.toString())
-                yaml.set("timestamp", record.timestamp.toEpochMilli())
-                yaml.set("world", record.world)
-                yaml.set("x", record.x)
-                yaml.set("y", record.y)
-                yaml.set("z", record.z)
-                yaml.set("deathCause", record.deathCause)
-                yaml.set("killerName", record.killerName)
-                yaml.set("killerUuid", record.killerUuid?.toString())
-                yaml.set("group", record.group)
-                yaml.set("gameMode", record.gameMode.name)
-
-                // Save inventory data inline
-                PlayerDataSerializer.toYaml(record.inventoryData, yaml.createSection("inventoryData"))
-
+                HistorySerializer.deathToYaml(record, yaml)
                 yaml.save(file)
             }
         }
@@ -724,32 +674,7 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
         }
     }
 
-    private fun parseDeathRecordFromYaml(yaml: YamlConfiguration): DeathRecord? {
-        val id = yaml.getString("id") ?: return null
-        val playerUuid = yaml.getString("playerUuid")?.let { UUID.fromString(it) } ?: return null
-        val timestamp = Instant.ofEpochMilli(yaml.getLong("timestamp"))
-        val world = yaml.getString("world") ?: "unknown"
-        val x = yaml.getDouble("x")
-        val y = yaml.getDouble("y")
-        val z = yaml.getDouble("z")
-        val deathCause = yaml.getString("deathCause")
-        val killerName = yaml.getString("killerName")
-        val killerUuid = yaml.getString("killerUuid")?.let { UUID.fromString(it) }
-        val group = yaml.getString("group") ?: "default"
-        val gameMode = yaml.getString("gameMode")?.let { GameMode.valueOf(it) } ?: GameMode.SURVIVAL
-
-        val dataSection = yaml.getConfigurationSection("inventoryData")
-        val inventoryData = if (dataSection != null) {
-            PlayerDataSerializer.fromYamlSection(dataSection, playerUuid, group, gameMode)
-        } else {
-            null
-        } ?: return null
-
-        return DeathRecord.fromStorage(
-            id, playerUuid, timestamp, world, x, y, z,
-            deathCause, killerName, killerUuid, group, gameMode, inventoryData
-        )
-    }
+    private fun parseDeathRecordFromYaml(yaml: YamlConfiguration): DeathRecord? = HistorySerializer.deathFromYaml(yaml)
 
     // ═══════════════════════════════════════════════════════════════════
     // Temporary Group Assignment Storage

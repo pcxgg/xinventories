@@ -1,6 +1,7 @@
 package sh.pcx.xinventories.internal.gui
 
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.storage.StorageUnavailableException
 import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.coroutines.launch
@@ -73,12 +74,29 @@ abstract class AbstractGUI(
         plugin.scope.launch(plugin.dispatcherFor(player)) {
             try {
                 load()
+            } catch (e: StorageUnavailableException) {
+                messages.sendRaw(player, "storage-unavailable-command", "reason" to plugin.serviceManager.storageService.unavailableReason())
+                return@launch
             } catch (e: Exception) {
                 Logging.error("Failed to load ${this@AbstractGUI.javaClass.simpleName}", e)
                 messages.sendRaw(player, "gui-load-failed")
                 return@launch
             }
             if (player.isOnline) plugin.guiManager.open(player, this@AbstractGUI)
+        }
+    }
+
+    /**
+     * Runs [block] in the plugin's scope on [player]'s thread (an action started from a click);
+     * storage being unavailable is reported to them instead of failing silently.
+     */
+    protected fun launchFor(player: Player, block: suspend () -> Unit) {
+        plugin.scope.launch(plugin.dispatcherFor(player)) {
+            try {
+                block()
+            } catch (e: StorageUnavailableException) {
+                messages.sendRaw(player, "storage-unavailable-command", "reason" to plugin.serviceManager.storageService.unavailableReason())
+            }
         }
     }
 

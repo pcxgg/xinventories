@@ -103,6 +103,8 @@ data class MessagesConfig(
             "storage-unavailable-switch" to "<yellow>Inventory storage cannot be reached right now, so your inventory was not switched. It is switched as soon as storage is back.",
             "storage-restored" to "<green>Inventory storage is back; your inventory is up to date.",
             "storage-unavailable-admin" to "<red>xInventories cannot reach its storage (<white>{reason}</white>). Inventories are not switched, loaded or saved over until it is back; it is retried in the background. See <aqua>/xinv status</aqua>.",
+            "storage-unavailable-command" to "<red>Inventory storage cannot be reached right now (<white>{reason}</white>), so this cannot be done: nothing was read, changed or deleted. Try again once <aqua>/xinv status</aqua> shows it connected.",
+            "placeholder-unavailable" to "unavailable",
             "storage-restored-admin" to "<green>xInventories reached its storage again; waiting saves are written and online players are brought up to date.",
             "status-header" to "<gold><bold>xInventories status</bold></gold>",
             "status-storage-connected" to "<gray>Storage: <white>{type}</white>, <green>connected</green>",

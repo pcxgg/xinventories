@@ -27,7 +27,11 @@ import sh.pcx.xinventories.internal.config.FeaturesConfig
 import sh.pcx.xinventories.internal.config.MainConfig
 import sh.pcx.xinventories.internal.config.SqliteConfig
 import sh.pcx.xinventories.internal.config.StorageConfig
+import sh.pcx.xinventories.internal.model.DeathRecord
+import sh.pcx.xinventories.internal.model.InventoryVersion
 import sh.pcx.xinventories.internal.model.PlayerData
+import sh.pcx.xinventories.internal.model.VersionTrigger
+import sh.pcx.xinventories.internal.service.PendingHistory
 import sh.pcx.xinventories.internal.service.PendingJournal
 import sh.pcx.xinventories.internal.service.StorageService
 import sh.pcx.xinventories.internal.service.StorageService.Availability
@@ -40,6 +44,7 @@ import sh.pcx.xinventories.testkit.OutageStorage
 import sh.pcx.xinventories.testkit.RecordingLog
 import sh.pcx.xinventories.testsupport.blocking
 import java.nio.file.Path
+import java.time.Instant
 import java.util.UUID
 import java.util.logging.Logger
 
@@ -289,6 +294,102 @@ class StorageOutageTest {
 
         advance(120_000)
         assertEquals(listOf(true), recovered, "the old retry loop is gone")
+    }
+
+    private fun assertUnavailable(what: String, block: suspend () -> Any?) {
+        val error = runCatching { runBlocking { block() } }.exceptionOrNull()
+        assertInstanceOf(StorageUnavailableException::class.java, error, "$what: unavailable, not an answer")
+    }
+
+    @Test
+    fun `while storage cannot be reached every reader says so instead of answering no data, and deletes are refused`() {
+        outage.down = true
+        val service = start()
+
+        assertUnavailable("getAllPlayerUUIDs") { service.getAllPlayerUUIDs() }
+        assertUnavailable("getPlayerGroups") { service.getPlayerGroups(uuid(1)) }
+        assertUnavailable("hasPlayerData") { service.hasPlayerData(uuid(1), GROUP, GameMode.SURVIVAL) }
+        assertUnavailable("loadAllPlayerDataResult") { service.loadAllPlayerDataResult(uuid(1)) }
+        assertUnavailable("loadAllPlayerData") { service.loadAllPlayerData(uuid(1)) }
+        assertUnavailable("getEntryCount") { service.getEntryCount() }
+        assertUnavailable("deletePlayerData") { service.deletePlayerData(uuid(1), GROUP, GameMode.SURVIVAL) }
+        assertUnavailable("deleteAllPlayerData") { service.deleteAllPlayerData(uuid(1)) }
+        assertUnavailable("requireAvailable") { service.requireAvailable() }
+
+        outage.down = false
+        advance(5_000)
+        assertTrue(service.isAvailable)
+        assertEquals(emptySet<UUID>(), runBlocking { service.getAllPlayerUUIDs() }, "answers once it is back")
+    }
+
+    @Test
+    fun `a reader that fails because storage stopped answering mid-run reports unavailable and the loss`() {
+        val service = start()
+        save(service, 1)
+        round()
+        outage.down = true
+
+        assertUnavailable("getAllPlayerUUIDs") { service.getAllPlayerUUIDs() }
+        assertEquals(Availability.LOST, service.availability)
+        assertEquals(1, lost.size)
+    }
+
+    @Test
+    fun `the players and groups listed include saves not written yet`() {
+        val service = start()
+        save(service, 7)
+        // Not written yet: the background write has not run.
+        assertTrue(uuid(7) in runBlocking { service.getAllPlayerUUIDs() })
+        assertTrue(GROUP in runBlocking { service.getPlayerGroups(uuid(7)) })
+    }
+
+    private fun history() = folder.resolve(PendingHistory.FILE_NAME).toFile()
+
+    private fun version(n: Int) = InventoryVersion.create(PlayerData(uuid(n), "Player$n", GROUP, GameMode.SURVIVAL), VersionTrigger.MANUAL)
+
+    private fun death(n: Int) = DeathRecord(
+        id = UUID.randomUUID().toString(), playerUuid = uuid(n), timestamp = Instant.now(), world = "world",
+        x = 1.0, y = 64.0, z = 2.0, deathCause = "LAVA", killerName = null, killerUuid = null, group = GROUP,
+        gameMode = GameMode.SURVIVAL, inventoryData = PlayerData(uuid(n), "Player$n", GROUP, GameMode.SURVIVAL)
+    )
+
+    @Test
+    fun `versions and death records taken during an outage wait in pending-history and are written once storage answers`() {
+        outage.down = true
+        val service = start()
+
+        assertEquals(StorageService.HistorySave.PENDING, runBlocking { service.saveVersion(version(8)) })
+        assertEquals(StorageService.HistorySave.PENDING, runBlocking { service.saveDeathRecord(death(8)) })
+        assertTrue(history().exists(), "on disk, not dropped")
+        assertEquals(2, service.pendingHistoryCount())
+
+        outage.down = false
+        advance(5_000)
+        assertTrue(service.isAvailable)
+
+        runBlocking { if (!checker.isHealthy()) checker.initialize() }
+        assertEquals(1, runBlocking { checker.loadVersions(uuid(8), null, 10) }.size)
+        assertEquals(1, runBlocking { checker.loadDeathRecords(uuid(8), 10) }.size)
+        assertEquals(0, service.pendingHistoryCount())
+        assertFalse(history().exists())
+        assertEquals(StorageService.HistorySave.WRITTEN, runBlocking { service.saveVersion(version(8)) })
+    }
+
+    @Test
+    fun `a version or death record waiting for storage is kept across a restart`() {
+        val service = start()
+        outage.down = true
+        assertEquals(StorageService.HistorySave.PENDING, runBlocking { service.saveDeathRecord(death(9)) })
+        runBlocking { service.shutdown() }
+        services -= service
+        assertTrue(history().exists())
+
+        outage.down = false
+        val next = start()
+        assertTrue(next.isAvailable)
+        runBlocking { if (!checker.isHealthy()) checker.initialize() }
+        assertEquals(1, runBlocking { checker.loadDeathRecords(uuid(9), 10) }.size)
+        assertFalse(history().exists())
     }
 
     private companion object {

@@ -83,7 +83,9 @@ interface XInventoriesAPI {
      * @param player The player
      * @param group The group name
      * @param gameMode Optional gamemode (uses player's current if null)
-     * @return CompletableFuture containing the snapshot, or null if not found
+     * @return CompletableFuture containing the snapshot, or null if not found. It completes
+     *   exceptionally with [sh.pcx.xinventories.api.exception.StorageException] while storage cannot
+     *   be reached or when the stored record cannot be read: that is not "not found".
      */
     fun getPlayerData(
         player: Player,
@@ -93,7 +95,7 @@ interface XInventoriesAPI {
 
     /**
      * Gets a snapshot of player inventory data by UUID.
-     * Player does not need to be online.
+     * Player does not need to be online. Fails like the other [getPlayerData].
      */
     fun getPlayerData(
         uuid: UUID,
@@ -102,7 +104,8 @@ interface XInventoriesAPI {
     ): CompletableFuture<PlayerInventorySnapshot?>
 
     /**
-     * Gets all inventory snapshots for a player across all groups.
+     * Gets all inventory snapshots for a player across all groups. Completes exceptionally with
+     * [sh.pcx.xinventories.api.exception.StorageException] while storage cannot be reached.
      */
     fun getAllPlayerData(uuid: UUID): CompletableFuture<Map<String, PlayerInventorySnapshot>>
 

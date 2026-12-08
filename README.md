@@ -500,6 +500,11 @@ when the connection is lost later. Until storage is back it runs in protected mo
   they hold and is told it switches once storage is back.
 - Saves of players who were loaded before the connection was lost wait in `pending-writes.bin`, as
   above.
+- Inventory versions and death records taken meanwhile wait in `pending-history.yml` and are
+  written once storage is back, also after a restart; they are not dropped.
+- Commands, menus, the API and the version and death count placeholders that read storage say it
+  cannot be reached instead of showing no data. Bulk operations, data expiry, deletes and pruning
+  do not run; a scheduled expiry run is skipped.
 - The connection is tried again in the background, 5 seconds after the failure, then twice as long
   each time up to once a minute. `/xinv status` shows the state, the attempts, the next one and the
   last error. `/xinv reload` applies corrected storage settings at once.
@@ -509,7 +514,9 @@ once, without a restart: held switches are made, and a player who joined during 
 what they carry now (whatever they did meanwhile included) as long as their stored inventory is
 still the one they arrived with. If it changed meanwhile (another server or an admin saved it), the
 stored one is loaded, as on any join. A player who left before storage came back is checked the
-same way at their next join, also after a restart (`plugins/xInventories/outage-arrivals.yml`).
+same way at their next join, also after a restart (`plugins/xInventories/outage-arrivals.yml`),
+against the group whose inventory they took away: when they left from another group's world while
+their switch was held, what they carry stays that group's and is not saved into the other.
 
 ### Table prefix
 `storage.table-prefix` (default `xinventories_`, the names of every earlier release) is put in

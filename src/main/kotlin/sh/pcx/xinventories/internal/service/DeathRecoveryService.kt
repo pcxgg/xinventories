@@ -100,15 +100,11 @@ class DeathRecoveryService(
             killerUuid = if (config.storeKiller) killerUuid else null
         )
 
-        // Save death record
-        val saved = saveDeathRecord(deathRecord)
-        if (!saved) {
-            Logging.error("Failed to save death record for ${player.name}")
-            return null
-        }
+        // Save death record (kept for storage when it cannot be reached; pruned once it is written)
+        val saved = storageService.saveDeathRecord(deathRecord)
 
         // Prune old death records for this player
-        prunePlayerDeathRecords(player.uniqueId)
+        if (saved == StorageService.HistorySave.WRITTEN) prunePlayerDeathRecords(player.uniqueId)
 
         Logging.debug { "Captured death record ${deathRecord.id} for ${player.name} at ${deathRecord.getLocationString()}" }
         return deathRecord
@@ -134,13 +130,9 @@ class DeathRecoveryService(
             killerUuid = if (config.storeKiller) killerUuid else null
         )
 
-        val saved = saveDeathRecord(deathRecord)
-        if (!saved) {
-            Logging.error("Failed to save death record for ${playerData.uuid}")
-            return null
-        }
+        val saved = storageService.saveDeathRecord(deathRecord)
 
-        prunePlayerDeathRecords(playerData.uuid)
+        if (saved == StorageService.HistorySave.WRITTEN) prunePlayerDeathRecords(playerData.uuid)
 
         Logging.debug { "Captured death record ${deathRecord.id} from data for ${playerData.uuid}" }
         return deathRecord
@@ -154,6 +146,7 @@ class DeathRecoveryService(
      * @return List of death records, ordered by timestamp descending
      */
     suspend fun getDeathRecords(playerUuid: UUID, limit: Int = 10): List<DeathRecord> {
+        storageService.requireAvailable()
         return storageService.storage.loadDeathRecords(playerUuid, limit)
     }
 
@@ -164,6 +157,7 @@ class DeathRecoveryService(
      * @return The death record, or null if not found
      */
     suspend fun getDeathRecord(deathId: String): DeathRecord? {
+        storageService.requireAvailable()
         return storageService.storage.loadDeathRecord(deathId)
     }
 
@@ -206,6 +200,7 @@ class DeathRecoveryService(
      * @return true if deleted
      */
     suspend fun deleteDeathRecord(deathId: String): Boolean {
+        storageService.requireAvailable()
         return storageService.storage.deleteDeathRecord(deathId)
     }
 
@@ -216,6 +211,8 @@ class DeathRecoveryService(
      */
     suspend fun pruneOldDeathRecords(): Int {
         if (!config.enabled) return 0
+        // Nothing is pruned while storage cannot be reached; the next run does it.
+        if (!storageService.isAvailable) return 0
 
         val cutoff = Instant.now().minus(config.retentionDays.toLong(), ChronoUnit.DAYS)
         val deleted = storageService.storage.pruneDeathRecords(cutoff)
@@ -242,13 +239,6 @@ class DeathRecoveryService(
 
             Logging.debug { "Pruned ${toDelete.size} old death records for player $playerUuid" }
         }
-    }
-
-    /**
-     * Saves a death record to storage.
-     */
-    private suspend fun saveDeathRecord(record: DeathRecord): Boolean {
-        return storageService.storage.saveDeathRecord(record)
     }
 
     /**

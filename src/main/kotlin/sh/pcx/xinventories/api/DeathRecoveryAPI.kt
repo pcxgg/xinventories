@@ -42,6 +42,10 @@ data class DeathRecordInfo(
 /**
  * API for death inventory recovery.
  * Allows retrieving and restoring inventories from player deaths.
+ *
+ * Reads and deletes complete exceptionally with [sh.pcx.xinventories.api.exception.StorageException]
+ * while storage cannot be reached (protected mode); a record taken meanwhile is kept and written
+ * to storage once it is back.
  */
 interface DeathRecoveryAPI {
 

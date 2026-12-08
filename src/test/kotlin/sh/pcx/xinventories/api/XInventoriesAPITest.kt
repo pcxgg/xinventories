@@ -19,6 +19,10 @@ import sh.pcx.xinventories.internal.config.StorageConfig
 import sh.pcx.xinventories.internal.model.Group
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.service.*
+import sh.pcx.xinventories.internal.storage.LoadResult
+import sh.pcx.xinventories.internal.storage.StorageUnavailableException
+import sh.pcx.xinventories.api.exception.StorageException
+import java.util.concurrent.ExecutionException
 import java.time.Instant
 import java.util.*
 import java.util.concurrent.CompletableFuture
@@ -88,7 +92,7 @@ class XInventoriesAPITest {
             val snapshot = createTestSnapshot()
             val playerData = mockk<PlayerData>()
             every { playerData.toSnapshot() } returns snapshot
-            coEvery { storageService.loadPlayerData(testUuid, "survival", null) } returns playerData
+            coEvery { storageService.loadPlayerDataResult(testUuid, "survival", null) } returns LoadResult.Found(playerData)
 
             val future = api.getPlayerData(player, "survival")
 
@@ -107,7 +111,7 @@ class XInventoriesAPITest {
             val snapshot = createTestSnapshot(gameMode = GameMode.CREATIVE)
             val playerData = mockk<PlayerData>()
             every { playerData.toSnapshot() } returns snapshot
-            coEvery { storageService.loadPlayerData(testUuid, "creative", GameMode.CREATIVE) } returns playerData
+            coEvery { storageService.loadPlayerDataResult(testUuid, "creative", GameMode.CREATIVE) } returns LoadResult.Found(playerData)
 
             val future = api.getPlayerData(player, "creative", GameMode.CREATIVE)
 
@@ -121,7 +125,7 @@ class XInventoriesAPITest {
         fun returnsNullWhenDataNotFound() {
             val player = mockk<Player>()
             every { player.uniqueId } returns testUuid
-            coEvery { storageService.loadPlayerData(testUuid, "nonexistent", null) } returns null
+            coEvery { storageService.loadPlayerDataResult(testUuid, "nonexistent", null) } returns LoadResult.Missing
 
             val future = api.getPlayerData(player, "nonexistent")
 
@@ -141,7 +145,7 @@ class XInventoriesAPITest {
             val snapshot = createTestSnapshot(uuid = offlineUuid)
             val playerData = mockk<PlayerData>()
             every { playerData.toSnapshot() } returns snapshot
-            coEvery { storageService.loadPlayerData(offlineUuid, "survival", null) } returns playerData
+            coEvery { storageService.loadPlayerDataResult(offlineUuid, "survival", null) } returns LoadResult.Found(playerData)
 
             val future = api.getPlayerData(offlineUuid, "survival")
 
@@ -157,7 +161,7 @@ class XInventoriesAPITest {
             val snapshot = createTestSnapshot(uuid = offlineUuid, gameMode = GameMode.ADVENTURE)
             val playerData = mockk<PlayerData>()
             every { playerData.toSnapshot() } returns snapshot
-            coEvery { storageService.loadPlayerData(offlineUuid, "adventure", GameMode.ADVENTURE) } returns playerData
+            coEvery { storageService.loadPlayerDataResult(offlineUuid, "adventure", GameMode.ADVENTURE) } returns LoadResult.Found(playerData)
 
             val future = api.getPlayerData(offlineUuid, "adventure", GameMode.ADVENTURE)
 
@@ -170,18 +174,49 @@ class XInventoriesAPITest {
         @DisplayName("returns null for unknown offline player")
         fun returnsNullForUnknownOfflinePlayer() {
             val unknownUuid = UUID.randomUUID()
-            coEvery { storageService.loadPlayerData(unknownUuid, any(), any()) } returns null
+            coEvery { storageService.loadPlayerDataResult(unknownUuid, "survival", null) } returns LoadResult.Missing
 
             val future = api.getPlayerData(unknownUuid, "survival")
 
             val result = future.get(5, TimeUnit.SECONDS)
             Assertions.assertNull(result)
         }
+
+        @Test
+        @DisplayName("fails with StorageException while storage cannot be reached, not null")
+        fun failsWhileStorageUnavailable() {
+            val uuid = UUID.randomUUID()
+            coEvery { storageService.loadPlayerDataResult(uuid, any(), any()) } returns
+                LoadResult.Failed(StorageUnavailableException("MYSQL storage cannot be reached right now"))
+
+            val error = assertThrows<ExecutionException> { api.getPlayerData(uuid, "survival").get(5, TimeUnit.SECONDS) }
+            assertTrue(error.cause is StorageException, "cause: ${error.cause}")
+        }
+
+        @Test
+        @DisplayName("fails with StorageException when the record cannot be read, not null")
+        fun failsWhenUnreadable() {
+            val uuid = UUID.randomUUID()
+            coEvery { storageService.loadPlayerDataResult(uuid, any(), any()) } returns
+                LoadResult.Failed(IllegalStateException("corrupt"))
+
+            val error = assertThrows<ExecutionException> { api.getPlayerData(uuid, "survival").get(5, TimeUnit.SECONDS) }
+            assertTrue(error.cause is StorageException, "cause: ${error.cause}")
+        }
     }
 
     @Nested
     @DisplayName("Get All Player Data")
     inner class GetAllPlayerData {
+
+        @Test
+        @DisplayName("fails with StorageException while storage cannot be reached, not an empty map")
+        fun failsWhileStorageUnavailable() {
+            coEvery { storageService.loadAllPlayerData(testUuid) } throws StorageUnavailableException("down")
+
+            val error = assertThrows<ExecutionException> { api.getAllPlayerData(testUuid).get(5, TimeUnit.SECONDS) }
+            assertTrue(error.cause is StorageException, "cause: ${error.cause}")
+        }
 
         @Test
         @DisplayName("returns all snapshots across groups")

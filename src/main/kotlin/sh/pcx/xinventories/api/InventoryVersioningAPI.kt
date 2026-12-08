@@ -33,6 +33,10 @@ data class InventoryVersionInfo(
 /**
  * API for inventory versioning and history.
  * Allows creating, retrieving, and restoring inventory versions.
+ *
+ * Reads and deletes complete exceptionally with [sh.pcx.xinventories.api.exception.StorageException]
+ * while storage cannot be reached (protected mode); a record taken meanwhile is kept and written
+ * to storage once it is back.
  */
 interface InventoryVersioningAPI {
 

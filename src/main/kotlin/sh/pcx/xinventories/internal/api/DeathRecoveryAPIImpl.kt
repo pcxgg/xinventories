@@ -1,6 +1,5 @@
 package sh.pcx.xinventories.internal.api
 
-import kotlinx.coroutines.runBlocking
 import org.bukkit.entity.Player
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.DeathRecordInfo
@@ -24,7 +23,7 @@ class DeathRecoveryAPIImpl(private val plugin: PluginContext) : DeathRecoveryAPI
 
     override fun getDeathRecords(playerUuid: UUID, limit: Int): CompletableFuture<List<DeathRecordInfo>> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
+            storageCall {
                 deathRecoveryService.getDeathRecords(playerUuid, limit)
                     .map { it.toApiModel() }
             }
@@ -33,7 +32,7 @@ class DeathRecoveryAPIImpl(private val plugin: PluginContext) : DeathRecoveryAPI
 
     override fun getDeathRecord(deathId: String): CompletableFuture<DeathRecordInfo?> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
+            storageCall {
                 deathRecoveryService.getDeathRecord(deathId)?.toApiModel()
             }
         }
@@ -41,7 +40,7 @@ class DeathRecoveryAPIImpl(private val plugin: PluginContext) : DeathRecoveryAPI
 
     override fun getMostRecentDeath(playerUuid: UUID): CompletableFuture<DeathRecordInfo?> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
+            storageCall {
                 deathRecoveryService.getMostRecentDeath(playerUuid)?.toApiModel()
             }
         }
@@ -49,7 +48,7 @@ class DeathRecoveryAPIImpl(private val plugin: PluginContext) : DeathRecoveryAPI
 
     override fun restoreDeathInventory(player: Player, deathId: String): CompletableFuture<Result<Unit>> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
+            storageCall {
                 deathRecoveryService.restoreDeathInventory(player, deathId)
             }
         }
@@ -57,7 +56,7 @@ class DeathRecoveryAPIImpl(private val plugin: PluginContext) : DeathRecoveryAPI
 
     override fun deleteDeathRecord(deathId: String): CompletableFuture<Boolean> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
+            storageCall {
                 deathRecoveryService.deleteDeathRecord(deathId)
             }
         }
@@ -65,7 +64,8 @@ class DeathRecoveryAPIImpl(private val plugin: PluginContext) : DeathRecoveryAPI
 
     override fun pruneDeathRecords(olderThan: Instant): CompletableFuture<Int> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
+            storageCall {
+                plugin.serviceManager.storageService.requireAvailable()
                 plugin.serviceManager.storageService.storage.pruneDeathRecords(olderThan)
             }
         }
@@ -73,7 +73,7 @@ class DeathRecoveryAPIImpl(private val plugin: PluginContext) : DeathRecoveryAPI
 
     override fun getDeathRecordCount(playerUuid: UUID): CompletableFuture<Int> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
+            storageCall {
                 deathRecoveryService.getDeathRecordCount(playerUuid)
             }
         }

@@ -45,6 +45,8 @@ messages:
   storage-unavailable-switch: "<yellow>Inventory storage cannot be reached right now, so your inventory was not switched. It is switched as soon as storage is back."
   storage-restored: "<green>Inventory storage is back; your inventory is up to date."
   storage-unavailable-admin: "<red>xInventories cannot reach its storage (<white>{reason}</white>). Inventories are not switched, loaded or saved over until it is back; it is retried in the background. See <aqua>/xinv status</aqua>."
+  storage-unavailable-command: "<red>Inventory storage cannot be reached right now (<white>{reason}</white>), so this cannot be done: nothing was read, changed or deleted. Try again once <aqua>/xinv status</aqua> shows it connected."
+  placeholder-unavailable: "unavailable"
   storage-restored-admin: "<green>xInventories reached its storage again; waiting saves are written and online players are brought up to date."
   # /xinv status. {type}: storage type; {since}, {next}: seconds; {attempts}: reconnect attempts so far.
   status-header: "<gold><bold>xInventories status</bold></gold>"

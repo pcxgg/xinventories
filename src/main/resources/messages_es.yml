@@ -36,6 +36,8 @@ messages:
   storage-unavailable-switch: "<yellow>Ahora mismo no se puede acceder al almacenamiento de inventarios, así que tu inventario no se cambió. Se cambiará en cuanto vuelva."
   storage-restored: "<green>El almacenamiento de inventarios ha vuelto; tu inventario está al día."
   storage-unavailable-admin: "<red>xInventories no puede acceder a su almacenamiento (<white>{reason}</white>). Los inventarios no se cambian, cargan ni sobrescriben hasta que vuelva; se reintenta en segundo plano. Consulta <aqua>/xinv status</aqua>."
+  storage-unavailable-command: "<red>No se puede acceder al almacenamiento de inventarios ahora mismo (<white>{reason}</white>), así que no se puede hacer: no se leyó, cambió ni borró nada. Inténtalo de nuevo cuando <aqua>/xinv status</aqua> lo muestre conectado."
+  placeholder-unavailable: "no disponible"
   storage-restored-admin: "<green>xInventories vuelve a acceder a su almacenamiento; se escriben los guardados pendientes y los jugadores conectados se ponen al día."
   status-header: "<gold><bold>Estado de xInventories</bold></gold>"
   status-storage-connected: "<gray>Almacenamiento: <white>{type}</white>, <green>conectado</green>"

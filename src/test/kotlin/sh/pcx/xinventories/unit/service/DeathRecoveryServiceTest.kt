@@ -120,6 +120,11 @@ class DeathRecoveryServiceTest {
         every { serviceManager.inventoryService } returns inventoryService
         every { serviceManager.groupService } returns groupService
         every { storageService.storage } returns storage
+        every { storageService.isAvailable } returns true
+        // Storage answers: a record goes straight to it (StorageService keeps it pending otherwise).
+        coEvery { storageService.saveDeathRecord(any()) } coAnswers {
+            if (storage.saveDeathRecord(firstArg())) StorageService.HistorySave.WRITTEN else StorageService.HistorySave.PENDING
+        }
 
         // Default to enabled config
         every { mainConfig.deathRecovery } returns DeathRecoveryConfig(
@@ -367,7 +372,7 @@ class DeathRecoveryServiceTest {
         }
 
         @Test
-        @DisplayName("Should return null when save fails")
+        @DisplayName("Should keep the death record for storage, not drop it, when storage does not take it")
         fun returnNullWhenSaveFails() = runTest {
             val player = createMockPlayer()
             val group = createMockGroup("survival")
@@ -388,8 +393,8 @@ class DeathRecoveryServiceTest {
                 null
             )
 
-            assertNull(result)
-            verify { Logging.error(match<String> { it.contains("Failed to save death record") }) }
+            assertNotNull(result, "kept, not dropped")
+            coVerify(exactly = 0) { storage.loadDeathRecords(any(), any()) }
 
             unmockkObject(PlayerData)
         }
@@ -627,7 +632,7 @@ class DeathRecoveryServiceTest {
         }
 
         @Test
-        @DisplayName("Should return null when save fails")
+        @DisplayName("Should keep the death record for storage, not drop it, when storage does not take it")
         fun returnNullWhenSaveFails() = runTest {
             val playerData = PlayerData(playerUUID, playerName, "survival", GameMode.SURVIVAL)
             val world = mockk<World>(relaxed = true)
@@ -648,8 +653,8 @@ class DeathRecoveryServiceTest {
                 null
             )
 
-            assertNull(result)
-            verify { Logging.error(match<String> { it.contains("Failed to save death record") }) }
+            assertNotNull(result, "kept, not dropped")
+            coVerify(exactly = 0) { storage.loadDeathRecords(any(), any()) }
         }
 
         @Test

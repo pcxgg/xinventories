@@ -375,7 +375,7 @@ class GroupClearConfirmGUI(
                 player.closeInventory()
 
                 // Execute bulk clear in the background; report on the player's thread
-                plugin.scope.launch(plugin.dispatcherFor(player)) {
+                launchFor(player) {
                     val result = plugin.serviceManager.bulkOperationService.clearGroup(player, group.name)
                     messages.sendRaw(player, if (result.failCount > 0) "gui-browser-cleared-with-failures" else "gui-browser-cleared",
                         "success" to result.successCount.toString(), "total" to result.totalPlayers.toString(), "group" to group.name)
@@ -578,7 +578,7 @@ class GroupTemplateConfirmGUI(
                 player.closeInventory()
 
                 // Execute bulk apply in the background; report on the player's thread
-                plugin.scope.launch(plugin.dispatcherFor(player)) {
+                launchFor(player) {
                     val result = plugin.serviceManager.bulkOperationService.applyTemplateToGroup(
                         player, group.name, template.name
                     )

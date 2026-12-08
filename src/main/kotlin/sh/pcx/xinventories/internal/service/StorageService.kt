@@ -3,6 +3,8 @@ package sh.pcx.xinventories.internal.service
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.model.StorageType
 import sh.pcx.xinventories.internal.cache.PlayerDataCache
+import sh.pcx.xinventories.internal.model.DeathRecord
+import sh.pcx.xinventories.internal.model.InventoryVersion
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.config.StorageConfig
 import sh.pcx.xinventories.internal.storage.AllPlayerDataResult
@@ -187,6 +189,9 @@ class StorageService(
         false
     }
 
+    /** Why storage cannot be used, for messages: the last error, or "no connection". */
+    fun unavailableReason(): String = lastConnectionError ?: "no connection"
+
     /** Asks the connected backend whether it answers. */
     private suspend fun probe(): Boolean = try {
         storage.isHealthy().also { if (!it) lastConnectionError = "the health check failed" }
@@ -303,6 +308,7 @@ class StorageService(
         if (firstConnect) warmNameIndex()
         try {
             flushDirtyEntries()
+            flushPendingHistory()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -351,6 +357,8 @@ class StorageService(
         // The journal first: its saves are served from the cache whether or not storage answers.
         journal = journalFile?.let(::PendingJournal)
         val replayCount = replayJournal()
+        history = PendingHistory(journalFile?.let { File(it.absoluteFile.parentFile, PendingHistory.FILE_NAME) })
+            .also { it.load() }
 
         storageReady = false
         val connected = connect()
@@ -376,6 +384,7 @@ class StorageService(
         availability = Availability.CONNECTED
         warmNameIndex()
         Logging.info("Storage service initialized with ${config.storage.type} backend")
+        flushPendingHistory()
 
         if (replayCount > 0) {
             flushDirtyEntries()
@@ -621,6 +630,13 @@ class StorageService(
 
         // Flush dirty cache entries; what storage refuses stays in the journal for the next start.
         flushDirtyEntries()
+        flushPendingHistory()
+        if (history.size > 0) {
+            Logging.warning(
+                "${history.size} inventory version(s) and death record(s) could not be written at shutdown; they are " +
+                    "kept in ${PendingHistory.FILE_NAME} and written at the next start"
+            )
+        }
         val left = cache.getDirtyCount()
         if (left > 0) {
             Logging.severe(
@@ -1002,12 +1018,15 @@ class StorageService(
      * be read.
      */
     suspend fun loadAllPlayerDataResult(uuid: UUID): AllPlayerDataResult {
+        requireAvailable()
         // Check cache first
         if (cache.isEnabled()) {
             val cached = cache.getAllForPlayer(uuid)
             if (cached.isNotEmpty()) {
                 // Load any missing from storage and merge
-                val fromStorage = storage.loadAllPlayerDataResult(uuid)
+                val fromStorage = read("reading the records of $uuid", { STORAGE_FAILURE in it.failures }) {
+                    storage.loadAllPlayerDataResult(uuid)
+                }
                 // Cache keys carry the uuid; report entries under the same slot keys storage uses.
                 val merged = cached.values.associateByTo(mutableMapOf()) { PlayerDataSerializer.slotKey(it) }
 
@@ -1023,7 +1042,9 @@ class StorageService(
         }
 
         // Load from storage
-        val result = storage.loadAllPlayerDataResult(uuid)
+        val result = read("reading the records of $uuid", { STORAGE_FAILURE in it.failures }) {
+            storage.loadAllPlayerDataResult(uuid)
+        }
 
         // Populate cache
         if (cache.isEnabled()) {
@@ -1037,6 +1058,7 @@ class StorageService(
      * Deletes player data.
      */
     suspend fun deletePlayerData(uuid: UUID, group: String, gameMode: GameMode?): Boolean {
+        requireAvailable()
         val slot = storageGameMode(group, gameMode)
         if (slot == null) {
             // Combined slot, or "every gamemode" of a separated group: storage removes all of the
@@ -1056,6 +1078,7 @@ class StorageService(
      * Deletes all player data.
      */
     suspend fun deleteAllPlayerData(uuid: UUID): Int {
+        requireAvailable()
         cache.invalidatePlayer(uuid)
         expectedVersions.remove(uuid)
         return storage.deleteAllPlayerData(uuid)
@@ -1069,7 +1092,7 @@ class StorageService(
         if (cache.contains(uuid, group, slot)) {
             return true
         }
-        return storage.hasPlayerData(uuid, group, slot)
+        return read("looking up the '$group' record of $uuid", { false }) { storage.hasPlayerData(uuid, group, slot) }
     }
 
     /**
@@ -1097,9 +1120,16 @@ class StorageService(
     }
 
     /**
-     * Gets all player UUIDs.
+     * Every player with a stored record, and those with a save not written yet.
+     *
+     * @throws StorageUnavailableException while storage cannot be reached: an empty answer would
+     *   read as "no players" (and let a bulk operation or expiry run on nothing, or on part)
      */
-    suspend fun getAllPlayerUUIDs(): Set<UUID> = storage.getAllPlayerUUIDs()
+    suspend fun getAllPlayerUUIDs(): Set<UUID> {
+        val stored = read("listing the stored players", { it.isEmpty() }) { storage.getAllPlayerUUIDs() }
+        val pending = cache.getDirtyEntries().map { it.uuid }
+        return if (pending.isEmpty()) stored else stored + pending
+    }
 
     /**
      * The UUID of the player stored under [name] (see [Storage.findPlayerUuid]); null when there is
@@ -1115,9 +1145,54 @@ class StorageService(
     }
 
     /**
-     * Gets groups for a player.
+     * The groups [uuid] has a stored record in, or a save not written yet.
+     *
+     * @throws StorageUnavailableException while storage cannot be reached
      */
-    suspend fun getPlayerGroups(uuid: UUID): Set<String> = storage.getPlayerGroups(uuid)
+    suspend fun getPlayerGroups(uuid: UUID): Set<String> {
+        val stored = read("listing the groups of $uuid", { it.isEmpty() }) { storage.getPlayerGroups(uuid) }
+        val pending = cache.getDirtyEntries().filter { it.uuid == uuid }.map { it.group }
+        return if (pending.isEmpty()) stored else stored + pending
+    }
+
+    /**
+     * Throws [StorageUnavailableException] while storage cannot be used (protected mode). Readers
+     * call it so that an outage reads as "unavailable", never as "no data"; destructive operations
+     * call it before they start.
+     */
+    fun requireAvailable() {
+        if (!isAvailable || !storageReady) throw StorageUnavailableException("$activeType storage cannot be reached right now")
+    }
+
+    /**
+     * Runs the storage read [block] (about [what]) while storage is available. A read that threw,
+     * or whose result [looksFailed] (empty: a backend that cannot be reached answers that too), is
+     * checked against the connection: if storage stopped answering it fails with
+     * [StorageUnavailableException] instead of passing on an empty answer.
+     */
+    private suspend fun <T> read(what: String, looksFailed: (T) -> Boolean, block: suspend () -> T): T {
+        requireAvailable()
+        val result = try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            confirmReachable("$what failed (${e.message})")
+            throw e
+        }
+        if (looksFailed(result)) confirmReachable("$what returned nothing")
+        return result
+    }
+
+    /**
+     * A read came back empty or failed, which an unreachable backend also does: if storage no
+     * longer answers, it is lost, and the read reports that rather than its empty result.
+     */
+    private suspend fun confirmReachable(reason: String) {
+        if (!running || availability != Availability.CONNECTED || probe()) return
+        markLost(lastConnectionError ?: reason)
+        throw StorageUnavailableException("$activeType storage stopped answering: ${lastConnectionError ?: reason}")
+    }
 
     /**
      * Saves multiple player data in a batch, written now. When storage does not take all of them,
@@ -1147,6 +1222,79 @@ class StorageService(
         }
         afterWrite(outcome.allSettled)
         return outcome.written
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    // Inventory versions and death records
+    // ═══════════════════════════════════════════════════════════════════
+    //
+    // Taken during an outage (or refused by storage), they are kept in pending-history.yml and
+    // written once storage answers, like the player saves in the journal, rather than dropped.
+
+    /** What became of a version or death record handed to storage. */
+    enum class HistorySave {
+        /** Storage has it. */
+        WRITTEN,
+
+        /** Storage cannot take it now: it waits in [PendingHistory.FILE_NAME] and is written once it can. */
+        PENDING
+    }
+
+    private var history = PendingHistory(null)
+
+    /** How many versions and death records wait for storage. */
+    fun pendingHistoryCount(): Int = history.size
+
+    /** Stores [version], or keeps it for storage when storage cannot take it now. */
+    suspend fun saveVersion(version: InventoryVersion): HistorySave =
+        writeHistory("inventory version ${version.id} of ${version.playerUuid}", { storage.saveVersion(version) }) {
+            history.add(version)
+        }
+
+    /** Stores [record], or keeps it for storage when storage cannot take it now. */
+    suspend fun saveDeathRecord(record: DeathRecord): HistorySave =
+        writeHistory("death record ${record.id} of ${record.playerUuid}", { storage.saveDeathRecord(record) }) {
+            history.add(record)
+        }
+
+    private suspend fun writeHistory(what: String, write: suspend () -> Boolean, keep: () -> Unit): HistorySave {
+        if (isAvailable && storageReady) {
+            val written = try {
+                write()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logging.error("Writing the $what failed", e)
+                false
+            }
+            if (written) return HistorySave.WRITTEN
+            checkConnection("writing the $what failed")
+        }
+        keep()
+        withContext(Dispatchers.IO) { history.persist() }
+        Logging.debug { "The $what waits for storage (${PendingHistory.FILE_NAME})" }
+        return HistorySave.PENDING
+    }
+
+    /**
+     * Writes the versions and death records that waited for storage. @return how many were written
+     */
+    suspend fun flushPendingHistory(): Int {
+        if (history.size == 0 || !isAvailable || !storageReady) return 0
+        var written = 0
+        for (version in history.pendingVersions()) {
+            if (!runCatching { storage.saveVersion(version) }.getOrDefault(false)) break
+            history.written(version)
+            written++
+        }
+        for (record in history.pendingDeaths()) {
+            if (!runCatching { storage.saveDeathRecord(record) }.getOrDefault(false)) break
+            history.written(record)
+            written++
+        }
+        withContext(Dispatchers.IO) { history.persist() }
+        if (written > 0) Logging.info("Wrote $written inventory version(s) and death record(s) that waited for storage")
+        return written
     }
 
     // Invalidating and clearing the cache (commands, the API) drop cached copies only. Saves not
@@ -1197,7 +1345,9 @@ class StorageService(
     /**
      * Gets storage entry count.
      */
-    suspend fun getEntryCount(): Int = storage.getEntryCount()
+    suspend fun getEntryCount(): Int {
+        return read("counting the stored records", { false }) { storage.getEntryCount() }
+    }
 
     /**
      * Gets storage size.
@@ -1213,6 +1363,7 @@ class StorageService(
      * Flushes all dirty cache entries to storage.
      */
     suspend fun flushDirtyEntries(): Int {
+        if (history.size > 0) flushPendingHistory()
         val dirty = cache.getDirtyEntries()
         if (dirty.isEmpty()) return 0
         if (!storageReady) {
@@ -1398,6 +1549,8 @@ class StorageService(
     }
 
     private companion object {
+        /** The key [Storage.loadAllPlayerDataResult] reports a failure of the whole read under. */
+        const val STORAGE_FAILURE = "*"
         const val RECONNECT_FIRST_MILLIS = 5_000L
         const val RECONNECT_MAX_MILLIS = 60_000L
     }

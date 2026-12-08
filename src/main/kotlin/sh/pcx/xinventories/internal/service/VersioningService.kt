@@ -118,18 +118,14 @@ class VersioningService(
         // Create version
         val version = InventoryVersion.create(playerData, trigger, fullMetadata)
 
-        // Save version
-        val saved = saveVersion(version)
-        if (!saved) {
-            Logging.error("Failed to save version for ${player.name}")
-            return null
-        }
+        // Save version (kept for storage when it cannot be reached; pruned once it is written)
+        val saved = storageService.saveVersion(version)
 
         // Update last version time
         lastVersionTime[player.uniqueId] = Instant.now()
 
         // Prune old versions for this player/group if needed
-        prunePlayerVersions(player.uniqueId, playerData.group)
+        if (saved == StorageService.HistorySave.WRITTEN) prunePlayerVersions(player.uniqueId, playerData.group)
 
         Logging.debug { "Created version ${version.id} for ${player.name} (trigger: $trigger)" }
         return version
@@ -147,14 +143,10 @@ class VersioningService(
 
         val version = InventoryVersion.create(playerData, trigger, metadata)
 
-        val saved = saveVersion(version)
-        if (!saved) {
-            Logging.error("Failed to save version for ${playerData.uuid}")
-            return null
-        }
+        val saved = storageService.saveVersion(version)
 
         // Prune old versions
-        prunePlayerVersions(playerData.uuid, playerData.group)
+        if (saved == StorageService.HistorySave.WRITTEN) prunePlayerVersions(playerData.uuid, playerData.group)
 
         Logging.debug { "Created version ${version.id} for ${playerData.uuid} from data (trigger: $trigger)" }
         return version
@@ -173,6 +165,7 @@ class VersioningService(
         group: String? = null,
         limit: Int = 10
     ): List<InventoryVersion> {
+        storageService.requireAvailable()
         return storageService.storage.loadVersions(playerUuid, group, limit)
     }
 
@@ -183,6 +176,7 @@ class VersioningService(
      * @return The version, or null if not found
      */
     suspend fun getVersion(versionId: String): InventoryVersion? {
+        storageService.requireAvailable()
         return storageService.storage.loadVersion(versionId)
     }
 
@@ -240,6 +234,7 @@ class VersioningService(
      * @return true if deleted
      */
     suspend fun deleteVersion(versionId: String): Boolean {
+        storageService.requireAvailable()
         return storageService.storage.deleteVersion(versionId)
     }
 
@@ -250,6 +245,8 @@ class VersioningService(
      */
     suspend fun pruneOldVersions(): Int {
         if (!config.enabled) return 0
+        // Nothing is pruned while storage cannot be reached; the next run does it.
+        if (!storageService.isAvailable) return 0
 
         val cutoff = Instant.now().minus(config.retentionDays.toLong(), ChronoUnit.DAYS)
         val deleted = storageService.storage.pruneVersions(cutoff)
@@ -289,13 +286,6 @@ class VersioningService(
             VersionTrigger.DEATH -> true // Death versions are handled by DeathRecoveryService
             VersionTrigger.SCHEDULED -> true // Scheduled always allowed if called
         }
-    }
-
-    /**
-     * Saves a version to storage.
-     */
-    private suspend fun saveVersion(version: InventoryVersion): Boolean {
-        return storageService.storage.saveVersion(version)
     }
 
     /**

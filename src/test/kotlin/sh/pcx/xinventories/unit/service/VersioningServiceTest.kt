@@ -142,6 +142,11 @@ class VersioningServiceTest {
         every { serviceManager.inventoryService } returns inventoryService
         every { serviceManager.groupService } returns groupService
         every { storageService.storage } returns storage
+        every { storageService.isAvailable } returns true
+        // Storage answers: a version goes straight to it (StorageService keeps it pending otherwise).
+        coEvery { storageService.saveVersion(any()) } coAnswers {
+            if (storage.saveVersion(firstArg())) StorageService.HistorySave.WRITTEN else StorageService.HistorySave.PENDING
+        }
 
         // Default versioning config - enabled
         every { mainConfig.versioning } returns VersioningConfig(
@@ -444,7 +449,7 @@ class VersioningServiceTest {
         }
 
         @Test
-        @DisplayName("Should return null when save fails")
+        @DisplayName("Should keep the version for storage, not drop it, when storage does not take it")
         fun returnNullWhenSaveFails() = runTest {
             val player = createMockPlayer()
             val group = createMockGroup()
@@ -455,8 +460,8 @@ class VersioningServiceTest {
 
             val version = versioningService.createVersion(player, VersionTrigger.MANUAL)
 
-            assertNull(version)
-            verify { Logging.error(match { it.contains("Failed to save version") }) }
+            assertNotNull(version, "kept, not dropped")
+            coVerify(exactly = 0) { storage.loadVersions(any(), any(), any()) }
         }
 
         @Test
@@ -640,7 +645,7 @@ class VersioningServiceTest {
         }
 
         @Test
-        @DisplayName("Should return null when save fails from data")
+        @DisplayName("Should keep the version from data for storage when storage does not take it")
         fun returnNullWhenSaveFailsFromData() = runTest {
             val playerData = createPlayerData()
 
@@ -648,8 +653,8 @@ class VersioningServiceTest {
 
             val version = versioningService.createVersionFromData(playerData, VersionTrigger.MANUAL)
 
-            assertNull(version)
-            verify { Logging.error(match { it.contains("Failed to save version") }) }
+            assertNotNull(version, "kept, not dropped")
+            coVerify(exactly = 0) { storage.loadVersions(any(), any(), any()) }
         }
 
         @Test

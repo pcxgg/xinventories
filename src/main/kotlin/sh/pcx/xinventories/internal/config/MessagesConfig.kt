@@ -384,6 +384,7 @@ data class MessagesConfig(
             "language-saved-current" to "<green>Saved <white>{file}</white>. Run <white>/xinv reload</white> to use it.",
             "language-backup" to "<yellow>The file had been edited; your copy is kept as <white>{backup}</white>.",
             "language-unchanged" to "<gray>{file} is already up to date.",
+            "language-duplicate-removed" to "<yellow>Removed <white>{file}</white>, another file for the same language; <white>{kept}</white> holds it now.",
             "language-english" to "<yellow>English is built in; there is nothing to download.",
             "language-failed" to "<red>The <white>{code}</white> messages could not be downloaded: {error}",
             "report-header" to "<gold>This error report would be sent to the xInventories author:",

@@ -166,6 +166,22 @@ class ServiceCommandsTest {
     }
 
     @Test
+    fun `an up-to-date download still removes another spelling of the file and says so`() {
+        val text = "messages:\n  no-permission: \"<red>Sem permissao.\"\n"
+        answers["/v1/plugins/xinventories/translations/pt_br"] = translation(text)
+        run(LanguageCommand(), "download", "pt_br")
+        File(folder, "messages_pt-BR.yml").writeText("messages:\n  no-permission: \"escrito a mao\"\n")
+
+        sent.clear()
+        run(LanguageCommand(), "download", "pt_br")
+
+        assertEquals(listOf("language-downloading", "language-unchanged", "language-duplicate-removed", "language-backup"), keys)
+        assertEquals(mapOf("file" to "messages_pt-BR.yml", "kept" to "messages_pt_br.yml"), sent[2].second)
+        assertFalse(File(folder, "messages_pt-BR.yml").exists())
+        assertTrue(File(folder, sent[3].second.getValue("backup")).readText().contains("escrito a mao"))
+    }
+
+    @Test
     fun `replacing the language in use, or an edited file, says what happened`() {
         config = MainConfig(language = "de")
         File(folder, "messages_de.yml").writeText("messages:\n  no-permission: \"selbst geschrieben\"\n")

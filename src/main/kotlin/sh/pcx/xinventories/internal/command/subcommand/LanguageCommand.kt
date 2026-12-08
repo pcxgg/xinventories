@@ -14,7 +14,8 @@ import java.util.Locale
 /**
  * `/xinv language download <code>`: fetches a translation of the messages from the PCX service,
  * checks it against its SHA-256 and saves it as `messages_<code>.yml`, the code in lower case with
- * an underscore (`pt-BR` -> `messages_pt_br.yml`; an edited copy is backed up first). Nothing changes until the admin sets `language` or reloads. Behind
+ * an underscore (`pt-BR` -> `messages_pt_br.yml`; an edited copy is backed up first), and removes
+ * another file for the same language (`messages_pt-br.yml`), even when the file is already current. Nothing changes until the admin sets `language` or reloads. Behind
  * `service.languages`.
  */
 class LanguageCommand : Subcommand {
@@ -54,16 +55,13 @@ class LanguageCommand : Subcommand {
             messages.send(sender, "language-failed", "code" to code, "error" to ServiceFailures.describe(e))
             return true
         }
-        if (saved.unchanged) {
-            messages.send(sender, "language-unchanged", "file" to saved.file)
-            return true
-        }
         val current = plugin.configManager.mainConfig.language == code
-        if (current) {
-            messages.send(sender, "language-saved-current", "file" to saved.file, "code" to code)
-        } else {
-            messages.send(sender, "language-saved", "file" to saved.file, "code" to code)
+        when {
+            saved.unchanged -> messages.send(sender, "language-unchanged", "file" to saved.file)
+            current -> messages.send(sender, "language-saved-current", "file" to saved.file, "code" to code)
+            else -> messages.send(sender, "language-saved", "file" to saved.file, "code" to code)
         }
+        saved.removed.forEach { messages.send(sender, "language-duplicate-removed", "file" to it, "kept" to saved.file) }
         saved.backups.forEach { messages.send(sender, "language-backup", "backup" to it) }
         return true
     }

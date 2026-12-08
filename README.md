@@ -618,8 +618,9 @@ A key a translation lacks is taken from messages.yml, and console messages stay 
 language by copying messages.yml to `messages_<code>.yml` and translating the values, or download
 one with `/xinv language download <code>` when the PCX service has it (see below). Codes are read
 without regard to case or hyphens (`pt-BR` is `pt_br`), and each language is one file, named in
-lower case with an underscore (`messages_pt_br.yml`); when two files name the same language, the
-one named that way is read and the console names the other.
+lower case with an underscore (`messages_pt_br.yml`). When two files name the same language, the
+one named that way is read, or, when neither is, the first by name (`messages_pt-BR.yml` before
+`messages_pt-br.yml`); the console names the file that is not read.
 
 | File | Language | Status |
 |------|----------|--------|
@@ -823,8 +824,9 @@ Three commands use the service only when an admin runs them:
 - `/xinv changelog` lists the recent releases.
 - `/xinv language download <code>` saves a translation as `messages_<code>.yml` (the code in lower
   case with an underscore: `pt-BR` gives `messages_pt_br.yml`) after checking it against its
-  checksum. A file you edited, including one under another spelling of the code, is kept as a
-  backup first. To use it, set `language` to
+  checksum. Another file for the same language (`messages_pt-br.yml`) is removed, even when the
+  file itself is already up to date, and the command says so. A file you edited, including one
+  under another spelling of the code, is kept as a backup first. To use it, set `language` to
   that code (or turn on `per-player-language`) and run `/xinv reload`.
 - `/xinv report [notes]` prepares an error report: the plugin's last error, config.yml with
   passwords, addresses and links stripped, and your notes. It shows a summary and writes every line

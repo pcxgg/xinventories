@@ -104,4 +104,21 @@ class LanguageFilesTest {
         assertTrue(saved.backups.isEmpty())
         assertEquals(listOf("messages_de.yml"), folder.list()!!.toList())
     }
+
+    @Test
+    fun `a current file stays unchanged while another spelling of it is removed, an edited one backed up`() {
+        LanguageFiles.save(folder, "pt_br", v1)
+        File(folder, "messages_pt-br.yml").writeText("messages:\n  no-permission: \"escrito a mao\"\n")
+        val before = File(folder, "messages_pt_br.yml").readText()
+
+        val saved = LanguageFiles.save(folder, "pt_br", v1)
+
+        assertTrue(saved.unchanged, "the standard file already held this text")
+        assertEquals(listOf("messages_pt-br.yml"), saved.removed)
+        assertEquals(before, File(folder, "messages_pt_br.yml").readText())
+        assertFalse(File(folder, "messages_pt-br.yml").exists())
+        val backup = saved.backups.single()
+        assertTrue(backup.startsWith("messages_pt-br.yml.backup-"), backup)
+        assertTrue(File(folder, backup).readText().contains("escrito a mao"))
+    }
 }

@@ -149,4 +149,38 @@ class PerPlayerLanguageTest {
         manager.loadAll()
         assertEquals("en", manager.messagesConfig.defaultLanguage)
     }
+
+    @Test
+    fun `two files under other spellings of one language, one is read and the console names the other`() {
+        val records = mutableListOf<java.util.logging.LogRecord>()
+        val logger = Logger.getAnonymousLogger().apply {
+            useParentHandlers = false
+            addHandler(object : java.util.logging.Handler() {
+                override fun publish(record: java.util.logging.LogRecord) { records += record }
+                override fun flush() {}
+                override fun close() {}
+            })
+        }
+        Logging.init(logger, false)
+        val folder = tempDir.resolve("spellings").toFile().apply { mkdirs() }
+        File(folder, "messages_pt-br.yml").writeText("messages:\n  reloaded: \"minusculas\"\n")
+        File(folder, "messages_pt-BR.yml").writeText("messages:\n  reloaded: \"maiusculas\"\n")
+        val plugin = mockk<XInventories>(relaxed = true)
+        every { plugin.plugin } returns plugin
+        every { plugin.dataFolder } returns folder
+        every { plugin.config } returns YamlConfiguration().apply { set("language", "pt_br") }
+        every { plugin.saveResource(any(), any()) } answers {
+            File(folder, firstArg<String>()).let { if (!it.exists()) it.writeText("") }
+        }
+
+        val manager = ConfigManager(plugin)
+        manager.loadAll()
+
+        assertEquals("maiusculas", manager.messagesConfig.getMessage("reloaded"))
+        val warnings = records.filter { it.level == java.util.logging.Level.WARNING }.map { it.message }
+        assertTrue(
+            warnings.any { it.startsWith("messages_pt-br.yml is not read: messages_pt-BR.yml") && it.contains("messages_pt_br.yml") },
+            warnings.toString()
+        )
+    }
 }

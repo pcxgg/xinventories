@@ -14,7 +14,8 @@ import java.time.format.DateTimeFormatter
  * Writes a translation downloaded from the PCX service as `messages_<code>.yml` in the data
  * folder, where the `language` setting finds it. The code is always written one way, lower case
  * with an underscore (`pt-BR` -> `messages_pt_br.yml`); another file that names the same language
- * (`messages_pt-br.yml`) is moved aside, so one file holds each language. The file starts with a
+ * (`messages_pt-br.yml`) is removed, also when the file itself is already up to date, so one file
+ * holds each language. The file starts with a
  * header holding the SHA-256 of the downloaded text, so a later download can tell whether the
  * admin edited it: an unedited file is replaced, an edited one is first copied to
  * `<file>.backup-<time>`. The text is only ever parsed as YAML. Blocking file work: off the main
@@ -33,8 +34,15 @@ object LanguageFiles {
      * @property file the messages file's name
      * @property backups the backups made of edited files, empty when none was needed
      * @property unchanged the file already held this text
+     * @property removed other files for the same language that were removed (an edited one is
+     *   also in [backups])
      */
-    data class Saved(val file: String, val backups: List<String>, val unchanged: Boolean)
+    data class Saved(
+        val file: String,
+        val backups: List<String>,
+        val unchanged: Boolean,
+        val removed: List<String> = emptyList()
+    )
 
     /** The messages file of [code]: `messages_de.yml`, `messages_pt_br.yml` for `pt-BR`. */
     fun fileName(code: String): String = MessagesConfig.fileName(code)
@@ -60,12 +68,10 @@ object LanguageFiles {
         val others = dataFolder.listFiles { file ->
             file.isFile && file.name != name && MessagesConfig.codeOf(file.name) == language
         }.orEmpty().sortedBy { it.name }
-        if (others.isEmpty() && target.isFile && target.readText(Charsets.UTF_8) == content) {
-            return Saved(name, emptyList(), true)
-        }
+        val current = target.isFile && target.readText(Charsets.UTF_8) == content
         val backups = mutableListOf<String>()
         val stamp = LocalDateTime.now().format(STAMP)
-        if (target.isFile && edited(target.readText(Charsets.UTF_8))) {
+        if (!current && target.isFile && edited(target.readText(Charsets.UTF_8))) {
             backups += "$name.backup-$stamp".also { copy(target, File(dataFolder, it)) }
         }
         for (other in others) {
@@ -74,10 +80,12 @@ object LanguageFiles {
             }
             Files.delete(other.toPath())
         }
+        val removed = others.map { it.name }
+        if (current) return Saved(name, backups, true, removed)
         val temporary = File(dataFolder, "$name.download")
         temporary.writeText(content, Charsets.UTF_8)
         Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        return Saved(name, backups, false)
+        return Saved(name, backups, false, removed)
     }
 
     private fun copy(from: File, to: File) {

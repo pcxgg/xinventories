@@ -391,6 +391,9 @@ messages:
   # {backup}: where the edited copy was kept.
   language-backup: "<yellow>The file had been edited; your copy is kept as <white>{backup}</white>."
   language-unchanged: "<gray>{file} is already up to date."
+  # Another file for the same language (messages_pt-br.yml) was removed. {file}: that file, {kept}: the one
+  # that holds the language now.
+  language-duplicate-removed: "<yellow>Removed <white>{file}</white>, another file for the same language; <white>{kept}</white> holds it now."
   language-english: "<yellow>English is built in; there is nothing to download."
   # {code}, {error}: why.
   language-failed: "<red>The <white>{code}</white> messages could not be downloaded: {error}"

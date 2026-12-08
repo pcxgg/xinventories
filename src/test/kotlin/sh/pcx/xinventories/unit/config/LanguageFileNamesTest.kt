@@ -40,4 +40,14 @@ class LanguageFileNamesTest {
         assertEquals(mapOf("pt_br" to "messages_pt-BR.yml"), choice.files)
         assertEquals(emptyList<String>(), choice.ignored)
     }
+
+    @Test
+    fun `when only other spellings claim a language, the first by name is read whatever the listing order`() {
+        val names = listOf("messages_pt-br.yml", "messages_pt-BR.yml")
+        for (order in listOf(names, names.reversed())) {
+            val choice = MessagesConfig.chooseLanguageFiles(order)
+            assertEquals(mapOf("pt_br" to "messages_pt-BR.yml"), choice.files)
+            assertEquals(listOf("messages_pt-br.yml"), choice.ignored)
+        }
+    }
 }

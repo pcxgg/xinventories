@@ -285,6 +285,7 @@ messages:
   language-saved-current: "<green><white>{file}</white> gespeichert. Führe <white>/xinv reload</white> aus, um sie zu verwenden."
   language-backup: "<yellow>Die Datei war bearbeitet; deine Kopie liegt unter <white>{backup}</white>."
   language-unchanged: "<gray>{file} ist bereits aktuell."
+  language-duplicate-removed: "<yellow><white>{file}</white> wurde entfernt, eine weitere Datei für dieselbe Sprache; jetzt gilt <white>{kept}</white>."
   language-english: "<yellow>Englisch ist eingebaut; es gibt nichts herunterzuladen."
   language-failed: "<red>Die Nachrichten für <white>{code}</white> konnten nicht heruntergeladen werden: {error}"
   report-header: "<gold>Dieser Fehlerbericht würde an den Autor von xInventories gesendet:"

@@ -34,3 +34,16 @@ fun recordingSender(lines: MutableList<String>): CommandSender = mockk(relaxed =
     every { sendMessage(any<Component>()) } answers { lines += plain(firstArg<Component>()).split('\n') }
     every { hasPermission(any<String>()) } returns true
 }
+
+/**
+ * A [MessageService] that only answers raw English text from the built-in messages: for
+ * reading a subcommand's [sh.pcx.xinventories.internal.command.subcommand.Subcommand.usage] and
+ * description in tests that have no plugin to give one.
+ */
+fun englishRawMessages(): MessageService {
+    val defaults = MessagesConfig.defaultMessages()
+    return mockk(relaxed = true) {
+        every { getRawFor(any(), any()) } answers { defaults[secondArg<String>()] ?: "Missing message: ${secondArg<String>()}" }
+        every { getRaw(any()) } answers { defaults[firstArg<String>()] ?: "Missing message: ${firstArg<String>()}" }
+    }
+}

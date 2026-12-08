@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.unit.command
 
+import sh.pcx.xinventories.testsupport.englishRawMessages
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -65,7 +66,7 @@ class ImportCommandTest {
         assertTrue(sent.contains("  /xinv import mapping <plugin>"), sent.toString())
         val supported = sent.first { it.startsWith("Supported plugins:") }
         ids.forEach { (id, _) -> assertTrue(id in supported, "$id missing from: $supported") }
-        assertTrue(command.usage.contains("mapping <plugin>"))
+        assertTrue(command.usage(englishRawMessages(), null).contains("mapping <plugin>"))
     }
 
     @Test

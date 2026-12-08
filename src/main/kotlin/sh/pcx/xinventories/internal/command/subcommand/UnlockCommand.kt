@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.util.PlayerLookup
 import sh.pcx.xinventories.PluginContext
 import net.kyori.adventure.text.Component
@@ -18,8 +19,9 @@ class UnlockCommand : Subcommand {
     override val name = "unlock"
     override val aliases = listOf("unfreeze")
     override val permission = "xinventories.command.lock"
-    override val usage = "/xinv unlock <player>"
-    override val description = "Unlock a player's inventory"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-unlock")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-unlock")
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val messages = plugin.serviceManager.messageService
@@ -32,7 +34,7 @@ class UnlockCommand : Subcommand {
         }
 
         if (args.isEmpty()) {
-            messages.send(sender, "invalid-syntax", "usage" to usage)
+            messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             return true
         }
 

@@ -20,8 +20,9 @@ class ImportJsonCommand : Subcommand {
     override val name = "importjson"
     override val aliases = listOf("impjson", "jsonimport")
     override val permission = "xinventories.admin.import"
-    override val usage = "/xinv importjson <player|validate|bulk> <file> [group] [--overwrite]"
-    override val description = "Import player inventory data from JSON"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-importjson")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-importjson")
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val messages = plugin.serviceManager.messageService
@@ -38,7 +39,7 @@ class ImportJsonCommand : Subcommand {
             "validate" -> {
                 // Validate a file without importing
                 if (args.size < 2) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv importjson validate <file>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-importjson-validate"))
                     return true
                 }
 
@@ -80,7 +81,7 @@ class ImportJsonCommand : Subcommand {
             "bulk" -> {
                 // Import a bulk export file
                 if (args.size < 2) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv importjson bulk <file> [group] [--overwrite]")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-importjson-bulk"))
                     return true
                 }
 
@@ -138,7 +139,7 @@ class ImportJsonCommand : Subcommand {
             else -> {
                 // Import single player: /xinv importjson <player> <file> [group] [--overwrite]
                 if (args.size < 2) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv importjson <player> <file> [group] [--overwrite]")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-importjson-player"))
                     return true
                 }
 

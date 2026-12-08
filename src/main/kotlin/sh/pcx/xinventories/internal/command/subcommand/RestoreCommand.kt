@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import sh.pcx.xinventories.PluginContext
@@ -13,8 +14,9 @@ class RestoreCommand : Subcommand {
     override val name = "restore"
     override val aliases = listOf("rollback")
     override val permission = "xinventories.command.restore"
-    override val usage = "/xinv restore <player> <version-id>"
-    override val description = "Restore inventory from a version"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-restore")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-restore")
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val messages = plugin.serviceManager.messageService
@@ -26,7 +28,7 @@ class RestoreCommand : Subcommand {
         }
 
         if (args.size < 2) {
-            messages.send(sender, "invalid-syntax", "usage" to usage)
+            messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             return true
         }
 

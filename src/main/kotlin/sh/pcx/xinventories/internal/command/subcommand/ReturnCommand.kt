@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import sh.pcx.xinventories.PluginContext
@@ -14,8 +15,9 @@ class ReturnCommand : Subcommand {
     override val name = "return"
     override val aliases = listOf("back")
     override val permission = "xinventories.command.return"
-    override val usage = "/xinv return [group]"
-    override val description = "Go back to your last location in another group"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-return")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-return")
     override val playerOnly = true
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {

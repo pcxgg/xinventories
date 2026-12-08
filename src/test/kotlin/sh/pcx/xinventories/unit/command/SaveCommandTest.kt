@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.unit.command
 
+import sh.pcx.xinventories.testsupport.englishRawMessages
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
 import org.bukkit.Bukkit
@@ -125,13 +126,13 @@ class SaveCommandTest {
         @Test
         @DisplayName("Should have correct usage")
         fun hasCorrectUsage() {
-            assertEquals("/xinv save [player]", saveCommand.usage)
+            assertEquals("/xinv save [player]", saveCommand.usage(englishRawMessages(), null))
         }
 
         @Test
         @DisplayName("Should have correct description")
         fun hasCorrectDescription() {
-            assertEquals("Force save inventory", saveCommand.description)
+            assertEquals("Force save inventory", saveCommand.description(englishRawMessages(), null))
         }
 
         @Test
@@ -1055,8 +1056,8 @@ class SaveCommandTest {
         fun implementAllRequiredProperties() {
             assertTrue(saveCommand.name.isNotEmpty())
             assertTrue(saveCommand.permission.isNotEmpty())
-            assertTrue(saveCommand.usage.isNotEmpty())
-            assertTrue(saveCommand.description.isNotEmpty())
+            assertTrue(saveCommand.usage(englishRawMessages(), null).isNotEmpty())
+            assertTrue(saveCommand.description(englishRawMessages(), null).isNotEmpty())
             // aliases can be empty but should not be null
             assertTrue(saveCommand.aliases.isEmpty() || saveCommand.aliases.isNotEmpty())
             assertFalse(saveCommand.playerOnly) // default value check
@@ -1077,13 +1078,13 @@ class SaveCommandTest {
         @Test
         @DisplayName("Should have non-blank usage")
         fun haveNonBlankUsage() {
-            assertTrue(saveCommand.usage.isNotBlank())
+            assertTrue(saveCommand.usage(englishRawMessages(), null).isNotBlank())
         }
 
         @Test
         @DisplayName("Should have non-blank description")
         fun haveNonBlankDescription() {
-            assertTrue(saveCommand.description.isNotBlank())
+            assertTrue(saveCommand.description(englishRawMessages(), null).isNotBlank())
         }
 
         @Test
@@ -1095,7 +1096,7 @@ class SaveCommandTest {
         @Test
         @DisplayName("Should have usage containing command name")
         fun haveUsageContainingCommandName() {
-            assertTrue(saveCommand.usage.contains(saveCommand.name))
+            assertTrue(saveCommand.usage(englishRawMessages(), null).contains(saveCommand.name))
         }
     }
 }

@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.future.await
@@ -22,8 +23,9 @@ class LanguageCommand : Subcommand {
 
     override val name = "language"
     override val permission = "xinventories.language"
-    override val usage = "/xinv language download <code>"
-    override val description = "Download a translation of the messages"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-language")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-language")
 
     override fun isEnabled(plugin: PluginContext): Boolean = plugin.configManager.mainConfig.service.languagesOn
 
@@ -33,7 +35,7 @@ class LanguageCommand : Subcommand {
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val messages = plugin.serviceManager.messageService
         if (args.size != 2 || !args[0].equals("download", ignoreCase = true)) {
-            messages.send(sender, "invalid-syntax", "usage" to usage)
+            messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             return true
         }
         val code = MessagesConfig.normalize(args[1])

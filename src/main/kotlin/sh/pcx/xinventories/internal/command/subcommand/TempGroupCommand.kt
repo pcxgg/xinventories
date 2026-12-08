@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.util.PlayerLookup
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.event.TemporaryGroupRemoveEvent
@@ -21,8 +22,9 @@ class TempGroupCommand : Subcommand {
     override val name = "tempgroup"
     override val aliases = listOf("tg", "tempg")
     override val permission = "xinventories.admin.tempgroup"
-    override val usage = "/xinv tempgroup <assign|remove|list|extend>"
-    override val description = "Manage temporary group assignments"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-tempgroup")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-tempgroup")
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
         .withZone(ZoneId.systemDefault())
@@ -32,7 +34,7 @@ class TempGroupCommand : Subcommand {
         val tempGroupService = plugin.serviceManager.temporaryGroupService
 
         if (args.isEmpty()) {
-            messages.send(sender, "invalid-syntax", "usage" to usage)
+            messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             return true
         }
 
@@ -42,7 +44,7 @@ class TempGroupCommand : Subcommand {
             "list" -> handleList(plugin, sender, args, tempGroupService)
             "extend" -> handleExtend(plugin, sender, args, tempGroupService)
             "info" -> handleInfo(plugin, sender, args, tempGroupService)
-            else -> messages.send(sender, "invalid-syntax", "usage" to usage)
+            else -> messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
         }
 
         return true
@@ -59,7 +61,7 @@ class TempGroupCommand : Subcommand {
         // /xinv tempgroup assign <player> <group> <duration>
         if (args.size < 4) {
             messages.send(sender, "invalid-syntax",
-                "usage" to "/xinv tempgroup assign <player> <group> <duration>"
+                "usage" to messages.getRawFor(sender, "usage-tempgroup-assign")
             )
             return
         }
@@ -122,7 +124,7 @@ class TempGroupCommand : Subcommand {
         // /xinv tempgroup remove <player>
         if (args.size < 2) {
             messages.send(sender, "invalid-syntax",
-                "usage" to "/xinv tempgroup remove <player>"
+                "usage" to messages.getRawFor(sender, "usage-tempgroup-remove")
             )
             return
         }
@@ -218,7 +220,7 @@ class TempGroupCommand : Subcommand {
         // /xinv tempgroup extend <player> <duration>
         if (args.size < 3) {
             messages.send(sender, "invalid-syntax",
-                "usage" to "/xinv tempgroup extend <player> <duration>"
+                "usage" to messages.getRawFor(sender, "usage-tempgroup-extend")
             )
             return
         }
@@ -275,7 +277,7 @@ class TempGroupCommand : Subcommand {
         // /xinv tempgroup info <player>
         if (args.size < 2) {
             messages.send(sender, "invalid-syntax",
-                "usage" to "/xinv tempgroup info <player>"
+                "usage" to messages.getRawFor(sender, "usage-tempgroup-info")
             )
             return
         }

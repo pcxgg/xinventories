@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.future.await
@@ -21,8 +22,9 @@ class ReportCommand : Subcommand {
 
     override val name = "report"
     override val permission = "xinventories.report"
-    override val usage = "/xinv report [notes] | confirm"
-    override val description = "Send the last error to the xInventories author (you see it first)"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-report")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-report")
 
     override fun isEnabled(plugin: PluginContext): Boolean = plugin.configManager.mainConfig.service.reportsOn
 

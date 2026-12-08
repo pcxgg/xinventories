@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.PluginContext
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
@@ -12,22 +13,23 @@ class WorldCommand : Subcommand {
     override val name = "world"
     override val aliases = listOf("worlds", "w")
     override val permission = "xinventories.command.world"
-    override val usage = "/xinv world <assign|unassign|list> [world] [group]"
-    override val description = "Manage world assignments"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-world")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-world")
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val messages = plugin.serviceManager.messageService
         val groupService = plugin.serviceManager.groupService
 
         if (args.isEmpty()) {
-            messages.send(sender, "invalid-syntax", "usage" to usage)
+            messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             return true
         }
 
         when (args[0].lowercase()) {
             "assign", "set" -> {
                 if (args.size < 3) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv world assign <world> <group>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-world-assign"))
                     return true
                 }
 
@@ -55,7 +57,7 @@ class WorldCommand : Subcommand {
 
             "unassign", "remove" -> {
                 if (args.size < 2) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv world unassign <world>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-world-unassign"))
                     return true
                 }
 
@@ -98,7 +100,7 @@ class WorldCommand : Subcommand {
             }
 
             else -> {
-                messages.send(sender, "invalid-syntax", "usage" to usage)
+                messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             }
         }
 

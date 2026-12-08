@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.PluginContext
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
@@ -17,8 +18,9 @@ class WhoamiCommand : Subcommand {
     override val name = "whoami"
     override val aliases = listOf("who", "me")
     override val permission = "xinventories.command"
-    override val usage = "/xinv whoami"
-    override val description = "Show your current inventory group and why"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-whoami")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-whoami")
     override val playerOnly = true
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {

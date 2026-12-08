@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.coroutines.Dispatchers
@@ -14,8 +15,9 @@ class ReloadCommand : Subcommand {
 
     override val name = "reload"
     override val permission = "xinventories.command.reload"
-    override val usage = "/xinv reload"
-    override val description = "Reload configuration files"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-reload")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-reload")
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val serviceManager = plugin.serviceManager

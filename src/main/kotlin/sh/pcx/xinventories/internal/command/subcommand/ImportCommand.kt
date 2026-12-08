@@ -23,8 +23,9 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
     override val name = "import"
     override val aliases = emptyList<String>()
     override val permission = "xinventories.command.import"
-    override val usage = "/xinv import detect | preview <plugin> | <plugin> [--confirm] | mapping <plugin> | report"
-    override val description = "Import data from other inventory plugins"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-import")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-import")
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val messages = plugin.serviceManager.messageService

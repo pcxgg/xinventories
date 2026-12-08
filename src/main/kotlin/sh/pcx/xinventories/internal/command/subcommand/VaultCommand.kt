@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.util.PlayerLookup
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
@@ -24,8 +25,9 @@ class VaultCommand : Subcommand {
     override val name = "vault"
     override val aliases = listOf("confiscated", "confiscation")
     override val permission = "xinventories.command.vault"
-    override val usage = "/xinv vault [player|claim]"
-    override val description = "View and claim confiscated items"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-vault")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-vault")
     override val playerOnly = true
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {

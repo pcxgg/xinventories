@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import kotlinx.coroutines.withContext
 import org.bukkit.GameMode
 import org.bukkit.command.CommandSender
@@ -20,8 +21,9 @@ class MineCommand : Subcommand {
     override val name = "mine"
     override val aliases = listOf("my")
     override val permission = "xinventories.command.mine"
-    override val usage = "/xinv mine <view <group>|death>"
-    override val description = "Look at your inventories in other groups, or restore your last death"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-mine")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-mine")
     override val playerOnly = true
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {

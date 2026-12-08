@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.util.PlayerLookup
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.model.InventoryLock
@@ -23,8 +24,9 @@ class LockCommand : Subcommand {
     override val name = "lock"
     override val aliases = listOf("freeze")
     override val permission = "xinventories.command.lock"
-    override val usage = "/xinv lock <player|list|status> [reason] [duration]"
-    override val description = "Lock a player's inventory"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-lock")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-lock")
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val messages = plugin.serviceManager.messageService
@@ -37,7 +39,7 @@ class LockCommand : Subcommand {
         }
 
         if (args.isEmpty()) {
-            messages.send(sender, "invalid-syntax", "usage" to usage)
+            messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             return true
         }
 
@@ -72,7 +74,7 @@ class LockCommand : Subcommand {
             "status" -> {
                 // Check status of a specific player
                 if (args.size < 2) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv lock status <player>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-lock-status"))
                     return true
                 }
 

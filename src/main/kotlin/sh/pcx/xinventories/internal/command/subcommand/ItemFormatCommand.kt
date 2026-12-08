@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.platform.ServerPlatform
 import sh.pcx.xinventories.internal.util.ItemCodec
@@ -17,8 +18,10 @@ class ItemFormatCommand : Subcommand {
 
     override val name = "itemformat"
     override val permission = "xinventories.command.itemformat"
-    override val usage = "/xinv itemformat [status|verify|migrate [${ItemFormat.entries.joinToString("|") { it.id }}]]"
-    override val description = "Show, check or convert the item format of stored inventories"
+    override fun usage(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "usage-itemformat").replace("{formats}", ItemFormat.entries.joinToString("|") { it.id })
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-itemformat")
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val service = plugin.serviceManager.itemFormatService
@@ -42,7 +45,7 @@ class ItemFormatCommand : Subcommand {
             "migrate" -> {
                 val target = args.getOrNull(1)?.let { ItemFormat.fromId(it) }
                     ?: if (args.size > 1) {
-                        messages.sendRaw(sender, "itemformat-unknown-format", "format" to args[1], "usage" to usage)
+                        messages.sendRaw(sender, "itemformat-unknown-format", "format" to args[1], "usage" to usage(messages, sender))
                         return true
                     } else {
                         plugin.configManager.mainConfig.storage.itemFormat
@@ -73,7 +76,7 @@ class ItemFormatCommand : Subcommand {
                         "current" to ItemCodec.writeFormat.id, "format" to target.id)
                 }
             }
-            else -> messages.sendRaw(sender, "itemformat-usage", "usage" to usage)
+            else -> messages.sendRaw(sender, "itemformat-usage", "usage" to usage(messages, sender))
         }
         return true
     }

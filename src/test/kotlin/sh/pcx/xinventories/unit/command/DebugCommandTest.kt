@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.unit.command
 
+import sh.pcx.xinventories.testsupport.englishRawMessages
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
 import org.bukkit.Bukkit
@@ -224,13 +225,13 @@ class DebugCommandTest {
         @Test
         @DisplayName("Should have correct usage")
         fun hasCorrectUsage() {
-            assertEquals("/xinv debug [info|player|storage]", debugCommand.usage)
+            assertEquals("/xinv debug [info|player|storage]", debugCommand.usage(englishRawMessages(), null))
         }
 
         @Test
         @DisplayName("Should have correct description")
         fun hasCorrectDescription() {
-            assertEquals("Debug information", debugCommand.description)
+            assertEquals("Debug information", debugCommand.description(englishRawMessages(), null))
         }
 
         @Test
@@ -1316,8 +1317,8 @@ class DebugCommandTest {
         fun implementAllRequiredProperties() {
             assertTrue(debugCommand.name.isNotEmpty())
             assertTrue(debugCommand.permission.isNotEmpty())
-            assertTrue(debugCommand.usage.isNotEmpty())
-            assertTrue(debugCommand.description.isNotEmpty())
+            assertTrue(debugCommand.usage(englishRawMessages(), null).isNotEmpty())
+            assertTrue(debugCommand.description(englishRawMessages(), null).isNotEmpty())
             assertTrue(debugCommand.aliases.isEmpty() || debugCommand.aliases.isNotEmpty())
             assertFalse(debugCommand.playerOnly)
         }
@@ -1337,13 +1338,13 @@ class DebugCommandTest {
         @Test
         @DisplayName("Should have non-blank usage")
         fun haveNonBlankUsage() {
-            assertTrue(debugCommand.usage.isNotBlank())
+            assertTrue(debugCommand.usage(englishRawMessages(), null).isNotBlank())
         }
 
         @Test
         @DisplayName("Should have non-blank description")
         fun haveNonBlankDescription() {
-            assertTrue(debugCommand.description.isNotBlank())
+            assertTrue(debugCommand.description(englishRawMessages(), null).isNotBlank())
         }
 
         @Test
@@ -1355,7 +1356,7 @@ class DebugCommandTest {
         @Test
         @DisplayName("Should have usage containing command name")
         fun haveUsageContainingCommandName() {
-            assertTrue(debugCommand.usage.contains(debugCommand.name))
+            assertTrue(debugCommand.usage(englishRawMessages(), null).contains(debugCommand.name))
         }
     }
 

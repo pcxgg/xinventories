@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.model.StorageType
 import org.bukkit.command.CommandSender
@@ -13,15 +14,16 @@ class ConvertCommand : Subcommand {
     override val name = "convert"
     override val aliases = listOf("migrate")
     override val permission = "xinventories.command.convert"
-    override val usage = "/xinv convert <from> <to>"
-    override val description = "Convert between storage types"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-convert")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-convert")
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val messages = plugin.serviceManager.messageService
         val migrationService = plugin.serviceManager.migrationService
 
         if (args.size < 2) {
-            messages.send(sender, "invalid-syntax", "usage" to usage)
+            messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             messages.sendRaw(sender, "convert-types", "types" to TYPES.joinToString())
             return true
         }
@@ -35,14 +37,14 @@ class ConvertCommand : Subcommand {
         val from = try {
             StorageType.valueOf(args[0].uppercase())
         } catch (e: Exception) {
-            messages.send(sender, "invalid-syntax", "usage" to "$usage (types: ${TYPES.joinToString()})")
+            messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-convert-types").replace("{types}", TYPES.joinToString()))
             return true
         }
 
         val to = try {
             StorageType.valueOf(args[1].uppercase())
         } catch (e: Exception) {
-            messages.send(sender, "invalid-syntax", "usage" to "$usage (types: ${TYPES.joinToString()})")
+            messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-convert-types").replace("{types}", TYPES.joinToString()))
             return true
         }
 

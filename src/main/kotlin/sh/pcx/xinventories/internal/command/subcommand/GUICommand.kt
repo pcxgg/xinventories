@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.util.PlayerLookup
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
@@ -46,8 +47,9 @@ class GUICommand : Subcommand {
     override val name = "gui"
     override val aliases = listOf("menu", "admin")
     override val permission = "xinventories.command.gui"
-    override val usage = "/xinv gui [compare|templates|groups|bulk|search|lookup|editor|versions|deaths]"
-    override val description = "Open admin menu"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-gui")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-gui")
 
     private val subcommands = listOf("compare", "templates", "groups", "bulk", "search", "lookup", "editor", "versions", "deaths")
 
@@ -75,7 +77,7 @@ class GUICommand : Subcommand {
             "deaths" -> handleDeaths(plugin, sender, args.drop(1).toTypedArray())
             else -> {
                 messages.sendRaw(sender, "guicmd-unknown-subcommand", "sub" to args[0])
-                messages.sendRaw(sender, "guicmd-usage", "usage" to usage)
+                messages.sendRaw(sender, "guicmd-usage", "usage" to usage(messages, sender))
                 messages.sendRaw(sender, "guicmd-available", "list" to subcommands.joinToString(", "))
             }
         }

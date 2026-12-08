@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.gui.menu.TemplateEditorGUI
 import sh.pcx.xinventories.internal.model.TemplateApplyTrigger
@@ -27,8 +28,9 @@ class TemplateCommand : Subcommand {
     override val name = "template"
     override val aliases = listOf("templates", "tmpl")
     override val permission = "xinventories.command.template"
-    override val usage = "/xinv template <list|view|create|apply|delete|edit|reload> [args...]"
-    override val description = "Manage inventory templates"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-template")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-template")
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
         .withZone(ZoneId.systemDefault())
@@ -38,7 +40,7 @@ class TemplateCommand : Subcommand {
         val templateService = plugin.serviceManager.templateService
 
         if (args.isEmpty()) {
-            messages.send(sender, "invalid-syntax", "usage" to usage)
+            messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             return true
         }
 
@@ -68,7 +70,7 @@ class TemplateCommand : Subcommand {
 
             "view" -> {
                 if (args.size < 2) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv template view <name>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-template-view"))
                     return true
                 }
 
@@ -118,7 +120,7 @@ class TemplateCommand : Subcommand {
                 }
 
                 if (args.size < 2) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv template create <name> [from-player]")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-template-create"))
                     return true
                 }
 
@@ -171,7 +173,7 @@ class TemplateCommand : Subcommand {
                 }
 
                 if (args.size < 3) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv template apply <name> <player>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-template-apply"))
                     return true
                 }
 
@@ -225,7 +227,7 @@ class TemplateCommand : Subcommand {
                 }
 
                 if (args.size < 2) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv template delete <name>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-template-delete"))
                     return true
                 }
 
@@ -257,7 +259,7 @@ class TemplateCommand : Subcommand {
                 }
 
                 if (args.size < 2) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv template edit <name>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-template-edit"))
                     return true
                 }
 
@@ -283,7 +285,7 @@ class TemplateCommand : Subcommand {
             }
 
             else -> {
-                messages.send(sender, "invalid-syntax", "usage" to usage)
+                messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             }
         }
 

@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.unit.command
 
+import sh.pcx.xinventories.testsupport.englishRawMessages
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
 import org.bukkit.command.CommandSender
@@ -66,6 +67,8 @@ class GroupCommandTest {
         serviceManager = mockk(relaxed = true)
         groupService = mockk(relaxed = true)
         messageService = mockk(relaxed = true)
+        // Usage lines come from the message files: answer with the built-in English ones.
+        every { messageService.getRawFor(any(), any()) } answers { englishRawMessages().getRawFor(null, secondArg()) }
         sender = mockk(relaxed = true)
 
         every { plugin.serviceManager } returns serviceManager
@@ -153,13 +156,13 @@ class GroupCommandTest {
         @Test
         @DisplayName("Should have correct usage string")
         fun hasCorrectUsage() {
-            assertEquals("/xinv group <create|delete|list|info> [name]", groupCommand.usage)
+            assertEquals("/xinv group <create|delete|list|info> [name]", groupCommand.usage(englishRawMessages(), null))
         }
 
         @Test
         @DisplayName("Should have correct description")
         fun hasCorrectDescription() {
-            assertEquals("Manage inventory groups", groupCommand.description)
+            assertEquals("Manage inventory groups", groupCommand.description(englishRawMessages(), null))
         }
 
         @Test

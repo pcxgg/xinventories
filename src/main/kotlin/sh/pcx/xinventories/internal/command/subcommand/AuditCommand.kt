@@ -31,8 +31,9 @@ class AuditCommand : Subcommand {
 
     override val name = "audit"
     override val permission = "xinventories.admin.audit"
-    override val usage = "/xinv audit <player|search|export|stats> [args...]"
-    override val description = "View and search audit logs"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-audit")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-audit")
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     private val timeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")

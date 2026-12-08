@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import kotlinx.coroutines.future.await
 import org.bukkit.command.CommandSender
 import sh.pcx.xinventories.PluginContext
@@ -13,8 +14,9 @@ class ChangelogCommand : Subcommand {
 
     override val name = "changelog"
     override val permission = "xinventories.changelog"
-    override val usage = "/xinv changelog"
-    override val description = "Show the recent xInventories releases"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-changelog")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-changelog")
 
     override fun isEnabled(plugin: PluginContext): Boolean = plugin.configManager.mainConfig.service.changelogOn
 
@@ -24,7 +26,7 @@ class ChangelogCommand : Subcommand {
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val messages = plugin.serviceManager.messageService
         if (args.isNotEmpty()) {
-            messages.send(sender, "invalid-syntax", "usage" to usage)
+            messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             return true
         }
         val client = plugin.serviceManager.pcxService.client

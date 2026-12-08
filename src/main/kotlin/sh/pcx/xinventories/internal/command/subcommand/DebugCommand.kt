@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.storage.StorageFactory
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.util.toReadableSize
@@ -14,8 +15,9 @@ class DebugCommand : Subcommand {
 
     override val name = "debug"
     override val permission = "xinventories.command.debug"
-    override val usage = "/xinv debug [info|player|storage]"
-    override val description = "Debug information"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-debug")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-debug")
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val action = args.getOrNull(0)?.lowercase() ?: "info"

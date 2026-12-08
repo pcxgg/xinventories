@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.util.PlayerLookup
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
@@ -16,8 +17,9 @@ class DeathsCommand : Subcommand {
     override val name = "deaths"
     override val aliases = listOf("death")
     override val permission = "xinventories.command.deaths"
-    override val usage = "/xinv deaths <player> [restore|view] [death-id]"
-    override val description = "View and restore death inventories"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-deaths")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-deaths")
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
         .withZone(ZoneId.systemDefault())
@@ -32,7 +34,7 @@ class DeathsCommand : Subcommand {
         }
 
         if (args.isEmpty()) {
-            messages.send(sender, "invalid-syntax", "usage" to usage)
+            messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             return true
         }
 
@@ -63,7 +65,7 @@ class DeathsCommand : Subcommand {
                 }
 
                 if (deathId == null) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv deaths $playerName restore <death-id>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-deaths-restore").replace("{player}", playerName))
                     return true
                 }
 
@@ -101,7 +103,7 @@ class DeathsCommand : Subcommand {
 
             "view" -> {
                 if (deathId == null) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv deaths $playerName view <death-id>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-deaths-view").replace("{player}", playerName))
                     return true
                 }
 

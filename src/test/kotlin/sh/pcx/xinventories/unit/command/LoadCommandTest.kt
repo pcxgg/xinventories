@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.unit.command
 
+import sh.pcx.xinventories.testsupport.englishRawMessages
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
 import org.bukkit.Bukkit
@@ -77,6 +78,8 @@ class LoadCommandTest {
         groupService = mockk(relaxed = true)
         inventoryService = mockk(relaxed = true)
         messageService = mockk(relaxed = true)
+        // Usage lines come from the message files: answer with the built-in English ones.
+        every { messageService.getRawFor(any(), any()) } answers { englishRawMessages().getRawFor(null, secondArg()) }
         sender = mockk(relaxed = true)
 
         every { plugin.serviceManager } returns serviceManager
@@ -163,13 +166,13 @@ class LoadCommandTest {
         @Test
         @DisplayName("Should have correct usage string")
         fun hasCorrectUsage() {
-            assertEquals("/xinv load <player> [group]", loadCommand.usage)
+            assertEquals("/xinv load <player> [group]", loadCommand.usage(englishRawMessages(), null))
         }
 
         @Test
         @DisplayName("Should have correct description")
         fun hasCorrectDescription() {
-            assertEquals("Force load inventory", loadCommand.description)
+            assertEquals("Force load inventory", loadCommand.description(englishRawMessages(), null))
         }
 
         @Test

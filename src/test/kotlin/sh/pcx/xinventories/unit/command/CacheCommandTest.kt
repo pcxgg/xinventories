@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.unit.command
 
+import sh.pcx.xinventories.testsupport.englishRawMessages
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
 import org.bukkit.Bukkit
@@ -69,6 +70,8 @@ class CacheCommandTest {
         serviceManager = mockk(relaxed = true)
         storageService = mockk(relaxed = true)
         messageService = mockk(relaxed = true)
+        // Usage lines come from the message files: answer with the built-in English ones.
+        every { messageService.getRawFor(any(), any()) } answers { englishRawMessages().getRawFor(null, secondArg()) }
 
         every { plugin.serviceManager } returns serviceManager
         every { serviceManager.storageService } returns storageService
@@ -170,13 +173,13 @@ class CacheCommandTest {
         @Test
         @DisplayName("Should have correct usage")
         fun hasCorrectUsage() {
-            assertEquals("/xinv cache <stats|clear> [player]", cacheCommand.usage)
+            assertEquals("/xinv cache <stats|clear> [player]", cacheCommand.usage(englishRawMessages(), null))
         }
 
         @Test
         @DisplayName("Should have correct description")
         fun hasCorrectDescription() {
-            assertEquals("Manage inventory cache", cacheCommand.description)
+            assertEquals("Manage inventory cache", cacheCommand.description(englishRawMessages(), null))
         }
 
         @Test
@@ -931,8 +934,8 @@ class CacheCommandTest {
         fun implementAllRequiredProperties() {
             assertTrue(cacheCommand.name.isNotEmpty())
             assertTrue(cacheCommand.permission.isNotEmpty())
-            assertTrue(cacheCommand.usage.isNotEmpty())
-            assertTrue(cacheCommand.description.isNotEmpty())
+            assertTrue(cacheCommand.usage(englishRawMessages(), null).isNotEmpty())
+            assertTrue(cacheCommand.description(englishRawMessages(), null).isNotEmpty())
             assertTrue(cacheCommand.aliases.isEmpty() || cacheCommand.aliases.isNotEmpty())
             assertFalse(cacheCommand.playerOnly)
         }
@@ -952,13 +955,13 @@ class CacheCommandTest {
         @Test
         @DisplayName("Should have non-blank usage")
         fun haveNonBlankUsage() {
-            assertTrue(cacheCommand.usage.isNotBlank())
+            assertTrue(cacheCommand.usage(englishRawMessages(), null).isNotBlank())
         }
 
         @Test
         @DisplayName("Should have non-blank description")
         fun haveNonBlankDescription() {
-            assertTrue(cacheCommand.description.isNotBlank())
+            assertTrue(cacheCommand.description(englishRawMessages(), null).isNotBlank())
         }
 
         @Test
@@ -970,7 +973,7 @@ class CacheCommandTest {
         @Test
         @DisplayName("Should have usage containing command name")
         fun haveUsageContainingCommandName() {
-            assertTrue(cacheCommand.usage.contains(cacheCommand.name))
+            assertTrue(cacheCommand.usage(englishRawMessages(), null).contains(cacheCommand.name))
         }
     }
 

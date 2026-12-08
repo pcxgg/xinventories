@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.unit.command
 
+import sh.pcx.xinventories.testsupport.englishRawMessages
 import io.mockk.*
 import org.bukkit.Server
 import org.bukkit.command.PluginCommand
@@ -23,6 +24,7 @@ import sh.pcx.xinventories.internal.command.subcommand.Subcommand
 import sh.pcx.xinventories.internal.import.ImportService
 import sh.pcx.xinventories.internal.service.EconomyService
 import sh.pcx.xinventories.internal.service.GroupService
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.service.ServiceManager
 import sh.pcx.xinventories.internal.util.Logging
 import java.util.logging.Logger
@@ -673,8 +675,8 @@ class CommandManagerTest {
             subcommands.forEach { subcommand ->
                 assertTrue(subcommand.name.isNotBlank(), "Subcommand name should not be blank")
                 assertTrue(subcommand.permission.isNotBlank(), "Subcommand permission should not be blank")
-                assertTrue(subcommand.usage.isNotBlank(), "Subcommand usage should not be blank")
-                assertTrue(subcommand.description.isNotBlank(), "Subcommand description should not be blank")
+                assertTrue(subcommand.usage(englishRawMessages(), null).isNotBlank(), "Subcommand usage should not be blank")
+                assertTrue(subcommand.description(englishRawMessages(), null).isNotBlank(), "Subcommand description should not be blank")
             }
         }
 
@@ -970,6 +972,25 @@ class CommandManagerTest {
         }
 
         @Test
+        @DisplayName("Every subcommand's usage and description come from the message files, in every language")
+        fun usageAndDescriptionFromMessageFiles() {
+            commandManager.initialize()
+            val germanFile = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+                java.io.File("src/main/resources/messages_de.yml")
+            )
+            val german = mockk<MessageService>(relaxed = true) {
+                every { getRawFor(any(), any()) } answers { germanFile.getString("messages.${secondArg<String>()}") ?: "" }
+            }
+
+            commandManager.getAllSubcommands().forEach { subcommand ->
+                val english = subcommand.description(englishRawMessages(), null)
+                assertFalse(english.startsWith("Missing message"), "${subcommand.name}: $english")
+                assertTrue(subcommand.usage(englishRawMessages(), null).contains(subcommand.name), subcommand.name)
+                org.junit.jupiter.api.Assertions.assertNotEquals(english, subcommand.description(german, null), "${subcommand.name} has a German description")
+            }
+        }
+
+        @Test
         @DisplayName("Should ensure all subcommands have usage starting with /xinv")
         fun ensureAllSubcommandsHaveUsageStartingWithXinv() {
             commandManager.initialize()
@@ -978,8 +999,8 @@ class CommandManagerTest {
 
             subcommands.forEach { subcommand ->
                 assertTrue(
-                    subcommand.usage.startsWith("/xinv"),
-                    "Usage '${subcommand.usage}' for '${subcommand.name}' should start with '/xinv'"
+                    subcommand.usage(englishRawMessages(), null).startsWith("/xinv"),
+                    "Usage '${subcommand.usage(englishRawMessages(), null)}' for '${subcommand.name}' should start with '/xinv'"
                 )
             }
         }

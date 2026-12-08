@@ -23,8 +23,9 @@ class BulkCommand : Subcommand {
 
     override val name = "bulk"
     override val permission = "xinventories.admin.bulk"
-    override val usage = "/xinv bulk <clear|apply-template|reset-stats|export> <group> [args...]"
-    override val description = "Perform bulk operations on inventories"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-bulk")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-bulk")
 
     // Track pending confirmations
     private val pendingConfirmations = ConcurrentHashMap<UUID, PendingBulkOperation>()

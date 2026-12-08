@@ -31,8 +31,9 @@ class SyncCommand : Subcommand {
     override val name = "sync"
     override val aliases = listOf("network")
     override val permission = "xinventories.command.sync"
-    override val usage = "/xinv sync <status|servers|locks|lock|unlock|invalidate|stats>"
-    override val description = "Network synchronization commands"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-sync")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-sync")
 
     private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
         .withZone(ZoneId.systemDefault())
@@ -56,7 +57,7 @@ class SyncCommand : Subcommand {
             "unlock" -> forceUnlock(messages, sender, plugin, args.getOrNull(1))
             "invalidate" -> invalidateCache(messages, sender, plugin, args.getOrNull(1))
             "stats" -> showStats(messages, sender, syncService)
-            else -> messages.sendRaw(sender, "sync-unknown-action", "action" to action, "usage" to usage)
+            else -> messages.sendRaw(sender, "sync-unknown-action", "action" to action, "usage" to usage(messages, sender))
         }
 
         return true

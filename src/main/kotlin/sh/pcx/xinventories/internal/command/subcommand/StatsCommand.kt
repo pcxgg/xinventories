@@ -22,8 +22,9 @@ class StatsCommand : Subcommand {
     override val name = "stats"
     override val aliases = listOf("metrics", "statistics")
     override val permission = "xinventories.admin.stats"
-    override val usage = "/xinv stats [cache|storage|performance]"
-    override val description = "View plugin statistics"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-stats")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-stats")
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val metricsService = plugin.serviceManager.metricsService

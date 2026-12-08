@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.util.toReadableSize
 import org.bukkit.command.CommandSender
@@ -14,8 +15,9 @@ class BackupCommand : Subcommand {
     override val name = "backup"
     override val aliases = listOf("backups")
     override val permission = "xinventories.command.backup"
-    override val usage = "/xinv backup <create|restore|list|delete> [name/id]"
-    override val description = "Manage backups"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-backup")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-backup")
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
         .withZone(ZoneId.systemDefault())
@@ -25,7 +27,7 @@ class BackupCommand : Subcommand {
         val backupService = plugin.serviceManager.backupService
 
         if (args.isEmpty()) {
-            messages.send(sender, "invalid-syntax", "usage" to usage)
+            messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             return true
         }
 
@@ -49,7 +51,7 @@ class BackupCommand : Subcommand {
 
             "restore" -> {
                 if (args.size < 2) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv backup restore <id> [confirm]")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-backup-restore"))
                     return true
                 }
 
@@ -100,7 +102,7 @@ class BackupCommand : Subcommand {
 
             "delete" -> {
                 if (args.size < 2) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv backup delete <id>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-backup-delete"))
                     return true
                 }
 
@@ -118,7 +120,7 @@ class BackupCommand : Subcommand {
             }
 
             else -> {
-                messages.send(sender, "invalid-syntax", "usage" to usage)
+                messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             }
         }
 

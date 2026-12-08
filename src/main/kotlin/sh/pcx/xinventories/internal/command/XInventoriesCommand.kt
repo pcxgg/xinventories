@@ -324,10 +324,10 @@ class XInventoriesCommand(
 
         // Build hover text
         val hoverText = Component.text()
-            .append(Component.text(subcommand.usage, accentColor).decorate(TextDecoration.BOLD))
+            .append(Component.text(subcommand.usage(messages, sender), accentColor).decorate(TextDecoration.BOLD))
             .append(Component.newline())
             .append(Component.newline())
-            .append(Component.text(subcommand.description, NamedTextColor.GRAY))
+            .append(Component.text(subcommand.description(messages, sender), NamedTextColor.GRAY))
             .append(Component.newline())
             .append(Component.newline())
             .append(messages.getFor(sender, "help-permission", "permission" to subcommand.permission))
@@ -350,7 +350,7 @@ class XInventoriesCommand(
                 Component.text(" - ", NamedTextColor.DARK_GRAY)
             )
             .append(
-                Component.text(subcommand.description, NamedTextColor.GRAY)
+                Component.text(subcommand.description(messages, sender), NamedTextColor.GRAY)
                     .clickEvent(ClickEvent.suggestCommand(baseCommand + " "))
                     .hoverEvent(HoverEvent.showText(hoverText))
             )

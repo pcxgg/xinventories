@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.unit.command
 
+import sh.pcx.xinventories.testsupport.englishRawMessages
 import io.mockk.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -134,8 +135,8 @@ class XInventoriesCommandTest {
         return mockk<Subcommand>(relaxed = true).apply {
             every { this@apply.name } returns name
             every { this@apply.permission } returns permission
-            every { this@apply.description } returns description
-            every { this@apply.usage } returns usage
+            every { this@apply.description(any(), any()) } returns description
+            every { this@apply.usage(any(), any()) } returns usage
             every { this@apply.aliases } returns aliases
             coEvery { execute(any(), any(), any()) } returns true
             every { tabComplete(any(), any(), any()) } returns emptyList()

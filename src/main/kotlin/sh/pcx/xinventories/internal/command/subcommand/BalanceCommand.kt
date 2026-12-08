@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.util.PlayerLookup
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.service.EconomyService
@@ -25,8 +26,9 @@ class BalanceCommand(
     override val name = "balance"
     override val aliases = listOf("bal", "money")
     override val permission = "xinventories.command.balance"
-    override val usage = "/xinv balance <player> [group] | set <group> <amount> | transfer <from> <to> <amount>"
-    override val description = "Manage per-group economy balances"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-balance")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-balance")
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val messages = plugin.serviceManager.messageService
@@ -42,7 +44,7 @@ class BalanceCommand(
                 showBalance(sender, sender, null, messages)
                 return true
             }
-            messages.sendRaw(sender, "balance-usage", "usage" to usage)
+            messages.sendRaw(sender, "balance-usage", "usage" to usage(messages, sender))
             return true
         }
 

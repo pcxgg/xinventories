@@ -24,8 +24,9 @@ class ExportCommand : Subcommand {
     override val name = "export"
     override val aliases = listOf("exp")
     override val permission = "xinventories.admin.export"
-    override val usage = "/xinv export <player|all|list> [group] [file]"
-    override val description = "Export player inventory data to JSON"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-export")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-export")
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
         .withZone(ZoneId.systemDefault())
@@ -74,7 +75,7 @@ class ExportCommand : Subcommand {
             "all" -> {
                 // Export all players in a group
                 if (args.size < 2) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv export all <group> [file]")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-export-all"))
                     return true
                 }
 

@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.util.isValidRegex
 import org.bukkit.command.CommandSender
@@ -12,15 +13,16 @@ class PatternCommand : Subcommand {
     override val name = "pattern"
     override val aliases = listOf("patterns", "p")
     override val permission = "xinventories.command.pattern"
-    override val usage = "/xinv pattern <add|remove|list> <group> [pattern]"
-    override val description = "Manage group patterns"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-pattern")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-pattern")
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val messages = plugin.serviceManager.messageService
         val groupService = plugin.serviceManager.groupService
 
         if (args.size < 2) {
-            messages.send(sender, "invalid-syntax", "usage" to usage)
+            messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             return true
         }
 
@@ -36,7 +38,7 @@ class PatternCommand : Subcommand {
         when (action) {
             "add" -> {
                 if (args.size < 3) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv pattern add <group> <pattern>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-pattern-add"))
                     return true
                 }
 
@@ -68,7 +70,7 @@ class PatternCommand : Subcommand {
 
             "remove", "delete" -> {
                 if (args.size < 3) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv pattern remove <group> <pattern>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-pattern-remove"))
                     return true
                 }
 
@@ -106,7 +108,7 @@ class PatternCommand : Subcommand {
             }
 
             else -> {
-                messages.send(sender, "invalid-syntax", "usage" to usage)
+                messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             }
         }
 

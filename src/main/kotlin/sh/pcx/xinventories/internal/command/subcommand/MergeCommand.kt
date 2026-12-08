@@ -23,8 +23,9 @@ class MergeCommand : Subcommand {
     override val name = "merge"
     override val aliases = listOf("combine")
     override val permission = "xinventories.admin.merge"
-    override val usage = "/xinv merge <player> <source-group> <target-group> [strategy] [--preview]"
-    override val description = "Merge inventories between groups"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-merge")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-merge")
     override val playerOnly = false
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
@@ -112,7 +113,7 @@ class MergeCommand : Subcommand {
             else -> {
                 // Parse merge command: <player> <source-group> <target-group> [strategy] [--preview]
                 if (args.size < 3) {
-                    messages.send(sender, "invalid-syntax", "usage" to usage)
+                    messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
                     return true
                 }
 

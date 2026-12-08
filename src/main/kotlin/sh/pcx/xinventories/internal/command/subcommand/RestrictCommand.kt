@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.model.RestrictionConfig
 import sh.pcx.xinventories.internal.model.RestrictionMode
@@ -24,8 +25,9 @@ class RestrictCommand : Subcommand {
     override val name = "restrict"
     override val aliases = listOf("restriction", "restrictions")
     override val permission = "xinventories.command.restrict"
-    override val usage = "/xinv restrict <group> <add|remove|list|mode|test|strip> [args...]"
-    override val description = "Manage item restrictions for groups"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-restrict")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-restrict")
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val messages = plugin.serviceManager.messageService
@@ -33,7 +35,7 @@ class RestrictCommand : Subcommand {
         val restrictionService = plugin.serviceManager.restrictionService
 
         if (args.size < 2) {
-            messages.send(sender, "invalid-syntax", "usage" to usage)
+            messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             return true
         }
 
@@ -53,7 +55,7 @@ class RestrictCommand : Subcommand {
         when (action) {
             "add" -> {
                 if (args.size < 3) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv restrict <group> add <pattern>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-restrict-add"))
                     return true
                 }
 
@@ -92,7 +94,7 @@ class RestrictCommand : Subcommand {
 
             "remove" -> {
                 if (args.size < 3) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv restrict <group> remove <pattern>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-restrict-remove"))
                     return true
                 }
 
@@ -153,7 +155,7 @@ class RestrictCommand : Subcommand {
 
             "mode" -> {
                 if (args.size < 3) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv restrict <group> mode <blacklist|whitelist|none>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-restrict-mode"))
                     return true
                 }
 
@@ -206,7 +208,7 @@ class RestrictCommand : Subcommand {
 
             "strip" -> {
                 if (args.size < 4) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv restrict <group> strip <add|remove> <pattern>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-restrict-strip"))
                     return true
                 }
 
@@ -242,13 +244,13 @@ class RestrictCommand : Subcommand {
                         )
                     }
                     else -> {
-                        messages.send(sender, "invalid-syntax", "usage" to "/xinv restrict <group> strip <add|remove> <pattern>")
+                        messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-restrict-strip"))
                     }
                 }
             }
 
             else -> {
-                messages.send(sender, "invalid-syntax", "usage" to usage)
+                messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             }
         }
 

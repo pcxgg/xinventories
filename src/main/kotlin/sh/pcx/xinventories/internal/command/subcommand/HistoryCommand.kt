@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.util.PlayerLookup
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
@@ -16,8 +17,9 @@ class HistoryCommand : Subcommand {
     override val name = "history"
     override val aliases = listOf("hist", "versions")
     override val permission = "xinventories.command.history"
-    override val usage = "/xinv history <player> [group]"
-    override val description = "View inventory version history"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-history")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-history")
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
         .withZone(ZoneId.systemDefault())
@@ -32,7 +34,7 @@ class HistoryCommand : Subcommand {
         }
 
         if (args.isEmpty()) {
-            messages.send(sender, "invalid-syntax", "usage" to usage)
+            messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             return true
         }
 

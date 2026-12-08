@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
@@ -15,8 +16,9 @@ class SnapshotCommand : Subcommand {
     override val name = "snapshot"
     override val aliases = listOf("snap")
     override val permission = "xinventories.command.snapshot"
-    override val usage = "/xinv snapshot <player> [reason]"
-    override val description = "Create a manual inventory snapshot"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-snapshot")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-snapshot")
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val messages = plugin.serviceManager.messageService
@@ -33,7 +35,7 @@ class SnapshotCommand : Subcommand {
         }
 
         if (args.isEmpty()) {
-            messages.send(sender, "invalid-syntax", "usage" to usage)
+            messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             return true
         }
 

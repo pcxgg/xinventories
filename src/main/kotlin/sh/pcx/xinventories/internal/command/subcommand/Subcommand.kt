@@ -2,6 +2,7 @@ package sh.pcx.xinventories.internal.command.subcommand
 
 import sh.pcx.xinventories.PluginContext
 import org.bukkit.command.CommandSender
+import sh.pcx.xinventories.internal.service.MessageService
 
 /**
  * Base interface for all subcommands.
@@ -24,14 +25,16 @@ interface Subcommand {
     val permission: String
 
     /**
-     * Usage string for this subcommand.
+     * This subcommand's usage line in [sender]'s language, from the message files
+     * (`usage-<name>`). Plain text: show it as written, not as MiniMessage.
      */
-    val usage: String
+    fun usage(messages: MessageService, sender: CommandSender?): String
 
     /**
-     * Description of this subcommand.
+     * What this subcommand does, in [sender]'s language, from the message files
+     * (`description-<name>`). Plain text.
      */
-    val description: String
+    fun description(messages: MessageService, sender: CommandSender?): String
 
     /**
      * Whether this command can only be run by players.

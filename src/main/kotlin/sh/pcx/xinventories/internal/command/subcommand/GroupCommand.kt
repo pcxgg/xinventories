@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.PluginContext
 import org.bukkit.command.CommandSender
 
@@ -11,22 +12,23 @@ class GroupCommand : Subcommand {
     override val name = "group"
     override val aliases = listOf("groups", "g")
     override val permission = "xinventories.command.group"
-    override val usage = "/xinv group <create|delete|list|info> [name]"
-    override val description = "Manage inventory groups"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-group")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-group")
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val messages = plugin.serviceManager.messageService
         val groupService = plugin.serviceManager.groupService
 
         if (args.isEmpty()) {
-            messages.send(sender, "invalid-syntax", "usage" to usage)
+            messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             return true
         }
 
         when (args[0].lowercase()) {
             "create" -> {
                 if (args.size < 2) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv group create <name>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-group-create"))
                     return true
                 }
 
@@ -41,7 +43,7 @@ class GroupCommand : Subcommand {
 
             "delete", "remove" -> {
                 if (args.size < 2) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv group delete <name>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-group-delete"))
                     return true
                 }
 
@@ -79,7 +81,7 @@ class GroupCommand : Subcommand {
 
             "info" -> {
                 if (args.size < 2) {
-                    messages.send(sender, "invalid-syntax", "usage" to "/xinv group info <name>")
+                    messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-group-info"))
                     return true
                 }
 
@@ -103,7 +105,7 @@ class GroupCommand : Subcommand {
             }
 
             else -> {
-                messages.send(sender, "invalid-syntax", "usage" to usage)
+                messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             }
         }
 

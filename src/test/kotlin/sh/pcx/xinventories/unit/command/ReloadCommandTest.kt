@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.unit.command
 
+import sh.pcx.xinventories.testsupport.englishRawMessages
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
 import net.kyori.adventure.text.Component
@@ -114,13 +115,13 @@ class ReloadCommandTest {
         @Test
         @DisplayName("Should have correct usage")
         fun hasCorrectUsage() {
-            assertEquals("/xinv reload", reloadCommand.usage)
+            assertEquals("/xinv reload", reloadCommand.usage(englishRawMessages(), null))
         }
 
         @Test
         @DisplayName("Should have correct description")
         fun hasCorrectDescription() {
-            assertEquals("Reload configuration files", reloadCommand.description)
+            assertEquals("Reload configuration files", reloadCommand.description(englishRawMessages(), null))
         }
 
         @Test
@@ -575,8 +576,8 @@ class ReloadCommandTest {
         fun implementAllRequiredProperties() {
             assertTrue(reloadCommand.name.isNotEmpty())
             assertTrue(reloadCommand.permission.isNotEmpty())
-            assertTrue(reloadCommand.usage.isNotEmpty())
-            assertTrue(reloadCommand.description.isNotEmpty())
+            assertTrue(reloadCommand.usage(englishRawMessages(), null).isNotEmpty())
+            assertTrue(reloadCommand.description(englishRawMessages(), null).isNotEmpty())
             // aliases can be empty but should not be null
             assertTrue(reloadCommand.aliases.isEmpty() || reloadCommand.aliases.isNotEmpty())
             assertFalse(reloadCommand.playerOnly) // default value check
@@ -597,13 +598,13 @@ class ReloadCommandTest {
         @Test
         @DisplayName("Should have non-blank usage")
         fun haveNonBlankUsage() {
-            assertTrue(reloadCommand.usage.isNotBlank())
+            assertTrue(reloadCommand.usage(englishRawMessages(), null).isNotBlank())
         }
 
         @Test
         @DisplayName("Should have non-blank description")
         fun haveNonBlankDescription() {
-            assertTrue(reloadCommand.description.isNotBlank())
+            assertTrue(reloadCommand.description(englishRawMessages(), null).isNotBlank())
         }
 
         @Test
@@ -615,7 +616,7 @@ class ReloadCommandTest {
         @Test
         @DisplayName("Should have usage containing command name")
         fun haveUsageContainingCommandName() {
-            assertTrue(reloadCommand.usage.contains(reloadCommand.name))
+            assertTrue(reloadCommand.usage(englishRawMessages(), null).contains(reloadCommand.name))
         }
     }
 }

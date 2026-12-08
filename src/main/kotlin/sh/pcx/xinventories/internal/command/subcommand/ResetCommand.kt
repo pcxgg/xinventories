@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.model.TemplateApplyTrigger
 import org.bukkit.command.CommandSender
@@ -17,8 +18,9 @@ class ResetCommand : Subcommand {
     override val name = "reset"
     override val aliases = listOf("resetinv", "resetinventory")
     override val permission = "xinventories.reset"
-    override val usage = "/xinv reset [group]"
-    override val description = "Reset your inventory to the group template"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-reset")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-reset")
     override val playerOnly = true
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {

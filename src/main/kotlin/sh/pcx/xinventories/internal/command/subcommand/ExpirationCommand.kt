@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.util.PlayerLookup
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.service.ExpiredPlayerInfo
@@ -20,8 +21,9 @@ class ExpirationCommand : Subcommand {
     override val name = "expiration"
     override val aliases = listOf("expire", "cleanup")
     override val permission = "xinventories.admin.expiration"
-    override val usage = "/xinv expiration <status|preview|run|exclude>"
-    override val description = "Manage player data expiration"
+    override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-expiration")
+    override fun description(messages: MessageService, sender: CommandSender?): String =
+        messages.getRawFor(sender, "description-expiration")
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
         .withZone(ZoneId.systemDefault())
@@ -31,7 +33,7 @@ class ExpirationCommand : Subcommand {
         val expirationService = plugin.serviceManager.expirationService
 
         if (args.isEmpty()) {
-            messages.send(sender, "invalid-syntax", "usage" to usage)
+            messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
             return true
         }
 
@@ -42,7 +44,7 @@ class ExpirationCommand : Subcommand {
             "exclude" -> handleExclude(plugin, sender, args, expirationService)
             "unexclude" -> handleUnexclude(plugin, sender, args, expirationService)
             "list" -> handleListExcluded(plugin, sender, expirationService)
-            else -> messages.send(sender, "invalid-syntax", "usage" to usage)
+            else -> messages.send(sender, "invalid-syntax", "usage" to usage(messages, sender))
         }
 
         return true
@@ -195,7 +197,7 @@ class ExpirationCommand : Subcommand {
         val messages = plugin.serviceManager.messageService
 
         if (args.size < 2) {
-            messages.send(sender, "invalid-syntax", "usage" to "/xinv expiration exclude <player>")
+            messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-expiration-exclude"))
             return
         }
 
@@ -225,7 +227,7 @@ class ExpirationCommand : Subcommand {
         val messages = plugin.serviceManager.messageService
 
         if (args.size < 2) {
-            messages.send(sender, "invalid-syntax", "usage" to "/xinv expiration unexclude <player>")
+            messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-expiration-unexclude"))
             return
         }
 

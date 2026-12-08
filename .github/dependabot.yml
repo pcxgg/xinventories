@@ -34,6 +34,24 @@ updates:
     ignore:
       - dependency-name: "io.papermc.paper:paper-api"
       - dependency-name: "org.spigotmc:spigot-api"
+      # Adventure: the main source set compiles against 4.17.0, what Paper 1.20.5 ships, so shared
+      # code uses no Adventure API newer than every supported Paper has; adventureSpigotVersion,
+      # the copy the loader downloads on Spigot, stays on 4.x because 5.x is a different API
+      # generation. Both share these coordinates and the downloaded jars carry SHA-256 checksums
+      # in build.gradle, so they are moved by hand (newest 4.x for Spigot only).
+      - dependency-name: "net.kyori:adventure-*"
+      - dependency-name: "net.kyori:examination-*"
+      # velocity-companion compiles against the oldest supported proxy (3.4.0); 4.x needs Java 25
+      # and brings Adventure 5.
+      - dependency-name: "com.velocitypowered:velocity-api"
+      # WorldGuard and WorldEdit: compiled against the oldest a supported server runs (7.0.9 and
+      # 7.2.15), so the jar binds only to API that one has.
+      - dependency-name: "com.sk89q.worldguard:*"
+      - dependency-name: "com.sk89q.worldedit:*"
+      # The pcxgg forks of MockBukkit and plugwright come from mavenLocal and are moved by hand
+      # with the newest Paper they support.
+      - dependency-name: "org.mockbukkit.mockbukkit:*"
+      - dependency-name: "io.github.drownek.plugwright"
 
   # GitHub Actions dependencies: the workflows and the local composite action. Actions are pinned
   # to commit SHAs with the version in a comment; Dependabot updates both.

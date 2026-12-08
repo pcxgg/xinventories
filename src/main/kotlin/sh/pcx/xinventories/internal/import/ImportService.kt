@@ -25,7 +25,9 @@ class ImportService(
     private val scope: CoroutineScope,
     private val storageService: StorageService,
     private val groupService: GroupService,
-    private val economyService: EconomyService
+    private val economyService: EconomyService,
+    /** Whether a player is online now, for `importOfflinePlayers: false`. */
+    private val isOnline: (UUID) -> Boolean = { org.bukkit.Bukkit.getPlayer(it) != null }
 ) {
 
     // Available import sources
@@ -98,10 +100,13 @@ class ImportService(
         // Create identity mapping if none provided
         val effectiveMapping = mapping ?: ImportMapping.identity(sourceId, groups)
 
+        // Offline players are skipped when importOfflinePlayers is off
+        val included = playersToImport(players, effectiveMapping.options)
+        var playersToSkip = players.size - included.size
+
         // Check which players already have data
-        var playersToSkip = 0
         if (!effectiveMapping.options.overwriteExisting) {
-            players.forEach { uuid ->
+            included.forEach { uuid ->
                 effectiveMapping.groupMappings.values.forEach { targetGroup ->
                     if (storageService.hasPlayerData(uuid, targetGroup)) {
                         playersToSkip++
@@ -210,8 +215,12 @@ class ImportService(
             }
         }
 
+        // Offline players are skipped when importOfflinePlayers is off
+        val included = playersToImport(players, mapping.options)
+        playersSkipped += players.size - included.size
+
         // Process players in batches
-        val batches = players.chunked(mapping.options.batchSize)
+        val batches = included.chunked(mapping.options.batchSize)
 
         batches.forEachIndexed { batchIndex, batch ->
             Logging.debug { "Processing batch ${batchIndex + 1}/${batches.size} (${batch.size} players)" }
@@ -261,6 +270,10 @@ class ImportService(
 
         result
     }
+
+    /** [players], without the offline ones when [options] do not import offline players. */
+    private fun playersToImport(players: List<UUID>, options: ImportOptions): List<UUID> =
+        if (options.importOfflinePlayers) players else players.filter(isOnline)
 
     private enum class ImportPlayerResult {
         SUCCESS, SKIPPED, FAILED
@@ -359,10 +372,12 @@ class ImportService(
             }
 
             val optionsSection = yaml.getConfigurationSection("options")
+            if (optionsSection?.getBoolean("deleteSourceAfter", false) == true) {
+                Logging.warning("import-mapping.yml: deleteSourceAfter is not supported and is ignored; source data is never deleted")
+            }
             val options = ImportOptions(
                 overwriteExisting = optionsSection?.getBoolean("overwriteExisting", false) ?: false,
                 importBalances = optionsSection?.getBoolean("importBalances", true) ?: true,
-                deleteSourceAfter = optionsSection?.getBoolean("deleteSourceAfter", false) ?: false,
                 useApiWhenAvailable = optionsSection?.getBoolean("useApiWhenAvailable", true) ?: true,
                 createMissingGroups = optionsSection?.getBoolean("createMissingGroups", true) ?: true,
                 importOfflinePlayers = optionsSection?.getBoolean("importOfflinePlayers", true) ?: true,
@@ -396,7 +411,6 @@ class ImportService(
 
             yaml.set("options.overwriteExisting", mapping.options.overwriteExisting)
             yaml.set("options.importBalances", mapping.options.importBalances)
-            yaml.set("options.deleteSourceAfter", mapping.options.deleteSourceAfter)
             yaml.set("options.useApiWhenAvailable", mapping.options.useApiWhenAvailable)
             yaml.set("options.createMissingGroups", mapping.options.createMissingGroups)
             yaml.set("options.importOfflinePlayers", mapping.options.importOfflinePlayers)

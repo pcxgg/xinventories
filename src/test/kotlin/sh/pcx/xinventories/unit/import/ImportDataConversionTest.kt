@@ -155,7 +155,6 @@ class ImportDataConversionTest {
 
             assertFalse(options.overwriteExisting)
             assertTrue(options.importBalances)
-            assertFalse(options.deleteSourceAfter)
             assertTrue(options.useApiWhenAvailable)
             assertTrue(options.createMissingGroups)
             assertTrue(options.importOfflinePlayers)

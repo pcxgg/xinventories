@@ -89,12 +89,6 @@ data class ImportOptions(
     val importBalances: Boolean = true,
 
     /**
-     * Whether to delete source data after successful import.
-     * WARNING: This is destructive and cannot be undone.
-     */
-    val deleteSourceAfter: Boolean = false,
-
-    /**
      * Whether to prefer API access when the source plugin is loaded.
      * If false, always uses file-based import.
      */

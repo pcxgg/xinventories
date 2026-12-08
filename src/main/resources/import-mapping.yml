@@ -13,10 +13,9 @@
 # Options:
 #   overwriteExisting: false    - Skip players with existing xInventories data
 #   importBalances: true        - Import economy data if available
-#   deleteSourceAfter: false    - Delete source data after successful import (WARNING: destructive!)
 #   useApiWhenAvailable: true   - Use plugin API when source plugin is loaded
 #   createMissingGroups: true   - Create target groups if they don't exist
-#   importOfflinePlayers: true  - Import data for offline players
+#   importOfflinePlayers: true  - Import players who are offline too (false: only online players)
 #   batchSize: 100              - Players to process per batch
 #   dryRun: false               - Preview mode (no actual changes)
 #
@@ -33,7 +32,6 @@ mappings: {}
 options:
   overwriteExisting: false
   importBalances: true
-  deleteSourceAfter: false
   useApiWhenAvailable: true
   createMissingGroups: true
   importOfflinePlayers: true

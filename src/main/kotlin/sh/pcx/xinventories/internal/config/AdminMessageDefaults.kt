@@ -11,6 +11,7 @@ internal object AdminMessageDefaults {
         putAll(menusSharedButtons())
         putAll(commandHelpXinvHelp())
         putAll(xinvImport())
+        putAll(xinvBulk())
     }
 
     /** Menus: shared buttons. */
@@ -84,5 +85,44 @@ internal object AdminMessageDefaults {
         "import-mapping-file-options" to "  options:\n    overwriteExisting: false\n    importBalances: true",
         "import-mapping-created" to "Default mapping file created.",
         "import-report-none" to "No import has been run yet.",
+    )
+
+    /** /xinv bulk. */
+    private fun xinvBulk(): Map<String, String> = mapOf(
+        "bulk-usage" to "<gold>Bulk Operations:\n<yellow>  /xinv bulk clear <group> [--confirm]\n<yellow>  /xinv bulk apply-template <group> <template> [--confirm]\n<yellow>  /xinv bulk reset-stats <group> [--confirm]\n<yellow>  /xinv bulk export <group> <file>\n<yellow>  /xinv bulk status\n<yellow>  /xinv bulk cancel <operation-id>",
+        "bulk-unknown-operation" to "<red>Unknown bulk operation: {operation}",
+        "bulk-progress" to "<gray>Progress: {processed}/{total} ({percent}%)",
+        "bulk-result" to "<gray>  Processed: {players} players\n<green>  Success: {success}\n<red>  Failed: {failed}\n<gray>  Duration: {duration}ms",
+        "bulk-group-not-found" to "<red>Group '{group}' not found.",
+        "bulk-clear-usage" to "<red>Usage: /xinv bulk clear <group> [--confirm]",
+        "bulk-clear-confirm" to "\n<red>WARNING: This will delete ALL inventory data for group '{group}'!\n<yellow>Run '/xinv bulk clear {group} --confirm' to proceed.\n<red>This cannot be undone!\n",
+        "bulk-clear-starting" to "<yellow>Starting bulk clear operation for group '{group}'...",
+        "bulk-clear-completed" to "<green>Bulk clear completed!",
+        "bulk-clear-failed" to "<red>Bulk clear failed: {error}",
+        "bulk-clear-cancelled" to "<yellow>Bulk clear was cancelled.",
+        "bulk-template-usage" to "<red>Usage: /xinv bulk apply-template <group> <template> [--confirm]",
+        "bulk-template-not-found" to "<red>Template '{template}' not found.",
+        "bulk-template-confirm" to "\n<red>WARNING: This will apply template '{template}' to ALL players in group '{group}'!\n<yellow>Run '/xinv bulk apply-template {group} {template} --confirm' to proceed.\n",
+        "bulk-template-starting" to "<yellow>Starting bulk template application for group '{group}'...",
+        "bulk-template-completed" to "<green>Bulk template application completed!",
+        "bulk-template-failed" to "<red>Bulk template application failed: {error}",
+        "bulk-template-cancelled" to "<yellow>Bulk template application was cancelled.",
+        "bulk-stats-usage" to "<red>Usage: /xinv bulk reset-stats <group> [--confirm]",
+        "bulk-stats-confirm" to "\n<red>WARNING: This will reset health, hunger, XP for ALL players in group '{group}'!\n<yellow>Run '/xinv bulk reset-stats {group} --confirm' to proceed.\n",
+        "bulk-stats-starting" to "<yellow>Starting bulk stats reset for group '{group}'...",
+        "bulk-stats-completed" to "<green>Bulk stats reset completed!",
+        "bulk-stats-failed" to "<red>Bulk stats reset failed: {error}",
+        "bulk-stats-cancelled" to "<yellow>Bulk stats reset was cancelled.",
+        "bulk-export-usage" to "<red>Usage: /xinv bulk export <group> <file>",
+        "bulk-export-starting" to "<yellow>Starting bulk export for group '{group}'...",
+        "bulk-export-completed" to "<green>Bulk export completed!\n<gray>  Exported: {players} players\n<gray>  File: {file}\n<gray>  Duration: {duration}ms",
+        "bulk-export-failed" to "<red>Bulk export failed: {error}",
+        "bulk-export-cancelled" to "<yellow>Bulk export was cancelled.",
+        "bulk-status-none" to "<gray>No bulk operations currently running.",
+        "bulk-status-header" to "<gold>Active Bulk Operations:",
+        "bulk-status-entry" to "<yellow>  {id}: {operation} on '{group}'\n<gray>    Progress: {processed}/{total} ({percent}%)",
+        "bulk-cancel-usage" to "<red>Usage: /xinv bulk cancel <operation-id>",
+        "bulk-cancelled" to "<green>Operation '{id}' cancelled.",
+        "bulk-cancel-not-found" to "<red>Operation '{id}' not found or already completed.",
     )
 }

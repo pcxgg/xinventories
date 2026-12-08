@@ -1,6 +1,8 @@
 package sh.pcx.xinventories.testsupport
 
 import io.mockk.every
+import io.mockk.mockk
+import org.bukkit.command.CommandSender
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import sh.pcx.xinventories.PluginContext
@@ -21,3 +23,11 @@ fun PluginContext.useRealMessages(config: MessagesConfig = MessagesConfig()): Me
 /** [component] as the plain text a player reads. */
 fun plain(component: Component?): String =
     component?.let { PlainTextComponentSerializer.plainText().serialize(it) }.orEmpty()
+
+/** A console-like sender with every permission that records what it is sent, line by line, as plain text. */
+fun recordingSender(lines: MutableList<String>): CommandSender = mockk(relaxed = true) {
+    every { name } returns "CONSOLE"
+    every { sendMessage(any<String>()) } answers { lines += firstArg<String>().split('\n') }
+    every { sendMessage(any<Component>()) } answers { lines += plain(firstArg<Component>()).split('\n') }
+    every { hasPermission(any<String>()) } returns true
+}

@@ -521,3 +521,46 @@ messages:
   import-mapping-file-options: "  options:\n    overwriteExisting: false\n    importBalances: true"
   import-mapping-created: "Default mapping file created."
   import-report-none: "No import has been run yet."
+
+  # ═══════════════════════════════════════
+  # /xinv bulk
+  # ═══════════════════════════════════════
+  bulk-usage: "<gold>Bulk Operations:\n<yellow>  /xinv bulk clear <group> [--confirm]\n<yellow>  /xinv bulk apply-template <group> <template> [--confirm]\n<yellow>  /xinv bulk reset-stats <group> [--confirm]\n<yellow>  /xinv bulk export <group> <file>\n<yellow>  /xinv bulk status\n<yellow>  /xinv bulk cancel <operation-id>"
+  bulk-unknown-operation: "<red>Unknown bulk operation: {operation}"
+  # {processed} of {total} players, {percent}: per cent done.
+  bulk-progress: "<gray>Progress: {processed}/{total} ({percent}%)"
+  # {players}: players processed, {success}, {failed}: how many of them, {duration}: milliseconds.
+  bulk-result: "<gray>  Processed: {players} players\n<green>  Success: {success}\n<red>  Failed: {failed}\n<gray>  Duration: {duration}ms"
+  bulk-group-not-found: "<red>Group '{group}' not found."
+  bulk-clear-usage: "<red>Usage: /xinv bulk clear <group> [--confirm]"
+  bulk-clear-confirm: "\n<red>WARNING: This will delete ALL inventory data for group '{group}'!\n<yellow>Run '/xinv bulk clear {group} --confirm' to proceed.\n<red>This cannot be undone!\n"
+  bulk-clear-starting: "<yellow>Starting bulk clear operation for group '{group}'..."
+  bulk-clear-completed: "<green>Bulk clear completed!"
+  bulk-clear-failed: "<red>Bulk clear failed: {error}"
+  bulk-clear-cancelled: "<yellow>Bulk clear was cancelled."
+  bulk-template-usage: "<red>Usage: /xinv bulk apply-template <group> <template> [--confirm]"
+  bulk-template-not-found: "<red>Template '{template}' not found."
+  bulk-template-confirm: "\n<red>WARNING: This will apply template '{template}' to ALL players in group '{group}'!\n<yellow>Run '/xinv bulk apply-template {group} {template} --confirm' to proceed.\n"
+  bulk-template-starting: "<yellow>Starting bulk template application for group '{group}'..."
+  bulk-template-completed: "<green>Bulk template application completed!"
+  bulk-template-failed: "<red>Bulk template application failed: {error}"
+  bulk-template-cancelled: "<yellow>Bulk template application was cancelled."
+  bulk-stats-usage: "<red>Usage: /xinv bulk reset-stats <group> [--confirm]"
+  bulk-stats-confirm: "\n<red>WARNING: This will reset health, hunger, XP for ALL players in group '{group}'!\n<yellow>Run '/xinv bulk reset-stats {group} --confirm' to proceed.\n"
+  bulk-stats-starting: "<yellow>Starting bulk stats reset for group '{group}'..."
+  bulk-stats-completed: "<green>Bulk stats reset completed!"
+  bulk-stats-failed: "<red>Bulk stats reset failed: {error}"
+  bulk-stats-cancelled: "<yellow>Bulk stats reset was cancelled."
+  bulk-export-usage: "<red>Usage: /xinv bulk export <group> <file>"
+  bulk-export-starting: "<yellow>Starting bulk export for group '{group}'..."
+  # {players}: players exported, {file}: where, {duration}: milliseconds.
+  bulk-export-completed: "<green>Bulk export completed!\n<gray>  Exported: {players} players\n<gray>  File: {file}\n<gray>  Duration: {duration}ms"
+  bulk-export-failed: "<red>Bulk export failed: {error}"
+  bulk-export-cancelled: "<yellow>Bulk export was cancelled."
+  bulk-status-none: "<gray>No bulk operations currently running."
+  bulk-status-header: "<gold>Active Bulk Operations:"
+  # {id}, {operation}: its type, {group}, {processed} of {total} players, {percent}.
+  bulk-status-entry: "<yellow>  {id}: {operation} on '{group}'\n<gray>    Progress: {processed}/{total} ({percent}%)"
+  bulk-cancel-usage: "<red>Usage: /xinv bulk cancel <operation-id>"
+  bulk-cancelled: "<green>Operation '{id}' cancelled."
+  bulk-cancel-not-found: "<red>Operation '{id}' not found or already completed."

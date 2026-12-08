@@ -1,0 +1,45 @@
+package sh.pcx.xinventories.unit.command
+
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.command.subcommand.BulkCommand
+import sh.pcx.xinventories.testsupport.recordingSender
+import sh.pcx.xinventories.testsupport.useRealMessages
+
+@DisplayName("/xinv bulk: its text comes from the message files")
+class BulkCommandTest {
+
+    private val plugin = mockk<PluginContext>(relaxed = true).also { it.useRealMessages() }
+    private val lines = mutableListOf<String>()
+    private val sender = recordingSender(lines)
+
+    private fun run(vararg args: String) = runBlocking { BulkCommand().execute(plugin, sender, arrayOf(*args)) }
+
+    @Test
+    fun `no arguments lists the operations`() {
+        run()
+        assertEquals("Bulk Operations:", lines.first())
+        assertTrue("  /xinv bulk clear <group> [--confirm]" in lines, lines.toString())
+        assertTrue("  /xinv bulk cancel <operation-id>" in lines, lines.toString())
+    }
+
+    @Test
+    fun `an unknown group is named`() {
+        every { plugin.serviceManager.groupService.getGroup("nope") } returns null
+        run("clear", "nope")
+        assertEquals(listOf("Group 'nope' not found."), lines)
+    }
+
+    @Test
+    fun `clear without confirm warns and names the command to confirm`() {
+        run("clear", "survival")
+        assertTrue("WARNING: This will delete ALL inventory data for group 'survival'!" in lines, lines.toString())
+        assertTrue("Run '/xinv bulk clear survival --confirm' to proceed." in lines, lines.toString())
+    }
+}

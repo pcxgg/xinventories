@@ -1,14 +1,14 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.command.CommandSender
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.service.BulkOperationResult
 import sh.pcx.xinventories.internal.service.BulkOperationStatus
+import sh.pcx.xinventories.internal.service.BulkOperationProgress
+import sh.pcx.xinventories.internal.service.MessageService
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Command for performing bulk operations on player inventories.
@@ -39,13 +39,11 @@ class BulkCommand : Subcommand {
     }
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
+        val messages = plugin.serviceManager.messageService
         if (args.isEmpty()) {
-            sendUsage(sender)
+            messages.sendRaw(sender, "bulk-usage")
             return true
         }
-
-        val bulkService = plugin.serviceManager.bulkOperationService
-        val messages = plugin.serviceManager.messageService
 
         when (args[0].lowercase()) {
             "clear" -> handleClear(plugin, sender, args.drop(1).toTypedArray())
@@ -55,17 +53,34 @@ class BulkCommand : Subcommand {
             "status" -> handleStatus(plugin, sender)
             "cancel" -> handleCancel(plugin, sender, args.drop(1).toTypedArray())
             else -> {
-                sender.sendMessage(Component.text("Unknown bulk operation: ${args[0]}", NamedTextColor.RED))
-                sendUsage(sender)
+                messages.sendRaw(sender, "bulk-unknown-operation", "operation" to args[0])
+                messages.sendRaw(sender, "bulk-usage")
             }
         }
 
         return true
     }
 
+    /** Reports every 50th player processed. */
+    private fun progress(messages: MessageService, sender: CommandSender): (BulkOperationProgress) -> Unit = { progress ->
+        if (progress.processed % 50 == 0) {
+            messages.sendRaw(sender, "bulk-progress",
+                "processed" to progress.processed.toString(), "total" to progress.totalPlayers.toString(),
+                "percent" to progress.percentComplete.toString())
+        }
+    }
+
+    /** The counts of a finished clear, template or stats operation. */
+    private fun sendResult(messages: MessageService, sender: CommandSender, result: BulkOperationResult) {
+        messages.sendRaw(sender, "bulk-result",
+            "players" to result.totalPlayers.toString(), "success" to result.successCount.toString(),
+            "failed" to result.failCount.toString(), "duration" to result.durationMs.toString())
+    }
+
     private suspend fun handleClear(plugin: PluginContext, sender: CommandSender, args: Array<String>) {
+        val messages = plugin.serviceManager.messageService
         if (args.isEmpty()) {
-            sender.sendMessage(Component.text("Usage: /xinv bulk clear <group> [--confirm]", NamedTextColor.RED))
+            messages.sendRaw(sender, "bulk-clear-usage")
             return
         }
 
@@ -75,45 +90,30 @@ class BulkCommand : Subcommand {
 
         // Verify group exists
         if (plugin.serviceManager.groupService.getGroup(groupName) == null) {
-            sender.sendMessage(Component.text("Group '$groupName' not found.", NamedTextColor.RED))
+            messages.sendRaw(sender, "bulk-group-not-found", "group" to groupName)
             return
         }
 
         if (!hasConfirm) {
             // Store pending confirmation
             pendingConfirmations[senderId] = PendingBulkOperation("clear", groupName, emptyList())
-            sender.sendMessage(Component.text("", NamedTextColor.YELLOW))
-            sender.sendMessage(Component.text("WARNING: This will delete ALL inventory data for group '$groupName'!", NamedTextColor.RED))
-            sender.sendMessage(Component.text("Run '/xinv bulk clear $groupName --confirm' to proceed.", NamedTextColor.YELLOW))
-            sender.sendMessage(Component.text("This cannot be undone!", NamedTextColor.RED))
-            sender.sendMessage(Component.text("", NamedTextColor.YELLOW))
+            messages.sendRaw(sender, "bulk-clear-confirm", "group" to groupName)
             return
         }
 
         // Execute operation
-        sender.sendMessage(Component.text("Starting bulk clear operation for group '$groupName'...", NamedTextColor.YELLOW))
+        messages.sendRaw(sender, "bulk-clear-starting", "group" to groupName)
 
-        val result = plugin.serviceManager.bulkOperationService.clearGroup(sender, groupName) { progress ->
-            if (progress.processed % 50 == 0) {
-                sender.sendMessage(Component.text("Progress: ${progress.processed}/${progress.totalPlayers} (${progress.percentComplete}%)", NamedTextColor.GRAY))
-            }
-        }
+        val result = plugin.serviceManager.bulkOperationService.clearGroup(sender, groupName, progress(messages, sender))
 
         // Report result
         when (result.status) {
             BulkOperationStatus.COMPLETED -> {
-                sender.sendMessage(Component.text("Bulk clear completed!", NamedTextColor.GREEN))
-                sender.sendMessage(Component.text("  Processed: ${result.totalPlayers} players", NamedTextColor.GRAY))
-                sender.sendMessage(Component.text("  Success: ${result.successCount}", NamedTextColor.GREEN))
-                sender.sendMessage(Component.text("  Failed: ${result.failCount}", NamedTextColor.RED))
-                sender.sendMessage(Component.text("  Duration: ${result.durationMs}ms", NamedTextColor.GRAY))
+                messages.sendRaw(sender, "bulk-clear-completed")
+                sendResult(messages, sender, result)
             }
-            BulkOperationStatus.FAILED -> {
-                sender.sendMessage(Component.text("Bulk clear failed: ${result.error}", NamedTextColor.RED))
-            }
-            BulkOperationStatus.CANCELLED -> {
-                sender.sendMessage(Component.text("Bulk clear was cancelled.", NamedTextColor.YELLOW))
-            }
+            BulkOperationStatus.FAILED -> messages.sendRaw(sender, "bulk-clear-failed", "error" to result.error.toString())
+            BulkOperationStatus.CANCELLED -> messages.sendRaw(sender, "bulk-clear-cancelled")
             else -> {}
         }
 
@@ -121,8 +121,9 @@ class BulkCommand : Subcommand {
     }
 
     private suspend fun handleApplyTemplate(plugin: PluginContext, sender: CommandSender, args: Array<String>) {
+        val messages = plugin.serviceManager.messageService
         if (args.size < 2) {
-            sender.sendMessage(Component.text("Usage: /xinv bulk apply-template <group> <template> [--confirm]", NamedTextColor.RED))
+            messages.sendRaw(sender, "bulk-template-usage")
             return
         }
 
@@ -133,47 +134,35 @@ class BulkCommand : Subcommand {
 
         // Verify group exists
         if (plugin.serviceManager.groupService.getGroup(groupName) == null) {
-            sender.sendMessage(Component.text("Group '$groupName' not found.", NamedTextColor.RED))
+            messages.sendRaw(sender, "bulk-group-not-found", "group" to groupName)
             return
         }
 
         // Verify template exists
         if (plugin.serviceManager.templateService.getTemplate(templateName) == null) {
-            sender.sendMessage(Component.text("Template '$templateName' not found.", NamedTextColor.RED))
+            messages.sendRaw(sender, "bulk-template-not-found", "template" to templateName)
             return
         }
 
         if (!hasConfirm) {
             pendingConfirmations[senderId] = PendingBulkOperation("apply-template", groupName, listOf(templateName))
-            sender.sendMessage(Component.text("", NamedTextColor.YELLOW))
-            sender.sendMessage(Component.text("WARNING: This will apply template '$templateName' to ALL players in group '$groupName'!", NamedTextColor.RED))
-            sender.sendMessage(Component.text("Run '/xinv bulk apply-template $groupName $templateName --confirm' to proceed.", NamedTextColor.YELLOW))
-            sender.sendMessage(Component.text("", NamedTextColor.YELLOW))
+            messages.sendRaw(sender, "bulk-template-confirm", "group" to groupName, "template" to templateName)
             return
         }
 
-        sender.sendMessage(Component.text("Starting bulk template application for group '$groupName'...", NamedTextColor.YELLOW))
+        messages.sendRaw(sender, "bulk-template-starting", "group" to groupName)
 
-        val result = plugin.serviceManager.bulkOperationService.applyTemplateToGroup(sender, groupName, templateName) { progress ->
-            if (progress.processed % 50 == 0) {
-                sender.sendMessage(Component.text("Progress: ${progress.processed}/${progress.totalPlayers} (${progress.percentComplete}%)", NamedTextColor.GRAY))
-            }
-        }
+        val result = plugin.serviceManager.bulkOperationService.applyTemplateToGroup(
+            sender, groupName, templateName, progress(messages, sender)
+        )
 
         when (result.status) {
             BulkOperationStatus.COMPLETED -> {
-                sender.sendMessage(Component.text("Bulk template application completed!", NamedTextColor.GREEN))
-                sender.sendMessage(Component.text("  Processed: ${result.totalPlayers} players", NamedTextColor.GRAY))
-                sender.sendMessage(Component.text("  Success: ${result.successCount}", NamedTextColor.GREEN))
-                sender.sendMessage(Component.text("  Failed: ${result.failCount}", NamedTextColor.RED))
-                sender.sendMessage(Component.text("  Duration: ${result.durationMs}ms", NamedTextColor.GRAY))
+                messages.sendRaw(sender, "bulk-template-completed")
+                sendResult(messages, sender, result)
             }
-            BulkOperationStatus.FAILED -> {
-                sender.sendMessage(Component.text("Bulk template application failed: ${result.error}", NamedTextColor.RED))
-            }
-            BulkOperationStatus.CANCELLED -> {
-                sender.sendMessage(Component.text("Bulk template application was cancelled.", NamedTextColor.YELLOW))
-            }
+            BulkOperationStatus.FAILED -> messages.sendRaw(sender, "bulk-template-failed", "error" to result.error.toString())
+            BulkOperationStatus.CANCELLED -> messages.sendRaw(sender, "bulk-template-cancelled")
             else -> {}
         }
 
@@ -181,8 +170,9 @@ class BulkCommand : Subcommand {
     }
 
     private suspend fun handleResetStats(plugin: PluginContext, sender: CommandSender, args: Array<String>) {
+        val messages = plugin.serviceManager.messageService
         if (args.isEmpty()) {
-            sender.sendMessage(Component.text("Usage: /xinv bulk reset-stats <group> [--confirm]", NamedTextColor.RED))
+            messages.sendRaw(sender, "bulk-stats-usage")
             return
         }
 
@@ -191,41 +181,27 @@ class BulkCommand : Subcommand {
         val senderId = getSenderId(sender)
 
         if (plugin.serviceManager.groupService.getGroup(groupName) == null) {
-            sender.sendMessage(Component.text("Group '$groupName' not found.", NamedTextColor.RED))
+            messages.sendRaw(sender, "bulk-group-not-found", "group" to groupName)
             return
         }
 
         if (!hasConfirm) {
             pendingConfirmations[senderId] = PendingBulkOperation("reset-stats", groupName, emptyList())
-            sender.sendMessage(Component.text("", NamedTextColor.YELLOW))
-            sender.sendMessage(Component.text("WARNING: This will reset health, hunger, XP for ALL players in group '$groupName'!", NamedTextColor.RED))
-            sender.sendMessage(Component.text("Run '/xinv bulk reset-stats $groupName --confirm' to proceed.", NamedTextColor.YELLOW))
-            sender.sendMessage(Component.text("", NamedTextColor.YELLOW))
+            messages.sendRaw(sender, "bulk-stats-confirm", "group" to groupName)
             return
         }
 
-        sender.sendMessage(Component.text("Starting bulk stats reset for group '$groupName'...", NamedTextColor.YELLOW))
+        messages.sendRaw(sender, "bulk-stats-starting", "group" to groupName)
 
-        val result = plugin.serviceManager.bulkOperationService.resetStatsForGroup(sender, groupName) { progress ->
-            if (progress.processed % 50 == 0) {
-                sender.sendMessage(Component.text("Progress: ${progress.processed}/${progress.totalPlayers} (${progress.percentComplete}%)", NamedTextColor.GRAY))
-            }
-        }
+        val result = plugin.serviceManager.bulkOperationService.resetStatsForGroup(sender, groupName, progress(messages, sender))
 
         when (result.status) {
             BulkOperationStatus.COMPLETED -> {
-                sender.sendMessage(Component.text("Bulk stats reset completed!", NamedTextColor.GREEN))
-                sender.sendMessage(Component.text("  Processed: ${result.totalPlayers} players", NamedTextColor.GRAY))
-                sender.sendMessage(Component.text("  Success: ${result.successCount}", NamedTextColor.GREEN))
-                sender.sendMessage(Component.text("  Failed: ${result.failCount}", NamedTextColor.RED))
-                sender.sendMessage(Component.text("  Duration: ${result.durationMs}ms", NamedTextColor.GRAY))
+                messages.sendRaw(sender, "bulk-stats-completed")
+                sendResult(messages, sender, result)
             }
-            BulkOperationStatus.FAILED -> {
-                sender.sendMessage(Component.text("Bulk stats reset failed: ${result.error}", NamedTextColor.RED))
-            }
-            BulkOperationStatus.CANCELLED -> {
-                sender.sendMessage(Component.text("Bulk stats reset was cancelled.", NamedTextColor.YELLOW))
-            }
+            BulkOperationStatus.FAILED -> messages.sendRaw(sender, "bulk-stats-failed", "error" to result.error.toString())
+            BulkOperationStatus.CANCELLED -> messages.sendRaw(sender, "bulk-stats-cancelled")
             else -> {}
         }
 
@@ -233,8 +209,9 @@ class BulkCommand : Subcommand {
     }
 
     private suspend fun handleExport(plugin: PluginContext, sender: CommandSender, args: Array<String>) {
+        val messages = plugin.serviceManager.messageService
         if (args.size < 2) {
-            sender.sendMessage(Component.text("Usage: /xinv bulk export <group> <file>", NamedTextColor.RED))
+            messages.sendRaw(sender, "bulk-export-usage")
             return
         }
 
@@ -242,7 +219,7 @@ class BulkCommand : Subcommand {
         var fileName = args[1]
 
         if (plugin.serviceManager.groupService.getGroup(groupName) == null) {
-            sender.sendMessage(Component.text("Group '$groupName' not found.", NamedTextColor.RED))
+            messages.sendRaw(sender, "bulk-group-not-found", "group" to groupName)
             return
         }
 
@@ -253,49 +230,42 @@ class BulkCommand : Subcommand {
 
         val outputFile = File(plugin.plugin.dataFolder, "exports/$fileName")
 
-        sender.sendMessage(Component.text("Starting bulk export for group '$groupName'...", NamedTextColor.YELLOW))
+        messages.sendRaw(sender, "bulk-export-starting", "group" to groupName)
 
-        val result = plugin.serviceManager.bulkOperationService.exportGroup(sender, groupName, outputFile) { progress ->
-            if (progress.processed % 50 == 0) {
-                sender.sendMessage(Component.text("Progress: ${progress.processed}/${progress.totalPlayers} (${progress.percentComplete}%)", NamedTextColor.GRAY))
-            }
-        }
+        val result = plugin.serviceManager.bulkOperationService.exportGroup(sender, groupName, outputFile, progress(messages, sender))
 
         when (result.status) {
-            BulkOperationStatus.COMPLETED -> {
-                sender.sendMessage(Component.text("Bulk export completed!", NamedTextColor.GREEN))
-                sender.sendMessage(Component.text("  Exported: ${result.successCount} players", NamedTextColor.GRAY))
-                sender.sendMessage(Component.text("  File: ${outputFile.absolutePath}", NamedTextColor.GRAY))
-                sender.sendMessage(Component.text("  Duration: ${result.durationMs}ms", NamedTextColor.GRAY))
-            }
-            BulkOperationStatus.FAILED -> {
-                sender.sendMessage(Component.text("Bulk export failed: ${result.error}", NamedTextColor.RED))
-            }
-            BulkOperationStatus.CANCELLED -> {
-                sender.sendMessage(Component.text("Bulk export was cancelled.", NamedTextColor.YELLOW))
-            }
+            BulkOperationStatus.COMPLETED -> messages.sendRaw(sender, "bulk-export-completed",
+                "players" to result.successCount.toString(), "file" to outputFile.absolutePath,
+                "duration" to result.durationMs.toString())
+            BulkOperationStatus.FAILED -> messages.sendRaw(sender, "bulk-export-failed", "error" to result.error.toString())
+            BulkOperationStatus.CANCELLED -> messages.sendRaw(sender, "bulk-export-cancelled")
             else -> {}
         }
     }
 
     private fun handleStatus(plugin: PluginContext, sender: CommandSender) {
+        val messages = plugin.serviceManager.messageService
         val activeOps = plugin.serviceManager.bulkOperationService.getActiveOperations()
 
         if (activeOps.isEmpty()) {
-            sender.sendMessage(Component.text("No bulk operations currently running.", NamedTextColor.GRAY))
+            messages.sendRaw(sender, "bulk-status-none")
             return
         }
 
-        sender.sendMessage(Component.text("Active Bulk Operations:", NamedTextColor.GOLD))
+        messages.sendRaw(sender, "bulk-status-header")
         for (op in activeOps) {
-            sender.sendMessage(Component.text("  ${op.operationId}: ${op.operationType} on '${op.group}'", NamedTextColor.YELLOW))
-            sender.sendMessage(Component.text("    Progress: ${op.processed}/${op.totalPlayers} (${op.percentComplete}%)", NamedTextColor.GRAY))
+            messages.sendRaw(sender, "bulk-status-entry",
+                "id" to op.operationId, "operation" to op.operationType.toString(), "group" to op.group,
+                "processed" to op.processed.toString(), "total" to op.totalPlayers.toString(),
+                "percent" to op.percentComplete.toString())
         }
     }
 
     private suspend fun handleCancel(plugin: PluginContext, sender: CommandSender, args: Array<String>) {
+        val messages = plugin.serviceManager.messageService
         if (args.isEmpty()) {
-            sender.sendMessage(Component.text("Usage: /xinv bulk cancel <operation-id>", NamedTextColor.RED))
+            messages.sendRaw(sender, "bulk-cancel-usage")
             return
         }
 
@@ -303,20 +273,10 @@ class BulkCommand : Subcommand {
         val cancelled = plugin.serviceManager.bulkOperationService.cancelOperation(operationId)
 
         if (cancelled) {
-            sender.sendMessage(Component.text("Operation '$operationId' cancelled.", NamedTextColor.GREEN))
+            messages.sendRaw(sender, "bulk-cancelled", "id" to operationId)
         } else {
-            sender.sendMessage(Component.text("Operation '$operationId' not found or already completed.", NamedTextColor.RED))
+            messages.sendRaw(sender, "bulk-cancel-not-found", "id" to operationId)
         }
-    }
-
-    private fun sendUsage(sender: CommandSender) {
-        sender.sendMessage(Component.text("Bulk Operations:", NamedTextColor.GOLD))
-        sender.sendMessage(Component.text("  /xinv bulk clear <group> [--confirm]", NamedTextColor.YELLOW))
-        sender.sendMessage(Component.text("  /xinv bulk apply-template <group> <template> [--confirm]", NamedTextColor.YELLOW))
-        sender.sendMessage(Component.text("  /xinv bulk reset-stats <group> [--confirm]", NamedTextColor.YELLOW))
-        sender.sendMessage(Component.text("  /xinv bulk export <group> <file>", NamedTextColor.YELLOW))
-        sender.sendMessage(Component.text("  /xinv bulk status", NamedTextColor.YELLOW))
-        sender.sendMessage(Component.text("  /xinv bulk cancel <operation-id>", NamedTextColor.YELLOW))
     }
 
     private fun getSenderId(sender: CommandSender): UUID {

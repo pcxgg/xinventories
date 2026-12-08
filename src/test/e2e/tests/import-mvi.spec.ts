@@ -4,7 +4,7 @@ import { spawnPos, toNether, toOverworld } from './support/worlds.js';
 import { countItem, listFiles, offlineUuid, reloadXinv, runFile, useXinvGroups, waitFor, xinvPlayerFile } from './support/run-dir.js';
 import { importDetect } from './support/imports.js';
 
-// Real Multiverse-Inventories 5.3.6 (on Multiverse-Core 5.8.1), see the 'imports' environment in
+// Real Multiverse-Inventories 5.3.6 (on Multiverse-Core 5.8.2), see the 'imports' environment in
 // build.gradle. MVI separates the overworld ("survival" group) from the nether ("nether" group);
 // xInventories starts with a single group so it never fights MVI over the inventory, then switches
 // to its own survival + nether groups and imports what MVI wrote.

@@ -457,7 +457,7 @@ plugwright {
             spec.rconPort.set(e2eImportsRconPort)
             spec.jvmArgs.set(['-Xmx2G'])
             spec.downloadPlugins { dl ->
-                dl.url('https://github.com/Multiverse/Multiverse-Core/releases/download/5.8.1/multiverse-core-5.8.1.jar')
+                dl.url('https://github.com/Multiverse/Multiverse-Core/releases/download/5.8.2/multiverse-core-5.8.2.jar')
                 dl.url('https://github.com/Multiverse/Multiverse-Inventories/releases/download/5.3.6/multiverse-inventories-5.3.6.jar')
             }
             spec.writeFiles { files ->
@@ -472,7 +472,7 @@ plugwright {
                 }
             }
         }
-        // Real MyWorlds 2.0.1 (+ BKCommonLib, both run on Paper 26.3) with per-world inventories, in
+        // Real MyWorlds 2.0.1 (+ BKCommonLib 2.0.6, both run on Paper 26.3) with per-world inventories, in
         // its own server so it does not fight Multiverse-Inventories over the inventory. It also
         // carries a Multiverse-Inventories data folder WITHOUT the plugin (server-files/myworlds,
         // files written by MVI 5.3.6), the state a server is in after removing MVI.
@@ -483,7 +483,9 @@ plugwright {
             spec.rconPort.set(e2eMyWorldsRconPort)
             spec.jvmArgs.set(['-Xmx2G'])
             spec.downloadPlugins { dl ->
-                dl.url('https://ci.mg-dev.eu/job/BKCommonLib/2073/artifact/build/BKCommonLib-2.0.5-SNAPSHOT-2073.jar')
+                // The BKCommonLib 2.0.6 release from mg-dev's Maven repository (newer than the 2.0.5
+                // snapshot build 2073 used before); MyWorlds build 370 is the 2.0.1 release.
+                dl.url('https://ci.mg-dev.eu/plugin/repository/everything/com/bergerkiller/bukkit/BKCommonLib/2.0.6/BKCommonLib-2.0.6.jar')
                 dl.url('https://ci.mg-dev.eu/job/MyWorlds/370/artifact/target/MyWorlds-2.0.1-370.jar')
             }
             spec.writeFiles { files ->

@@ -304,6 +304,22 @@ class CommandManagerTest {
         }
 
         @Test
+        @DisplayName("Every alias reaches its own subcommand (no alias repeats a name or another alias)")
+        fun aliasesDoNotCollide() {
+            val all = commandManager.getAllSubcommands()
+            val names = all.map { it.name.lowercase() }.toSet()
+            val seen = mutableMapOf<String, String>()
+            all.forEach { sub ->
+                sub.aliases.map { it.lowercase() }.forEach { alias ->
+                    assertFalse(alias in names, "alias '$alias' of ${sub.name} is another subcommand's name")
+                    val other = seen.put(alias, sub.name)
+                    assertNull(other, "alias '$alias' is declared by both ${sub.name} and $other")
+                    assertEquals(sub.name, commandManager.getSubcommand(alias)!!.name)
+                }
+            }
+        }
+
+        @Test
         @DisplayName("Should return subcommand by short alias")
         fun returnSubcommandByShortAlias() {
             // GroupCommand has aliases: ["groups", "g"]

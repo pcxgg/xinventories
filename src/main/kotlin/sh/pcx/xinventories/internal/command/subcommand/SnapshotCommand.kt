@@ -8,12 +8,12 @@ import sh.pcx.xinventories.internal.model.VersionTrigger
 
 /**
  * Command to create a manual inventory snapshot.
- * Usage: /xinv snapshot <player> [group]
+ * Usage: /xinv snapshot <player> [reason]
  */
 class SnapshotCommand : Subcommand {
 
     override val name = "snapshot"
-    override val aliases = listOf("snap", "backup")
+    override val aliases = listOf("snap")
     override val permission = "xinventories.command.snapshot"
     override val usage = "/xinv snapshot <player> [reason]"
     override val description = "Create a manual inventory snapshot"

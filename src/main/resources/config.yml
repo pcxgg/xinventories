@@ -493,7 +493,8 @@ startup:
 # start-up and every six hours xInventories asks it one question: what is new for xInventories.
 # Nothing about this server is sent, nothing is downloaded or installed on its own, and when the
 # service cannot be reached nothing changes. What it says is logged in the console, and players
-# with the xinventories.notify permission are told when they join.
+# with the xinventories.notify permission are told when they join. /xinv reload applies these
+# switches at once: a check switched on asks right away.
 # More: https://docs.pcx.sh/xinventories/
 service:
   # Off: xInventories never contacts the service (the commands below are then unavailable).

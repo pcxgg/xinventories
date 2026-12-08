@@ -11,9 +11,10 @@ import sh.pcx.xinventories.internal.util.Logging
  * answers mean for admins ([notices]) and the last error for `/xinv report` ([reports]).
  *
  * [start] asks the service once (off the main thread) and again every six hours, unless every
- * part that needs the answer is switched off under `service:`. Nothing waits for an answer,
- * nothing is disabled or changed because of one, and an unreachable service changes nothing.
- * [stop] on disable.
+ * part that needs the answer is switched off under `service:`. [applySettings] after /xinv reload
+ * starts or stops the six-hourly check to match the switches and asks at once when a part was
+ * switched on. Nothing waits for an answer, nothing is disabled or changed because of one, and an
+ * unreachable service changes nothing. [stop] on disable.
  */
 class PcxService(private val plugin: PluginContext, baseUrl: String = ServiceClient.configuredUrl()) {
 
@@ -39,12 +40,34 @@ class PcxService(private val plugin: PluginContext, baseUrl: String = ServiceCli
     private var stopping = false
     private var timer: TaskHandle? = null
 
+    /** The switches last put in force by [applySettings]; null before [start]. */
+    private var applied: ServiceConfig? = null
+
     /** Remembers the plugin's errors for /xinv report, asks the service, and every six hours again. */
     fun start() {
         // Remembers the last error for /xinv report; sends nothing.
         plugin.plugin.logger.addHandler(reports.handler())
-        askService()
-        timer = plugin.scheduler.runGlobalTimer(CHECK_TICKS, CHECK_TICKS) { askService() }
+        applySettings()
+    }
+
+    /**
+     * Puts the `service:` switches in force, at start and after /xinv reload: the six-hourly check
+     * runs while a part that needs it is on and is stopped otherwise, and the service is asked at
+     * once when such a part is on for the first time or was just switched on.
+     */
+    @Synchronized
+    fun applySettings() {
+        if (stopping) return
+        val now = settings
+        val before = applied
+        applied = now
+        if (!now.checks) {
+            timer?.cancel()
+            timer = null
+            return
+        }
+        if (timer == null) timer = plugin.scheduler.runGlobalTimer(CHECK_TICKS, CHECK_TICKS) { askService() }
+        if (before == null || now.checkSwitchedOn(before)) askService()
     }
 
     /**
@@ -79,8 +102,10 @@ class PcxService(private val plugin: PluginContext, baseUrl: String = ServiceCli
     /** Stops the timer and the HTTP client and forgets the error handler. */
     fun stop() {
         stopping = true
-        timer?.cancel()
-        timer = null
+        synchronized(this) {
+            timer?.cancel()
+            timer = null
+        }
         client.close()
         plugin.plugin.logger.removeHandler(reports.handler())
     }

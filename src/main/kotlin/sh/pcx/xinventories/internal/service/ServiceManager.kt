@@ -530,6 +530,9 @@ class ServiceManager(
     fun reload() {
         Logging.debug { "Reloading services..." }
 
+        // Start or stop the PCX service check to match service:, asking at once for a part switched on
+        if (::pcxService.isInitialized) pcxService.applySettings()
+
         // Reload group service
         groupService.reload()
 

@@ -35,6 +35,12 @@ data class ServiceConfig(
     /** Whether the start-up check runs at all: something it fetches is wanted. */
     val checks: Boolean get() = updatesOn || announcementsOn || compatibilityOn
 
+    /** Whether a part the check serves (updates, announcements, compatibility) is on here but was off in [previous]. */
+    fun checkSwitchedOn(previous: ServiceConfig): Boolean =
+        (updatesOn && !previous.updatesOn) ||
+            (announcementsOn && !previous.announcementsOn) ||
+            (compatibilityOn && !previous.compatibilityOn)
+
     companion object {
         /** Reads `service.*` from [config]; a missing key is on. */
         fun read(config: ConfigurationSection): ServiceConfig {

@@ -833,7 +833,8 @@ Three commands use the service only when an admin runs them:
 
 Each part has its own switch under `service:` in config.yml (`updates`, `announcements`,
 `compatibility`, `changelog`, `languages`, `reports`), and `service.enabled: false` stops every
-request to the service. Announcements already shown are listed in `announcements-shown.txt`.
+request to the service. `/xinv reload` applies the switches at once; switching `updates`,
+`announcements` or `compatibility` on asks the service right away. Announcements already shown are listed in `announcements-shown.txt`.
 
 ## Metrics
 

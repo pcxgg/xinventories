@@ -68,6 +68,7 @@ class EconomyNonBlockingTest {
         val groupService = mockk<GroupService> {
             every { getDefaultGroup() } returns survival
             every { getAllGroups() } returns listOf(survival)
+            every { getGroup(any()) } returns null
         }
         val configManager = mockk<ConfigManager> { every { mainConfig } returns MainConfig() }
         val plugin = mockk<XInventories> { every { this@mockk.configManager } returns configManager }

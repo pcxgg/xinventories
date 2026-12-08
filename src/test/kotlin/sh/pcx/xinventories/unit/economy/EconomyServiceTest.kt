@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Assertions.*
 import sh.pcx.xinventories.XInventories
 import sh.pcx.xinventories.internal.config.ConfigManager
 import sh.pcx.xinventories.internal.config.MainConfig
+import sh.pcx.xinventories.api.model.GroupSettings
 import sh.pcx.xinventories.internal.model.Group
 import sh.pcx.xinventories.internal.service.EconomyService
 import sh.pcx.xinventories.internal.service.GroupService
@@ -79,6 +80,8 @@ class EconomyServiceTest {
         // Mock Group
         val group = mockk<Group> {
             every { name } returns testGroup
+            every { parent } returns null
+            every { settings } returns GroupSettings()
         }
 
         // Mock GroupService
@@ -269,6 +272,8 @@ class EconomyServiceTest {
             // Setup second group
             val creativeGroup = mockk<Group> {
                 every { name } returns toGroup
+                every { parent } returns null
+                every { settings } returns GroupSettings()
             }
             every { groupService.getGroup(toGroup) } returns creativeGroup
             every { groupService.getAllGroups() } returns listOf(

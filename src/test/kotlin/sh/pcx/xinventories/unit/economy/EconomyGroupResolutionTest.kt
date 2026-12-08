@@ -70,6 +70,7 @@ class EconomyGroupResolutionTest {
             every { getGroupForPlayer(player, "world_nether") } returns group("vip_nether")
             every { getDefaultGroup() } returns group("survival")
             every { getAllGroups() } returns listOf("survival", "arena", "vip", "nether", "vip_nether").map(::group)
+            every { getGroup(any()) } returns null
         }
         val configManager = mockk<ConfigManager> { every { mainConfig } returns MainConfig() }
         val plugin = mockk<XInventories> { every { this@mockk.configManager } returns configManager }

@@ -149,7 +149,7 @@ class EconomyService(
      * @return The player's balance in the group
      */
     fun getBalance(uuid: UUID, group: String): Double {
-        if (!enabled || !separateByGroup) {
+        if (!enabled || !hasOwnBalance(group)) {
             val offlinePlayer = Bukkit.getOfflinePlayer(uuid)
             return vaultBridge?.getBalance(offlinePlayer) ?: 0.0
         }
@@ -196,7 +196,7 @@ class EconomyService(
      * instead of blocking. 0 when the record cannot be read (nothing is cached then).
      */
     suspend fun getBalanceAsync(uuid: UUID, group: String): Double {
-        if (!enabled || !separateByGroup) return getBalance(uuid, group)
+        if (!enabled || !hasOwnBalance(group)) return getBalance(uuid, group)
         cachedBalance(uuid, group)?.let { return it }
         return try {
             loadBalanceFromStorage(uuid, group)
@@ -221,7 +221,7 @@ class EconomyService(
     fun warm(uuid: UUID) {
         if (!enabled || !separateByGroup) return
         plugin.scope.launch(plugin.storageDispatcher) {
-            groupService.getAllGroups().forEach { getBalanceAsync(uuid, it.name) }
+            groupService.getAllGroups().filter { hasOwnBalance(it.name) }.forEach { getBalanceAsync(uuid, it.name) }
         }
     }
 
@@ -304,7 +304,7 @@ class EconomyService(
     fun setBalance(uuid: UUID, group: String, amount: Double): Boolean {
         if (!enabled) return false
 
-        if (!separateByGroup) {
+        if (!hasOwnBalance(group)) {
             val offlinePlayer = Bukkit.getOfflinePlayer(uuid)
             return vaultBridge?.setBalance(offlinePlayer, amount) ?: false
         }
@@ -339,7 +339,7 @@ class EconomyService(
         if (amount < 0) return false
 
         val targetGroup = group ?: currentGroupOf(player)
-        if (!enabled || !separateByGroup) {
+        if (!enabled || !hasOwnBalance(targetGroup)) {
             val currentBalance = getBalance(player, targetGroup)
             return setBalance(player, currentBalance + amount, targetGroup)
         }
@@ -353,7 +353,7 @@ class EconomyService(
      */
     fun deposit(uuid: UUID, group: String, amount: Double): Boolean {
         if (amount < 0 || !enabled) return false
-        if (!separateByGroup) return setBalance(uuid, group, getBalance(uuid, group) + amount)
+        if (!hasOwnBalance(group)) return setBalance(uuid, group, getBalance(uuid, group) + amount)
 
         synchronized(balanceLock) {
             val current = cachedBalance(uuid, group)
@@ -376,7 +376,7 @@ class EconomyService(
         if (amount < 0) return false
 
         val targetGroup = group ?: currentGroupOf(player)
-        if (!enabled || !separateByGroup) {
+        if (!enabled || !hasOwnBalance(targetGroup)) {
             val currentBalance = getBalance(player, targetGroup)
             if (currentBalance < amount) return false
             return setBalance(player, currentBalance - amount, targetGroup)
@@ -390,7 +390,7 @@ class EconomyService(
      */
     fun withdraw(uuid: UUID, group: String, amount: Double): WithdrawResult {
         if (amount < 0 || !enabled) return WithdrawResult.FAILED
-        if (!separateByGroup) {
+        if (!hasOwnBalance(group)) {
             val balance = getBalance(uuid, group)
             if (balance < amount) return WithdrawResult.INSUFFICIENT_FUNDS
             return if (setBalance(uuid, group, balance - amount)) WithdrawResult.SUCCESS else WithdrawResult.FAILED
@@ -439,8 +439,8 @@ class EconomyService(
             return false
         }
 
-        if (fromGroup == toGroup) {
-            return true // No-op
+        if (fromGroup == toGroup || (!hasOwnBalance(fromGroup) && !hasOwnBalance(toGroup))) {
+            return true // No-op: the same balance
         }
 
         // Fails while the source balance is not in memory (it is being read); the destination
@@ -476,8 +476,20 @@ class EconomyService(
     fun hasGroupEconomy(groupName: String): Boolean {
         if (!enabled || !separateByGroup) return false
 
-        val group = groupService.getGroup(groupName) ?: return false
-        return groupService.effectiveSettings(group).separateEconomy
+        if (groupService.getGroup(groupName) == null) return false
+        return hasOwnBalance(groupName)
+    }
+
+    /**
+     * Whether [group] keeps a balance of its own: `economy.separate-by-group` is on and the group
+     * does not set `separate-economy: false`. A group without one uses the server's economy plugin
+     * balance (the provider xInventories wraps), shared with every other such group, as all groups
+     * do when `separate-by-group` is off. A name that is not a group keeps its own balance.
+     */
+    private fun hasOwnBalance(group: String): Boolean {
+        if (!separateByGroup) return false
+        val known = groupService.getGroup(group) ?: return true
+        return groupService.effectiveSettings(known).separateEconomy
     }
 
     /**

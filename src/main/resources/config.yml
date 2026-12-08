@@ -205,7 +205,8 @@ locking:
   enabled: true
   # Message shown when locked player tries to modify inventory
   default-message: "<red>Your inventory is currently locked."
-  # Allow admins with xinventories.lock.bypass to modify locked inventories
+  # Allow players with xinventories.lock.bypass (nobody by default, operators included) to
+  # modify locked inventories
   allow-admin-bypass: true
 
 # ============================================================

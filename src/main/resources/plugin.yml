@@ -39,6 +39,63 @@ permissions:
       xinventories.language: true
       xinventories.report: true
       xinventories.gui: true
+      # Every node the code checks, listed here as well as under the wildcards above, so
+      # xinventories.admin names everything it grants (bypass nodes excepted).
+      xinventories.admin.audit: true
+      xinventories.admin.audit.export: true
+      xinventories.admin.bulk: true
+      xinventories.admin.compare: true
+      xinventories.admin.deaths: true
+      xinventories.admin.edit: true
+      xinventories.admin.expiration: true
+      xinventories.admin.export: true
+      xinventories.admin.groups: true
+      xinventories.admin.import: true
+      xinventories.admin.merge: true
+      xinventories.admin.search: true
+      xinventories.admin.stats: true
+      xinventories.admin.tempgroup: true
+      xinventories.admin.templates: true
+      xinventories.admin.versions: true
+      xinventories.command.backup: true
+      xinventories.command.balance: true
+      xinventories.command.balance.set: true
+      xinventories.command.balance.transfer: true
+      xinventories.command.cache: true
+      xinventories.command.convert: true
+      xinventories.command.deaths: true
+      xinventories.command.deaths.restore: true
+      xinventories.command.debug: true
+      xinventories.command.group: true
+      xinventories.command.gui: true
+      xinventories.command.history: true
+      xinventories.command.import: true
+      xinventories.command.itemformat: true
+      xinventories.command.load: true
+      xinventories.command.lock: true
+      xinventories.command.mine: true
+      xinventories.command.mine.death: true
+      xinventories.command.pattern: true
+      xinventories.command.reload: true
+      xinventories.command.restore: true
+      xinventories.command.restrict: true
+      xinventories.command.return: true
+      xinventories.command.save: true
+      xinventories.command.save.others: true
+      xinventories.command.snapshot: true
+      xinventories.command.sync: true
+      xinventories.command.sync.unlock: true
+      xinventories.command.template: true
+      xinventories.command.template.apply: true
+      xinventories.command.template.create: true
+      xinventories.command.template.delete: true
+      xinventories.command.template.edit: true
+      xinventories.command.template.reload: true
+      xinventories.command.vault: true
+      xinventories.command.vault.others: true
+      xinventories.command.world: true
+      xinventories.expiration.exempt: true
+      xinventories.reset: true
 
   xinventories.command.*:
     description: Every /xinv command
@@ -350,8 +407,8 @@ permissions:
     default: op
 
   xinventories.lock.bypass:
-    description: Bypass inventory locks
-    default: op
+    description: Bypass inventory locks (given to nobody by default, operators included)
+    default: false
 
   xinventories.gamemode.bypass:
     description: Keep your gamemode when entering a group that enforces one (enforce-gamemode)

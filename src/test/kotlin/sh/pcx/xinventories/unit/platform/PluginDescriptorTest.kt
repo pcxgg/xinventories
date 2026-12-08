@@ -10,19 +10,10 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.File
 
+/** What the kit's DescriptorContract (DescriptorContractTest) does not check: the author everywhere it is named. */
 class PluginDescriptorTest {
 
     private val yaml = YamlConfiguration.loadConfiguration(File("src/main/resources/plugin.yml"))
-
-    @Test
-    fun `Folia loads the plugin`() {
-        assertTrue(yaml.getBoolean("folia-supported"), "Folia refuses plugins without folia-supported: true")
-    }
-
-    @Test
-    fun `the oldest supported API version is declared`() {
-        assertEquals("1.20", yaml.getString("api-version"))
-    }
 
     @Test
     fun `the author is Supatuck in plugin yml, the Velocity descriptor and the licence`() {

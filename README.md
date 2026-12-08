@@ -141,7 +141,7 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 ### Admin Permission
 | Permission | Description | Default |
 |------------|-------------|---------|
-| `xinventories.admin` | Full admin access: `xinventories.command.*`, `xinventories.admin.*` and the PCX service permissions below (not bypass) | op |
+| `xinventories.admin` | Full admin access: `xinventories.command.*`, `xinventories.admin.*`, `xinventories.expiration.exempt`, `xinventories.reset` and the PCX service permissions below (not bypass) | op |
 | `xinventories.command.*` | Every `/xinv` command | op |
 | `xinventories.admin.*` | Every admin tool below | op |
 
@@ -207,7 +207,7 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 |------------|-------------|---------|
 | `xinventories.bypass` | Bypass all inventory switching | false |
 | `xinventories.bypass.<group>` | Bypass switching for specific group | false |
-| `xinventories.lock.bypass` | Bypass inventory locks | op |
+| `xinventories.lock.bypass` | Bypass inventory locks | false |
 | `xinventories.gamemode.bypass` | Keep your gamemode when entering a group with `enforce-gamemode` | false |
 
 ## Configuration

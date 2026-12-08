@@ -101,10 +101,13 @@ class MessageService(private val plugin: PluginContext) {
     }
 
     /**
-     * Sends a message without prefix.
+     * Sends a message without prefix, one chat message per line: where the text of [key] has a
+     * line break the next line is sent on its own, as with [lines]. Placeholder values are not split.
      */
     fun sendRaw(sender: CommandSender, key: String, vararg placeholders: Pair<String, String>) {
-        sender.sendMessage(getFor(sender, key, *placeholders))
+        config.getMessage(key, localeOf(sender)).split('\n').forEach { line ->
+            sender.sendMessage(format(line, placeholders))
+        }
     }
 
     /**

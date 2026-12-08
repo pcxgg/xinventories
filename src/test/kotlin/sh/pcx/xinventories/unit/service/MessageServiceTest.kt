@@ -487,6 +487,24 @@ class MessageServiceTest {
             val text = messageSlot.captured.toPlainText()
             assertTrue(text.contains("creative"))
         }
+
+        @Test
+        @DisplayName("Should send each line of a multi-line message as its own chat message")
+        fun sendRawSplitsLines() {
+            val sender = createMockCommandSender()
+            val sent = mutableListOf<Component>()
+            every { sender.sendMessage(capture(sent)) } just Runs
+
+            messageService.sendRaw(sender, "whoami-status",
+                "world" to "world", "group" to "survival", "gamemode" to "SURVIVAL",
+                "reason" to "first\nsecond")
+
+            assertEquals(
+                listOf("=== Inventory Status ===", "World: world", "Group: survival",
+                    "GameMode: SURVIVAL", "Reason: first\nsecond"),
+                sent.map { it.toPlainText() }
+            )
+        }
     }
 
     // =========================================================================

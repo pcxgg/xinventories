@@ -14,14 +14,15 @@ import sh.pcx.xinventories.internal.platform.sendMessage
  * - /xinv import detect - Detect importable plugins
  * - /xinv import preview <plugin> - Preview import (dry run)
  * - /xinv import <plugin> [--confirm] - Execute import
- * - /xinv import <plugin> mapping - Show/edit group mapping
+ * - /xinv import mapping <plugin> - Show/edit group mapping (also /xinv import <plugin> mapping)
+ * - /xinv import report - Show the last import report
  */
 class ImportCommand(private val importService: ImportService) : Subcommand {
 
     override val name = "import"
     override val aliases = emptyList<String>()
     override val permission = "xinventories.command.import"
-    override val usage = "/xinv import detect | preview <plugin> | <plugin> [--confirm] | <plugin> mapping"
+    override val usage = "/xinv import detect | preview <plugin> | <plugin> [--confirm] | mapping <plugin> | report"
     override val description = "Import data from other inventory plugins"
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
@@ -46,8 +47,12 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
             }
             "report" -> handleReport(sender)
             else -> {
-                // Treat as plugin name
-                handleImport(sender, args)
+                // Treat as plugin name; "<plugin> mapping" is the same as "mapping <plugin>"
+                if (args.size >= 2 && args[1].equals("mapping", ignoreCase = true)) {
+                    handleMapping(sender, args[0])
+                } else {
+                    handleImport(sender, args)
+                }
             }
         }
     }
@@ -65,21 +70,24 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
         sender.sendMessage("    Import data from a plugin")
         sender.sendMessage("    Use --confirm to skip confirmation prompt")
         sender.sendMessage("")
-        sender.sendMessage("  /xinv import <plugin> mapping")
+        sender.sendMessage("  /xinv import mapping <plugin>")
         sender.sendMessage("    View or edit group mappings")
         sender.sendMessage("")
         sender.sendMessage("  /xinv import report")
         sender.sendMessage("    View last import report")
         sender.sendMessage("")
-        sender.sendMessage("Supported plugins: pwi (PerWorldInventory), mvi (Multiverse-Inventories), myworlds (MyWorlds)")
+        sender.sendMessage("Supported plugins: " + importService.getSources().joinToString(", ") { "${it.id} (${it.name})" })
     }
+
+    /** Every registered import source id, for the "Available:" lines. */
+    private fun availableSources(): String = "Available: " + importService.getSources().joinToString(", ") { it.id }
 
     private fun handleDetect(sender: CommandSender): Boolean {
         val availableSources = importService.detectSources()
 
         if (availableSources.isEmpty()) {
             sender.sendMessage("No importable data sources detected.")
-            sender.sendMessage("Checked for: PerWorldInventory, Multiverse-Inventories, MyWorlds")
+            sender.sendMessage("Checked for: " + importService.getSources().joinToString(", ") { it.name })
             return true
         }
 
@@ -111,7 +119,7 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
     private suspend fun handlePreview(sender: CommandSender, args: Array<String>): Boolean {
         if (args.isEmpty()) {
             sender.sendMessage("Usage: /xinv import preview <plugin>")
-            sender.sendMessage("Available: pwi, mvi, myworlds")
+            sender.sendMessage(availableSources())
             return true
         }
 
@@ -120,7 +128,7 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
 
         if (source == null) {
             sender.sendMessage("Unknown import source: ${args[0]}")
-            sender.sendMessage("Available: pwi, mvi, myworlds")
+            sender.sendMessage(availableSources())
             return true
         }
 
@@ -152,7 +160,7 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
         sender.sendMessage(preview.getSummary())
         sender.sendMessage("")
         sender.sendMessage("To import, run: /xinv import $sourceId --confirm")
-        sender.sendMessage("To edit mappings: /xinv import $sourceId mapping")
+        sender.sendMessage("To edit mappings: /xinv import mapping $sourceId")
 
         return true
     }
@@ -165,7 +173,7 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
 
         if (source == null) {
             sender.sendMessage("Unknown import source: ${args[0]}")
-            sender.sendMessage("Available: pwi, mvi, myworlds")
+            sender.sendMessage(availableSources())
             return true
         }
 
@@ -256,7 +264,7 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
 
         if (source == null) {
             sender.sendMessage("Unknown import source: $sourceId")
-            sender.sendMessage("Available: pwi, mvi, myworlds")
+            sender.sendMessage(availableSources())
             return true
         }
 

@@ -1421,4 +1421,25 @@ class MessageServiceTest {
             assertEquals(evil, plainSerializer.serialize(component))
         }
     }
+
+    @Nested
+    @DisplayName("lines()")
+    inner class LinesTests {
+
+        @Test
+        @DisplayName("splits a message at its line breaks, with placeholders in every line")
+        fun splitsAtLineBreaks() {
+            every { configManager.messagesConfig } returns MessagesConfig(
+                messages = mapOf("lore" to "<gray>Worlds: {count}\n\n<yellow>Click for {group}")
+            )
+            val lines = messageService.lines("lore", "count" to "3", "group" to "<b>pvp")
+            assertEquals(listOf("Worlds: 3", "", "Click for <b>pvp"), lines.map { it.toPlainText() })
+        }
+
+        @Test
+        @DisplayName("a message without line breaks is one line")
+        fun oneLine() {
+            assertEquals(listOf("Back"), messageService.lines("gui-back").map { it.toPlainText() })
+        }
+    }
 }

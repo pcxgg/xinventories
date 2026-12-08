@@ -412,7 +412,7 @@ data class MessagesConfig(
             "report-sent" to "<green>Report sent: <white>{url}</white> (kept 30 days; anyone with the link can read it).",
             "report-rate-limited" to "<red>Too many reports are being sent right now; try again in {seconds} seconds.",
             "report-failed" to "<red>The report could not be sent: {error}",
-        )
+        ) + AdminMessageDefaults.all()
     }
 
     /** The text of [key] for a recipient whose client is set to [locale] (null: the default language). */

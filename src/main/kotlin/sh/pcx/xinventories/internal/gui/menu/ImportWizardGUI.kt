@@ -523,7 +523,7 @@ class ImportWizardGUI(
         }
 
         // Close button
-        setItem(5, 8, GUIComponents.closeButton())
+        setItem(5, 8, GUIComponents.closeButton(messages))
     }
 
     private fun getSourceMaterial(sourceId: String): Material {

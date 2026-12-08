@@ -244,7 +244,7 @@ class InventoryComparisonGUI(
         setItem(5, 6, createStatsComparisonItem())
 
         // Close button
-        setItem(5, 8, GUIComponents.closeButton())
+        setItem(5, 8, GUIComponents.closeButton(messages))
     }
 
     private fun createPlayerHeader(name: String, hasData: Boolean): GUIItem {

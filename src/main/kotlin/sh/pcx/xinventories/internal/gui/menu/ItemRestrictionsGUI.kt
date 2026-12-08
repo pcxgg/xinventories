@@ -80,7 +80,7 @@ class ItemRestrictionsGUI(
                 .lore("The group '$groupName' does not exist")
                 .build()
             )
-            setItem(49, GUIComponents.closeButton())
+            setItem(49, GUIComponents.closeButton(messages))
             return
         }
 
@@ -112,7 +112,7 @@ class ItemRestrictionsGUI(
 
         // Previous page (slot 45)
         if (currentPage > 0) {
-            setItem(45, GUIComponents.previousPageButton(currentPage + 1) {
+            setItem(45, GUIComponents.previousPageButton(messages, currentPage + 1) {
                 currentPage--
                 setupItems()
                 refreshInventory()
@@ -173,7 +173,7 @@ class ItemRestrictionsGUI(
         val totalPatterns = workingConfig.getActivePatterns().size + workingConfig.stripOnExit.size
         val totalPages = (totalPatterns + patternsPerPage - 1) / patternsPerPage
         if (currentPage < totalPages - 1) {
-            setItem(52, GUIComponents.nextPageButton(currentPage + 1) {
+            setItem(52, GUIComponents.nextPageButton(messages, currentPage + 1) {
                 currentPage++
                 setupItems()
                 refreshInventory()
@@ -183,7 +183,7 @@ class ItemRestrictionsGUI(
         }
 
         // Close button (slot 53)
-        setItem(53, GUIComponents.closeButton())
+        setItem(53, GUIComponents.closeButton(messages))
 
         // Add item drop zone indicator (slot 49)
         setItem(49, GUIItemBuilder()

@@ -242,7 +242,7 @@ class PlayerLookupGUI(
 
         // Page navigation
         if (page > 0) {
-            setItem(48, GUIComponents.previousPageButton(page + 1) {
+            setItem(48, GUIComponents.previousPageButton(messages, page + 1) {
                 // Note: This lambda won't work directly - need to handle in click
             })
             items[48] = GUIItemBuilder()

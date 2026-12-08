@@ -195,7 +195,7 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
         )
 
         // Close button
-        setItem(5, 4, GUIComponents.closeButton())
+        setItem(5, 4, GUIComponents.closeButton(messages))
     }
 
     /** A button that opens the menu [open] builds for a viewer with [permission]. */

@@ -38,7 +38,7 @@ class GroupDetailGUI(
                 .name("Group Not Found", NamedTextColor.RED)
                 .build()
             )
-            setItem(40, GUIComponents.backButton {})
+            setItem(40, GUIComponents.backButton(messages) {})
             return
         }
 

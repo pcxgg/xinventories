@@ -1,18 +1,17 @@
 package sh.pcx.xinventories.internal.gui
 
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import sh.pcx.xinventories.internal.platform.createInventory
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
-import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
  * Abstract base class for GUI implementations.
@@ -24,6 +23,9 @@ abstract class AbstractGUI(
 ) : GUI {
 
     protected val items = mutableMapOf<Int, GUIItem>()
+
+    /** Every word a menu shows comes from the messages files. */
+    protected val messages: MessageService get() = plugin.serviceManager.messageService
     protected var inventory: Inventory? = null
 
     override fun createInventory(player: Player): Inventory {
@@ -63,7 +65,7 @@ abstract class AbstractGUI(
                 load()
             } catch (e: Exception) {
                 Logging.error("Failed to load ${this@AbstractGUI.javaClass.simpleName}", e)
-                player.sendMessage(Component.text("Could not load this menu; see the console.", NamedTextColor.RED))
+                messages.sendRaw(player, "gui-load-failed")
                 return@launch
             }
             if (player.isOnline) plugin.guiManager.open(player, this@AbstractGUI)

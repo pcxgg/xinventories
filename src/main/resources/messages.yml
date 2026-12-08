@@ -432,3 +432,16 @@ messages:
   report-rate-limited: "<red>Too many reports are being sent right now; try again in {seconds} seconds."
   # {error}: why.
   report-failed: "<red>The report could not be sent: {error}"
+
+  # ═══════════════════════════════════════
+  # Menus: shared buttons
+  # ═══════════════════════════════════════
+  gui-load-failed: "<red>Could not load this menu; see the console."
+  gui-back: "<red>Back"
+  gui-close: "<red>Close"
+  gui-previous-page: "<yellow>Previous Page"
+  gui-next-page: "<yellow>Next Page"
+  # {page}: the page shown now.
+  gui-current-page: "Current page: {page}"
+  gui-confirm: "<green>Confirm"
+  gui-cancel: "<red>Cancel"

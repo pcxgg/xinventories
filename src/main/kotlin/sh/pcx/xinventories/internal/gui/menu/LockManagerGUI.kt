@@ -137,7 +137,7 @@ class LockManagerGUI(
 
         // Previous page
         if (currentPage > 0) {
-            setItem(45, GUIComponents.previousPageButton(currentPage + 1) {
+            setItem(45, GUIComponents.previousPageButton(messages, currentPage + 1) {
                 currentPage--
                 setupItems()
                 refreshInventory()
@@ -160,7 +160,7 @@ class LockManagerGUI(
         // Next page
         val totalPages = (locks.size + locksPerPage - 1) / locksPerPage
         if (currentPage < totalPages - 1) {
-            setItem(53, GUIComponents.nextPageButton(currentPage + 1) {
+            setItem(53, GUIComponents.nextPageButton(messages, currentPage + 1) {
                 currentPage++
                 setupItems()
                 refreshInventory()
@@ -170,7 +170,7 @@ class LockManagerGUI(
         }
 
         // Close button
-        setItem(52, GUIComponents.closeButton())
+        setItem(52, GUIComponents.closeButton(messages))
     }
 
     private fun createFilterButton(mode: FilterMode, material: Material, name: String): GUIItem {

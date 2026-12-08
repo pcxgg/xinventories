@@ -157,12 +157,12 @@ class ExportToolGUI(
         )
 
         // Close button
-        setItem(5, 4, GUIComponents.closeButton())
+        setItem(5, 4, GUIComponents.closeButton(messages))
     }
 
     private fun setupPlayerSelection() {
         // Back button
-        setItem(0, 0, GUIComponents.backButton {
+        setItem(0, 0, GUIComponents.backButton(messages) {
             // Handled below
         }.let { item ->
             GUIItem(item.itemStack) { event ->
@@ -209,7 +209,7 @@ class ExportToolGUI(
 
     private fun setupGroupSelection() {
         // Back button
-        setItem(0, 0, GUIComponents.backButton {
+        setItem(0, 0, GUIComponents.backButton(messages) {
             // Handled below
         }.let { item ->
             GUIItem(item.itemStack) { event ->
@@ -250,7 +250,7 @@ class ExportToolGUI(
 
     private fun setupAllExport() {
         // Back button
-        setItem(0, 0, GUIComponents.backButton {
+        setItem(0, 0, GUIComponents.backButton(messages) {
             // Handled below
         }.let { item ->
             GUIItem(item.itemStack) { event ->
@@ -331,7 +331,7 @@ class ExportToolGUI(
         )
 
         // Close button
-        setItem(5, 8, GUIComponents.closeButton())
+        setItem(5, 8, GUIComponents.closeButton(messages))
     }
 
     private fun setupPagination() {
@@ -344,7 +344,7 @@ class ExportToolGUI(
 
         // Previous page
         if (currentPage > 0) {
-            setItem(5, 3, GUIComponents.previousPageButton(currentPage + 1) {
+            setItem(5, 3, GUIComponents.previousPageButton(messages, currentPage + 1) {
                 // Handled below
             }.let { item ->
                 GUIItem(item.itemStack) { event ->
@@ -356,7 +356,7 @@ class ExportToolGUI(
 
         // Next page
         if (currentPage < totalPages - 1) {
-            setItem(5, 5, GUIComponents.nextPageButton(currentPage + 1) {
+            setItem(5, 5, GUIComponents.nextPageButton(messages, currentPage + 1) {
                 // Handled below
             }.let { item ->
                 GUIItem(item.itemStack) { event ->
@@ -367,7 +367,7 @@ class ExportToolGUI(
         }
 
         // Close button
-        setItem(5, 8, GUIComponents.closeButton())
+        setItem(5, 8, GUIComponents.closeButton(messages))
     }
 
     private fun executeExport(player: Player) {

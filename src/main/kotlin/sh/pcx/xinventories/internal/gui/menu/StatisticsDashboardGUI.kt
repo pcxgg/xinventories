@@ -297,7 +297,7 @@ class StatisticsDashboardGUI(
         )
 
         // Close button
-        setItem(4, 8, GUIComponents.closeButton())
+        setItem(4, 8, GUIComponents.closeButton(messages))
     }
 
     override fun fillEmptySlots(inventory: Inventory) {

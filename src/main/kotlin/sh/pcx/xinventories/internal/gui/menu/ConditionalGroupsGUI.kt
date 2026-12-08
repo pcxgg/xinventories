@@ -77,7 +77,7 @@ class ConditionalGroupsGUI(
                 .lore("The group '$groupName' does not exist")
                 .build()
             )
-            setItem(49, GUIComponents.closeButton())
+            setItem(49, GUIComponents.closeButton(messages))
             return
         }
 
@@ -352,7 +352,7 @@ class ConditionalGroupsGUI(
         )
 
         // Close button
-        setItem(53, GUIComponents.closeButton())
+        setItem(53, GUIComponents.closeButton(messages))
     }
 
     private fun createRequireModeToggle(): GUIItem {

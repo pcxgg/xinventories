@@ -7,6 +7,7 @@ import org.bukkit.Material
 import org.bukkit.inventory.ItemStack
 import sh.pcx.xinventories.internal.platform.displayName
 import sh.pcx.xinventories.internal.platform.lore
+import sh.pcx.xinventories.internal.service.MessageService
 
 /**
  * Common GUI components and item builders.
@@ -27,14 +28,10 @@ object GUIComponents {
     /**
      * Creates a back button.
      */
-    fun backButton(onClick: () -> Unit): GUIItem {
+    fun backButton(messages: MessageService, onClick: () -> Unit): GUIItem {
         val item = ItemStack(Material.ARROW)
         val meta = item.itemMeta!!
-        meta.displayName(
-            Component.text("Back")
-                .color(NamedTextColor.RED)
-                .decoration(TextDecoration.ITALIC, false)
-        )
+        meta.displayName(messages.get("gui-back").decoration(TextDecoration.ITALIC, false))
         item.itemMeta = meta
         return GUIItem(item) { onClick() }
     }
@@ -42,14 +39,10 @@ object GUIComponents {
     /**
      * Creates a close button.
      */
-    fun closeButton(): GUIItem {
+    fun closeButton(messages: MessageService): GUIItem {
         val item = ItemStack(Material.BARRIER)
         val meta = item.itemMeta!!
-        meta.displayName(
-            Component.text("Close")
-                .color(NamedTextColor.RED)
-                .decoration(TextDecoration.ITALIC, false)
-        )
+        meta.displayName(messages.get("gui-close").decoration(TextDecoration.ITALIC, false))
         item.itemMeta = meta
         return GUIItem(item) { event ->
             event.whoClicked.closeInventory()
@@ -59,17 +52,13 @@ object GUIComponents {
     /**
      * Creates a previous page button.
      */
-    fun previousPageButton(currentPage: Int, onClick: () -> Unit): GUIItem {
+    fun previousPageButton(messages: MessageService, currentPage: Int, onClick: () -> Unit): GUIItem {
         val item = ItemStack(Material.ARROW)
         val meta = item.itemMeta!!
-        meta.displayName(
-            Component.text("Previous Page")
-                .color(NamedTextColor.YELLOW)
-                .decoration(TextDecoration.ITALIC, false)
-        )
+        meta.displayName(messages.get("gui-previous-page").decoration(TextDecoration.ITALIC, false))
         meta.lore(listOf(
-            Component.text("Current page: $currentPage")
-                .color(NamedTextColor.GRAY)
+            messages.get("gui-current-page", "page" to currentPage.toString())
+                .colorIfAbsent(NamedTextColor.GRAY)
                 .decoration(TextDecoration.ITALIC, false)
         ))
         item.itemMeta = meta
@@ -79,17 +68,13 @@ object GUIComponents {
     /**
      * Creates a next page button.
      */
-    fun nextPageButton(currentPage: Int, onClick: () -> Unit): GUIItem {
+    fun nextPageButton(messages: MessageService, currentPage: Int, onClick: () -> Unit): GUIItem {
         val item = ItemStack(Material.ARROW)
         val meta = item.itemMeta!!
-        meta.displayName(
-            Component.text("Next Page")
-                .color(NamedTextColor.YELLOW)
-                .decoration(TextDecoration.ITALIC, false)
-        )
+        meta.displayName(messages.get("gui-next-page").decoration(TextDecoration.ITALIC, false))
         meta.lore(listOf(
-            Component.text("Current page: $currentPage")
-                .color(NamedTextColor.GRAY)
+            messages.get("gui-current-page", "page" to currentPage.toString())
+                .colorIfAbsent(NamedTextColor.GRAY)
                 .decoration(TextDecoration.ITALIC, false)
         ))
         item.itemMeta = meta
@@ -99,14 +84,10 @@ object GUIComponents {
     /**
      * Creates a confirmation button.
      */
-    fun confirmButton(onClick: () -> Unit): GUIItem {
+    fun confirmButton(messages: MessageService, onClick: () -> Unit): GUIItem {
         val item = ItemStack(Material.LIME_WOOL)
         val meta = item.itemMeta!!
-        meta.displayName(
-            Component.text("Confirm")
-                .color(NamedTextColor.GREEN)
-                .decoration(TextDecoration.ITALIC, false)
-        )
+        meta.displayName(messages.get("gui-confirm").decoration(TextDecoration.ITALIC, false))
         item.itemMeta = meta
         return GUIItem(item) { onClick() }
     }
@@ -114,14 +95,10 @@ object GUIComponents {
     /**
      * Creates a cancel button.
      */
-    fun cancelButton(onClick: () -> Unit): GUIItem {
+    fun cancelButton(messages: MessageService, onClick: () -> Unit): GUIItem {
         val item = ItemStack(Material.RED_WOOL)
         val meta = item.itemMeta!!
-        meta.displayName(
-            Component.text("Cancel")
-                .color(NamedTextColor.RED)
-                .decoration(TextDecoration.ITALIC, false)
-        )
+        meta.displayName(messages.get("gui-cancel").decoration(TextDecoration.ITALIC, false))
         item.itemMeta = meta
         return GUIItem(item) { onClick() }
     }
@@ -167,6 +144,10 @@ class GUIItemBuilder(private var material: Material = Material.STONE) {
                     .decoration(TextDecoration.ITALIC, false)
             )
         }
+    }
+    /** Lore lines from the messages files ([sh.pcx.xinventories.internal.service.MessageService.lines]); a line without a colour of its own is gray. */
+    fun lore(lines: List<Component>) = apply {
+        lines.forEach { this.lore.add(it.colorIfAbsent(NamedTextColor.GRAY)) }
     }
     fun customModelData(data: Int) = apply { this.customModelData = data }
     fun onClick(handler: (org.bukkit.event.inventory.InventoryClickEvent) -> Unit) = apply {

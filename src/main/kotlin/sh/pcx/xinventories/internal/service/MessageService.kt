@@ -76,6 +76,13 @@ class MessageService(private val plugin: PluginContext) {
         format(config.getMessage(key), placeholders)
 
     /**
+     * [key] as lines, split where its text has a line break, each with [placeholders]: the lore
+     * of a menu item. In the configured `language`, as menus are built before they have a viewer.
+     */
+    fun lines(key: String, vararg placeholders: Pair<String, String>): List<Component> =
+        config.getMessage(key).split('\n').map { format(it, placeholders) }
+
+    /**
      * Gets a formatted message with prefix.
      */
     fun getWithPrefix(key: String, vararg placeholders: Pair<String, String>): Component {

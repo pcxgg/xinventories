@@ -204,7 +204,7 @@ class SharedSlotsEditorGUI(
         )
 
         // Close button
-        setItem(53, GUIComponents.closeButton())
+        setItem(53, GUIComponents.closeButton(messages))
     }
 
     private fun createEnabledToggle(): GUIItem {

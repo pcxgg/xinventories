@@ -298,7 +298,7 @@ class AuditLogGUI(
 
     private fun setupNavigation() {
         // Back button
-        setItem(5, 0, GUIComponents.backButton {
+        setItem(5, 0, GUIComponents.backButton(messages) {
             // No parent GUI - just close
         })
 
@@ -326,7 +326,7 @@ class AuditLogGUI(
 
         // Previous page
         if (currentPage > 0) {
-            setItem(5, 3, GUIComponents.previousPageButton(currentPage + 1) {
+            setItem(5, 3, GUIComponents.previousPageButton(messages, currentPage + 1) {
                 // Navigate handled in onClick
             }.let { item ->
                 GUIItem(item.itemStack) { event ->
@@ -338,7 +338,7 @@ class AuditLogGUI(
 
         // Next page
         if (currentPage < totalPages - 1) {
-            setItem(5, 5, GUIComponents.nextPageButton(currentPage + 1) {
+            setItem(5, 5, GUIComponents.nextPageButton(messages, currentPage + 1) {
                 // Navigate handled in onClick
             }.let { item ->
                 GUIItem(item.itemStack) { event ->
@@ -349,7 +349,7 @@ class AuditLogGUI(
         }
 
         // Close button
-        setItem(5, 8, GUIComponents.closeButton())
+        setItem(5, 8, GUIComponents.closeButton(messages))
     }
 
     private fun exportToFile(player: Player) {

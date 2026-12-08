@@ -313,3 +313,13 @@ messages:
   report-sent: "<green>Rapport envoyé : <white>{url}</white> (conservé 30 jours ; toute personne ayant le lien peut le lire)."
   report-rate-limited: "<red>Trop de rapports sont envoyés en ce moment ; réessaie dans {seconds} secondes."
   report-failed: "<red>Le rapport n'a pas pu être envoyé : {error}"
+
+  # Menus: shared buttons
+  gui-load-failed: "<red>Impossible de charger ce menu ; consulte la console."
+  gui-back: "<red>Retour"
+  gui-close: "<red>Fermer"
+  gui-previous-page: "<yellow>Page précédente"
+  gui-next-page: "<yellow>Page suivante"
+  gui-current-page: "Page actuelle : {page}"
+  gui-confirm: "<green>Confirmer"
+  gui-cancel: "<red>Annuler"

@@ -116,7 +116,7 @@ class EconomyOverviewGUI(
             .build()
         )
 
-        setItem(4, 4, GUIComponents.closeButton())
+        setItem(4, 4, GUIComponents.closeButton(messages))
     }
 
     private fun setupItems() {
@@ -251,7 +251,7 @@ class EconomyOverviewGUI(
     private fun setupNavigation() {
         // Back button
         if (selectedGroup != null) {
-            setItem(5, 0, GUIComponents.backButton {
+            setItem(5, 0, GUIComponents.backButton(messages) {
                 // Handled in onClick
             }.let { item ->
                 GUIItem(item.itemStack) { event ->
@@ -284,7 +284,7 @@ class EconomyOverviewGUI(
 
             // Previous page
             if (currentPage > 0) {
-                setItem(5, 3, GUIComponents.previousPageButton(currentPage + 1) {
+                setItem(5, 3, GUIComponents.previousPageButton(messages, currentPage + 1) {
                     // Handled below
                 }.let { item ->
                     GUIItem(item.itemStack) { event ->
@@ -296,7 +296,7 @@ class EconomyOverviewGUI(
 
             // Next page
             if (currentPage < totalPages - 1) {
-                setItem(5, 5, GUIComponents.nextPageButton(currentPage + 1) {
+                setItem(5, 5, GUIComponents.nextPageButton(messages, currentPage + 1) {
                     // Handled below
                 }.let { item ->
                     GUIItem(item.itemStack) { event ->
@@ -308,7 +308,7 @@ class EconomyOverviewGUI(
         }
 
         // Close button
-        setItem(5, 8, GUIComponents.closeButton())
+        setItem(5, 8, GUIComponents.closeButton(messages))
     }
 
     private fun formatCurrency(amount: Double): String {

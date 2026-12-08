@@ -21,8 +21,11 @@ class MessageKeysTest {
     /** Calls whose key is the second argument (after the recipient). */
     private val recipientFirst = setOf("send", "sendRaw", "getFor", "getRawFor", "getWithPrefixFor", "broadcast")
 
-    /** Calls whose key is the first argument (a PCX service Notice is sent by ServiceNoticeListener). */
-    private val keyFirst = setOf("get", "getWithPrefix", "broadcastAll", "Notice")
+    /**
+     * Calls whose key is the first argument (a PCX service Notice is sent by ServiceNoticeListener;
+     * `lines` is a menu item's lore, `getRaw` a word put into another message).
+     */
+    private val keyFirst = setOf("get", "getRaw", "lines", "getWithPrefix", "broadcastAll", "Notice")
 
     private val call = Regex("""(?:\b(?:messages|messageService)\??\.(\w+)|(?<![.\w])(getFor|getRawFor|getWithPrefixFor|Notice))\(""")
 

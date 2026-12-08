@@ -28,7 +28,7 @@ class SelfViewGUI(plugin: PluginContext, title: Component, data: PlayerData) : A
         }
         data.offhand?.takeUnless { it.type.isAir }?.let { setItem(OFFHAND_SLOT, GUIItem(it.clone())) }
         for (slot in SIZE - 9 until SIZE) setItem(slot, GUIComponents.filler(Material.BLACK_STAINED_GLASS_PANE))
-        setItem(CLOSE_SLOT, GUIComponents.closeButton())
+        setItem(CLOSE_SLOT, GUIComponents.closeButton(messages))
     }
 
     private companion object {

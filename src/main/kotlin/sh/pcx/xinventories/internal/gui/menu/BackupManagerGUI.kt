@@ -198,7 +198,7 @@ class BackupManagerGUI(
         )
 
         // Confirm button
-        setItem(3, 2, GUIComponents.confirmButton {
+        setItem(3, 2, GUIComponents.confirmButton(messages) {
             // Handled in custom onClick
         }.let { item ->
             GUIItem(item.itemStack) { event ->
@@ -208,7 +208,7 @@ class BackupManagerGUI(
         })
 
         // Cancel button
-        setItem(3, 6, GUIComponents.cancelButton {
+        setItem(3, 6, GUIComponents.cancelButton(messages) {
             // Handled in custom onClick
         }.let { item ->
             GUIItem(item.itemStack) { event ->
@@ -249,7 +249,7 @@ class BackupManagerGUI(
         )
 
         // Cancel button
-        setItem(3, 6, GUIComponents.cancelButton {
+        setItem(3, 6, GUIComponents.cancelButton(messages) {
             // Handled below
         }.let { item ->
             GUIItem(item.itemStack) { event ->
@@ -270,7 +270,7 @@ class BackupManagerGUI(
 
         // Previous page
         if (currentPage > 0 && confirmingRestore == null && confirmingDelete == null) {
-            setItem(5, 3, GUIComponents.previousPageButton(currentPage + 1) {
+            setItem(5, 3, GUIComponents.previousPageButton(messages, currentPage + 1) {
                 // Handled below
             }.let { item ->
                 GUIItem(item.itemStack) { event ->
@@ -282,7 +282,7 @@ class BackupManagerGUI(
 
         // Next page
         if (currentPage < totalPages - 1 && confirmingRestore == null && confirmingDelete == null) {
-            setItem(5, 5, GUIComponents.nextPageButton(currentPage + 1) {
+            setItem(5, 5, GUIComponents.nextPageButton(messages, currentPage + 1) {
                 // Handled below
             }.let { item ->
                 GUIItem(item.itemStack) { event ->
@@ -293,7 +293,7 @@ class BackupManagerGUI(
         }
 
         // Close button
-        setItem(5, 8, GUIComponents.closeButton())
+        setItem(5, 8, GUIComponents.closeButton(messages))
     }
 
     private fun createBackup(player: Player) {

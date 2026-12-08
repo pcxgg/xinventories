@@ -117,7 +117,7 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `/xinv mine view <group>` | Look at your own stored inventory in another group (read-only; `self-service.view`) | `xinventories.command.mine` |
 | `/xinv mine death` | Get back what you lost at your last death (`self-service.death-restore`) | `xinventories.command.mine` and `.mine.death` |
 | `/xinv return [group]` | Teleport back to your last location in a group (default: the group you were in before this one; needs `save-location`) | `xinventories.command.return` |
-| `/xinv lock <player> [reason] [duration]` | Lock player inventory | `xinventories.command.lock` |
+| `/xinv lock <player> [reason] [duration]\|list\|status <player>` | Lock player inventory, list locks, show a lock | `xinventories.command.lock` |
 | `/xinv unlock <player>` | Unlock player inventory | `xinventories.command.lock` |
 | `/xinv import <detect\|plugin> [args]` | Import from other plugins | `xinventories.command.import` |
 | `/xinv sync <status\|servers\|locks\|lock\|unlock\|invalidate\|stats> [player]` | Network sync status | `xinventories.command.sync` (unlock: `.unlock`) |
@@ -357,7 +357,7 @@ The settings below are off by default.
 | `restore-location` | `never`, `at-spawn` or `always`: put the player back at that location on entering the group | `never` |
 | `enforce-gamemode` | Gamemode set on entering the group (`SURVIVAL`, `CREATIVE`, `ADVENTURE`, `SPECTATOR`) | none |
 
-Fire ticks, remaining air and maximum air were already kept per group (`save-fire-ticks`,
+Fire ticks, remaining air and maximum air are kept per group too (`save-fire-ticks`,
 `save-remaining-air`, `save-maximum-air`).
 
 What these do exactly:
@@ -481,7 +481,7 @@ tables; the old ones are not renamed.
 ### Item format
 `storage.item-format` sets how items are written:
 
-- `bukkit` (default) - Bukkit's serialization, as every release before 1.3.0. Works everywhere.
+- `bukkit` (default) - Bukkit's serialization. Works everywhere.
 - `paper-bytes` - Paper's `ItemStack.serializeAsBytes`, gzip-compressed. It records the data
   version, so the server upgrades stored items itself after a Minecraft update. Paper and Folia only.
 
@@ -519,7 +519,7 @@ How a player moves from server A to server B:
 3. B's join waits for the lock, up to `timeout-seconds`, with the player's switch guard held: they cannot move items until it is done. If A still holds it after that, nothing is loaded or saved and the player is disconnected to rejoin.
 4. Once B has the lock it reads the handoff record. Every load of that player's records must then find at least the versions A wrote. A read that comes back older or missing (a stale cached copy on B, a lagging database read) is retried every 250 ms until `timeout-seconds`; if it is still older, the load fails like an unreadable record (nothing applied, nothing saved) rather than applying old data.
 
-Every save gives a record a version above any this server has seen for it, and at least the clock in milliseconds, so versions count up across servers. (Before 1.3.0 every save wrote version 1.)
+Every save gives a record a version above any this server has seen for it, and at least the clock in milliseconds, so versions count up across servers.
 
 ### Velocity companion (optional)
 
@@ -759,7 +759,7 @@ suite covers: [docs/TESTING.md](docs/TESTING.md).
 A: Yes. One jar runs on Spigot, Paper and Folia, with the differences listed under [Requirements](#requirements).
 
 **Q: How do I share inventories between servers?**
-A: Point every server at the same MySQL, MariaDB or PostgreSQL database and enable `sync` with `mode: REDIS` in config.yml; see [Network Sync](#network-sync). Without Redis sync, two servers sharing a database can overwrite each other's saves. `MYSQL_NOTIFY` is not implemented, `PLUGIN_MESSAGING` was removed in 1.3.0, and neither are the `MERGE`/`PROMPT_ADMIN` conflict strategies implemented.
+A: Point every server at the same MySQL, MariaDB or PostgreSQL database and enable `sync` with `mode: REDIS` in config.yml; see [Network Sync](#network-sync). Without Redis sync, two servers sharing a database can overwrite each other's saves. `MYSQL_NOTIFY` and `PLUGIN_MESSAGING` are not implemented, and neither are the `MERGE`/`PROMPT_ADMIN` conflict strategies.
 
 **Q: Can I have different inventories for Creative and Survival in the same world?**
 A: Yes! Enable `separate-gamemode-inventories: true` in the group settings.

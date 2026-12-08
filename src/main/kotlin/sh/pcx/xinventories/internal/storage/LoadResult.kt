@@ -51,6 +51,12 @@ class UnreadableRecordException(message: String, cause: Throwable? = null) : Exc
  */
 class StaleRecordException(message: String) : Exception(message)
 
+/**
+ * Storage cannot be reached right now (it never connected since the start, or the connection was
+ * lost): nothing was read. Not a statement about the record, which may well exist.
+ */
+class StorageUnavailableException(message: String) : Exception(message)
+
 /** What [Storage.savePlayerDataIfNewer] did. */
 sealed interface ConditionalSaveResult {
 

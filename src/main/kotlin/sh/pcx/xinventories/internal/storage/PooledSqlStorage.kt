@@ -122,7 +122,14 @@ class PooledSqlStorage(
                 HikariDataSource(hikariConfig)
             }
 
-            dataSource!!.connection.use { conn -> createSchema(conn) }
+            try {
+                dataSource!!.connection.use { conn -> createSchema(conn) }
+            } catch (e: Exception) {
+                // Not connected: close the pool, or every reconnect attempt would leave one open.
+                dataSource?.close()
+                dataSource = null
+                throw e
+            }
 
             Logging.debug { "${server.displayName} connection pool initialized" }
         }

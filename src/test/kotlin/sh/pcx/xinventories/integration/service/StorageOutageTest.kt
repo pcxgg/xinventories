@@ -1,0 +1,269 @@
+package sh.pcx.xinventories.integration.service
+
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import org.bukkit.GameMode
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import sh.pcx.xinventories.XInventories
+import sh.pcx.xinventories.api.model.StorageType
+import sh.pcx.xinventories.internal.config.CacheConfig
+import sh.pcx.xinventories.internal.config.ConfigManager
+import sh.pcx.xinventories.internal.config.FeaturesConfig
+import sh.pcx.xinventories.internal.config.MainConfig
+import sh.pcx.xinventories.internal.config.SqliteConfig
+import sh.pcx.xinventories.internal.config.StorageConfig
+import sh.pcx.xinventories.internal.model.PlayerData
+import sh.pcx.xinventories.internal.service.PendingJournal
+import sh.pcx.xinventories.internal.service.StorageService
+import sh.pcx.xinventories.internal.service.StorageService.Availability
+import sh.pcx.xinventories.internal.storage.LoadResult
+import sh.pcx.xinventories.internal.storage.SqliteStorage
+import sh.pcx.xinventories.internal.storage.Storage
+import sh.pcx.xinventories.internal.storage.StorageUnavailableException
+import sh.pcx.xinventories.internal.util.Logging
+import sh.pcx.xinventories.testkit.OutageStorage
+import sh.pcx.xinventories.testkit.RecordingLog
+import sh.pcx.xinventories.testsupport.blocking
+import java.nio.file.Path
+import java.util.UUID
+import java.util.logging.Logger
+
+/**
+ * [StorageService] when storage cannot be reached: it starts anyway (protected mode), keeps saves
+ * in the cache and the journal, tries the connection again with backoff on its own scope (a test
+ * scheduler here: [round] runs what is due, [advance] moves the virtual clock) and, once storage
+ * answers, writes each waiting save once and tells its listeners once.
+ */
+@DisplayName("StorageService outage (protected mode)")
+class StorageOutageTest {
+
+    @TempDir
+    lateinit var folder: Path
+
+    private val scheduler = TestCoroutineScheduler()
+    private val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(scheduler))
+    private val log = RecordingLog()
+    private var mainConfig = MainConfig(
+        cache = CacheConfig(enabled = true, maxSize = 1000, ttlMinutes = 30, writeBehindSeconds = 0),
+        features = FeaturesConfig(asyncSaving = true)
+    )
+    private lateinit var outage: OutageStorage<Storage>
+    private lateinit var checker: Storage
+    private val services = mutableListOf<StorageService>()
+
+    private val lost = mutableListOf<String>()
+    private val recovered = mutableListOf<Boolean>()
+
+    @BeforeEach
+    fun setUp() {
+        Logging.init(Logger.getLogger("StorageOutageTest-${System.nanoTime()}").apply {
+            useParentHandlers = false
+            addHandler(log)
+        }, debug = false)
+        outage = OutageStorage.wrap(Storage::class.java, blocking(SqliteStorage(plugin(), DB)), setOf("shutdown"))
+        checker = blocking(SqliteStorage(plugin(), DB))
+    }
+
+    @AfterEach
+    fun tearDown() = runBlocking {
+        services.forEach { it.shutdown() }
+        checker.shutdown()
+        scope.cancel()
+    }
+
+    private fun plugin(): XInventories {
+        val dataFolder = folder.toFile()
+        return mockk(relaxed = true) {
+            every { this@mockk.plugin } returns this@mockk
+            every { this@mockk.dataFolder } returns dataFolder
+            val configManager = mockk<ConfigManager>(relaxed = true)
+            every { this@mockk.configManager } returns configManager
+            every { configManager.mainConfig } answers { mainConfig }
+            every { serviceManager.groupService.getGroup(any()) } returns null
+            every { serviceManager.syncService } returns null
+        }
+    }
+
+    private fun start(): StorageService {
+        val service = StorageService(plugin(), scope)
+        service.retryIntervalMillis = 1_000_000L
+        service.addAvailabilityListener(object : StorageService.AvailabilityListener {
+            override fun onLost(reason: String) {
+                lost += reason
+            }
+
+            override suspend fun onRecovered(firstConnect: Boolean) {
+                recovered += firstConnect
+            }
+        })
+        runBlocking { service.initialize(outage.storage(), folder.resolve(PendingJournal.FILE_NAME).toFile()) }
+        services += service
+        round()
+        return service
+    }
+
+    private fun round() = scheduler.runCurrent()
+
+    private fun advance(millis: Long) {
+        scheduler.advanceTimeBy(millis)
+        scheduler.runCurrent()
+    }
+
+    private fun uuid(n: Int) = UUID(0xD0D0L, n.toLong())
+
+    private fun save(service: StorageService, n: Int, level: Int = n) = runBlocking {
+        service.savePlayerData(PlayerData(uuid(n), "Player$n", GROUP, GameMode.SURVIVAL).apply { this.level = level })
+    }
+
+    /** How many records of player [n] at [level] storage holds, read through a storage of its own. */
+    private fun stored(n: Int, level: Int = n): Int = runBlocking {
+        if (!checker.isHealthy()) checker.initialize()
+        checker.loadAllPlayerData(uuid(n)).values.count { it.group == GROUP && it.level == level }
+    }
+
+    private fun journal() = folder.resolve(PendingJournal.FILE_NAME).toFile()
+
+    @Test
+    fun `storage down at start - the service starts protected and connects once storage answers`() {
+        outage.down = true
+        val service = start()
+
+        assertEquals(Availability.CONNECTING, service.availability)
+        assertFalse(service.isAvailable)
+        assertTrue(log.has("ERROR Could not connect to YAML storage"), log.toString())
+
+        save(service, 1)
+        round()
+        assertEquals(1, service.cache.getDirtyCount(), "kept pending")
+        assertTrue(journal().exists(), "and on disk, should the server stop now")
+        assertEquals(1, runBlocking { service.loadPlayerData(uuid(1), GROUP, GameMode.SURVIVAL) }?.level, "served from the cache")
+        val unknown = runBlocking { service.loadPlayerDataResult(uuid(2), GROUP, GameMode.SURVIVAL) }
+        assertInstanceOf(StorageUnavailableException::class.java, (unknown as LoadResult.Failed).error, "unknown, not missing")
+
+        advance(4_000)
+        assertEquals(Availability.CONNECTING, service.availability, "the first retry comes after 5 s")
+        outage.down = false
+        advance(1_000)
+
+        assertTrue(service.isAvailable)
+        assertEquals(listOf(true), recovered, "listeners told once, as a first connection")
+        assertEquals(1, stored(1), "the waiting save written once")
+        assertEquals(0, service.cache.getDirtyCount())
+        assertFalse(journal().exists())
+        assertTrue(lost.isEmpty())
+
+        advance(120_000)
+        assertEquals(listOf(true), recovered, "and never again")
+    }
+
+    @Test
+    fun `a lost connection is noticed, retried with growing pauses, and recovered once`() {
+        val service = start()
+        assertTrue(service.isAvailable)
+        save(service, 1)
+        round()
+        assertEquals(1, stored(1))
+
+        outage.down = true
+        save(service, 2)
+        round()
+        assertEquals(Availability.LOST, service.availability, "the refused save and the failed health check")
+        assertEquals(1, lost.size)
+        assertEquals(1, service.cache.getDirtyCount())
+
+        // Attempts after 5 s, 10 s more and 20 s more.
+        advance(5_000)
+        assertEquals(1, service.connectionStatus().attempts)
+        advance(9_000)
+        assertEquals(1, service.connectionStatus().attempts, "the second pause is 10 s")
+        advance(1_000)
+        assertEquals(2, service.connectionStatus().attempts)
+        advance(20_000)
+        assertEquals(3, service.connectionStatus().attempts)
+        assertEquals(Availability.LOST, service.availability)
+
+        outage.down = false
+        advance(40_000)
+        assertTrue(service.isAvailable)
+        assertEquals(listOf(false), recovered)
+        assertEquals(1, stored(2), "the save made meanwhile written once")
+        assertEquals(1, stored(1), "the earlier one not written again")
+        assertEquals(1, lost.size)
+        assertNull(service.connectionStatus().lastError)
+    }
+
+    @Test
+    fun `a save while the connection is lost waits in the journal and is not lost when the server stops`() {
+        val service = start()
+        outage.down = true
+        save(service, 3)
+        round()
+        assertEquals(Availability.LOST, service.availability)
+        runBlocking { service.shutdown() }
+        services -= service
+        assertTrue(journal().exists())
+        assertEquals(1, lost.size, "stopping is not another loss")
+
+        outage.down = false
+        val next = start()
+        assertTrue(next.isAvailable)
+        assertEquals(1, stored(3))
+        assertFalse(journal().exists())
+    }
+
+    @Test
+    fun `the pauses between attempts double from 5 s up to a minute`() {
+        val service = StorageService(plugin(), scope)
+        assertEquals(
+            listOf(5_000L, 10_000L, 20_000L, 40_000L, 60_000L, 60_000L, 60_000L),
+            (0..6).map { service.reconnectDelayMillis(it) }
+        )
+    }
+
+    @Test
+    fun `a reload pointing at a working storage connects at once`() {
+        outage.down = true
+        val service = start()
+        save(service, 4)
+        round()
+        assertFalse(service.isAvailable)
+
+        mainConfig = mainConfig.copy(storage = StorageConfig(type = StorageType.SQLITE, sqlite = SqliteConfig(file = "data/other.db")))
+        val previous = runBlocking { service.switchToConfiguredBackend() }
+
+        assertEquals(StorageType.YAML, previous)
+        assertTrue(service.isAvailable)
+        assertEquals(StorageType.SQLITE, service.connectionStatus().type)
+        assertEquals(listOf(true), recovered)
+        assertEquals(0, service.cache.getDirtyCount(), "the waiting save went to the new storage")
+        val other = blocking(SqliteStorage(plugin(), "data/other.db"))
+        runBlocking {
+            other.initialize()
+            assertEquals(4, other.loadPlayerData(uuid(4), GROUP, GameMode.SURVIVAL)?.level)
+            other.shutdown()
+        }
+
+        advance(120_000)
+        assertEquals(listOf(true), recovered, "the old retry loop is gone")
+    }
+
+    private companion object {
+        const val GROUP = "outage"
+        const val DB = "data/outage.db"
+    }
+}

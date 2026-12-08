@@ -10,9 +10,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.bukkit.GameMode
 import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Test
 import sh.pcx.xinventories.XInventories
 import sh.pcx.xinventories.internal.config.CacheConfig
 import sh.pcx.xinventories.internal.config.ConfigManager
@@ -26,22 +24,18 @@ import sh.pcx.xinventories.internal.storage.SqliteStorage
 import sh.pcx.xinventories.internal.storage.Storage
 import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.testkit.DataServiceContract
+import sh.pcx.xinventories.testsupport.blocking
 import sh.pcx.xinventories.testkit.RecordingLog
-import java.lang.reflect.InvocationTargetException
-import java.lang.reflect.Method
-import java.lang.reflect.Proxy
 import java.nio.file.Path
 import java.util.UUID
 import java.util.function.IntConsumer
 import java.util.logging.Logger
-import kotlin.coroutines.Continuation
-import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 
 /**
  * The kit's data service contract on [StorageService], for its one kind of write: a player's
  * inventory record. Its storage thread is a coroutine scope on a test scheduler: [round] runs what
  * is due now, [advance] moves the virtual clock. The SQLite storage behind it answers at once
- * (see [blocking]), so a round completes within the call.
+ * ([blocking]), so a round completes within the call.
  */
 @DisplayName("Data service contract (StorageService, inventory records)")
 class DataServiceContractTest : DataServiceContract<StorageService, Storage>() {
@@ -152,47 +146,8 @@ class DataServiceContractTest : DataServiceContract<StorageService, Storage>() {
 
     override fun journalUnreadable(): String = "ERROR ${PendingJournal.FILE_NAME} could not be read"
 
-    @Test
-    @Disabled(
-        "StorageService does not start without its storage: initialize fails while the database is down and " +
-            "is not retried, where the template's service starts, serves the journal from its cache and connects " +
-            "later. The journal written at the stop during the outage is replayed at the next start that reaches " +
-            "storage (PendingWritesTest: saves a failed final flush could not write are written at the next " +
-            "start). Reported to the owner: XInventories.onEnable then logs the failure and goes on with the " +
-            "services that follow storage not started."
-    )
-    override fun aRestartDuringAnOutageKeepsTheChangesAndWritesEachOnceTheDatabaseIsBack() {
-    }
-
     private companion object {
         const val GROUP = "contract"
         const val RETRY_MILLIS = 10_000L
-
-        /**
-         * [real] with every suspending call run to its end before it returns, so a coroutine on the
-         * test scheduler never waits for another thread.
-         */
-        fun blocking(real: Storage): Storage =
-            Proxy.newProxyInstance(Storage::class.java.classLoader, arrayOf(Storage::class.java)) { _, method, args ->
-                val arguments = args ?: emptyArray()
-                if (method.parameterTypes.lastOrNull() == Continuation::class.java) {
-                    runBlocking { callSuspending(method, real, arguments) }
-                } else {
-                    invoke(method, real, arguments)
-                }
-            } as Storage
-
-        private suspend fun callSuspending(method: Method, target: Any, args: Array<Any?>): Any? =
-            suspendCoroutineUninterceptedOrReturn { continuation ->
-                val withContinuation = args.copyOf()
-                withContinuation[withContinuation.size - 1] = continuation
-                invoke(method, target, withContinuation)
-            }
-
-        private fun invoke(method: Method, target: Any, args: Array<Any?>): Any? = try {
-            method.invoke(target, *args)
-        } catch (e: InvocationTargetException) {
-            throw e.targetException
-        }
     }
 }

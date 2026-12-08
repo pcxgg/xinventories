@@ -11,6 +11,7 @@ import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.internal.storage.StaleRecordException
 import sh.pcx.xinventories.internal.storage.Storage
 import sh.pcx.xinventories.internal.storage.StorageFactory
+import sh.pcx.xinventories.internal.storage.StorageUnavailableException
 import sh.pcx.xinventories.internal.storage.UnreadableRecordException
 import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.internal.util.PlayerDataSerializer
@@ -27,6 +28,8 @@ import org.bukkit.GameMode
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Service orchestrating storage operations with caching.
@@ -57,6 +60,247 @@ class StorageService(
     val storageType: StorageType
         get() = plugin.configManager.mainConfig.storage.type
 
+    // ═══════════════════════════════════════════════════════════════════
+    // Availability: protected mode while storage cannot be reached
+    // ═══════════════════════════════════════════════════════════════════
+    //
+    // The service starts whether or not storage can be reached. While it cannot (it never connected
+    // since the start, or the connection was lost), saves wait in the cache and the pending-writes
+    // journal, loads answer from the cache or fail with StorageUnavailableException, and the
+    // connection is tried again in the background: 5 s after the failure, then twice as long each
+    // time up to a minute. Once it is back the waiting saves are written and the recovery listeners
+    // run (InventoryService brings the online players up to date). A lost connection is noticed when
+    // a write or read fails and a health check confirms it.
+
+    /** Whether storage can be used. */
+    enum class Availability {
+        /** Storage answered; inventories are switched, loaded and saved as usual. */
+        CONNECTED,
+
+        /** Storage has not connected since the start (or since the backend was replaced). */
+        CONNECTING,
+
+        /** Storage was connected and stopped answering. */
+        LOST
+    }
+
+    /** What /xinv status shows about the connection. */
+    data class ConnectionStatus(
+        val availability: Availability,
+        val type: StorageType,
+        /** When storage stopped being available (epoch millis), null while connected. */
+        val unavailableSince: Long?,
+        /** Reconnect attempts made since then. */
+        val attempts: Int,
+        /** When the next attempt is due (epoch millis), null while connected. */
+        val nextAttemptAt: Long?,
+        /** Why the last attempt (or the operation that noticed the loss) failed. */
+        val lastError: String?,
+        /** Saves waiting for storage. */
+        val pendingSaves: Int
+    )
+
+    /** Called when storage stops or starts being available. */
+    interface AvailabilityListener {
+        /** Storage was lost after it had connected ([Availability.LOST]). */
+        fun onLost(reason: String) {}
+
+        /**
+         * Storage is available again and the waiting saves were written (as far as it took them).
+         * [firstConnect] when it had not connected since the start or the backend was replaced.
+         */
+        suspend fun onRecovered(firstConnect: Boolean) {}
+    }
+
+    // Both are set by initialize(). Until then a backend handed to the service directly (tests) is
+    // taken to be connected.
+    @Volatile
+    var availability: Availability = Availability.CONNECTED
+        private set
+
+    /** True while storage can be used; false in protected mode. */
+    val isAvailable: Boolean
+        get() = availability == Availability.CONNECTED
+
+    // The current backend's initialize() succeeded, so it may be called.
+    @Volatile
+    private var storageReady = true
+
+    @Volatile
+    private var unavailableSince: Long? = null
+
+    @Volatile
+    private var lastConnectionError: String? = null
+
+    @Volatile
+    private var reconnectAttempts = 0
+
+    @Volatile
+    private var nextReconnectAt: Long? = null
+
+    private var reconnectJob: Job? = null
+    private val availabilityLock = Any()
+
+    // Set while shutdown() runs: a failure then is not a lost connection to reconnect to.
+    @Volatile
+    private var closing = false
+
+    private val running: Boolean
+        get() = initialized && !closing
+    private val probing = AtomicBoolean(false)
+    private val availabilityListeners = CopyOnWriteArrayList<AvailabilityListener>()
+
+    /** The pause before reconnect attempt [attempt] (0 = the first): 5 s, doubling, at most 1 min. */
+    internal var reconnectDelayMillis: (attempt: Int) -> Long =
+        { attempt -> minOf(RECONNECT_FIRST_MILLIS shl minOf(attempt, 5), RECONNECT_MAX_MILLIS) }
+
+    /** Adds a listener told when storage is lost and when it is back. */
+    fun addAvailabilityListener(listener: AvailabilityListener) {
+        availabilityListeners += listener
+    }
+
+    /** The connection state for /xinv status. */
+    fun connectionStatus(): ConnectionStatus = ConnectionStatus(
+        availability = availability,
+        type = activeType,
+        unavailableSince = unavailableSince,
+        attempts = reconnectAttempts,
+        nextAttemptAt = nextReconnectAt.takeIf { !isAvailable },
+        lastError = lastConnectionError.takeIf { !isAvailable },
+        pendingSaves = if (::cache.isInitialized) cache.getDirtyCount() else 0
+    )
+
+    /** Initializes the current backend. @return false (and remembers why) when it cannot connect */
+    private suspend fun connect(): Boolean = try {
+        storage.initialize()
+        storageReady = true
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        lastConnectionError = e.message ?: e.javaClass.simpleName
+        false
+    }
+
+    /** Asks the connected backend whether it answers. */
+    private suspend fun probe(): Boolean = try {
+        storage.isHealthy().also { if (!it) lastConnectionError = "the health check failed" }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        lastConnectionError = e.message ?: e.javaClass.simpleName
+        false
+    }
+
+    /**
+     * A write or read failed: if storage no longer answers, it is lost. Runs the health check
+     * once in the background however many operations failed.
+     */
+    private fun checkConnection(reason: String) {
+        if (!running || availability != Availability.CONNECTED) return
+        if (!probing.compareAndSet(false, true)) return
+        scope.launch {
+            try {
+                if (!probe()) markLost(lastConnectionError ?: reason)
+            } finally {
+                probing.set(false)
+            }
+        }
+    }
+
+    private fun markLost(reason: String) {
+        synchronized(availabilityLock) {
+            if (!running || availability != Availability.CONNECTED) return
+            availability = Availability.LOST
+            unavailableSince = clock()
+            reconnectAttempts = 0
+            lastConnectionError = reason
+        }
+        Logging.severe(
+            "Lost the connection to $activeType storage ($reason). xInventories is in protected mode: " +
+                "inventories are not switched or loaded, saves are kept in ${PendingJournal.FILE_NAME}, and the " +
+                "connection is retried in the background."
+        )
+        availabilityListeners.forEach { listener ->
+            try {
+                listener.onLost(reason)
+            } catch (e: Exception) {
+                Logging.error("A storage availability listener failed", e)
+            }
+        }
+        startReconnecting()
+    }
+
+    /** Tries the connection again with backoff until it works; see [reconnectDelayMillis]. */
+    private fun startReconnecting() {
+        synchronized(availabilityLock) {
+            if (reconnectJob?.isActive == true) return
+            reconnectJob = scope.launch {
+                var attempt = 0
+                while (isActive && availability != Availability.CONNECTED) {
+                    val wait = reconnectDelayMillis(attempt)
+                    nextReconnectAt = clock() + wait
+                    delay(wait)
+                    attempt++
+                    reconnectAttempts = attempt
+                    val back = if (storageReady) probe() else connect()
+                    if (back) {
+                        recover()
+                        return@launch
+                    }
+                    Logging.warning(
+                        "$activeType storage is still unreachable (attempt $attempt: $lastConnectionError); " +
+                            "trying again in ${reconnectDelayMillis(attempt) / 1000} s"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun stopReconnecting() {
+        synchronized(availabilityLock) {
+            reconnectJob?.cancel()
+            reconnectJob = null
+        }
+    }
+
+    /** Storage answers again: write what waited, then tell the listeners. */
+    private suspend fun recover() {
+        val firstConnect: Boolean
+        val since: Long?
+        synchronized(availabilityLock) {
+            if (availability == Availability.CONNECTED) return
+            firstConnect = availability == Availability.CONNECTING
+            since = unavailableSince
+            availability = Availability.CONNECTED
+            unavailableSince = null
+            nextReconnectAt = null
+            lastConnectionError = null
+        }
+        val waited = since?.let { " after ${(clock() - it).coerceAtLeast(0) / 1000} s" } ?: ""
+        Logging.info(
+            "Connected to $activeType storage$waited. Writing the ${cache.getDirtyCount()} waiting save(s) " +
+                "and bringing online players up to date."
+        )
+        if (firstConnect) warmNameIndex()
+        try {
+            flushDirtyEntries()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logging.error("Writing the saves that waited for storage failed; they stay pending", e)
+        }
+        availabilityListeners.forEach { listener ->
+            try {
+                listener.onRecovered(firstConnect)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logging.error("A storage availability listener failed after storage came back", e)
+            }
+        }
+    }
+
     /**
      * Initializes the storage service.
      */
@@ -74,6 +318,7 @@ class StorageService(
      */
     internal suspend fun initialize(backend: Storage, journalFile: File?) {
         if (initialized) return
+        closing = false
 
         val config = plugin.configManager.mainConfig
 
@@ -82,18 +327,35 @@ class StorageService(
 
         // Initialize storage backend
         storage = backend
-
-        storage.initialize()
         activeBackend = backendKey(config.storage)
         activeType = config.storage.type
 
+        // The journal first: its saves are served from the cache whether or not storage answers.
         journal = journalFile?.let(::PendingJournal)
         val replayCount = replayJournal()
-        warmNameIndex()
 
+        storageReady = false
+        val connected = connect()
+        initialized = true
         startFlushing()
 
-        initialized = true
+        if (!connected) {
+            synchronized(availabilityLock) {
+                availability = Availability.CONNECTING
+                unavailableSince = clock()
+            }
+            Logging.severe(
+                "Could not connect to ${config.storage.type} storage: $lastConnectionError. xInventories is " +
+                    "running in protected mode: players keep what they carry, inventories are not switched, " +
+                    "loaded or saved over, and the connection is retried in the background " +
+                    "(first in ${reconnectDelayMillis(0) / 1000} s)."
+            )
+            startReconnecting()
+            return
+        }
+
+        availability = Availability.CONNECTED
+        warmNameIndex()
         Logging.info("Storage service initialized with ${config.storage.type} backend")
 
         if (replayCount > 0) {
@@ -249,6 +511,7 @@ class StorageService(
     suspend fun switchToConfiguredBackend(): StorageType? {
         if (!initialized) return null
         val config = plugin.configManager.mainConfig.storage
+        if (!storageReady) return connectToConfiguredBackend(config)
         if (backendKey(config) == activeBackend) return null
 
         val previous = storage
@@ -287,16 +550,53 @@ class StorageService(
     }
 
     /**
+     * The backend never connected: replaces it with the one configured now (the settings may have
+     * been corrected, or point somewhere else) and tries it at once. The saves waiting in the
+     * cache and journal are written to it once it connects.
+     *
+     * @return the previous backend type when the new one connected, null when it did not (it is
+     * retried in the background)
+     */
+    private suspend fun connectToConfiguredBackend(config: StorageConfig): StorageType? {
+        stopReconnecting()
+        val previous = storage
+        val previousType = activeType
+        try {
+            previous.shutdown()
+        } catch (e: Exception) {
+            Logging.debug { "Closing the unconnected backend: ${e.message}" }
+        }
+        storage = createStorage(config)
+        storageReady = false
+        activeBackend = backendKey(config)
+        activeType = config.type
+        reconnectAttempts = 0
+        if (connect()) {
+            Logging.info("Storage settings reloaded: connected to ${config.type} storage")
+            recover()
+            return previousType
+        }
+        Logging.severe(
+            "Storage settings reloaded, but ${config.type} storage cannot be reached either: $lastConnectionError. " +
+                "Still in protected mode; retrying in the background."
+        )
+        startReconnecting()
+        return null
+    }
+
+    /**
      * Shuts down the storage service.
      */
     suspend fun shutdown() {
         if (!initialized) return
+        closing = true
 
-        // Stop write-behind
+        // Stop write-behind and reconnecting
         writeBehindJob?.cancel()
         writeBehindJob = null
         retryJob?.cancel()
         retryJob = null
+        stopReconnecting()
 
         // Flush dirty cache entries; what storage refuses stays in the journal for the next start.
         flushDirtyEntries()
@@ -314,6 +614,7 @@ class StorageService(
 
         // Shutdown storage
         storage.shutdown()
+        storageReady = false
         PlayerNameIndex.clear()
 
         initialized = false
@@ -344,7 +645,7 @@ class StorageService(
             // would ever persist it until shutdown - so kick off a background write ourselves to
             // avoid silently losing the save on a crash/restart.
             if (!isWriteBehindActive()) {
-                scope.launch { writeNow(data) }
+                scope.launch { if (initialized) writeNow(data) }
             }
 
             return true
@@ -361,8 +662,15 @@ class StorageService(
      * it meanwhile). Refused: stays pending and goes in the journal.
      */
     private suspend fun writeNow(data: PlayerData): Boolean {
+        if (!storageReady) {
+            // Protected mode: kept pending and journalled, written once storage connects.
+            afterWrite(false, refused = data)
+            return false
+        }
         val written = try {
             storage.savePlayerData(data)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Logging.error("Saving ${data.uuid} in group ${data.group} failed", e)
             false
@@ -373,7 +681,20 @@ class StorageService(
             broadcastDataUpdate(data)
         }
         afterWrite(written, refused = data)
+        afterWriteAttempt(written)
         return written
+    }
+
+    /**
+     * A write reached storage or was refused: a refusal may mean the connection is lost, a write
+     * that went through while it was lost means it is back (sooner than the next reconnect attempt).
+     */
+    private fun afterWriteAttempt(written: Boolean) {
+        if (!written) {
+            checkConnection("a save was refused")
+        } else if (availability == Availability.LOST && running) {
+            scope.launch { recover() }
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -540,10 +861,30 @@ class StorageService(
         }
     }
 
-    private suspend fun loadOnce(uuid: UUID, group: String, slot: GameMode?): LoadResult =
-        loadFromCacheOrStorage(uuid, group, slot).also { result ->
-            if (result is LoadResult.Found) noteLoaded(result.data)
+    private suspend fun loadOnce(uuid: UUID, group: String, slot: GameMode?): LoadResult {
+        val result = if (isAvailable) loadFromCacheOrStorage(uuid, group, slot) else loadFromCache(uuid, group, slot)
+        when (result) {
+            is LoadResult.Found -> noteLoaded(result.data)
+            is LoadResult.Failed ->
+                if (result.error !is StorageUnavailableException) checkConnection("a read failed (${result.error.message})")
+            LoadResult.Missing -> Unit
         }
+        return result
+    }
+
+    /**
+     * Protected mode: what the cache holds (saves not yet written, records read before), or
+     * [StorageUnavailableException]. Never "missing": storage may hold a record nobody can see now.
+     */
+    private fun loadFromCache(uuid: UUID, group: String, slot: GameMode?): LoadResult {
+        val cached = if (slot == null && isGameModeSeparated(group) != false) {
+            cache.getAllForPlayer(uuid).values.filter { it.group == group }.maxByOrNull { it.timestamp }
+        } else {
+            cache.get(uuid, group, slot)
+        }
+        return cached?.let { LoadResult.Found(it) }
+            ?: LoadResult.Failed(StorageUnavailableException("$activeType storage cannot be reached right now"))
+    }
 
     private suspend fun loadFromCacheOrStorage(uuid: UUID, group: String, slot: GameMode?): LoadResult {
         if (slot == null && isGameModeSeparated(group) != false) {
@@ -751,6 +1092,10 @@ class StorageService(
             PlayerNameIndex.record(data.uuid, data.playerName, data.timestamp.toEpochMilli())
             cache.put(data, markDirty = true)
         }
+        if (!storageReady) {
+            if (!journalActive) updateJournal()
+            return 0
+        }
 
         val outcome = writePending(dataList, "Saving a batch of ${dataList.size} records failed")
         if (!outcome.allSettled) {
@@ -821,7 +1166,7 @@ class StorageService(
     /**
      * Checks storage health.
      */
-    suspend fun isHealthy(): Boolean = storage.isHealthy()
+    suspend fun isHealthy(): Boolean = storageReady && storage.isHealthy()
 
     /**
      * Flushes all dirty cache entries to storage.
@@ -829,6 +1174,11 @@ class StorageService(
     suspend fun flushDirtyEntries(): Int {
         val dirty = cache.getDirtyEntries()
         if (dirty.isEmpty()) return 0
+        if (!storageReady) {
+            // Protected mode: they stay pending (and journalled) until storage is back.
+            if (!journalActive) updateJournal()
+            return 0
+        }
 
         Logging.debug { "Flushing ${dirty.size} dirty cache entries" }
 
@@ -844,6 +1194,7 @@ class StorageService(
             )
         }
         afterWrite(outcome.allSettled)
+        afterWriteAttempt(outcome.allSettled)
 
         return outcome.written
     }
@@ -940,6 +1291,7 @@ class StorageService(
     suspend fun flushPlayer(uuid: UUID): Boolean {
         val dirty = cache.getDirtyEntries().filter { it.uuid == uuid }
         if (dirty.isEmpty()) return true
+        if (!storageReady) return false
 
         val outcome = writePending(dirty, "Writing the pending saves of $uuid failed")
         if (!outcome.allSettled) {
@@ -1002,6 +1354,11 @@ class StorageService(
         }
 
         Logging.debug { "Write-behind job started (delay: ${cache.writeBehindDelayMs}ms)" }
+    }
+
+    private companion object {
+        const val RECONNECT_FIRST_MILLIS = 5_000L
+        const val RECONNECT_MAX_MILLIS = 60_000L
     }
 
 }

@@ -37,7 +37,10 @@ abstract class AbstractStorage(
             initialized = true
             Logging.info("$name storage initialized successfully")
         } catch (e: Exception) {
-            Logging.error("Failed to initialize $name storage", e)
+            // One line: the caller says what happens next (StorageService retries for as long as
+            // storage cannot be reached, which would repeat a stack trace every attempt).
+            Logging.warning("Failed to initialize $name storage: ${e.message}")
+            Logging.debug { "Storage initialization failure: ${e.stackTraceToString()}" }
             throw e
         }
     }

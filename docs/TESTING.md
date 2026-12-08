@@ -125,6 +125,15 @@ End-to-end suite (`./gradlew plugwrightTest`, real servers with mineflayer bots)
 
 Exact runs, newest first. Only what is listed here was run; nothing else is claimed.
 
+- 2026-12-07, after the dependency updates (Gradle 9.9.3, Kotlin 2.5.0, Jedis 8.1.0, MariaDB
+  Connector/J 4.0.0, MySQL's driver 26.10.0 and the rest), `./gradlew build -x detekt --rerun-tasks`
+  (JDK 25) with `XINV_TEST_MYSQL` and `XINV_TEST_MARIADB` set to a throwaway MariaDB 10.11.14 server:
+  4372 cases, 0 failed, 49 skipped (the 9 PostgreSQL `ServerStorageTest` cases, the 8
+  `DependencyIntegrationTest` cases, and the 32 above); the Velocity companion's 2 cases passed. The
+  database held no tables afterwards. `DependencyIntegrationTest` alone with
+  `XINVENTORIES_INTEGRATION_TESTS=true`: 8 passed (the new checksums against Maven Central).
+  `./gradlew detekt` ran on a JDK 21 Gradle JVM. Jedis 8.1.0 was not run against a Redis server.
+  The end-to-end suites were not run in this step.
 - 2026-12-07, after the conditional save fix, `./gradlew build -x detekt --rerun-tasks` (JDK 25)
   with `XINV_TEST_MYSQL` and `XINV_TEST_MARIADB` set to a MariaDB 10.11.14 server: 4370 cases,
   0 failed, 49 skipped (the 9 PostgreSQL `ServerStorageTest` cases, the 8

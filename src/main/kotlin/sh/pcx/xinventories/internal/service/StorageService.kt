@@ -7,6 +7,7 @@ import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.config.StorageConfig
 import sh.pcx.xinventories.internal.storage.AllPlayerDataResult
 import sh.pcx.xinventories.internal.storage.ConditionalSaveResult
+import sh.pcx.xinventories.internal.storage.CorruptRecordException
 import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.internal.storage.StaleRecordException
 import sh.pcx.xinventories.internal.storage.Storage
@@ -139,7 +140,11 @@ class StorageService(
     private var nextReconnectAt: Long? = null
 
     private var reconnectJob: Job? = null
+    private var healthJob: Job? = null
     private val availabilityLock = Any()
+
+    /** How often a connected storage is asked whether it still answers, so a loss shows without activity. */
+    internal var healthCheckMillis = 30_000L
 
     // Set while shutdown() runs: a failure then is not a lost connection to reconnect to.
     @Volatile
@@ -229,6 +234,19 @@ class StorageService(
             }
         }
         startReconnecting()
+    }
+
+    /** Asks storage every [healthCheckMillis] whether it still answers, while it is connected. */
+    private fun startHealthChecks() {
+        healthJob?.cancel()
+        healthJob = scope.launch {
+            while (isActive) {
+                delay(healthCheckMillis)
+                if (running && availability == Availability.CONNECTED && storageReady && !probe()) {
+                    markLost(lastConnectionError ?: "the health check failed")
+                }
+            }
+        }
     }
 
     /** Tries the connection again with backoff until it works; see [reconnectDelayMillis]. */
@@ -338,6 +356,7 @@ class StorageService(
         val connected = connect()
         initialized = true
         startFlushing()
+        startHealthChecks()
 
         if (!connected) {
             synchronized(availabilityLock) {
@@ -596,6 +615,8 @@ class StorageService(
         writeBehindJob = null
         retryJob?.cancel()
         retryJob = null
+        healthJob?.cancel()
+        healthJob = null
         stopReconnecting()
 
         // Flush dirty cache entries; what storage refuses stays in the journal for the next start.
@@ -862,11 +883,31 @@ class StorageService(
     }
 
     private suspend fun loadOnce(uuid: UUID, group: String, slot: GameMode?): LoadResult {
-        val result = if (isAvailable) loadFromCacheOrStorage(uuid, group, slot) else loadFromCache(uuid, group, slot)
+        val result = if (isAvailable) {
+            try {
+                loadFromCacheOrStorage(uuid, group, slot)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A backend that throws instead of reporting the failure: still a failure, not "missing".
+                LoadResult.Failed(e)
+            }
+        } else {
+            loadFromCache(uuid, group, slot)
+        }
         when (result) {
             is LoadResult.Found -> noteLoaded(result.data)
-            is LoadResult.Failed ->
-                if (result.error !is StorageUnavailableException) checkConnection("a read failed (${result.error.message})")
+            is LoadResult.Failed -> {
+                // A read that failed for another reason than the record itself: if storage no longer
+                // answers, say so (the caller holds the player) rather than "unreadable".
+                val error = result.error
+                if (error !is StorageUnavailableException && error !is CorruptRecordException &&
+                    isAvailable && running && !probe()
+                ) {
+                    markLost("a read failed (${error.message})")
+                    return LoadResult.Failed(StorageUnavailableException("$activeType storage stopped answering: ${error.message}"))
+                }
+            }
             LoadResult.Missing -> Unit
         }
         return result

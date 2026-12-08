@@ -90,6 +90,9 @@ class StorageServiceTest {
         plugin = mockk(relaxed = true)
         configManager = mockk(relaxed = true)
         mockStorage = mockk(relaxed = true)
+        // Storage answers its health check: a refused write is then not a lost connection (that,
+        // and the reconnect loop it starts, is StorageOutageTest's subject).
+        coEvery { mockStorage.isHealthy() } returns true
         // StorageService reads through loadPlayerDataResult; route it to the loadPlayerData stubs.
         coEvery { mockStorage.loadPlayerDataResult(any(), any(), any()) } coAnswers {
             mockStorage.loadPlayerData(firstArg(), secondArg(), thirdArg())

@@ -227,6 +227,35 @@ class StorageOutageTest {
     }
 
     @Test
+    fun `a loss is noticed by the health check without anything being saved or read`() {
+        val service = start()
+        outage.down = true
+
+        advance(29_000)
+        assertEquals(Availability.CONNECTED, service.availability, "checked every 30 s")
+        advance(1_000)
+        assertEquals(Availability.LOST, service.availability)
+        assertEquals(1, lost.size)
+
+        outage.down = false
+        advance(5_000)
+        assertTrue(service.isAvailable)
+        assertEquals(listOf(false), recovered)
+    }
+
+    @Test
+    fun `a read that fails because storage stopped answering is reported as unavailable, not unreadable`() {
+        val service = start()
+        outage.down = true
+
+        val result = runBlocking { service.loadPlayerDataResult(uuid(5), GROUP, GameMode.SURVIVAL) }
+
+        assertInstanceOf(StorageUnavailableException::class.java, (result as LoadResult.Failed).error)
+        assertEquals(Availability.LOST, service.availability)
+        assertEquals(1, lost.size)
+    }
+
+    @Test
     fun `the pauses between attempts double from 5 s up to a minute`() {
         val service = StorageService(plugin(), scope)
         assertEquals(

@@ -13,6 +13,8 @@ repositories {
 }
 
 dependencies {
+    // Pinned: compiled against the oldest supported proxy (3.4.0); 4.x needs Java 25 and brings
+    // Adventure 5.
     compileOnly 'com.velocitypowered:velocity-api:3.4.0'
 
     testImplementation platform('org.junit:junit-bom:6.1.3')

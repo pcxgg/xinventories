@@ -125,6 +125,10 @@ End-to-end suite (`./gradlew plugwrightTest`, real servers with mineflayer bots)
 
 Exact runs, newest first. Only what is listed here was run; nothing else is claimed.
 
+- 2026-12-08, after the dependency updates, end-to-end: `local` (Paper 26.3) 59 passed, `imports`
+  18 passed, `myworlds` 10 passed, `folia` (Folia 26.3) 9 passed, `spigot` (Spigot 26.3) 9 passed;
+  none failed. `ServerStorageTest` against a MariaDB 10.11.14 server: the 20 MySQL and MariaDB
+  cases passed, the 9 PostgreSQL cases skipped.
 - 2026-12-07, after the dependency updates (Gradle 9.9.3, Kotlin 2.5.0, Jedis 8.1.0, MariaDB
   Connector/J 4.0.0, MySQL's driver 26.10.0 and the rest), `./gradlew build -x detekt --rerun-tasks`
   (JDK 25) with `XINV_TEST_MYSQL` and `XINV_TEST_MARIADB` set to a throwaway MariaDB 10.11.14 server:

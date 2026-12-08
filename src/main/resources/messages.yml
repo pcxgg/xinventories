@@ -654,3 +654,30 @@ messages:
   debug-health-healthy: "<gray>Health: <green>Healthy"
   debug-health-unhealthy: "<gray>Health: <red>Unhealthy"
   debug-dirty-entries: "<gray>Cache Dirty Entries: <white>{count}"
+
+  # ═══════════════════════════════════════
+  # /xinv audit
+  # ═══════════════════════════════════════
+  audit-disabled: "<red>Audit logging is not enabled."
+  audit-usage: "<gold>Audit Commands:\n<yellow>  /xinv audit <player> [--limit 50]\n<gray>    View audit log for a player\n<yellow>  /xinv audit search <action> [--from date] [--to date]\n<gray>    Search by action type\n<yellow>  /xinv audit export <file> [--from date] [--to date]\n<gray>    Export audit log to CSV\n<yellow>  /xinv audit stats\n<gray>    View audit log statistics"
+  audit-player-not-found: "<red>Player '{player}' not found."
+  audit-player-none: "<gray>No audit entries found for {player}."
+  audit-player-header: "<gold>Audit Log for {player} ({count} entries):"
+  # {actions}: every action name.
+  audit-search-usage: "<red>Usage: /xinv audit search <action> [--from date] [--to date]\n<gray>Actions: {actions}"
+  audit-unknown-action: "<red>Unknown action: {action}\n<gray>Valid actions: {actions}"
+  audit-search-none: "<gray>No audit entries found for action {action}."
+  audit-search-header: "<gold>Search Results for {action} ({count} entries):"
+  audit-export-usage: "<red>Usage: /xinv audit export <file> [--from date] [--to date]"
+  audit-export-no-permission: "<red>You don't have permission to export audit logs."
+  audit-export-none: "<gray>No audit entries found in the specified range."
+  audit-exported: "<green>Exported {count} audit entries to {file}"
+  audit-export-failed: "<red>Failed to export audit log."
+  audit-enabled: "enabled"
+  audit-disabled-word: "disabled"
+  # {count}: entries, {size}: on disk, {days}: retention, {views}, {saves}: enabled or disabled.
+  audit-stats: "<gold>Audit Log Statistics:\n<gray>  Total entries: {count}\n<gray>  Storage size: {size}\n<gray>  Retention: {days} days\n<gray>  Log views: {views}\n<gray>  Log saves: {saves}"
+  # {time}, {actor}: who did it, {action}, {target}: whose inventory.
+  audit-entry: "<gray>[{time}] <yellow>{actor}</yellow> <green>{action}</green> <aqua>{target}"
+  audit-entry-destructive: "<gray>[{time}] <yellow>{actor}</yellow> <red>{action}</red> <aqua>{target}"
+  audit-entry-group: "<gray> in <white>{group}"

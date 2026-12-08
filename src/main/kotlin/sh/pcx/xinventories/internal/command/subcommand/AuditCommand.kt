@@ -2,7 +2,6 @@ package sh.pcx.xinventories.internal.command.subcommand
 
 import sh.pcx.xinventories.internal.util.PlayerLookup
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.event.HoverEvent
 import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
@@ -17,6 +16,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import sh.pcx.xinventories.internal.platform.sendMessage
+import sh.pcx.xinventories.internal.service.MessageService
 
 /**
  * Command for viewing and searching audit logs.
@@ -39,14 +39,15 @@ class AuditCommand : Subcommand {
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val auditService = plugin.serviceManager.auditService
+        val messages = plugin.serviceManager.messageService
 
         if (auditService == null || !auditService.isEnabled) {
-            sender.sendMessage(Component.text("Audit logging is not enabled.", NamedTextColor.RED))
+            messages.sendRaw(sender, "audit-disabled")
             return true
         }
 
         if (args.isEmpty()) {
-            sendUsage(sender)
+            messages.sendRaw(sender, "audit-usage")
             return true
         }
 
@@ -62,6 +63,7 @@ class AuditCommand : Subcommand {
 
     private suspend fun handlePlayerLookup(plugin: PluginContext, sender: CommandSender, args: Array<String>) {
         val auditService = plugin.serviceManager.auditService ?: return
+        val messages = plugin.serviceManager.messageService
 
         val playerName = args[0]
         val limit = parseLimit(args)
@@ -69,7 +71,7 @@ class AuditCommand : Subcommand {
         // Try to find player UUID
         val offlinePlayer = PlayerLookup.find(plugin, playerName)
         if (offlinePlayer == null) {
-            sender.sendMessage(Component.text("Player '$playerName' not found.", NamedTextColor.RED))
+            messages.sendRaw(sender, "audit-player-not-found", "player" to playerName)
             return
         }
 
@@ -77,15 +79,15 @@ class AuditCommand : Subcommand {
         val entries = auditService.getEntriesForPlayer(uuid, limit)
 
         if (entries.isEmpty()) {
-            sender.sendMessage(Component.text("No audit entries found for $playerName.", NamedTextColor.GRAY))
+            messages.sendRaw(sender, "audit-player-none", "player" to playerName)
             return
         }
 
-        sender.sendMessage(Component.text("Audit Log for $playerName (${entries.size} entries):", NamedTextColor.GOLD))
+        messages.sendRaw(sender, "audit-player-header", "player" to playerName, "count" to entries.size.toString())
         sender.sendMessage(Component.text("----------------------------------------", NamedTextColor.DARK_GRAY))
 
         for (entry in entries) {
-            sender.sendMessage(formatEntry(entry))
+            sender.sendMessage(formatEntry(messages, sender, entry))
         }
 
         sender.sendMessage(Component.text("----------------------------------------", NamedTextColor.DARK_GRAY))
@@ -93,18 +95,18 @@ class AuditCommand : Subcommand {
 
     private suspend fun handleSearch(plugin: PluginContext, sender: CommandSender, args: Array<String>) {
         val auditService = plugin.serviceManager.auditService ?: return
+        val messages = plugin.serviceManager.messageService
+        val actions = AuditAction.entries.joinToString(", ") { it.name }
 
         if (args.isEmpty()) {
-            sender.sendMessage(Component.text("Usage: /xinv audit search <action> [--from date] [--to date]", NamedTextColor.RED))
-            sender.sendMessage(Component.text("Actions: ${AuditAction.entries.joinToString(", ") { it.name }}", NamedTextColor.GRAY))
+            messages.sendRaw(sender, "audit-search-usage", "actions" to actions)
             return
         }
 
         val actionName = args[0]
         val action = AuditAction.fromName(actionName)
         if (action == null) {
-            sender.sendMessage(Component.text("Unknown action: $actionName", NamedTextColor.RED))
-            sender.sendMessage(Component.text("Valid actions: ${AuditAction.entries.joinToString(", ") { it.name }}", NamedTextColor.GRAY))
+            messages.sendRaw(sender, "audit-unknown-action", "action" to actionName, "actions" to actions)
             return
         }
 
@@ -115,15 +117,15 @@ class AuditCommand : Subcommand {
         val entries = auditService.searchByAction(action, from, to, limit)
 
         if (entries.isEmpty()) {
-            sender.sendMessage(Component.text("No audit entries found for action $actionName.", NamedTextColor.GRAY))
+            messages.sendRaw(sender, "audit-search-none", "action" to actionName)
             return
         }
 
-        sender.sendMessage(Component.text("Search Results for $actionName (${entries.size} entries):", NamedTextColor.GOLD))
+        messages.sendRaw(sender, "audit-search-header", "action" to actionName, "count" to entries.size.toString())
         sender.sendMessage(Component.text("----------------------------------------", NamedTextColor.DARK_GRAY))
 
         for (entry in entries) {
-            sender.sendMessage(formatEntry(entry))
+            sender.sendMessage(formatEntry(messages, sender, entry))
         }
 
         sender.sendMessage(Component.text("----------------------------------------", NamedTextColor.DARK_GRAY))
@@ -131,14 +133,15 @@ class AuditCommand : Subcommand {
 
     private suspend fun handleExport(plugin: PluginContext, sender: CommandSender, args: Array<String>) {
         val auditService = plugin.serviceManager.auditService ?: return
+        val messages = plugin.serviceManager.messageService
 
         if (args.isEmpty()) {
-            sender.sendMessage(Component.text("Usage: /xinv audit export <file> [--from date] [--to date]", NamedTextColor.RED))
+            messages.sendRaw(sender, "audit-export-usage")
             return
         }
 
         if (!sender.hasPermission("xinventories.admin.audit.export")) {
-            sender.sendMessage(Component.text("You don't have permission to export audit logs.", NamedTextColor.RED))
+            messages.sendRaw(sender, "audit-export-no-permission")
             return
         }
 
@@ -153,7 +156,7 @@ class AuditCommand : Subcommand {
         val entries = auditService.getEntriesInRange(from, to)
 
         if (entries.isEmpty()) {
-            sender.sendMessage(Component.text("No audit entries found in the specified range.", NamedTextColor.GRAY))
+            messages.sendRaw(sender, "audit-export-none")
             return
         }
 
@@ -161,42 +164,46 @@ class AuditCommand : Subcommand {
         val success = auditService.exportToCsv(entries, outputFile)
 
         if (success) {
-            sender.sendMessage(Component.text("Exported ${entries.size} audit entries to ${outputFile.absolutePath}", NamedTextColor.GREEN))
+            messages.sendRaw(sender, "audit-exported", "count" to entries.size.toString(), "file" to outputFile.absolutePath)
         } else {
-            sender.sendMessage(Component.text("Failed to export audit log.", NamedTextColor.RED))
+            messages.sendRaw(sender, "audit-export-failed")
         }
     }
 
     private suspend fun handleStats(plugin: PluginContext, sender: CommandSender) {
         val auditService = plugin.serviceManager.auditService ?: return
+        val messages = plugin.serviceManager.messageService
 
         val entryCount = auditService.getEntryCount()
         val storageSize = auditService.getStorageSize()
         val config = auditService.config
+        fun onOff(on: Boolean) = messages.getRawFor(sender, if (on) "audit-enabled" else "audit-disabled-word")
 
-        sender.sendMessage(Component.text("Audit Log Statistics:", NamedTextColor.GOLD))
-        sender.sendMessage(Component.text("  Total entries: $entryCount", NamedTextColor.GRAY))
-        sender.sendMessage(Component.text("  Storage size: ${formatBytes(storageSize)}", NamedTextColor.GRAY))
-        sender.sendMessage(Component.text("  Retention: ${config.retentionDays} days", NamedTextColor.GRAY))
-        sender.sendMessage(Component.text("  Log views: ${if (config.logViews) "enabled" else "disabled"}", NamedTextColor.GRAY))
-        sender.sendMessage(Component.text("  Log saves: ${if (config.logSaves) "enabled" else "disabled"}", NamedTextColor.GRAY))
+        messages.sendRaw(sender, "audit-stats",
+            "count" to entryCount.toString(),
+            "size" to formatBytes(storageSize),
+            "days" to config.retentionDays.toString(),
+            "views" to onOff(config.logViews),
+            "saves" to onOff(config.logSaves))
     }
 
-    private fun formatEntry(entry: AuditEntry): Component {
+    private fun formatEntry(messages: MessageService, sender: CommandSender, entry: AuditEntry): Component {
         val timestamp = LocalDateTime.ofInstant(entry.timestamp, ZoneId.systemDefault())
             .format(timeFormatter)
 
-        val actionColor = if (entry.action.isDestructive) NamedTextColor.RED else NamedTextColor.GREEN
-
-        val component = Component.text()
-            .append(Component.text("[$timestamp] ", NamedTextColor.GRAY))
-            .append(Component.text(entry.actorName, NamedTextColor.YELLOW))
-            .append(Component.text(" ${entry.action.displayName} ", actionColor))
-            .append(Component.text(entry.targetName, NamedTextColor.AQUA))
+        val parts = arrayOf(
+            "time" to timestamp, "actor" to entry.actorName,
+            "action" to entry.action.displayName, "target" to entry.targetName
+        )
+        val line = if (entry.action.isDestructive) {
+            messages.getFor(sender, "audit-entry-destructive", *parts)
+        } else {
+            messages.getFor(sender, "audit-entry", *parts)
+        }
+        val component = Component.text().append(line)
 
         if (entry.group != null) {
-            component.append(Component.text(" in ", NamedTextColor.GRAY))
-            component.append(Component.text(entry.group, NamedTextColor.WHITE))
+            component.append(messages.getFor(sender, "audit-entry-group", "group" to entry.group))
         }
 
         if (entry.details != null) {
@@ -237,18 +244,6 @@ class AuditCommand : Subcommand {
             bytes < 1024 * 1024 * 1024 -> "${bytes / (1024 * 1024)} MB"
             else -> "${bytes / (1024 * 1024 * 1024)} GB"
         }
-    }
-
-    private fun sendUsage(sender: CommandSender) {
-        sender.sendMessage(Component.text("Audit Commands:", NamedTextColor.GOLD))
-        sender.sendMessage(Component.text("  /xinv audit <player> [--limit 50]", NamedTextColor.YELLOW))
-        sender.sendMessage(Component.text("    View audit log for a player", NamedTextColor.GRAY))
-        sender.sendMessage(Component.text("  /xinv audit search <action> [--from date] [--to date]", NamedTextColor.YELLOW))
-        sender.sendMessage(Component.text("    Search by action type", NamedTextColor.GRAY))
-        sender.sendMessage(Component.text("  /xinv audit export <file> [--from date] [--to date]", NamedTextColor.YELLOW))
-        sender.sendMessage(Component.text("    Export audit log to CSV", NamedTextColor.GRAY))
-        sender.sendMessage(Component.text("  /xinv audit stats", NamedTextColor.YELLOW))
-        sender.sendMessage(Component.text("    View audit log statistics", NamedTextColor.GRAY))
     }
 
     override fun tabComplete(plugin: PluginContext, sender: CommandSender, args: Array<String>): List<String> {

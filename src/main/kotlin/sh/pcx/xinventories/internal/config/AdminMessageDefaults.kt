@@ -14,6 +14,7 @@ internal object AdminMessageDefaults {
         putAll(xinvBulk())
         putAll(xinvSync())
         putAll(xinvDebug())
+        putAll(xinvAudit())
     }
 
     /** Menus: shared buttons. */
@@ -207,5 +208,29 @@ internal object AdminMessageDefaults {
         "debug-health-healthy" to "<gray>Health: <green>Healthy",
         "debug-health-unhealthy" to "<gray>Health: <red>Unhealthy",
         "debug-dirty-entries" to "<gray>Cache Dirty Entries: <white>{count}",
+    )
+
+    /** /xinv audit. */
+    private fun xinvAudit(): Map<String, String> = mapOf(
+        "audit-disabled" to "<red>Audit logging is not enabled.",
+        "audit-usage" to "<gold>Audit Commands:\n<yellow>  /xinv audit <player> [--limit 50]\n<gray>    View audit log for a player\n<yellow>  /xinv audit search <action> [--from date] [--to date]\n<gray>    Search by action type\n<yellow>  /xinv audit export <file> [--from date] [--to date]\n<gray>    Export audit log to CSV\n<yellow>  /xinv audit stats\n<gray>    View audit log statistics",
+        "audit-player-not-found" to "<red>Player '{player}' not found.",
+        "audit-player-none" to "<gray>No audit entries found for {player}.",
+        "audit-player-header" to "<gold>Audit Log for {player} ({count} entries):",
+        "audit-search-usage" to "<red>Usage: /xinv audit search <action> [--from date] [--to date]\n<gray>Actions: {actions}",
+        "audit-unknown-action" to "<red>Unknown action: {action}\n<gray>Valid actions: {actions}",
+        "audit-search-none" to "<gray>No audit entries found for action {action}.",
+        "audit-search-header" to "<gold>Search Results for {action} ({count} entries):",
+        "audit-export-usage" to "<red>Usage: /xinv audit export <file> [--from date] [--to date]",
+        "audit-export-no-permission" to "<red>You don't have permission to export audit logs.",
+        "audit-export-none" to "<gray>No audit entries found in the specified range.",
+        "audit-exported" to "<green>Exported {count} audit entries to {file}",
+        "audit-export-failed" to "<red>Failed to export audit log.",
+        "audit-enabled" to "enabled",
+        "audit-disabled-word" to "disabled",
+        "audit-stats" to "<gold>Audit Log Statistics:\n<gray>  Total entries: {count}\n<gray>  Storage size: {size}\n<gray>  Retention: {days} days\n<gray>  Log views: {views}\n<gray>  Log saves: {saves}",
+        "audit-entry" to "<gray>[{time}] <yellow>{actor}</yellow> <green>{action}</green> <aqua>{target}",
+        "audit-entry-destructive" to "<gray>[{time}] <yellow>{actor}</yellow> <red>{action}</red> <aqua>{target}",
+        "audit-entry-group" to "<gray> in <white>{group}",
     )
 }

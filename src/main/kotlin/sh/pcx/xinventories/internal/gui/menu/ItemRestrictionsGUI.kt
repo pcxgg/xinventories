@@ -41,7 +41,7 @@ class ItemRestrictionsGUI(
     private val groupName: String
 ) : AbstractGUI(
     plugin,
-    Component.text("Item Restrictions: $groupName", NamedTextColor.DARK_RED),
+    plugin.serviceManager.messageService.get("gui-restrictions-title", "group" to groupName),
     54
 ) {
     private val group: Group? = plugin.serviceManager.groupService.getGroup(groupName)
@@ -76,8 +76,8 @@ class ItemRestrictionsGUI(
             // Group not found
             setItem(22, GUIItemBuilder()
                 .material(Material.BARRIER)
-                .name("Group Not Found", NamedTextColor.RED)
-                .lore("The group '$groupName' does not exist")
+                .name(messages.get("gui-restrictions-group-not-found"))
+                .lore(messages.lines("gui-restrictions-group-not-found-lore", "group" to groupName.toString()))
                 .build()
             )
             setItem(49, GUIComponents.closeButton(messages))
@@ -124,10 +124,9 @@ class ItemRestrictionsGUI(
         // Back button (slot 46)
         setItem(46, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.RED)
-            .lore("Return to group list")
-            .lore("")
-            .lore(if (hasChanges) "Warning: Unsaved changes!" else "")
+            .name(messages.get("gui-restrictions-back"))
+            .lore(messages.lines("gui-restrictions-back-lore"))
+            .lore(messages.lines(if (hasChanges) "gui-conditions-unsaved-warning" else "gui-conditions-no-unsaved"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupListGUI(plugin).open(player)
@@ -138,15 +137,15 @@ class ItemRestrictionsGUI(
         // Cancel button (slot 47)
         setItem(47, GUIItemBuilder()
             .material(Material.RED_WOOL)
-            .name("Cancel", NamedTextColor.RED)
-            .lore("Discard all changes")
+            .name(messages.get("gui-restrictions-cancel"))
+            .lore(messages.lines("gui-restrictions-cancel-lore"))
             .onClick { event ->
                 hasChanges = false
                 workingConfig = group.restrictions?.copy() ?: RestrictionConfig.disabled()
                 setupItems()
                 refreshInventory()
                 val player = event.whoClicked as Player
-                player.sendMessage(Component.text("Changes discarded.", NamedTextColor.YELLOW))
+                messages.sendRaw(player, "gui-conditions-discarded")
             }
             .build()
         )
@@ -154,14 +153,13 @@ class ItemRestrictionsGUI(
         // Save button (slot 51)
         setItem(51, GUIItemBuilder()
             .material(if (hasChanges) Material.LIME_WOOL else Material.GRAY_WOOL)
-            .name(if (hasChanges) "Save Changes" else "No Changes",
-                  if (hasChanges) NamedTextColor.GREEN else NamedTextColor.GRAY)
-            .lore(if (hasChanges) "Click to save restrictions" else "Make changes to enable saving")
+            .name(messages.get(if (hasChanges) "gui-conditions-save" else "gui-conditions-no-changes"))
+            .lore(messages.lines(if (hasChanges) "gui-restrictions-save-lore" else "gui-conditions-no-changes-lore"))
             .onClick { event ->
                 if (hasChanges) {
                     saveChanges()
                     val player = event.whoClicked as Player
-                    player.sendMessage(Component.text("Restrictions saved!", NamedTextColor.GREEN))
+                    messages.sendRaw(player, "gui-restrictions-saved")
                     setupItems()
                     refreshInventory()
                 }
@@ -188,16 +186,13 @@ class ItemRestrictionsGUI(
         // Add item drop zone indicator (slot 49)
         setItem(49, GUIItemBuilder()
             .material(Material.HOPPER)
-            .name("Add Restriction", NamedTextColor.GOLD)
-            .lore("Drag an item here to add")
-            .lore("it to the restriction list")
-            .lore("")
-            .lore("Or click to enter pattern manually")
+            .name(messages.get("gui-restrictions-add-restriction"))
+            .lore(messages.lines("gui-restrictions-add-restriction-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 // Open an anvil GUI for manual pattern input
                 player.closeInventory()
-                player.sendMessage(Component.text("Enter the material pattern in chat (e.g., DIAMOND_SWORD, *_SWORD, etc.):", NamedTextColor.YELLOW))
+                messages.sendRaw(player, "gui-restrictions-enter-pattern")
                 plugin.inputManager.awaitChatInput(player) { input ->
                     addPattern(input.trim().uppercase())
                     ItemRestrictionsGUI(plugin, groupName).apply {
@@ -212,22 +207,20 @@ class ItemRestrictionsGUI(
 
     private fun createModeToggleButton(): GUIItem {
         val (material, color, modeName) = when (workingConfig.mode) {
-            RestrictionMode.BLACKLIST -> Triple(Material.BLACK_WOOL, NamedTextColor.RED, "BLACKLIST")
-            RestrictionMode.WHITELIST -> Triple(Material.WHITE_WOOL, NamedTextColor.GREEN, "WHITELIST")
-            RestrictionMode.NONE -> Triple(Material.GRAY_WOOL, NamedTextColor.GRAY, "DISABLED")
+            RestrictionMode.BLACKLIST -> Triple(Material.BLACK_WOOL, NamedTextColor.RED, messages.getRaw("gui-restrictions-mode-blacklist"))
+            RestrictionMode.WHITELIST -> Triple(Material.WHITE_WOOL, NamedTextColor.GREEN, messages.getRaw("gui-restrictions-mode-whitelist"))
+            RestrictionMode.NONE -> Triple(Material.GRAY_WOOL, NamedTextColor.GRAY, messages.getRaw("gui-restrictions-mode-disabled"))
         }
 
         return GUIItemBuilder()
             .material(material)
-            .name("Mode: $modeName", color)
+            .name(messages.get("gui-restrictions-mode", "mode" to modeName).colorIfAbsent(color))
             .lore(when (workingConfig.mode) {
-                RestrictionMode.BLACKLIST -> "Items on the list are BLOCKED"
-                RestrictionMode.WHITELIST -> "Only items on the list are ALLOWED"
-                RestrictionMode.NONE -> "Restrictions are disabled"
+                RestrictionMode.BLACKLIST -> messages.lines("gui-restrictions-mode-blacklist-lore")
+                RestrictionMode.WHITELIST -> messages.lines("gui-restrictions-mode-whitelist-lore")
+                RestrictionMode.NONE -> messages.lines("gui-restrictions-mode-disabled-lore")
             })
-            .lore("")
-            .lore("Left-click: Toggle mode")
-            .lore("Right-click: Disable")
+            .lore(messages.lines("gui-restrictions-lore-left-click-toggle"))
             .onClick { event ->
                 workingConfig = when {
                     event.click == ClickType.RIGHT -> workingConfig.copy(mode = RestrictionMode.NONE)
@@ -244,18 +237,17 @@ class ItemRestrictionsGUI(
 
     private fun createViolationActionButton(): GUIItem {
         val (material, actionName, description) = when (workingConfig.onViolation) {
-            RestrictionViolationAction.REMOVE -> Triple(Material.LAVA_BUCKET, "REMOVE", "Delete restricted items")
-            RestrictionViolationAction.DROP -> Triple(Material.DROPPER, "DROP", "Drop items on ground")
-            RestrictionViolationAction.PREVENT -> Triple(Material.BARRIER, "PREVENT", "Block group switch")
-            RestrictionViolationAction.MOVE_TO_VAULT -> Triple(Material.ENDER_CHEST, "MOVE_TO_VAULT", "Store in player vault")
+            RestrictionViolationAction.REMOVE -> Triple(Material.LAVA_BUCKET, "REMOVE", messages.lines("gui-restrictions-action-remove"))
+            RestrictionViolationAction.DROP -> Triple(Material.DROPPER, "DROP", messages.lines("gui-restrictions-action-drop"))
+            RestrictionViolationAction.PREVENT -> Triple(Material.BARRIER, "PREVENT", messages.lines("gui-restrictions-action-prevent"))
+            RestrictionViolationAction.MOVE_TO_VAULT -> Triple(Material.ENDER_CHEST, "MOVE_TO_VAULT", messages.lines("gui-restrictions-action-vault"))
         }
 
         return GUIItemBuilder()
             .material(material)
-            .name("Action: $actionName", NamedTextColor.GOLD)
+            .name(messages.get("gui-restrictions-action", "action" to actionName.toString()))
             .lore(description)
-            .lore("")
-            .lore("Click to cycle through actions")
+            .lore(messages.lines("gui-restrictions-action-lore"))
             .onClick { event ->
                 val actions = RestrictionViolationAction.entries.toTypedArray()
                 val currentIndex = actions.indexOf(workingConfig.onViolation)
@@ -269,17 +261,13 @@ class ItemRestrictionsGUI(
     }
 
     private fun createNotificationButton(): GUIItem {
-        val playerStatus = if (workingConfig.notifyPlayer) "ON" else "OFF"
-        val adminStatus = if (workingConfig.notifyAdmins) "ON" else "OFF"
+        val playerStatus = messages.getRaw(if (workingConfig.notifyPlayer) "gui-restrictions-on" else "gui-restrictions-off")
+        val adminStatus = messages.getRaw(if (workingConfig.notifyAdmins) "gui-restrictions-on" else "gui-restrictions-off")
 
         return GUIItemBuilder()
             .material(Material.BELL)
-            .name("Notifications", NamedTextColor.YELLOW)
-            .lore("Notify Player: $playerStatus")
-            .lore("Notify Admins: $adminStatus")
-            .lore("")
-            .lore("Left-click: Toggle player notifications")
-            .lore("Right-click: Toggle admin notifications")
+            .name(messages.get("gui-restrictions-notifications"))
+            .lore(messages.lines("gui-restrictions-notifications-lore", "player" to playerStatus.toString(), "admin" to adminStatus.toString()))
             .onClick { event ->
                 workingConfig = when (event.click) {
                     ClickType.RIGHT -> workingConfig.copy(notifyAdmins = !workingConfig.notifyAdmins)
@@ -320,9 +308,8 @@ class ItemRestrictionsGUI(
             val slot = patternSlots[i]
             setItem(slot, GUIItemBuilder()
                 .material(Material.LIGHT_GRAY_STAINED_GLASS_PANE)
-                .name("Empty Slot", NamedTextColor.GRAY)
-                .lore("Drag an item to the hopper")
-                .lore("to add a restriction")
+                .name(messages.get("gui-restrictions-empty-slot"))
+                .lore(messages.lines("gui-restrictions-empty-slot-lore"))
                 .build()
             )
         }
@@ -337,15 +324,13 @@ class ItemRestrictionsGUI(
         }
 
         val typeColor = if (isStripOnExit) NamedTextColor.LIGHT_PURPLE else NamedTextColor.RED
-        val typeName = if (isStripOnExit) "[Strip on Exit]" else "[Restricted]"
+        val typeName = messages.lines(if (isStripOnExit) "gui-restrictions-type-strip" else "gui-restrictions-type-restricted")
 
         return GUIItemBuilder()
             .material(displayMaterial)
             .name(pattern, typeColor)
             .lore(typeName)
-            .lore("")
-            .lore("Left-click: Remove restriction")
-            .lore("Right-click: Toggle strip-on-exit")
+            .lore(messages.lines("gui-restrictions-lore-left-click-remove"))
             .onClick { event ->
                 when (event.click) {
                     ClickType.RIGHT -> {
@@ -394,16 +379,8 @@ class ItemRestrictionsGUI(
 
         return GUIItemBuilder()
             .material(Material.BOOK)
-            .name("Restriction Info", NamedTextColor.AQUA)
-            .lore("Mode: ${workingConfig.mode}")
-            .lore("Active Patterns: $totalPatterns")
-            .lore("Strip-on-Exit: $stripPatterns")
-            .lore("Action: ${workingConfig.onViolation}")
-            .lore("")
-            .lore("Pattern Syntax:")
-            .lore("- MATERIAL - exact match")
-            .lore("- *_SWORD - wildcard match")
-            .lore("- DIAMOND:SHARPNESS:5+ - enchant check")
+            .name(messages.get("gui-restrictions-restriction-info"))
+            .lore(messages.lines("gui-restrictions-restriction-info-lore", "mode" to workingConfig.mode.toString(), "patterns" to totalPatterns.toString(), "strip" to stripPatterns.toString(), "action" to workingConfig.onViolation.toString()))
             .build()
     }
 
@@ -422,7 +399,7 @@ class ItemRestrictionsGUI(
             setupItems()
             refreshInventory()
             val player = event.whoClicked as Player
-            player.sendMessage(Component.text("Added restriction: $pattern", NamedTextColor.GREEN))
+            messages.sendRaw(player, "gui-restrictions-added", "pattern" to pattern)
             return true
         }
 
@@ -489,9 +466,7 @@ class ItemRestrictionsGUI(
     override fun onClose(event: InventoryCloseEvent) {
         if (hasChanges) {
             val player = event.player as? Player ?: return
-            player.sendMessage(
-                Component.text("Warning: You have unsaved changes to restrictions!", NamedTextColor.YELLOW)
-            )
+            messages.sendRaw(player, "gui-restrictions-unsaved-close")
         }
     }
 }

@@ -43,6 +43,10 @@ internal object AdminMessageDefaults {
         putAll(menuEconomyoverview())
         putAll(menuBulkoperations())
         putAll(menuGroupbrowser())
+        putAll(menuPlayerlookup())
+        putAll(menuItemrestrictions())
+        putAll(menuGrouppatterns())
+        putAll(menuGroupeditor())
     }
 
     /** Menus: shared buttons. */
@@ -1374,5 +1378,140 @@ internal object AdminMessageDefaults {
         "gui-browser-apply-starting" to "<yellow>Starting bulk template apply...",
         "gui-browser-applied" to "<green>Applied template '{template}' to {success}/{total} players in group '{group}'",
         "gui-browser-applied-with-failures" to "<yellow>Applied template '{template}' to {success}/{total} players in group '{group}'",
+    )
+
+    /** Menu: PlayerLookup. */
+    private fun menuPlayerlookup(): Map<String, String> = mapOf(
+        "gui-lookup-search-players" to "<green>Search Players",
+        "gui-lookup-search-players-lore" to "\nEnter a player name prefix",
+        "gui-lookup-clear-search" to "<red>Clear Search",
+        "gui-lookup-clear-search-lore" to "Click to clear search",
+        "gui-lookup-recent-players" to "<gold>Recent Players",
+        "gui-lookup-recent-players-lore" to "Recently viewed players",
+        "gui-lookup-online-players" to "<green>Online Players",
+        "gui-lookup-online-players-lore" to "Currently online players",
+        "gui-lookup-search-results" to "<aqua>Search Results",
+        "gui-lookup-search-results-lore" to "Found {count} players matching '{query}'",
+        "gui-lookup-previous-page" to "<yellow>Previous Page",
+        "gui-lookup-previous-page-lore" to "Go to page {page}",
+        "gui-lookup-next-page" to "<yellow>Next Page",
+        "gui-lookup-next-page-lore" to "Go to page {page}",
+        "gui-lookup-page" to "<white>Page {page}/{pages}",
+        "gui-lookup-page-lore" to "{count} results",
+        "gui-lookup-back" to "<gray>Back",
+        "gui-lookup-back-lore" to "Return to main menu",
+        "gui-lookup-browse-all-players" to "<aqua>Browse All Players",
+        "gui-lookup-browse-all-players-lore" to "View complete player list",
+        "gui-lookup-close" to "<red>Close",
+        "gui-lookup-title" to "<dark_aqua>Player Lookup",
+        "gui-lookup-click-to-search" to "Click to search by name",
+        "gui-lookup-current-search" to "Current search: {query}",
+        "gui-lookup-entry-online" to "Status: Online\n\n<yellow>Click to view details",
+        "gui-lookup-entry-offline" to "Status: Offline\n\n<yellow>Click to view details",
+        "gui-lookup-enter-name" to "<green>Enter a player name to search (in chat):\n<gray>Type 'cancel' to abort.",
+        "gui-lookup-command-hint" to "<yellow>Or use: /xinv gui lookup <name>",
+    )
+
+    /** Menu: ItemRestrictions. */
+    private fun menuItemrestrictions(): Map<String, String> = mapOf(
+        "gui-restrictions-group-not-found" to "<red>Group Not Found",
+        "gui-restrictions-group-not-found-lore" to "The group '{group}' does not exist",
+        "gui-restrictions-back" to "<red>Back",
+        "gui-restrictions-back-lore" to "Return to group list\n",
+        "gui-restrictions-cancel" to "<red>Cancel",
+        "gui-restrictions-cancel-lore" to "Discard all changes",
+        "gui-restrictions-add-restriction" to "<gold>Add Restriction",
+        "gui-restrictions-add-restriction-lore" to "Drag an item here to add\nit to the restriction list\n\nOr click to enter pattern manually",
+        "gui-restrictions-lore-left-click-toggle" to "\nLeft-click: Toggle mode\nRight-click: Disable",
+        "gui-restrictions-action" to "<gold>Action: {action}",
+        "gui-restrictions-action-lore" to "\nClick to cycle through actions",
+        "gui-restrictions-notifications" to "<yellow>Notifications",
+        "gui-restrictions-notifications-lore" to "Notify Player: {player}\nNotify Admins: {admin}\n\nLeft-click: Toggle player notifications\nRight-click: Toggle admin notifications",
+        "gui-restrictions-empty-slot" to "<gray>Empty Slot",
+        "gui-restrictions-empty-slot-lore" to "Drag an item to the hopper\nto add a restriction",
+        "gui-restrictions-lore-left-click-remove" to "\nLeft-click: Remove restriction\nRight-click: Toggle strip-on-exit",
+        "gui-restrictions-restriction-info" to "<aqua>Restriction Info",
+        "gui-restrictions-restriction-info-lore" to "Mode: {mode}\nActive Patterns: {patterns}\nStrip-on-Exit: {strip}\nAction: {action}\n\nPattern Syntax:\n- MATERIAL - exact match\n- *_SWORD - wildcard match\n- DIAMOND:SHARPNESS:5+ - enchant check",
+        "gui-restrictions-title" to "<dark_red>Item Restrictions: {group}",
+        "gui-restrictions-save-lore" to "Click to save restrictions",
+        "gui-restrictions-saved" to "<green>Restrictions saved!",
+        "gui-restrictions-enter-pattern" to "<yellow>Enter the material pattern in chat (e.g., DIAMOND_SWORD, *_SWORD, etc.):",
+        "gui-restrictions-mode-blacklist" to "BLACKLIST",
+        "gui-restrictions-mode-whitelist" to "WHITELIST",
+        "gui-restrictions-mode-disabled" to "DISABLED",
+        "gui-restrictions-mode" to "Mode: {mode}",
+        "gui-restrictions-mode-blacklist-lore" to "Items on the list are BLOCKED",
+        "gui-restrictions-mode-whitelist-lore" to "Only items on the list are ALLOWED",
+        "gui-restrictions-mode-disabled-lore" to "Restrictions are disabled",
+        "gui-restrictions-action-remove" to "Delete restricted items",
+        "gui-restrictions-action-drop" to "Drop items on ground",
+        "gui-restrictions-action-prevent" to "Block group switch",
+        "gui-restrictions-action-vault" to "Store in player vault",
+        "gui-restrictions-on" to "ON",
+        "gui-restrictions-off" to "OFF",
+        "gui-restrictions-type-strip" to "[Strip on Exit]",
+        "gui-restrictions-type-restricted" to "[Restricted]",
+        "gui-restrictions-added" to "<green>Added restriction: {pattern}",
+        "gui-restrictions-unsaved-close" to "<yellow>Warning: You have unsaved changes to restrictions!",
+    )
+
+    /** Menu: GroupPatterns. */
+    private fun menuGrouppatterns(): Map<String, String> = mapOf(
+        "gui-patterns-add-pattern" to "<green>Add Pattern",
+        "gui-patterns-add-pattern-lore" to "Use command to add patterns:\n/xinv pattern add {group} <regex>\n\nExample patterns:\n  ^survival_.*  (starts with survival_)\n  .*_nether\$    (ends with _nether)\n  ^(hub|lobby)\$ (exactly hub or lobby)",
+        "gui-patterns-pattern-info" to "<aqua>Pattern Info",
+        "gui-patterns-pattern-info-lore" to "Patterns are regex expressions\nused to auto-assign worlds.\n\nWorlds matching a pattern will\nuse this group's inventory.\n\nClick a pattern to remove it.",
+        "gui-patterns-test-patterns" to "<yellow>Test Patterns",
+        "gui-patterns-test-patterns-lore" to "See which worlds match patterns",
+        "gui-patterns-back" to "<gray>Back",
+        "gui-patterns-back-lore" to "Return to group editor",
+        "gui-patterns-previous-page" to "<aqua>Previous Page",
+        "gui-patterns-page" to "<aqua>Page {page}/{pages}",
+        "gui-patterns-page-lore" to "{count} patterns",
+        "gui-patterns-next-page" to "<aqua>Next Page",
+        "gui-patterns-close" to "<red>Close",
+        "gui-patterns-no-patterns" to "<gray>No Patterns",
+        "gui-patterns-no-patterns-lore" to "This group has no patterns defined.\n\nUse /xinv pattern add {group} <regex>\nto add a pattern.",
+        "gui-patterns-lore-matching-worlds" to "Matching worlds: {count}",
+        "gui-patterns-lore-click-to-remove" to "\nClick to remove this pattern",
+        "gui-patterns-title" to "<dark_aqua>Patterns: {group}",
+        "gui-patterns-removed" to "<aqua>Removed pattern '{pattern}' from group '{group}'",
+        "gui-patterns-remove-failed" to "<red>Failed to remove pattern: {error}",
+        "gui-patterns-matches-header" to "<aqua>=== Pattern Matches for {group} ===",
+        "gui-patterns-none-defined" to "<gray>No patterns defined.",
+        "gui-patterns-match" to "<green>  {world}",
+    )
+
+    /** Menu: GroupEditor. */
+    private fun menuGroupeditor(): Map<String, String> = mapOf(
+        "gui-groupedit-group-not-found" to "<red>Group Not Found",
+        "gui-groupedit-lore-priority" to "\nPriority: {priority}",
+        "gui-groupedit-manage-worlds" to "<green>Manage Worlds",
+        "gui-groupedit-manage-worlds-lore" to "Worlds: {worlds}\n\nClick to manage world assignments",
+        "gui-groupedit-manage-patterns" to "<aqua>Manage Patterns",
+        "gui-groupedit-manage-patterns-lore" to "Patterns: {patterns}\n\nClick to manage regex patterns",
+        "gui-groupedit-group-settings" to "<yellow>Group Settings",
+        "gui-groupedit-group-settings-lore" to "Click to modify group settings",
+        "gui-groupedit-priority" to "<light_purple>Priority: {priority}",
+        "gui-groupedit-priority-lore" to "Higher priority wins conflicts\n\nLeft-click: +1\nRight-click: -1\nShift+click: +/-10",
+        "gui-groupedit-conditions" to "<dark_purple>Conditions",
+        "gui-groupedit-conditions-lore" to "\nClick to edit who qualifies\nfor this group",
+        "gui-groupedit-item-restrictions" to "<red>Item Restrictions",
+        "gui-groupedit-item-restrictions-lore" to "Click to edit the items\nallowed in this group",
+        "gui-groupedit-delete-group" to "<red>Delete Group",
+        "gui-groupedit-delete-group-lore" to "WARNING: This cannot be undone!\n\nShift+click to delete",
+        "gui-groupedit-close" to "<red>Close",
+        "gui-groupedit-back" to "<gray>Back",
+        "gui-groupedit-back-lore" to "Return to group list",
+        "gui-groupedit-title" to "<dark_aqua>Edit Group: {group}",
+        "gui-groupedit-default" to "Default Group (cannot delete)",
+        "gui-groupedit-custom" to "Custom Group",
+        "gui-groupedit-priority-updated" to "<aqua>Priority updated to {priority}",
+        "gui-groupedit-conditions-set" to "Conditions set",
+        "gui-groupedit-no-conditions" to "No conditions",
+        "gui-groupedit-no-permission-restrictions" to "<red>You don't have permission to edit item restrictions.",
+        "gui-groupedit-deleted" to "<green>Group '{group}' deleted!",
+        "gui-groupedit-delete-failed" to "<red>Failed to delete group: {error}",
+        "gui-groupedit-delete-confirm" to "<gray>Shift+click to confirm deletion",
     )
 }

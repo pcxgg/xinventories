@@ -24,7 +24,7 @@ class GroupEditorGUI(
     private val groupName: String
 ) : AbstractGUI(
     plugin,
-    Component.text("Edit Group: $groupName", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-groupedit-title", "group" to groupName),
     54
 ) {
 
@@ -39,7 +39,7 @@ class GroupEditorGUI(
         if (group == null) {
             setItem(22, GUIItemBuilder()
                 .material(Material.BARRIER)
-                .name("Group Not Found", NamedTextColor.RED)
+                .name(messages.get("gui-groupedit-group-not-found"))
                 .build()
             )
             setItem(49, createBackButton())
@@ -52,19 +52,16 @@ class GroupEditorGUI(
         setItem(4, GUIItemBuilder()
             .material(if (group.isDefault) Material.ENDER_CHEST else Material.CHEST)
             .name(group.name, NamedTextColor.GOLD)
-            .lore(if (group.isDefault) "Default Group (cannot delete)" else "Custom Group")
-            .lore("")
-            .lore("Priority: ${group.priority}")
+            .lore(messages.lines(if (group.isDefault) "gui-groupedit-default" else "gui-groupedit-custom"))
+            .lore(messages.lines("gui-groupedit-lore-priority", "priority" to group.priority.toString()))
             .build()
         )
 
         // === WORLDS SECTION ===
         setItem(19, GUIItemBuilder()
             .material(Material.GRASS_BLOCK)
-            .name("Manage Worlds", NamedTextColor.GREEN)
-            .lore("Worlds: ${group.worlds.size}")
-            .lore("")
-            .lore("Click to manage world assignments")
+            .name(messages.get("gui-groupedit-manage-worlds"))
+            .lore(messages.lines("gui-groupedit-manage-worlds-lore", "worlds" to group.worlds.size.toString()))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupWorldsGUI(plugin, groupName).open(player)
@@ -75,10 +72,8 @@ class GroupEditorGUI(
         // === PATTERNS SECTION ===
         setItem(21, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Manage Patterns", NamedTextColor.AQUA)
-            .lore("Patterns: ${group.patterns.size}")
-            .lore("")
-            .lore("Click to manage regex patterns")
+            .name(messages.get("gui-groupedit-manage-patterns"))
+            .lore(messages.lines("gui-groupedit-manage-patterns-lore", "patterns" to group.patterns.size.toString()))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupPatternsGUI(plugin, groupName).open(player)
@@ -89,8 +84,8 @@ class GroupEditorGUI(
         // === SETTINGS SECTION ===
         setItem(23, GUIItemBuilder()
             .material(Material.COMPARATOR)
-            .name("Group Settings", NamedTextColor.YELLOW)
-            .lore("Click to modify group settings")
+            .name(messages.get("gui-groupedit-group-settings"))
+            .lore(messages.lines("gui-groupedit-group-settings-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupSettingsGUI(plugin, groupName).open(player)
@@ -101,12 +96,8 @@ class GroupEditorGUI(
         // === PRIORITY SECTION ===
         setItem(25, GUIItemBuilder()
             .material(Material.ANVIL)
-            .name("Priority: ${group.priority}", NamedTextColor.LIGHT_PURPLE)
-            .lore("Higher priority wins conflicts")
-            .lore("")
-            .lore("Left-click: +1")
-            .lore("Right-click: -1")
-            .lore("Shift+click: +/-10")
+            .name(messages.get("gui-groupedit-priority", "priority" to group.priority.toString()))
+            .lore(messages.lines("gui-groupedit-priority-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 val delta = when {
@@ -120,7 +111,7 @@ class GroupEditorGUI(
                     groupService.modifyGroup(groupName) {
                         setPriority(group.priority + delta)
                     }
-                    player.sendMessage(Component.text("Priority updated to ${group.priority + delta}", NamedTextColor.AQUA))
+                    messages.sendRaw(player, "gui-groupedit-priority-updated", "priority" to (group.priority + delta).toString())
                     GroupEditorGUI(plugin, groupName).open(player)
                 }
             }
@@ -130,11 +121,9 @@ class GroupEditorGUI(
         // === CONDITIONS SECTION ===
         setItem(30, GUIItemBuilder()
             .material(Material.NAME_TAG)
-            .name("Conditions", NamedTextColor.DARK_PURPLE)
-            .lore(if (group.conditions?.hasConditions() == true) "Conditions set" else "No conditions")
-            .lore("")
-            .lore("Click to edit who qualifies")
-            .lore("for this group")
+            .name(messages.get("gui-groupedit-conditions"))
+            .lore(messages.lines(if (group.conditions?.hasConditions() == true) "gui-groupedit-conditions-set" else "gui-groupedit-no-conditions"))
+            .lore(messages.lines("gui-groupedit-conditions-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 ConditionalGroupsGUI(plugin, groupName).open(player)
@@ -145,15 +134,14 @@ class GroupEditorGUI(
         // === ITEM RESTRICTIONS SECTION ===
         setItem(32, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Item Restrictions", NamedTextColor.RED)
-            .lore("Click to edit the items")
-            .lore("allowed in this group")
+            .name(messages.get("gui-groupedit-item-restrictions"))
+            .lore(messages.lines("gui-groupedit-item-restrictions-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 if (player.hasPermission("xinventories.command.restrict")) {
                     ItemRestrictionsGUI(plugin, groupName).open(player)
                 } else {
-                    player.sendMessage(Component.text("You don't have permission to edit item restrictions.", NamedTextColor.RED))
+                    messages.sendRaw(player, "gui-groupedit-no-permission-restrictions")
                 }
             }
             .build()
@@ -163,22 +151,20 @@ class GroupEditorGUI(
         if (!group.isDefault) {
             setItem(40, GUIItemBuilder()
                 .material(Material.TNT)
-                .name("Delete Group", NamedTextColor.RED)
-                .lore("WARNING: This cannot be undone!")
-                .lore("")
-                .lore("Shift+click to delete")
+                .name(messages.get("gui-groupedit-delete-group"))
+                .lore(messages.lines("gui-groupedit-delete-group-lore"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     if (event.isShiftClick) {
                         val result = groupService.deleteGroup(groupName)
                         if (result.isSuccess) {
-                            player.sendMessage(Component.text("Group '$groupName' deleted!", NamedTextColor.GREEN))
+                            messages.sendRaw(player, "gui-groupedit-deleted", "group" to groupName)
                             GroupListGUI(plugin).open(player)
                         } else {
-                            player.sendMessage(Component.text("Failed to delete group: ${result.exceptionOrNull()?.message}", NamedTextColor.RED))
+                            messages.sendRaw(player, "gui-groupedit-delete-failed", "error" to result.exceptionOrNull()?.message.toString())
                         }
                     } else {
-                        player.sendMessage(Component.text("Shift+click to confirm deletion", NamedTextColor.GRAY))
+                        messages.sendRaw(player, "gui-groupedit-delete-confirm")
                     }
                 }
                 .build()
@@ -191,7 +177,7 @@ class GroupEditorGUI(
         // Close button
         setItem(53, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-groupedit-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -202,8 +188,8 @@ class GroupEditorGUI(
     private fun createBackButton(): GUIItem {
         return GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to group list")
+            .name(messages.get("gui-groupedit-back"))
+            .lore(messages.lines("gui-groupedit-back-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupListGUI(plugin).open(player)

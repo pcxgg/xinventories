@@ -32,7 +32,7 @@ class PlayerLookupGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    Component.text("Player Lookup", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-lookup-title"),
     54
 ) {
 
@@ -120,10 +120,9 @@ class PlayerLookupGUI(
         // Search button (opens anvil GUI for input)
         setItem(4, GUIItemBuilder()
             .material(Material.NAME_TAG)
-            .name("Search Players", NamedTextColor.GREEN)
-            .lore(if (searchQuery.isEmpty()) "Click to search by name" else "Current search: $searchQuery")
-            .lore("")
-            .lore("Enter a player name prefix")
+            .name(messages.get("gui-lookup-search-players"))
+            .lore(if (searchQuery.isEmpty()) messages.lines("gui-lookup-click-to-search") else messages.lines("gui-lookup-current-search", "query" to searchQuery))
+            .lore(messages.lines("gui-lookup-search-players-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 openSearchAnvil(player)
@@ -135,8 +134,8 @@ class PlayerLookupGUI(
         if (searchQuery.isNotEmpty()) {
             setItem(5, GUIItemBuilder()
                 .material(Material.BARRIER)
-                .name("Clear Search", NamedTextColor.RED)
-                .lore("Click to clear search")
+                .name(messages.get("gui-lookup-clear-search"))
+                .lore(messages.lines("gui-lookup-clear-search-lore"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     PlayerLookupGUI(plugin, "", 0).open(player)
@@ -164,16 +163,16 @@ class PlayerLookupGUI(
         // Left side: Recent Players (slots 10-12, 19-21, 28-30)
         setItem(1, 1, GUIItemBuilder()
             .material(Material.CLOCK)
-            .name("Recent Players", NamedTextColor.GOLD)
-            .lore("Recently viewed players")
+            .name(messages.get("gui-lookup-recent-players"))
+            .lore(messages.lines("gui-lookup-recent-players-lore"))
             .build()
         )
 
         // Right side: Online Players (slots 14-16, 23-25, 32-34)
         setItem(1, 7, GUIItemBuilder()
             .material(Material.PLAYER_HEAD)
-            .name("Online Players", NamedTextColor.GREEN)
-            .lore("Currently online players")
+            .name(messages.get("gui-lookup-online-players"))
+            .lore(messages.lines("gui-lookup-online-players-lore"))
             .build()
         )
 
@@ -215,8 +214,8 @@ class PlayerLookupGUI(
         // Search results header
         setItem(1, 4, GUIItemBuilder()
             .material(Material.WRITABLE_BOOK)
-            .name("Search Results", NamedTextColor.AQUA)
-            .lore("Found ${searchResults.size} players matching '$searchQuery'")
+            .name(messages.get("gui-lookup-search-results"))
+            .lore(messages.lines("gui-lookup-search-results-lore", "count" to searchResults.size.toString(), "query" to searchQuery.toString()))
             .build()
         )
 
@@ -247,8 +246,8 @@ class PlayerLookupGUI(
             })
             items[48] = GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Previous Page", NamedTextColor.YELLOW)
-                .lore("Go to page $page")
+                .name(messages.get("gui-lookup-previous-page"))
+                .lore(messages.lines("gui-lookup-previous-page-lore", "page" to page.toString()))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     PlayerLookupGUI(plugin, searchQuery, page - 1).open(player)
@@ -259,8 +258,8 @@ class PlayerLookupGUI(
         if (page < maxPage) {
             items[50] = GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Next Page", NamedTextColor.YELLOW)
-                .lore("Go to page ${page + 2}")
+                .name(messages.get("gui-lookup-next-page"))
+                .lore(messages.lines("gui-lookup-next-page-lore", "page" to (page + 2).toString()))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     PlayerLookupGUI(plugin, searchQuery, page + 1).open(player)
@@ -271,8 +270,8 @@ class PlayerLookupGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Page ${page + 1}/${maxPage + 1}", NamedTextColor.WHITE)
-            .lore("${searchResults.size} results")
+            .name(messages.get("gui-lookup-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
+            .lore(messages.lines("gui-lookup-page-lore", "count" to searchResults.size.toString()))
             .build()
         )
     }
@@ -281,8 +280,8 @@ class PlayerLookupGUI(
         // Back button
         setItem(45, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to main menu")
+            .name(messages.get("gui-lookup-back"))
+            .lore(messages.lines("gui-lookup-back-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 MainMenuGUI(plugin).open(player)
@@ -293,8 +292,8 @@ class PlayerLookupGUI(
         // Player list button
         setItem(46, GUIItemBuilder()
             .material(Material.BOOK)
-            .name("Browse All Players", NamedTextColor.AQUA)
-            .lore("View complete player list")
+            .name(messages.get("gui-lookup-browse-all-players"))
+            .lore(messages.lines("gui-lookup-browse-all-players-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 PlayerListGUI(plugin).open(player)
@@ -305,7 +304,7 @@ class PlayerLookupGUI(
         // Close button
         setItem(53, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-lookup-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -321,7 +320,6 @@ class PlayerLookupGUI(
         meta.owningPlayer = offlinePlayer
 
         val statusColor = if (entry.online) NamedTextColor.GREEN else NamedTextColor.GRAY
-        val status = if (entry.online) "Online" else "Offline"
 
         meta.displayName(
             Component.text(entry.name)
@@ -329,16 +327,7 @@ class PlayerLookupGUI(
                 .decoration(TextDecoration.ITALIC, false)
         )
 
-        meta.lore(listOf(
-            Component.text("Status: $status")
-                .color(NamedTextColor.GRAY)
-                .decoration(TextDecoration.ITALIC, false),
-            Component.text("")
-                .decoration(TextDecoration.ITALIC, false),
-            Component.text("Click to view details")
-                .color(NamedTextColor.YELLOW)
-                .decoration(TextDecoration.ITALIC, false)
-        ))
+        meta.lore(loreOf(if (entry.online) "gui-lookup-entry-online" else "gui-lookup-entry-offline"))
 
         item.itemMeta = meta
 
@@ -356,8 +345,7 @@ class PlayerLookupGUI(
         player.closeInventory()
 
         // Send message prompting for search
-        player.sendMessage(Component.text("Enter a player name to search (in chat):", NamedTextColor.GREEN))
-        player.sendMessage(Component.text("Type 'cancel' to abort.", NamedTextColor.GRAY))
+        messages.sendRaw(player, "gui-lookup-enter-name")
 
         // Register a temporary chat listener for this player
         // Note: In a real implementation, you'd use a proper chat listener system
@@ -368,7 +356,7 @@ class PlayerLookupGUI(
 
         // The actual search input would be handled by a chat listener
         // For simplicity, we'll provide instructions and let them use the command
-        player.sendMessage(Component.text("Or use: /xinv gui lookup <name>", NamedTextColor.YELLOW))
+        messages.sendRaw(player, "gui-lookup-command-hint")
     }
 
     override fun fillEmptySlots(inventory: Inventory) {

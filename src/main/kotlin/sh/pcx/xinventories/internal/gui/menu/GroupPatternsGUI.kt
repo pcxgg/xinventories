@@ -23,7 +23,7 @@ class GroupPatternsGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    Component.text("Patterns: $groupName", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-patterns-title", "group" to groupName),
     54
 ) {
 
@@ -60,36 +60,24 @@ class GroupPatternsGUI(
         // Add pattern info/button
         setItem(38, GUIItemBuilder()
             .material(Material.EMERALD)
-            .name("Add Pattern", NamedTextColor.GREEN)
-            .lore("Use command to add patterns:")
-            .lore("/xinv pattern add $groupName <regex>")
-            .lore("")
-            .lore("Example patterns:")
-            .lore("  ^survival_.*  (starts with survival_)")
-            .lore("  .*_nether$    (ends with _nether)")
-            .lore("  ^(hub|lobby)$ (exactly hub or lobby)")
+            .name(messages.get("gui-patterns-add-pattern"))
+            .lore(messages.lines("gui-patterns-add-pattern-lore", "group" to groupName.toString()))
             .build()
         )
 
         // Info
         setItem(40, GUIItemBuilder()
             .material(Material.BOOK)
-            .name("Pattern Info", NamedTextColor.AQUA)
-            .lore("Patterns are regex expressions")
-            .lore("used to auto-assign worlds.")
-            .lore("")
-            .lore("Worlds matching a pattern will")
-            .lore("use this group's inventory.")
-            .lore("")
-            .lore("Click a pattern to remove it.")
+            .name(messages.get("gui-patterns-pattern-info"))
+            .lore(messages.lines("gui-patterns-pattern-info-lore"))
             .build()
         )
 
         // Test pattern button
         setItem(42, GUIItemBuilder()
             .material(Material.SPYGLASS)
-            .name("Test Patterns", NamedTextColor.YELLOW)
-            .lore("See which worlds match patterns")
+            .name(messages.get("gui-patterns-test-patterns"))
+            .lore(messages.lines("gui-patterns-test-patterns-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 showPatternMatches(player)
@@ -100,8 +88,8 @@ class GroupPatternsGUI(
         // Navigation - Back button
         setItem(45, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to group editor")
+            .name(messages.get("gui-patterns-back"))
+            .lore(messages.lines("gui-patterns-back-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupEditorGUI(plugin, groupName).open(player)
@@ -113,7 +101,7 @@ class GroupPatternsGUI(
         if (page > 0) {
             setItem(48, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Previous Page", NamedTextColor.AQUA)
+                .name(messages.get("gui-patterns-previous-page"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     GroupPatternsGUI(plugin, groupName, page - 1).open(player)
@@ -125,8 +113,8 @@ class GroupPatternsGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Page ${page + 1}/${maxPage + 1}", NamedTextColor.AQUA)
-            .lore("${patterns.size} patterns")
+            .name(messages.get("gui-patterns-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
+            .lore(messages.lines("gui-patterns-page-lore", "count" to patterns.size.toString()))
             .build()
         )
 
@@ -134,7 +122,7 @@ class GroupPatternsGUI(
         if (page < maxPage) {
             setItem(50, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Next Page", NamedTextColor.AQUA)
+                .name(messages.get("gui-patterns-next-page"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     GroupPatternsGUI(plugin, groupName, page + 1).open(player)
@@ -146,7 +134,7 @@ class GroupPatternsGUI(
         // Close button
         setItem(53, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-patterns-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -157,11 +145,8 @@ class GroupPatternsGUI(
         if (patterns.isEmpty()) {
             setItem(13, GUIItemBuilder()
                 .material(Material.STRUCTURE_VOID)
-                .name("No Patterns", NamedTextColor.GRAY)
-                .lore("This group has no patterns defined.")
-                .lore("")
-                .lore("Use /xinv pattern add $groupName <regex>")
-                .lore("to add a pattern.")
+                .name(messages.get("gui-patterns-no-patterns"))
+                .lore(messages.lines("gui-patterns-no-patterns-lore", "group" to groupName.toString()))
                 .build()
             )
         }
@@ -180,26 +165,25 @@ class GroupPatternsGUI(
         return GUIItemBuilder()
             .material(Material.PAPER)
             .name(pattern, NamedTextColor.AQUA)
-            .lore("Matching worlds: ${matchingWorlds.size}")
+            .lore(messages.lines("gui-patterns-lore-matching-worlds", "count" to matchingWorlds.size.toString()))
             .apply {
                 if (matchingWorlds.isNotEmpty()) {
-                    matchingWorlds.take(5).forEach { lore("  - ${it.name}") }
+                    matchingWorlds.take(5).forEach { lore(messages.lines("gui-browser-world-entry", "world" to it.name)) }
                     if (matchingWorlds.size > 5) {
-                        lore("  ... and ${matchingWorlds.size - 5} more")
+                        lore(messages.lines("gui-browser-worlds-more", "count" to (matchingWorlds.size - 5).toString()))
                     }
                 }
             }
-            .lore("")
-            .lore("Click to remove this pattern")
+            .lore(messages.lines("gui-patterns-lore-click-to-remove"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 val groupService = plugin.serviceManager.groupService
                 val result = groupService.removePattern(groupName, pattern)
 
                 if (result.isSuccess) {
-                    player.sendMessage(Component.text("Removed pattern '$pattern' from group '$groupName'", NamedTextColor.AQUA))
+                    messages.sendRaw(player, "gui-patterns-removed", "pattern" to pattern, "group" to groupName)
                 } else {
-                    player.sendMessage(Component.text("Failed to remove pattern: ${result.exceptionOrNull()?.message}", NamedTextColor.RED))
+                    messages.sendRaw(player, "gui-patterns-remove-failed", "error" to result.exceptionOrNull()?.message.toString())
                 }
 
                 // Refresh
@@ -212,16 +196,16 @@ class GroupPatternsGUI(
         val groupService = plugin.serviceManager.groupService
         val group = groupService.getGroup(groupName) ?: return
 
-        player.sendMessage(Component.text("=== Pattern Matches for $groupName ===", NamedTextColor.AQUA))
+        messages.sendRaw(player, "gui-patterns-matches-header", "group" to groupName)
 
         if (group.patterns.isEmpty()) {
-            player.sendMessage(Component.text("No patterns defined.", NamedTextColor.GRAY))
+            messages.sendRaw(player, "gui-patterns-none-defined")
             return
         }
 
         Bukkit.getWorlds().forEach { world ->
             if (group.matchesPattern(world.name)) {
-                player.sendMessage(Component.text("  ${world.name}", NamedTextColor.GREEN))
+                messages.sendRaw(player, "gui-patterns-match", "world" to world.name)
             }
         }
     }

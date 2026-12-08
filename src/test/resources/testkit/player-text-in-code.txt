@@ -1,18 +1,6 @@
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/EnderChestViewGUI.kt	Component.text("$targetName - Ender Chest", NamedTextColor.DARK_PURPLE),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupDetailGUI.kt	Component.text("Group: $groupName", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupEditorGUI.kt	Component.text("Edit Group: $groupName", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupEditorGUI.kt	player.sendMessage(Component.text("Failed to delete group: ${result.exceptionOrNull()?.message}", NamedTextColor.RED))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupEditorGUI.kt	player.sendMessage(Component.text("Group '$groupName' deleted!", NamedTextColor.GREEN))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupEditorGUI.kt	player.sendMessage(Component.text("Priority updated to ${group.priority + delta}", NamedTextColor.AQUA))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupEditorGUI.kt	player.sendMessage(Component.text("Shift+click to confirm deletion", NamedTextColor.GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupEditorGUI.kt	player.sendMessage(Component.text("You don't have permission to edit item restrictions.", NamedTextColor.RED))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupListGUI.kt	Component.text("Inventory Groups", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupPatternsGUI.kt	Component.text("Patterns: $groupName", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupPatternsGUI.kt	player.sendMessage(Component.text("  ${world.name}", NamedTextColor.GREEN))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupPatternsGUI.kt	player.sendMessage(Component.text("=== Pattern Matches for $groupName ===", NamedTextColor.AQUA))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupPatternsGUI.kt	player.sendMessage(Component.text("Failed to remove pattern: ${result.exceptionOrNull()?.message}", NamedTextColor.RED))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupPatternsGUI.kt	player.sendMessage(Component.text("No patterns defined.", NamedTextColor.GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupPatternsGUI.kt	player.sendMessage(Component.text("Removed pattern '$pattern' from group '$groupName'", NamedTextColor.AQUA))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupSettingsGUI.kt	Component.text("Settings: $groupName", NamedTextColor.DARK_AQUA),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupSettingsGUI.kt	player.sendMessage(Component.text("$name ${if (!enabled) "enabled" else "disabled"}", NamedTextColor.AQUA))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupWorldsGUI.kt	Component.text("Worlds: $groupName", NamedTextColor.DARK_AQUA),
@@ -20,12 +8,6 @@ src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupWorldsGUI.kt	player.s
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupWorldsGUI.kt	player.sendMessage(Component.text("Removed '${world.name}' from group '$groupName'", NamedTextColor.AQUA))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryViewGUI.kt	Component.text("$targetName - $groupName", NamedTextColor.DARK_AQUA),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryViewGUI.kt	Component.text("Empty $name Slot")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ItemRestrictionsGUI.kt	Component.text("Item Restrictions: $groupName", NamedTextColor.DARK_RED),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ItemRestrictionsGUI.kt	Component.text("Warning: You have unsaved changes to restrictions!", NamedTextColor.YELLOW)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ItemRestrictionsGUI.kt	player.sendMessage(Component.text("Added restriction: $pattern", NamedTextColor.GREEN))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ItemRestrictionsGUI.kt	player.sendMessage(Component.text("Changes discarded.", NamedTextColor.YELLOW))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ItemRestrictionsGUI.kt	player.sendMessage(Component.text("Enter the material pattern in chat (e.g., DIAMOND_SWORD, *_SWORD, etc.):", NamedTextColor.YELLOW))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ItemRestrictionsGUI.kt	player.sendMessage(Component.text("Restrictions saved!", NamedTextColor.GREEN))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/MergePreviewGUI.kt	.append(Component.text("Merge: ", NamedTextColor.GOLD))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/MergePreviewGUI.kt	existingLore.add(Component.text("CONFLICT - Slot $slot", NamedTextColor.RED).decoration(TextDecoration.ITALIC, false))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/MergePreviewGUI.kt	existingLore.add(Component.text("CONFLICT - Slot $slot", NamedTextColor.RED).decoration(TextDecoration.ITALIC, false))
@@ -39,12 +21,6 @@ src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerDetailGUI.kt	player.
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerListGUI.kt	Component.text("Click to view inventory data")
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerListGUI.kt	Component.text("Status: $status")
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerListGUI.kt	Component.text(if (showOnlineOnly) "Online Players" else "All Players", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerLookupGUI.kt	Component.text("Click to view details")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerLookupGUI.kt	Component.text("Player Lookup", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerLookupGUI.kt	Component.text("Status: $status")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerLookupGUI.kt	player.sendMessage(Component.text("Enter a player name to search (in chat):", NamedTextColor.GREEN))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerLookupGUI.kt	player.sendMessage(Component.text("Or use: /xinv gui lookup <name>", NamedTextColor.YELLOW))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/PlayerLookupGUI.kt	player.sendMessage(Component.text("Type 'cancel' to abort.", NamedTextColor.GRAY))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/SharedSlotsEditorGUI.kt	Component.text("Shared Slots Editor", NamedTextColor.DARK_GREEN),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/SharedSlotsEditorGUI.kt	Component.text("Warning: You have unsaved changes to shared slots!", NamedTextColor.YELLOW)
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/SharedSlotsEditorGUI.kt	player.sendMessage(Component.text("Changes discarded.", NamedTextColor.YELLOW))

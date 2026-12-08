@@ -141,10 +141,10 @@ class XInventoriesCommand(
 
     private fun showHelp(sender: CommandSender, page: Int) {
         val primaryColor = TextColor.color(0x5e4fa2)  // Purple
-        val secondaryColor = TextColor.color(0x9e7bb5) // Light purple
         val accentColor = TextColor.color(0x5dade2)   // Cyan/blue
 
         fun send(component: Component) = sender.sendMessage(component)
+        val messages = plugin.serviceManager.messageService
 
         // Get available subcommands grouped by category
         val subcommands = commandManager.getAllSubcommands()
@@ -152,18 +152,18 @@ class XInventoriesCommand(
 
         // Define categories with their commands
         val categories = listOf(
-            "Core" to listOf("gui", "reload", "save", "load"),
-            "Management" to listOf("group", "world", "pattern", "template", "restrict"),
-            "Data" to listOf("history", "restore", "snapshot", "deaths", "vault"),
-            "Groups" to listOf("conditions", "whoami", "lock", "unlock", "tempgroup", "expiration"),
-            "Utilities" to listOf("cache", "backup", "convert", "debug", "sync", "reset"),
-            "Import/Export" to listOf("import", "export", "importjson", "merge", "balance"),
-            "Admin" to listOf("bulk", "audit", "stats"),
-            "PCX Service" to listOf("changelog", "language", "report")
+            messages.getFor(sender, "help-category-core") to listOf("gui", "reload", "save", "load"),
+            messages.getFor(sender, "help-category-management") to listOf("group", "world", "pattern", "template", "restrict"),
+            messages.getFor(sender, "help-category-data") to listOf("history", "restore", "snapshot", "deaths", "vault"),
+            messages.getFor(sender, "help-category-groups") to listOf("conditions", "whoami", "lock", "unlock", "tempgroup", "expiration"),
+            messages.getFor(sender, "help-category-utilities") to listOf("cache", "backup", "convert", "debug", "sync", "reset"),
+            messages.getFor(sender, "help-category-import-export") to listOf("import", "export", "importjson", "merge", "balance"),
+            messages.getFor(sender, "help-category-admin") to listOf("bulk", "audit", "stats"),
+            messages.getFor(sender, "help-category-service") to listOf("changelog", "language", "report")
         )
 
         // Build flat list of (category, command) pairs for pagination
-        val allEntries = mutableListOf<Pair<String?, sh.pcx.xinventories.internal.command.subcommand.Subcommand>>()
+        val allEntries = mutableListOf<Pair<Component?, sh.pcx.xinventories.internal.command.subcommand.Subcommand>>()
         val categorizedCommands = mutableSetOf<String>()
 
         for ((category, commandNames) in categories) {
@@ -185,7 +185,7 @@ class XInventoriesCommand(
         // Add uncategorized commands
         val uncategorized = subcommands.filter { it.name !in categorizedCommands }.sortedBy { it.name }
         if (uncategorized.isNotEmpty()) {
-            allEntries.add("Other" to uncategorized.first())
+            allEntries.add(messages.getFor(sender, "help-category-other") to uncategorized.first())
             uncategorized.forEachIndexed { index, cmd ->
                 if (index > 0) {
                     allEntries.add(null to cmd)
@@ -200,10 +200,10 @@ class XInventoriesCommand(
         val currentPage = page.coerceIn(1, maxPage.coerceAtLeast(1))
 
         // Build paginated command list maintaining category groupings
-        val paginatedCommands = mutableListOf<Pair<String?, sh.pcx.xinventories.internal.command.subcommand.Subcommand>>()
+        val paginatedCommands = mutableListOf<Pair<Component?, sh.pcx.xinventories.internal.command.subcommand.Subcommand>>()
         var commandCount = 0
         var startIndex = (currentPage - 1) * COMMANDS_PER_PAGE
-        var currentCategory: String? = null
+        var currentCategory: Component? = null
 
         for (entry in allEntries) {
             val (category, cmd) = entry
@@ -225,25 +225,18 @@ class XInventoriesCommand(
         // Header
         send(Component.empty())
         send(Component.text("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY))
-        send(
-            Component.text()
-                .append(Component.text("  ◆ ", primaryColor))
-                .append(Component.text("x", primaryColor).decorate(TextDecoration.BOLD))
-                .append(Component.text("Inventories", secondaryColor).decorate(TextDecoration.BOLD))
-                .append(Component.text(" Commands", NamedTextColor.GRAY))
-                .build()
-        )
+        send(messages.getFor(sender, "help-header"))
         send(Component.text("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY))
 
         // Display commands for current page
-        var lastCategory: String? = null
+        var lastCategory: Component? = null
         for ((category, cmd) in paginatedCommands) {
             if (category != null && category != lastCategory) {
                 send(Component.empty())
-                send(Component.text("  $category", accentColor).decorate(TextDecoration.BOLD))
+                send(Component.text("  ", accentColor).decorate(TextDecoration.BOLD).append(category))
                 lastCategory = category
             }
-            send(buildCommandEntry(cmd, primaryColor, accentColor))
+            send(buildCommandEntry(sender, cmd, primaryColor, accentColor))
         }
 
         // Navigation footer
@@ -259,24 +252,28 @@ class XInventoriesCommand(
                 Component.text("[")
                     .color(NamedTextColor.DARK_GRAY)
             ).append(
-                Component.text("< Prev")
-                    .color(accentColor)
+                messages.getFor(sender, "help-previous")
+                    .colorIfAbsent(accentColor)
                     .decorate(TextDecoration.BOLD)
                     .clickEvent(ClickEvent.runCommand("/xinv help ${currentPage - 1}"))
-                    .hoverEvent(HoverEvent.showText(Component.text("Go to page ${currentPage - 1}", NamedTextColor.GRAY)))
+                    .hoverEvent(HoverEvent.showText(
+                        messages.getFor(sender, "help-go-to-page", "page" to "${currentPage - 1}").colorIfAbsent(NamedTextColor.GRAY)
+                    ))
             ).append(
                 Component.text("]")
                     .color(NamedTextColor.DARK_GRAY)
             ).append(Component.text("  "))
         } else {
             navBuilder.append(
-                Component.text("[< Prev]  ", NamedTextColor.DARK_GRAY)
+                Component.text("[", NamedTextColor.DARK_GRAY)
+                    .append(messages.getFor(sender, "help-previous"))
+                    .append(Component.text("]  "))
             )
         }
 
         // Page indicator
         navBuilder.append(
-            Component.text("Page $currentPage/$maxPage", NamedTextColor.GRAY)
+            messages.getFor(sender, "help-page", "page" to "$currentPage", "pages" to "$maxPage").colorIfAbsent(NamedTextColor.GRAY)
         ).append(Component.text("  "))
 
         // Next button
@@ -285,39 +282,39 @@ class XInventoriesCommand(
                 Component.text("[")
                     .color(NamedTextColor.DARK_GRAY)
             ).append(
-                Component.text("Next >")
-                    .color(accentColor)
+                messages.getFor(sender, "help-next")
+                    .colorIfAbsent(accentColor)
                     .decorate(TextDecoration.BOLD)
                     .clickEvent(ClickEvent.runCommand("/xinv help ${currentPage + 1}"))
-                    .hoverEvent(HoverEvent.showText(Component.text("Go to page ${currentPage + 1}", NamedTextColor.GRAY)))
+                    .hoverEvent(HoverEvent.showText(
+                        messages.getFor(sender, "help-go-to-page", "page" to "${currentPage + 1}").colorIfAbsent(NamedTextColor.GRAY)
+                    ))
             ).append(
                 Component.text("]")
                     .color(NamedTextColor.DARK_GRAY)
             )
         } else {
             navBuilder.append(
-                Component.text("[Next >]", NamedTextColor.DARK_GRAY)
+                Component.text("[", NamedTextColor.DARK_GRAY)
+                    .append(messages.getFor(sender, "help-next"))
+                    .append(Component.text("]"))
             )
         }
 
         send(navBuilder.build())
 
         // Tip
-        send(
-            Component.text()
-                .append(Component.text("  Tip: ", NamedTextColor.GRAY))
-                .append(Component.text("Click", accentColor).decorate(TextDecoration.UNDERLINED))
-                .append(Component.text(" commands to use them", NamedTextColor.GRAY))
-                .build()
-        )
+        send(messages.getFor(sender, "help-tip").colorIfAbsent(NamedTextColor.GRAY))
         send(Component.empty())
     }
 
     private fun buildCommandEntry(
+        sender: CommandSender,
         subcommand: sh.pcx.xinventories.internal.command.subcommand.Subcommand,
         primaryColor: TextColor,
         accentColor: TextColor
     ): Component {
+        val messages = plugin.serviceManager.messageService
         // Extract the base command for clicking (e.g., "/xinv gui" from "/xinv gui")
         val baseCommand = "/xinv ${subcommand.name}"
 
@@ -329,11 +326,10 @@ class XInventoriesCommand(
             .append(Component.text(subcommand.description, NamedTextColor.GRAY))
             .append(Component.newline())
             .append(Component.newline())
-            .append(Component.text("Permission: ", NamedTextColor.DARK_GRAY))
-            .append(Component.text(subcommand.permission, NamedTextColor.GRAY))
+            .append(messages.getFor(sender, "help-permission", "permission" to subcommand.permission))
             .append(Component.newline())
             .append(Component.newline())
-            .append(Component.text("▶ Click to run", NamedTextColor.GREEN))
+            .append(messages.getFor(sender, "help-click-to-run"))
             .build()
 
         return Component.text()

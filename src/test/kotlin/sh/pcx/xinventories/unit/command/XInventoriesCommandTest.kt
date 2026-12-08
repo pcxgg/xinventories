@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Assertions.*
 import sh.pcx.xinventories.XInventories
 import sh.pcx.xinventories.internal.command.CommandManager
 import sh.pcx.xinventories.internal.command.XInventoriesCommand
+import sh.pcx.xinventories.testsupport.plain
+import sh.pcx.xinventories.testsupport.useRealMessages
 import sh.pcx.xinventories.internal.command.subcommand.Subcommand
 import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.service.ServiceManager
@@ -1114,6 +1116,30 @@ class XInventoriesCommandTest {
             // Then, complete second argument for 'group'
             val secondResult = xInventoriesCommand.onTabComplete(player, command, "xinv", arrayOf("group", ""))
             assertEquals(listOf("add", "remove", "list"), secondResult)
+        }
+    }
+
+    @Nested
+    @DisplayName("onCommand - help text from the messages files")
+    inner class HelpTextTests {
+
+        @Test
+        @DisplayName("the help page shows its header, categories and page line in English")
+        fun helpTextComesFromMessages() {
+            plugin.useRealMessages()
+            val sender = createMockCommandSender()
+            val shown = mutableListOf<Component>()
+            every { sender.sendMessage(capture(shown)) } just Runs
+            every { commandManager.getAllSubcommands() } returns listOf(createMockSubcommand("gui"), createMockSubcommand("zzz"))
+
+            xInventoriesCommand.onCommand(sender, command, "xinv", arrayOf("help"))
+
+            val text = shown.map { plain(it) }
+            assertTrue(text.any { it.contains("xInventories Commands") }, text.toString())
+            assertTrue(text.any { it.trim() == "Core" }, text.toString())
+            assertTrue(text.any { it.trim() == "Other" }, text.toString())
+            assertTrue(text.any { it.contains("[< Prev]") && it.contains("Page 1/1") && it.contains("[Next >]") }, text.toString())
+            assertTrue(text.any { it.contains("Tip: Click commands to use them") }, text.toString())
         }
     }
 }

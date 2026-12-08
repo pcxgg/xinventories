@@ -445,3 +445,27 @@ messages:
   gui-current-page: "Current page: {page}"
   gui-confirm: "<green>Confirm"
   gui-cancel: "<red>Cancel"
+
+  # ═══════════════════════════════════════
+  # Command help (/xinv help)
+  # ═══════════════════════════════════════
+  help-header: "<color:#5e4fa2>  ◆ <bold>x</bold></color><bold><color:#9e7bb5>Inventories</color></bold><gray> Commands"
+  help-category-core: "Core"
+  help-category-management: "Management"
+  help-category-data: "Data"
+  help-category-groups: "Groups"
+  help-category-utilities: "Utilities"
+  help-category-import-export: "Import/Export"
+  help-category-admin: "Admin"
+  help-category-service: "PCX Service"
+  help-category-other: "Other"
+  help-previous: "< Prev"
+  help-next: "Next >"
+  # {page}: the page the button goes to.
+  help-go-to-page: "Go to page {page}"
+  # {page}: this page, {pages}: how many there are.
+  help-page: "Page {page}/{pages}"
+  help-tip: "<gray>  Tip: <color:#5dade2><underlined>Click</underlined></color> commands to use them"
+  # {permission}: the permission the command needs.
+  help-permission: "<dark_gray>Permission: <gray>{permission}"
+  help-click-to-run: "<green>▶ Click to run"

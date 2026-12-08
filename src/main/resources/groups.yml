@@ -78,7 +78,7 @@ groups:
       save-ender-chest: true
       separate-gamemode-inventories: false
 
-  # Minigames group - fresh inventory each time
+  # Minigames group - starts empty while nothing is stored for it (clear-on-join)
   minigames:
     worlds:
       - "lobby"
@@ -121,8 +121,8 @@ groups:
 
   # Example: Event inventory (time-based)
   # event_halloween:
-  #   worlds:
-  #     - "*"                       # All worlds
+  #   patterns:
+  #     - ".*"                      # All worlds
   #   priority: 100
   #   conditions:
   #     schedule:
@@ -130,7 +130,7 @@ groups:
   #         end: "2024-11-01T23:59:59"
   #         timezone: "America/New_York"
   #     # OR use cron expression:
-  #     # cron: "0 18-22 * * FRI,SAT"   # Fridays and Saturdays 6-10 PM
+  #     # cron: "* 18-21 * * FRI,SAT"   # Fridays and Saturdays 6-10 PM
 
   # Example: High-level player inventory (PlaceholderAPI required)
   # veteran_survival:

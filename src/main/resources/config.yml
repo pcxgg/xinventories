@@ -5,7 +5,7 @@
 #  /_/\_\_|_| |_|\_/ \___|_| |_|\__\___/|_|  |_|\___||___/
 #
 # xInventories Configuration
-# Documentation: https://pcx.gg/xinventories
+# Documentation: https://docs.pcx.gg/xinventories
 
 # Storage backend configuration
 storage:
@@ -221,7 +221,7 @@ shared-slots:
   #     mode: PRESERVE             # PRESERVE, LOCK, SYNC
   #     item:                      # Optional: enforce specific item
   #       type: COMPASS
-  #       display-name: "<gold>Server Menu"
+  #       display-name: "&6Server Menu"
   #   - slots: [36, 37, 38, 39]    # All armor slots
   #     mode: PRESERVE
 

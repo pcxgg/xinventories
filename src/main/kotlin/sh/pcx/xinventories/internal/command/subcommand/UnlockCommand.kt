@@ -27,7 +27,7 @@ class UnlockCommand : Subcommand {
         val config = plugin.configManager.mainConfig.locking
 
         if (!config.enabled) {
-            sender.sendMessage(Component.text("Inventory locking is disabled in config.", NamedTextColor.RED))
+            messages.sendRaw(sender, "lock-disabled")
             return true
         }
 
@@ -40,16 +40,13 @@ class UnlockCommand : Subcommand {
         val target = PlayerLookup.find(plugin, targetName)
 
         if (target == null) {
-            sender.sendMessage(Component.text("Player '$targetName' not found.", NamedTextColor.RED))
+            messages.sendRaw(sender, "lock-player-not-found", "player" to targetName)
             return true
         }
 
         // Check if locked
         if (!lockingService.isLocked(target.uniqueId)) {
-            sender.sendMessage(Component.text()
-                .append(Component.text(target.name ?: targetName, NamedTextColor.WHITE))
-                .append(Component.text(" is not locked.", NamedTextColor.YELLOW))
-                .build())
+            messages.sendRaw(sender, "unlock-not-locked", "player" to (target.name ?: targetName))
             return true
         }
 
@@ -57,19 +54,14 @@ class UnlockCommand : Subcommand {
         val success = lockingService.unlockInventory(target.uniqueId)
 
         if (success) {
-            sender.sendMessage(Component.text()
-                .append(Component.text("Unlocked inventory for ", NamedTextColor.GREEN))
-                .append(Component.text(target.name ?: targetName, NamedTextColor.WHITE, TextDecoration.BOLD))
-                .build())
+            messages.sendRaw(sender, "unlock-unlocked", "player" to (target.name ?: targetName))
 
             // Notify the unlocked player if online
             target.player?.let { onlineTarget ->
-                onlineTarget.sendMessage(Component.text()
-                    .append(Component.text("Your inventory has been unlocked.", NamedTextColor.GREEN))
-                    .build())
+                messages.sendRaw(onlineTarget, "unlock-notify")
             }
         } else {
-            sender.sendMessage(Component.text("Failed to unlock inventory.", NamedTextColor.RED))
+            messages.sendRaw(sender, "unlock-failed")
         }
 
         return true

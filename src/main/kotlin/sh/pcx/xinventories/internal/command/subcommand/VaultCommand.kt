@@ -55,14 +55,14 @@ class VaultCommand : Subcommand {
                     }
 
                     val claimed = restrictionService.claimAllConfiscatedItems(targetPlayer)
-                    player.sendMessage(Component.text("Claimed $claimed confiscated items for ${targetPlayer.name}", NamedTextColor.GREEN))
+                    messages.sendRaw(player, "vault-claimed-for", "count" to claimed.toString(), "player" to targetPlayer.name)
                 } else {
                     // Claim own items
                     val claimed = restrictionService.claimAllConfiscatedItems(player)
                     if (claimed > 0) {
-                        player.sendMessage(Component.text("Claimed $claimed confiscated items", NamedTextColor.GREEN))
+                        messages.sendRaw(player, "vault-claimed", "count" to claimed.toString())
                     } else {
-                        player.sendMessage(Component.text("You have no confiscated items to claim", NamedTextColor.YELLOW))
+                        messages.sendRaw(player, "vault-nothing")
                     }
                 }
             }
@@ -80,8 +80,11 @@ class VaultCommand : Subcommand {
                 }
 
                 val count = restrictionService.getConfiscatedItemCount(targetUuid)
-                val targetName = if (targetUuid == player.uniqueId) "You have" else "${args[1]} has"
-                player.sendMessage(Component.text("$targetName $count confiscated items", NamedTextColor.GOLD))
+                if (targetUuid == player.uniqueId) {
+                    messages.sendRaw(player, "vault-count-self", "count" to count.toString())
+                } else {
+                    messages.sendRaw(player, "vault-count-other", "player" to args[1], "count" to count.toString())
+                }
             }
 
             else -> {

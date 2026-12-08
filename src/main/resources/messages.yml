@@ -890,3 +890,25 @@ messages:
   conditions-cron: "<gray>  Cron: <yellow>{cron}"
   conditions-placeholders: "<gray>  Placeholders:"
   conditions-placeholder: "<dark_gray>    - <light_purple>{condition}"
+
+  # ═══════════════════════════════════════
+  # /xinv convert, reload, unlock and vault
+  # ═══════════════════════════════════════
+  convert-types: "Available types: {types}"
+  convert-same-type: "Source and target storage types cannot be the same."
+  convert-invalid-from: "Invalid {type} configuration: {error}"
+  convert-invalid-to: "Invalid {type} configuration: {error}"
+  convert-errors: "{count} errors occurred during migration. Check console for details."
+  convert-error: "Error: {error}"
+  reload-storage-switched: "Storage backend switched: {previous} -> {configured}"
+  reload-storage-switch-failed: "Could not switch the storage backend: {error}"
+  vault-claimed-for: "<green>Claimed {count} confiscated items for {player}"
+  vault-claimed: "<green>Claimed {count} confiscated items"
+  vault-nothing: "<yellow>You have no confiscated items to claim"
+  vault-count-self: "<gold>You have {count} confiscated items"
+  vault-count-other: "<gold>{player} has {count} confiscated items"
+  reload-problem: "- {problem}"
+  unlock-not-locked: "<white>{player}<yellow> is not locked."
+  unlock-unlocked: "<green>Unlocked inventory for <white><bold>{player}"
+  unlock-notify: "<green>Your inventory has been unlocked."
+  unlock-failed: "<red>Failed to unlock inventory."

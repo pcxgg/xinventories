@@ -22,7 +22,7 @@ class ConvertCommand : Subcommand {
 
         if (args.size < 2) {
             messages.send(sender, "invalid-syntax", "usage" to usage)
-            sender.sendMessage("Available types: ${TYPES.joinToString()}")
+            messages.sendRaw(sender, "convert-types", "types" to TYPES.joinToString())
             return true
         }
 
@@ -47,18 +47,18 @@ class ConvertCommand : Subcommand {
         }
 
         if (from == to) {
-            sender.sendMessage("Source and target storage types cannot be the same.")
+            messages.sendRaw(sender, "convert-same-type")
             return true
         }
 
         // Validate configurations
         migrationService.validateStorageConfig(from).onFailure { e ->
-            sender.sendMessage("Invalid $from configuration: ${e.message}")
+            messages.sendRaw(sender, "convert-invalid-from", "type" to from.toString(), "error" to e.message.toString())
             return true
         }
 
         migrationService.validateStorageConfig(to).onFailure { e ->
-            sender.sendMessage("Invalid $to configuration: ${e.message}")
+            messages.sendRaw(sender, "convert-invalid-to", "type" to to.toString(), "error" to e.message.toString())
             return true
         }
 
@@ -71,12 +71,12 @@ class ConvertCommand : Subcommand {
                 messages.send(sender, "convert-complete", "count" to report.playersProcessed.toString())
 
                 if (report.errors.isNotEmpty()) {
-                    sender.sendMessage("${report.errors.size} errors occurred during migration. Check console for details.")
+                    messages.sendRaw(sender, "convert-errors", "count" to report.errors.size.toString())
                 }
             },
             onFailure = { e ->
                 messages.send(sender, "convert-failed")
-                sender.sendMessage("Error: ${e.message}")
+                messages.sendRaw(sender, "convert-error", "error" to e.message.toString())
             }
         )
 

@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.command.subcommand.BalanceCommand
 import sh.pcx.xinventories.internal.command.subcommand.ConditionsCommand
+import sh.pcx.xinventories.internal.command.subcommand.ConvertCommand
+import sh.pcx.xinventories.internal.command.subcommand.UnlockCommand
 import sh.pcx.xinventories.internal.command.subcommand.ExportCommand
 import sh.pcx.xinventories.internal.command.subcommand.GUICommand
 import sh.pcx.xinventories.internal.command.subcommand.MergeCommand
@@ -86,5 +88,18 @@ class AdminCommandTextTest {
             "  No conditions defined",
             "  Group uses world/pattern matching only"
         ), lines)
+    }
+
+    @Test
+    fun `unlock while locking is off says so`() {
+        every { plugin.configManager.mainConfig.locking.enabled } returns false
+        run(UnlockCommand(), "Steve")
+        assertEquals(listOf("Inventory locking is disabled in config."), lines)
+    }
+
+    @Test
+    fun `convert to the same storage type is refused`() {
+        run(ConvertCommand(), "yaml", "yaml")
+        assertEquals(listOf("Source and target storage types cannot be the same."), lines)
     }
 }

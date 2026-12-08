@@ -251,6 +251,7 @@ class ReloadCommandTest {
             reloadCommand.execute(plugin, sender, emptyArray())
 
             coVerify(exactly = 0) { serviceManager.storageService.switchToConfiguredBackend() }
+            verify { messageService.sendRaw(sender, "reload-problem", "problem" to "config.yml cannot be read: bad indent") }
         }
 
         @Test

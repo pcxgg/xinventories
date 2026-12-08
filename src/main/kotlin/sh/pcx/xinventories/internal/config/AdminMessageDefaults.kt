@@ -24,6 +24,7 @@ internal object AdminMessageDefaults {
         putAll(xinvExportAndMerge())
         putAll(xinvWhoami())
         putAll(xinvConditions())
+        putAll(xinvConvertReloadUnlockAndVault())
     }
 
     /** Menus: shared buttons. */
@@ -435,5 +436,27 @@ internal object AdminMessageDefaults {
         "conditions-cron" to "<gray>  Cron: <yellow>{cron}",
         "conditions-placeholders" to "<gray>  Placeholders:",
         "conditions-placeholder" to "<dark_gray>    - <light_purple>{condition}",
+    )
+
+    /** /xinv convert, reload, unlock and vault. */
+    private fun xinvConvertReloadUnlockAndVault(): Map<String, String> = mapOf(
+        "convert-types" to "Available types: {types}",
+        "convert-same-type" to "Source and target storage types cannot be the same.",
+        "convert-invalid-from" to "Invalid {type} configuration: {error}",
+        "convert-invalid-to" to "Invalid {type} configuration: {error}",
+        "convert-errors" to "{count} errors occurred during migration. Check console for details.",
+        "convert-error" to "Error: {error}",
+        "reload-storage-switched" to "Storage backend switched: {previous} -> {configured}",
+        "reload-storage-switch-failed" to "Could not switch the storage backend: {error}",
+        "vault-claimed-for" to "<green>Claimed {count} confiscated items for {player}",
+        "vault-claimed" to "<green>Claimed {count} confiscated items",
+        "vault-nothing" to "<yellow>You have no confiscated items to claim",
+        "vault-count-self" to "<gold>You have {count} confiscated items",
+        "vault-count-other" to "<gold>{player} has {count} confiscated items",
+        "reload-problem" to "- {problem}",
+        "unlock-not-locked" to "<white>{player}<yellow> is not locked.",
+        "unlock-unlocked" to "<green>Unlocked inventory for <white><bold>{player}",
+        "unlock-notify" to "<green>Your inventory has been unlocked.",
+        "unlock-failed" to "<red>Failed to unlock inventory.",
     )
 }

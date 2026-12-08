@@ -27,7 +27,7 @@ class ReloadCommand : Subcommand {
             messages.send(sender, "reloaded")
         } else {
             messages.send(sender, "reload-failed")
-            plugin.configManager.problems.forEach { sender.sendMessage("- $it") }
+            plugin.configManager.problems.forEach { messages.sendRaw(sender, "reload-problem", "problem" to it) }
             // A failed reload keeps the settings in force; never move storage on a partial one.
             return true
         }
@@ -38,11 +38,11 @@ class ReloadCommand : Subcommand {
             val configured = plugin.configManager.mainConfig.storage.type
             val previous = withContext(Dispatchers.IO) { serviceManager.storageService.switchToConfiguredBackend() }
             if (previous != null) {
-                sender.sendMessage("Storage backend switched: $previous -> $configured")
+                messages.sendRaw(sender, "reload-storage-switched", "previous" to previous.toString(), "configured" to configured.toString())
             }
         } catch (e: Exception) {
             Logging.error("Could not switch the storage backend", e)
-            sender.sendMessage("Could not switch the storage backend: ${e.message}")
+            messages.sendRaw(sender, "reload-storage-switch-failed", "error" to e.message.toString())
         }
 
         return true

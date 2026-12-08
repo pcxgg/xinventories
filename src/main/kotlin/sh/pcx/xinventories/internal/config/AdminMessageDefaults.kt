@@ -19,6 +19,8 @@ internal object AdminMessageDefaults {
         putAll(xinvImportjson())
         putAll(xinvLock())
         putAll(xinvBalance())
+        putAll(xinvStats())
+        putAll(xinvItemformat())
     }
 
     /** Menus: shared buttons. */
@@ -317,5 +319,83 @@ internal object AdminMessageDefaults {
         "balance-set-failed" to "Failed to set balance.",
         "balance-transferred" to "Transferred {amount} from '{from}' to '{to}' for {player}",
         "balance-transfer-failed" to "Failed to transfer. Insufficient funds or invalid groups.",
+    )
+
+    /** /xinv stats. */
+    private fun xinvStats(): Map<String, String> = mapOf(
+        "stats-header" to "<aqua><bold>  xInventories </bold></aqua><white>Statistics",
+        "stats-heading-general" to "<gold><bold>General",
+        "stats-heading-storage" to "<gold><bold>Storage",
+        "stats-heading-cache" to "<gold><bold>Cache",
+        "stats-heading-performance" to "<gold><bold>Performance",
+        "stats-heading-sync" to "<gold><bold>Sync",
+        "stats-heading-audit" to "<gold><bold>Audit",
+        "stats-details-hint" to "<gray>Use /xinv stats <cache|storage|performance> for details",
+        "stats-heading-cache-statistics" to "<gold><bold>Cache Statistics",
+        "stats-heading-cache-is-disabled" to "<red>Cache is disabled",
+        "stats-heading-storage-statistics" to "<gold><bold>Storage Statistics",
+        "stats-heading-performance-metrics" to "<gold><bold>Performance Metrics",
+        "stats-heading-save-operations" to "<yellow>Save Operations",
+        "stats-heading-load-operations" to "<yellow>Load Operations",
+        "stats-heading-errors" to "<yellow>Errors",
+        "stats-heading-throughput" to "<yellow>Throughput",
+        "stats-enabled" to "Enabled",
+        "stats-healthy" to "Healthy",
+        "stats-unhealthy" to "Unhealthy",
+        "stats-uptime" to "Uptime",
+        "stats-online-players" to "Online Players",
+        "stats-players-with-data" to "Players with Data",
+        "stats-type" to "Type",
+        "stats-size" to "Size",
+        "stats-entries" to "Entries",
+        "stats-hit-rate" to "Hit Rate",
+        "stats-avg-save" to "Avg Save",
+        "stats-avg-load" to "Avg Load",
+        "stats-saves-min" to "Saves/min",
+        "stats-loads-min" to "Loads/min",
+        "stats-status" to "Status",
+        "stats-server-id" to "Server ID",
+        "stats-fill" to "Fill %",
+        "stats-hit-count" to "Hit Count",
+        "stats-miss-count" to "Miss Count",
+        "stats-evictions" to "Evictions",
+        "stats-dirty-entries" to "Dirty Entries",
+        "stats-write-behind-delay" to "Write-Behind Delay",
+        "stats-players" to "Players",
+        "stats-groups" to "Groups",
+        "stats-avg-entries-player" to "Avg Entries/Player",
+        "stats-total" to "Total",
+        "stats-per-minute" to "Per Minute",
+        "stats-avg-time" to "Avg Time",
+        "stats-min-time" to "Min Time",
+        "stats-max-time" to "Max Time",
+        "stats-total-errors" to "Total Errors",
+        "stats-error-rate" to "Error Rate",
+        "stats-ops-minute" to "Ops/Minute",
+    )
+
+    /** /xinv itemformat. */
+    private fun xinvItemformat(): Map<String, String> = mapOf(
+        "itemformat-verify-reading" to "Reading every stored record...",
+        "itemformat-verify-records" to "Records: {count}",
+        "itemformat-verify-format" to "  {format}: {count}",
+        "itemformat-verify-partly" to "  with items that cannot be read: {count}",
+        "itemformat-verify-unreadable" to "  not readable on this server: {count} (see the console)",
+        "itemformat-unknown-format" to "Unknown format '{format}'. Usage: {usage}",
+        "itemformat-cannot-write" to "{platform} cannot write the {format} format.",
+        "itemformat-migrating" to "Backing up the stored records, then converting them to {format}...",
+        "itemformat-not-converted" to "Not converted: {error}",
+        "itemformat-backup" to "Backup: {backup}",
+        "itemformat-migrated" to "Converted {converted}, already {format} {already}, saved meanwhile {meanwhile}, of {total}.",
+        "itemformat-left" to "{count} record(s) left as they are; see the console.",
+        "itemformat-new-saves" to "New saves still use {current}: set storage.item-format to {format} and reload to keep them in {format}.",
+        "itemformat-usage" to "Usage: {usage}",
+        "itemformat-status-setting" to "Item format (storage.item-format): {format}",
+        "itemformat-status-written" to "New records are written as: {format}",
+        "itemformat-status-none" to "No conversion on record.",
+        "itemformat-status-converted" to ", {count} converted",
+        "itemformat-status-left" to ", {count} left as they were",
+        "itemformat-status-last" to "Last conversion: to {format} at {time}{converted}{left}",
+        "itemformat-status-hint" to "/xinv itemformat verify reads every record; /xinv itemformat migrate converts them.",
     )
 }

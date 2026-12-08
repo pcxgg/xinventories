@@ -22,56 +22,58 @@ class ItemFormatCommand : Subcommand {
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val service = plugin.serviceManager.itemFormatService
+        val messages = plugin.serviceManager.messageService
         when (args.getOrNull(0)?.lowercase() ?: "status") {
             "status" -> status(plugin, sender)
             "verify" -> {
-                sender.sendMessage("Reading every stored record...")
+                messages.sendRaw(sender, "itemformat-verify-reading")
                 val report = withContext(Dispatchers.IO) { service.verify() }
-                sender.sendMessage("Records: ${report.total}")
-                report.byFormat.forEach { (format, count) -> sender.sendMessage("  ${format.id}: $count") }
+                messages.sendRaw(sender, "itemformat-verify-records", "count" to report.total.toString())
+                report.byFormat.forEach { (format, count) ->
+                    messages.sendRaw(sender, "itemformat-verify-format", "format" to format.id, "count" to count.toString())
+                }
                 if (report.partlyUnreadable > 0) {
-                    sender.sendMessage("  with items that cannot be read: ${report.partlyUnreadable}")
+                    messages.sendRaw(sender, "itemformat-verify-partly", "count" to report.partlyUnreadable.toString())
                 }
                 if (report.unreadable > 0) {
-                    sender.sendMessage("  not readable on this server: ${report.unreadable} (see the console)")
+                    messages.sendRaw(sender, "itemformat-verify-unreadable", "count" to report.unreadable.toString())
                 }
             }
             "migrate" -> {
                 val target = args.getOrNull(1)?.let { ItemFormat.fromId(it) }
                     ?: if (args.size > 1) {
-                        sender.sendMessage("Unknown format '${args[1]}'. Usage: $usage")
+                        messages.sendRaw(sender, "itemformat-unknown-format", "format" to args[1], "usage" to usage)
                         return true
                     } else {
                         plugin.configManager.mainConfig.storage.itemFormat
                     }
                 if (ItemCodec.effectiveFormat(target) != target) {
-                    sender.sendMessage("${ServerPlatform.kind.displayName} cannot write the ${target.id} format.")
+                    messages.sendRaw(sender, "itemformat-cannot-write",
+                        "platform" to ServerPlatform.kind.displayName, "format" to target.id)
                     return true
                 }
-                sender.sendMessage("Backing up the stored records, then converting them to ${target.id}...")
+                messages.sendRaw(sender, "itemformat-migrating", "format" to target.id)
                 val report = try {
                     withContext(Dispatchers.IO) { service.migrate(target) }
                 } catch (e: Exception) {
-                    sender.sendMessage("Not converted: ${e.message}")
+                    messages.sendRaw(sender, "itemformat-not-converted", "error" to e.message.toString())
                     return true
                 }
                 service.log(report)
-                sender.sendMessage("Backup: ${report.backup}")
-                sender.sendMessage(
-                    "Converted ${report.converted}, already ${target.id} ${report.alreadyInFormat}, " +
-                        "saved meanwhile ${report.changedMeanwhile}, of ${report.total}."
-                )
+                messages.sendRaw(sender, "itemformat-backup", "backup" to report.backup.toString())
+                messages.sendRaw(sender, "itemformat-migrated",
+                    "converted" to report.converted.toString(), "format" to target.id,
+                    "already" to report.alreadyInFormat.toString(), "meanwhile" to report.changedMeanwhile.toString(),
+                    "total" to report.total.toString())
                 if (report.leftAsTheyAre > 0) {
-                    sender.sendMessage("${report.leftAsTheyAre} record(s) left as they are; see the console.")
+                    messages.sendRaw(sender, "itemformat-left", "count" to report.leftAsTheyAre.toString())
                 }
                 if (target != ItemCodec.writeFormat) {
-                    sender.sendMessage(
-                        "New saves still use ${ItemCodec.writeFormat.id}: set storage.item-format to ${target.id} " +
-                            "and reload to keep them in ${target.id}."
-                    )
+                    messages.sendRaw(sender, "itemformat-new-saves",
+                        "current" to ItemCodec.writeFormat.id, "format" to target.id)
                 }
             }
-            else -> sender.sendMessage("Usage: $usage")
+            else -> messages.sendRaw(sender, "itemformat-usage", "usage" to usage)
         }
         return true
     }
@@ -79,21 +81,26 @@ class ItemFormatCommand : Subcommand {
     private suspend fun status(plugin: PluginContext, sender: CommandSender) {
         val config = plugin.configManager.mainConfig.storage
         val service = plugin.serviceManager.itemFormatService
-        sender.sendMessage("Item format (storage.item-format): ${config.itemFormat.id}")
-        sender.sendMessage("New records are written as: ${ItemCodec.writeFormat.id}")
+        val messages = plugin.serviceManager.messageService
+        messages.sendRaw(sender, "itemformat-status-setting", "format" to config.itemFormat.id)
+        messages.sendRaw(sender, "itemformat-status-written", "format" to ItemCodec.writeFormat.id)
         // A file read: off the sender's thread (the server thread for the console).
         val last = withContext(Dispatchers.IO) { service.lastMigration() }
         if (last == null) {
-            sender.sendMessage("No conversion on record.")
+            messages.sendRaw(sender, "itemformat-status-none")
         } else {
-            val converted = if (last.contains("converted")) ", ${last.getInt("converted")} converted" else ""
+            val converted = if (last.contains("converted")) {
+                messages.getRawFor(sender, "itemformat-status-converted").replace("{count}", last.getInt("converted").toString())
+            } else ""
             val leftAlone = last.getInt("left-as-they-are")
-            val left = if (leftAlone > 0) ", $leftAlone left as they were" else ""
-            sender.sendMessage(
-                "Last conversion: to ${last.getString("format")} at ${last.getString("completed")}$converted$left"
-            )
+            val left = if (leftAlone > 0) {
+                messages.getRawFor(sender, "itemformat-status-left").replace("{count}", leftAlone.toString())
+            } else ""
+            messages.sendRaw(sender, "itemformat-status-last",
+                "format" to last.getString("format").toString(), "time" to last.getString("completed").toString(),
+                "converted" to converted, "left" to left)
         }
-        sender.sendMessage("/xinv itemformat verify reads every record; /xinv itemformat migrate converts them.")
+        messages.sendRaw(sender, "itemformat-status-hint")
     }
 
     override fun tabComplete(

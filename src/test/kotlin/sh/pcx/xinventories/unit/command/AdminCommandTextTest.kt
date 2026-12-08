@@ -11,6 +11,7 @@ import sh.pcx.xinventories.internal.command.subcommand.BalanceCommand
 import sh.pcx.xinventories.internal.command.subcommand.GUICommand
 import sh.pcx.xinventories.internal.command.subcommand.ImportJsonCommand
 import sh.pcx.xinventories.internal.command.subcommand.LockCommand
+import sh.pcx.xinventories.internal.command.subcommand.StatsCommand
 import sh.pcx.xinventories.internal.command.subcommand.Subcommand
 import sh.pcx.xinventories.internal.service.EconomyService
 import sh.pcx.xinventories.testsupport.recordingSender
@@ -52,5 +53,12 @@ class AdminCommandTextTest {
         val economy = mockk<EconomyService>(relaxed = true) { every { isEnabled() } returns true }
         run(BalanceCommand(economy, mockk(relaxed = true)), "set")
         assertEquals(listOf("Usage: /xinv balance set <player> <group> <amount>"), lines)
+    }
+
+    @Test
+    fun `stats for a disabled cache say so`() {
+        every { plugin.serviceManager.metricsService.getCacheMetrics().enabled } returns false
+        run(StatsCommand(), "cache")
+        assertEquals(listOf("", "Cache Statistics", "━━━━━━━━━━━━━━━━━━━━━━━━━━", "  Cache is disabled"), lines)
     }
 }

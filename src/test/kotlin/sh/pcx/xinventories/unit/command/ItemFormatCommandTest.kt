@@ -9,6 +9,10 @@ import kotlinx.coroutines.runBlocking
 import org.bukkit.command.CommandSender
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import net.kyori.adventure.text.Component
+import sh.pcx.xinventories.testsupport.plain
+import sh.pcx.xinventories.testsupport.useRealMessages
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -29,13 +33,18 @@ class ItemFormatCommandTest {
     private val service = mockk<ItemFormatService>(relaxed = true)
     private val sender = mockk<CommandSender>(relaxed = true)
     private val plugin = mockk<XInventories>(relaxed = true)
+    private val shown = mutableListOf<String>()
 
     @BeforeEach
     fun setUp() {
         Logging.init(Logger.getLogger("ItemFormatCommandTest"), false)
         every { plugin.serviceManager.itemFormatService } returns service
         every { plugin.configManager.mainConfig.storage } returns StorageConfig(itemFormat = ItemFormat.PAPER_BYTES)
-        ServerPlatform.override(mockk(relaxed = true) { every { supportsItemBytes } returns true })
+        plugin.useRealMessages()
+        ServerPlatform.override(mockk(relaxed = true) {
+            every { supportsItemBytes } returns true
+            every { sendMessage(any(), any()) } answers { shown += plain(secondArg<Component>()) }
+        })
     }
 
     @AfterEach
@@ -53,7 +62,7 @@ class ItemFormatCommandTest {
         command.execute(plugin, sender, arrayOf("migrate"))
 
         coVerify { service.migrate(ItemFormat.PAPER_BYTES) }
-        verify { sender.sendMessage(match<String> { it.startsWith("Converted 3") }) }
+        assertTrue(shown.any { it.startsWith("Converted 3") }, shown.toString())
     }
 
     @Test
@@ -70,7 +79,7 @@ class ItemFormatCommandTest {
     @DisplayName("an unknown format or one the server cannot write is refused before anything runs")
     fun refused() = runBlocking {
         command.execute(plugin, sender, arrayOf("migrate", "json"))
-        verify { sender.sendMessage(match<String> { it.startsWith("Unknown format 'json'") }) }
+        assertTrue(shown.any { it.startsWith("Unknown format 'json'") }, shown.toString())
 
         ServerPlatform.override(SpigotBridge)
         command.execute(plugin, sender, arrayOf("migrate", "paper-bytes"))
@@ -86,9 +95,9 @@ class ItemFormatCommandTest {
 
         command.execute(plugin, sender, arrayOf("verify"))
 
-        verify { sender.sendMessage("Records: 5") }
-        verify { sender.sendMessage("  paper-bytes: 2") }
-        verify { sender.sendMessage(match<String> { it.startsWith("  not readable on this server: 1") }) }
+        assertTrue("Records: 5" in shown, shown.toString())
+        assertTrue("  paper-bytes: 2" in shown, shown.toString())
+        assertTrue(shown.any { it.startsWith("  not readable on this server: 1") }, shown.toString())
     }
 
     @Test

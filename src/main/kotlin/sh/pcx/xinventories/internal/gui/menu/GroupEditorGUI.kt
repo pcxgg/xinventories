@@ -161,7 +161,7 @@ class GroupEditorGUI(
                             messages.sendRaw(player, "gui-groupedit-deleted", "group" to groupName)
                             GroupListGUI(plugin).open(player)
                         } else {
-                            messages.sendRaw(player, "gui-groupedit-delete-failed", "error" to result.exceptionOrNull()?.message.toString())
+                            messages.sendRaw(player, "gui-groupedit-delete-failed", "error" to messages.describe(player, result.exceptionOrNull()))
                         }
                     } else {
                         messages.sendRaw(player, "gui-groupedit-delete-confirm")

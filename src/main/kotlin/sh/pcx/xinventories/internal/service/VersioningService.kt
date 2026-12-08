@@ -1,5 +1,7 @@
 package sh.pcx.xinventories.internal.service
 
+import sh.pcx.xinventories.internal.util.LocalizedArgumentException
+import sh.pcx.xinventories.internal.util.LocalizedException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -194,11 +196,11 @@ class VersioningService(
         createBackup: Boolean = true
     ): Result<Unit> {
         val version = getVersion(versionId)
-            ?: return Result.failure(IllegalArgumentException("Version not found: $versionId"))
+            ?: return Result.failure(LocalizedArgumentException("failure-version-not-found", "Version not found: $versionId", "version" to versionId))
 
         // Verify this version belongs to the player
         if (version.playerUuid != player.uniqueId) {
-            return Result.failure(IllegalArgumentException("Version does not belong to this player"))
+            return Result.failure(LocalizedArgumentException("failure-version-other-player", "Version does not belong to this player"))
         }
 
         // Create backup of current state
@@ -221,7 +223,7 @@ class VersioningService(
             if (player.isOnline) version.data.applyToPlayer(player, settings)
             player.isOnline
         }
-        if (!applied) return Result.failure(IllegalStateException("${player.name} is no longer online"))
+        if (!applied) return Result.failure(LocalizedException("failure-player-offline", "${player.name} is no longer online", "player" to player.name))
 
         Logging.info("Restored version $versionId for ${player.name}")
         return Result.success(Unit)

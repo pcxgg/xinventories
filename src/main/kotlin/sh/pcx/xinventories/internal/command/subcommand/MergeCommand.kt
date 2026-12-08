@@ -72,7 +72,7 @@ class MergeCommand : Subcommand {
                         messages.sendRaw(sender, "merge-overflow-warning", "count" to result.overflowItems.size.toString())
                     }
                 } else {
-                    messages.sendRaw(sender, "merge-failed", "error" to result.message)
+                    messages.sendRaw(sender, "merge-failed", "error" to messages.describe(sender, result.failure))
                 }
 
                 return true
@@ -188,7 +188,7 @@ class MergeCommand : Subcommand {
                     messages.sendRaw(sender, "merge-overflow-preview", "count" to result.overflowItems.size.toString())
                 }
 
-                sender.sendMessage(result.message)
+                messages.sendRaw(sender, result.messageKey, *result.messagePlaceholders.toTypedArray())
                 sender.sendMessage("")
 
                 if (result.success) {
@@ -208,11 +208,11 @@ class MergeCommand : Subcommand {
                                 "target" to targetGroup
                             )
                         } else {
-                            messages.sendRaw(sender, "merge-failed", "error" to execResult.message)
+                            messages.sendRaw(sender, "merge-failed", "error" to messages.describe(sender, execResult.failure))
                         }
                     }
                 } else {
-                    messages.sendRaw(sender, "merge-failed", "error" to result.message)
+                    messages.sendRaw(sender, "merge-failed", "error" to messages.describe(sender, result.failure))
                 }
 
                 return true

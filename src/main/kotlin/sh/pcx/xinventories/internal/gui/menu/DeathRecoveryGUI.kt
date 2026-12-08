@@ -238,7 +238,7 @@ class DeathRecoveryGUI(
                             deathId = 0 // Death ID is a string, using 0 as placeholder
                         )
                     } else {
-                        messages.sendRaw(admin, "gui-deaths-restore-failed", "error" to (result.exceptionOrNull()?.message).toString())
+                        messages.sendRaw(admin, "gui-deaths-restore-failed", "error" to messages.describe(admin, result.exceptionOrNull()))
                     }
 
                     // Reopen the death recovery GUI
@@ -247,7 +247,7 @@ class DeathRecoveryGUI(
             } catch (e: Exception) {
                 Logging.error("Failed to restore death inventory for $targetName", e)
                 kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
-                    messages.sendRaw(admin, "gui-deaths-restore-error", "error" to e.message.toString())
+                    messages.sendRaw(admin, "gui-deaths-restore-error", "error" to messages.describe(admin, e))
                     DeathRecoveryGUI(plugin, targetUUID, targetName, page).open(admin)
                 }
             }
@@ -287,7 +287,7 @@ class DeathRecoveryGUI(
             } catch (e: Exception) {
                 Logging.error("Failed to delete death record", e)
                 kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
-                    messages.sendRaw(admin, "gui-deaths-delete-error", "error" to e.message.toString())
+                    messages.sendRaw(admin, "gui-deaths-delete-error", "error" to messages.describe(admin, e))
                     DeathRecoveryGUI(plugin, targetUUID, targetName, page).open(admin)
                 }
             }
@@ -360,7 +360,7 @@ class DeathRecoveryGUI(
             if (moved == true) {
                 messages.sendRaw(player, "gui-deaths-teleported", "location" to deathRecord.getLocationString())
             } else if (error?.message != null) {
-                messages.sendRaw(player, "gui-deaths-teleport-failed-reason", "error" to error.message.toString())
+                messages.sendRaw(player, "gui-deaths-teleport-failed-reason", "error" to messages.describe(player, error))
             } else {
                 messages.sendRaw(player, "gui-deaths-teleport-failed")
             }
@@ -556,7 +556,7 @@ class DeathPreviewGUI(
                             deathId = 0
                         )
                     } else {
-                        messages.sendRaw(admin, "gui-deaths-restore-failed", "error" to result.exceptionOrNull()?.message.toString())
+                        messages.sendRaw(admin, "gui-deaths-restore-failed", "error" to messages.describe(admin, result.exceptionOrNull()))
                     }
 
                     // Return to death list
@@ -565,7 +565,7 @@ class DeathPreviewGUI(
             } catch (e: Exception) {
                 Logging.error("Failed to restore death inventory for $targetName", e)
                 kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
-                    messages.sendRaw(admin, "gui-deaths-restore-error", "error" to e.message.toString())
+                    messages.sendRaw(admin, "gui-deaths-restore-error", "error" to messages.describe(admin, e))
                     DeathRecoveryGUI(plugin, targetUUID, targetName).open(admin)
                 }
             }

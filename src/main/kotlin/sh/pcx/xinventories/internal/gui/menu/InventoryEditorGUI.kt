@@ -406,7 +406,7 @@ class InventoryEditorGUI(
                 Logging.error("Failed to save inventory changes for $targetName", e)
                 withContext(plugin.dispatcherFor(player)) {
                     hasUnsavedChanges = true
-                    messages.sendRaw(player, "gui-editor-save-failed", "error" to e.message.toString())
+                    messages.sendRaw(player, "gui-editor-save-failed", "error" to messages.describe(player, e))
                 }
             } finally {
                 saving = false

@@ -327,8 +327,9 @@ class GroupCommandTest {
         @Test
         @DisplayName("Should handle cannot delete default group error")
         fun handleCannotDeleteDefaultGroupError() = runTest {
+            // What GroupService returns: told apart by its message key, not its English text.
             every { groupService.deleteGroup("default") } returns Result.failure(
-                IllegalArgumentException("Cannot delete the default group")
+                sh.pcx.xinventories.internal.util.LocalizedArgumentException("failure-group-default", "Cannot delete the default group")
             )
 
             val result = groupCommand.execute(plugin, sender, arrayOf("delete", "default"))

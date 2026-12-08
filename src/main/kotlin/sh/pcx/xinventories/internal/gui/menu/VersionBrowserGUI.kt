@@ -269,7 +269,7 @@ class VersionBrowserGUI(
                             versionId = 0 // Version ID is a string, using 0 as placeholder
                         )
                     } else {
-                        messages.sendRaw(admin, "gui-versions-restore-failed", "error" to (result.exceptionOrNull()?.message).toString())
+                        messages.sendRaw(admin, "gui-versions-restore-failed", "error" to messages.describe(admin, result.exceptionOrNull()))
                     }
 
                     // Reopen the browser
@@ -278,7 +278,7 @@ class VersionBrowserGUI(
             } catch (e: Exception) {
                 Logging.error("Failed to restore version for $targetName", e)
                 kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
-                    messages.sendRaw(admin, "gui-versions-restore-error", "error" to e.message.toString())
+                    messages.sendRaw(admin, "gui-versions-restore-error", "error" to messages.describe(admin, e))
                     VersionBrowserGUI(plugin, targetUUID, targetName, groupFilter, page).open(admin)
                 }
             }
@@ -318,7 +318,7 @@ class VersionBrowserGUI(
             } catch (e: Exception) {
                 Logging.error("Failed to delete version", e)
                 kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
-                    messages.sendRaw(admin, "gui-versions-delete-error", "error" to e.message.toString())
+                    messages.sendRaw(admin, "gui-versions-delete-error", "error" to messages.describe(admin, e))
                     VersionBrowserGUI(plugin, targetUUID, targetName, groupFilter, page).open(admin)
                 }
             }
@@ -411,7 +411,7 @@ class VersionBrowserGUI(
             } catch (e: Exception) {
                 Logging.error("Failed to create manual snapshot", e)
                 kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
-                    messages.sendRaw(admin, "gui-versions-snapshot-error", "error" to e.message.toString())
+                    messages.sendRaw(admin, "gui-versions-snapshot-error", "error" to messages.describe(admin, e))
                 }
             }
         }

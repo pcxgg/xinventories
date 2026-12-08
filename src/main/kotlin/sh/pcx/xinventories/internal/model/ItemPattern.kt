@@ -121,7 +121,11 @@ sealed class ItemPattern {
      */
     data class Invalid(
         override val patternString: String,
-        val reason: String
+        /** English, for the console. */
+        val reason: String,
+        /** [reason]'s message key, for the admin who typed the pattern. */
+        val key: String = "failure-item-pattern-format",
+        val placeholders: List<Pair<String, String>> = emptyList()
     ) : ItemPattern() {
         override fun matches(item: ItemStack): Boolean = false
     }
@@ -168,7 +172,7 @@ sealed class ItemPattern {
             return if (material != null) {
                 ExactMaterial(material, pattern)
             } else {
-                Invalid(pattern, "Unknown material: $materialStr")
+                Invalid(pattern, "Unknown material: $materialStr", "failure-item-pattern-material", listOf("material" to materialStr))
             }
         }
 
@@ -177,7 +181,7 @@ sealed class ItemPattern {
             return if (material != null) {
                 MaterialWildcard(material, pattern)
             } else {
-                Invalid(pattern, "Unknown material: $materialStr")
+                Invalid(pattern, "Unknown material: $materialStr", "failure-item-pattern-material", listOf("material" to materialStr))
             }
         }
 
@@ -191,11 +195,11 @@ sealed class ItemPattern {
             val orHigher = levelStr.endsWith("+")
             val levelNumStr = if (orHigher) levelStr.dropLast(1) else levelStr
             val level = levelNumStr.toIntOrNull()
-                ?: return Invalid(pattern, "Invalid enchantment level: $levelStr")
+                ?: return Invalid(pattern, "Invalid enchantment level: $levelStr", "failure-item-pattern-level", listOf("level" to levelStr))
 
             // Parse enchantment
             val enchantment = parseEnchantment(enchantStr)
-                ?: return Invalid(pattern, "Unknown enchantment: $enchantStr")
+                ?: return Invalid(pattern, "Unknown enchantment: $enchantStr", "failure-item-pattern-enchantment", listOf("enchantment" to enchantStr))
 
             // Parse material (may be * for any)
             return if (materialStr == "*") {
@@ -205,7 +209,7 @@ sealed class ItemPattern {
                 if (material != null) {
                     MaterialWithEnchant(material, enchantment, level, orHigher, pattern)
                 } else {
-                    Invalid(pattern, "Unknown material: $materialStr")
+                    Invalid(pattern, "Unknown material: $materialStr", "failure-item-pattern-material", listOf("material" to materialStr))
                 }
             }
         }

@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.service
 
+import sh.pcx.xinventories.internal.util.LocalizedArgumentException
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.model.GroupModifier
 import sh.pcx.xinventories.api.model.GroupSettings
@@ -438,12 +439,12 @@ class GroupService(private val plugin: PluginContext) {
         parent: String? = null
     ): Result<InventoryGroup> {
         if (groups.containsKey(name)) {
-            return Result.failure(IllegalArgumentException("Group '$name' already exists"))
+            return Result.failure(LocalizedArgumentException("failure-group-exists", "Group '$name' already exists", "group" to name))
         }
 
         val compiledPatterns = patterns.mapNotNull { WorldPattern.fromString(it) }
         if (compiledPatterns.size != patterns.size) {
-            return Result.failure(IllegalArgumentException("Invalid regex pattern in patterns list"))
+            return Result.failure(LocalizedArgumentException("failure-group-bad-pattern", "Invalid regex pattern in patterns list"))
         }
 
         // Without settings the group follows the defaults; the settings given that differ from them
@@ -472,11 +473,11 @@ class GroupService(private val plugin: PluginContext) {
      */
     fun deleteGroup(name: String): Result<Unit> {
         if (name == defaultGroupName) {
-            return Result.failure(IllegalArgumentException("Cannot delete the default group"))
+            return Result.failure(LocalizedArgumentException("failure-group-default", "Cannot delete the default group"))
         }
 
         if (!groups.containsKey(name)) {
-            return Result.failure(IllegalArgumentException("Group '$name' not found"))
+            return Result.failure(LocalizedArgumentException("failure-group-not-found", "Group '$name' not found", "group" to name))
         }
 
         groups.remove(name)
@@ -491,7 +492,7 @@ class GroupService(private val plugin: PluginContext) {
      */
     fun modifyGroup(name: String, modifier: GroupModifier.() -> Unit): Result<InventoryGroup> {
         val group = groups[name]
-            ?: return Result.failure(IllegalArgumentException("Group '$name' not found"))
+            ?: return Result.failure(LocalizedArgumentException("failure-group-not-found", "Group '$name' not found", "group" to name))
 
         val groupModifier = GroupModifierImpl(group) { effectiveSettings(it) }
         modifier(groupModifier)
@@ -507,7 +508,7 @@ class GroupService(private val plugin: PluginContext) {
      */
     fun assignWorldToGroup(worldName: String, groupName: String): Result<Unit> {
         val group = groups[groupName]
-            ?: return Result.failure(IllegalArgumentException("Group '$groupName' not found"))
+            ?: return Result.failure(LocalizedArgumentException("failure-group-not-found", "Group '$groupName' not found", "group" to groupName))
 
         // Remove from other groups first
         groups.values.forEach { g ->
@@ -560,10 +561,10 @@ class GroupService(private val plugin: PluginContext) {
      */
     fun addPattern(groupName: String, pattern: String): Result<Unit> {
         val group = groups[groupName]
-            ?: return Result.failure(IllegalArgumentException("Group '$groupName' not found"))
+            ?: return Result.failure(LocalizedArgumentException("failure-group-not-found", "Group '$groupName' not found", "group" to groupName))
 
         if (!group.addPattern(pattern)) {
-            return Result.failure(IllegalArgumentException("Invalid or duplicate pattern: $pattern"))
+            return Result.failure(LocalizedArgumentException("failure-pattern-invalid", "Invalid or duplicate pattern: $pattern", "pattern" to pattern))
         }
 
         saveToConfig()
@@ -575,10 +576,10 @@ class GroupService(private val plugin: PluginContext) {
      */
     fun removePattern(groupName: String, pattern: String): Result<Unit> {
         val group = groups[groupName]
-            ?: return Result.failure(IllegalArgumentException("Group '$groupName' not found"))
+            ?: return Result.failure(LocalizedArgumentException("failure-group-not-found", "Group '$groupName' not found", "group" to groupName))
 
         if (!group.removePattern(pattern)) {
-            return Result.failure(IllegalArgumentException("Pattern not found: $pattern"))
+            return Result.failure(LocalizedArgumentException("failure-pattern-not-found", "Pattern not found: $pattern", "pattern" to pattern))
         }
 
         saveToConfig()
@@ -653,7 +654,7 @@ class GroupService(private val plugin: PluginContext) {
      */
     fun resolveSettingsResult(groupName: String): Result<GroupSettings> {
         val group = getGroup(groupName)
-            ?: return Result.failure(IllegalArgumentException("Group '$groupName' not found"))
+            ?: return Result.failure(LocalizedArgumentException("failure-group-not-found", "Group '$groupName' not found", "group" to groupName))
 
         return try {
             Result.success(resolveSettings(groupName))

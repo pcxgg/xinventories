@@ -107,7 +107,7 @@ class TempGroupCommand : Subcommand {
             },
             onFailure = { error ->
                 messages.send(sender, "tempgroup-assign-failed",
-                    "error" to (error.message ?: messages.getRawFor(sender, "error-unknown"))
+                    "error" to messages.describe(sender, error)
                 )
             }
         )
@@ -260,7 +260,7 @@ class TempGroupCommand : Subcommand {
             },
             onFailure = { error ->
                 messages.send(sender, "tempgroup-extend-failed",
-                    "error" to (error.message ?: messages.getRawFor(sender, "error-unknown"))
+                    "error" to messages.describe(sender, error)
                 )
             }
         )

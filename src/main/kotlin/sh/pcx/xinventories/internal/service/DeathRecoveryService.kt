@@ -1,5 +1,7 @@
 package sh.pcx.xinventories.internal.service
 
+import sh.pcx.xinventories.internal.util.LocalizedArgumentException
+import sh.pcx.xinventories.internal.util.LocalizedException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -170,11 +172,11 @@ class DeathRecoveryService(
      */
     suspend fun restoreDeathInventory(player: Player, deathId: String): Result<Unit> {
         val deathRecord = getDeathRecord(deathId)
-            ?: return Result.failure(IllegalArgumentException("Death record not found: $deathId"))
+            ?: return Result.failure(LocalizedArgumentException("failure-death-not-found", "Death record not found: $deathId", "death" to deathId))
 
         // Verify this death record belongs to the player
         if (deathRecord.playerUuid != player.uniqueId) {
-            return Result.failure(IllegalArgumentException("Death record does not belong to this player"))
+            return Result.failure(LocalizedArgumentException("failure-death-other-player", "Death record does not belong to this player"))
         }
 
         // Get group settings
@@ -187,7 +189,7 @@ class DeathRecoveryService(
             if (player.isOnline) deathRecord.inventoryData.applyToPlayer(player, settings)
             player.isOnline
         }
-        if (!applied) return Result.failure(IllegalStateException("${player.name} is no longer online"))
+        if (!applied) return Result.failure(LocalizedException("failure-player-offline", "${player.name} is no longer online", "player" to player.name))
 
         Logging.info("Restored death inventory $deathId for ${player.name}")
         return Result.success(Unit)

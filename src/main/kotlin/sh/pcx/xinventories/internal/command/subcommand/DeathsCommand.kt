@@ -96,7 +96,7 @@ class DeathsCommand : Subcommand {
                     onFailure = { error ->
                         messages.send(sender, "death-restore-failed",
                             "player" to targetPlayer.name,
-                            "error" to (error.message ?: messages.getRawFor(sender, "error-unknown"))
+                            "error" to messages.describe(sender, error)
                         )
                     }
                 )

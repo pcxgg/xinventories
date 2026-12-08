@@ -182,7 +182,7 @@ class ExpirationCommand : Subcommand {
             )
             result.errors.take(5).forEach { error ->
                 messages.sendRaw(sender, "expiration-run-error-entry",
-                    "error" to error
+                    "error" to messages.describe(sender, error)
                 )
             }
         }

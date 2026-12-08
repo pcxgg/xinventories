@@ -207,7 +207,7 @@ class MergePreviewGUI(
                             )
                         } else {
                             plugin.serviceManager.messageService.sendRaw(player, "merge-failed",
-                                "error" to result.message
+                                "error" to messages.describe(player, result.failure)
                             )
                         }
                     }

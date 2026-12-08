@@ -59,7 +59,7 @@ class ItemFormatCommand : Subcommand {
                 val report = try {
                     withContext(Dispatchers.IO) { service.migrate(target) }
                 } catch (e: Exception) {
-                    messages.sendRaw(sender, "itemformat-not-converted", "error" to e.message.toString())
+                    messages.sendRaw(sender, "itemformat-not-converted", "error" to messages.describe(sender, e))
                     return true
                 }
                 service.log(report)

@@ -1,5 +1,7 @@
 package sh.pcx.xinventories.internal.service
 
+import sh.pcx.xinventories.internal.util.LocalizedArgumentException
+import sh.pcx.xinventories.internal.util.LocalizedException
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.model.MigrationError
 import sh.pcx.xinventories.api.model.MigrationReport
@@ -35,11 +37,11 @@ class MigrationService(
      */
     suspend fun migrate(from: StorageType, to: StorageType): Result<MigrationReport> {
         if (from == to) {
-            return Result.failure(IllegalArgumentException("Source and target storage types are the same"))
+            return Result.failure(LocalizedArgumentException("failure-convert-same-type", "Source and target storage types are the same"))
         }
 
         if (!migrationInProgress.compareAndSet(false, true)) {
-            return Result.failure(IllegalStateException("Migration already in progress"))
+            return Result.failure(LocalizedException("failure-convert-running", "Migration already in progress"))
         }
 
         val startTime = Instant.now()
@@ -159,7 +161,7 @@ class MigrationService(
             StorageType.SQLITE -> {
                 val file = config.storage.sqlite.file
                 if (file.isBlank()) {
-                    Result.failure(IllegalArgumentException("SQLite file path not configured"))
+                    Result.failure(LocalizedArgumentException("failure-sqlite-no-file", "SQLite file path not configured"))
                 } else {
                     Result.success(Unit)
                 }
@@ -170,8 +172,8 @@ class MigrationService(
                 val settings = StorageFactory.serverConfig(config.storage, server)
                 val name = server.displayName
                 when {
-                    settings.host.isBlank() -> Result.failure(IllegalArgumentException("$name host not configured"))
-                    settings.database.isBlank() -> Result.failure(IllegalArgumentException("$name database not configured"))
+                    settings.host.isBlank() -> Result.failure(LocalizedArgumentException("failure-server-no-host", "$name host not configured", "type" to name))
+                    settings.database.isBlank() -> Result.failure(LocalizedArgumentException("failure-server-no-database", "$name database not configured", "type" to name))
                     else -> Result.success(Unit)
                 }
             }

@@ -53,7 +53,7 @@ class GroupCommand : Subcommand {
                 result.fold(
                     onSuccess = { messages.send(sender, "group-deleted", "group" to name) },
                     onFailure = { e ->
-                        if (e.message?.contains("default") == true) {
+                        if ((e as? sh.pcx.xinventories.internal.util.Localized)?.key == "failure-group-default") {
                             messages.send(sender, "group-cannot-delete-default")
                         } else {
                             messages.send(sender, "group-not-found", "group" to name)

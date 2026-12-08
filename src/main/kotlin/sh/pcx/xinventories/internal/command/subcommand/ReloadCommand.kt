@@ -44,7 +44,7 @@ class ReloadCommand : Subcommand {
             }
         } catch (e: Exception) {
             Logging.error("Could not switch the storage backend", e)
-            messages.sendRaw(sender, "reload-storage-switch-failed", "error" to e.message.toString())
+            messages.sendRaw(sender, "reload-storage-switch-failed", "error" to messages.describe(sender, e))
         }
 
         return true

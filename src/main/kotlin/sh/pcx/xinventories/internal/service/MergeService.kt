@@ -78,8 +78,16 @@ data class MergeResult(
     val mergedData: PlayerData?,
     val conflicts: List<MergeConflict>,
     val overflowItems: List<ItemStack>,
-    val message: String
-)
+    /** English, for the console and the API; players and admins are shown [messageKey]. */
+    val message: String,
+    /** The message key of [message] in the messages files, for the reader's language. */
+    val messageKey: String,
+    val messagePlaceholders: List<Pair<String, String>> = emptyList()
+) {
+    /** [message] as a [LocalizedException], to show with MessageService.describe. */
+    val failure: sh.pcx.xinventories.internal.util.LocalizedException
+        get() = sh.pcx.xinventories.internal.util.LocalizedException(messageKey, message, *messagePlaceholders.toTypedArray())
+}
 
 /**
  * Pending merge operation waiting for confirmation or resolution.
@@ -162,7 +170,9 @@ class MergeService(
                 mergedData = null,
                 conflicts = emptyList(),
                 overflowItems = emptyList(),
-                message = "No source data found for player in group '$sourceGroup'"
+                message = "No source data found for player in group '$sourceGroup'",
+                messageKey = "merge-msg-no-source",
+                messagePlaceholders = listOf("group" to sourceGroup)
             )
         }
 
@@ -186,7 +196,8 @@ class MergeService(
                 mergedData = sourceData.copy(targetGroup),
                 conflicts = emptyList(),
                 overflowItems = emptyList(),
-                message = "Target is empty. Source data will be copied directly."
+                message = "Target is empty. Source data will be copied directly.",
+                messageKey = "merge-msg-target-empty"
             )
         }
 
@@ -234,7 +245,9 @@ class MergeService(
                 mergedData = null,
                 conflicts = emptyList(),
                 overflowItems = emptyList(),
-                message = "No source data found for player in group '$sourceGroup'"
+                message = "No source data found for player in group '$sourceGroup'",
+                messageKey = "merge-msg-no-source",
+                messagePlaceholders = listOf("group" to sourceGroup)
             )
         }
 
@@ -256,7 +269,8 @@ class MergeService(
                     mergedData = null,
                     conflicts = emptyList(),
                     overflowItems = emptyList(),
-                    message = "Failed to save merged data"
+                    message = "Failed to save merged data",
+                    messageKey = "merge-msg-save-failed"
                 )
             }
 
@@ -295,7 +309,9 @@ class MergeService(
             mergedData = null,
             conflicts = emptyList(),
             overflowItems = emptyList(),
-            message = "Merge refused: ${e.message}. Nothing was changed."
+            message = "Merge refused: ${e.message}. Nothing was changed.",
+            messageKey = "merge-msg-refused",
+            messagePlaceholders = listOf("error" to e.message.toString())
         )
     }
 
@@ -309,7 +325,8 @@ class MergeService(
                 mergedData = null,
                 conflicts = emptyList(),
                 overflowItems = emptyList(),
-                message = "No pending merge found. Use /xinv merge to start a new merge."
+                message = "No pending merge found. Use /xinv merge to start a new merge.",
+                messageKey = "merge-msg-no-pending"
             )
 
         // Check expiration
@@ -320,7 +337,8 @@ class MergeService(
                 mergedData = null,
                 conflicts = emptyList(),
                 overflowItems = emptyList(),
-                message = "Pending merge expired. Please start a new merge."
+                message = "Pending merge expired. Please start a new merge.",
+                messageKey = "merge-msg-expired"
             )
         }
 
@@ -414,7 +432,8 @@ class MergeService(
             mergedData = merged,
             conflicts = emptyList(),
             overflowItems = emptyList(),
-            message = "Target inventory will be replaced with source inventory."
+            message = "Target inventory will be replaced with source inventory.",
+            messageKey = "merge-msg-replace"
         )
     }
 
@@ -510,13 +529,16 @@ class MergeService(
         } else {
             "Inventories combined. ${overflowItems.size} item(s) could not fit and will be dropped."
         }
+        val messageKey = if (overflowItems.isEmpty()) "merge-msg-combined" else "merge-msg-combined-overflow"
 
         return MergeResult(
             success = true,
             mergedData = merged,
             conflicts = emptyList(),
             overflowItems = overflowItems,
-            message = message
+            message = message,
+            messageKey = messageKey,
+            messagePlaceholders = listOf("count" to overflowItems.size.toString())
         )
     }
 
@@ -579,7 +601,8 @@ class MergeService(
             mergedData = merged,
             conflicts = emptyList(),
             overflowItems = emptyList(),
-            message = "Kept higher-count items from each inventory."
+            message = "Kept higher-count items from each inventory.",
+            messageKey = "merge-msg-higher"
         )
     }
 
@@ -691,16 +714,17 @@ class MergeService(
         val unresolvedCount = conflicts.count { it.resolution == ConflictResolution.PENDING }
         val success = !previewOnly && unresolvedCount == 0
 
-        val message = when {
+        val (message, messageKey) = when {
             previewOnly && conflicts.isNotEmpty() ->
-                "Found ${conflicts.size} conflict(s). Use the merge GUI or resolve conflicts before confirming."
+                "Found ${conflicts.size} conflict(s). Use the merge GUI or resolve conflicts before confirming." to
+                    "merge-msg-conflicts-found"
             previewOnly && conflicts.isEmpty() ->
-                "No conflicts found. Ready to merge."
+                "No conflicts found. Ready to merge." to "merge-msg-no-conflicts"
             !previewOnly && unresolvedCount > 0 ->
-                "$unresolvedCount conflict(s) still unresolved."
+                "$unresolvedCount conflict(s) still unresolved." to "merge-msg-unresolved"
             !previewOnly && unresolvedCount == 0 ->
-                "Merge completed with all conflicts resolved."
-            else -> "Merge completed."
+                "Merge completed with all conflicts resolved." to "merge-msg-resolved"
+            else -> "Merge completed." to "merge-msg-done"
         }
 
         return MergeResult(
@@ -708,7 +732,9 @@ class MergeService(
             mergedData = if (success) merged else null,
             conflicts = conflicts,
             overflowItems = emptyList(),
-            message = message
+            message = message,
+            messageKey = messageKey,
+            messagePlaceholders = listOf("count" to (if (previewOnly) conflicts.size else unresolvedCount).toString())
         )
     }
 

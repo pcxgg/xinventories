@@ -161,7 +161,7 @@ class TemplateCommand : Subcommand {
                         )
                     },
                     onFailure = { error ->
-                        messages.send(sender, "template-create-failed", "error" to (error.message ?: messages.getRawFor(sender, "error-unknown")))
+                        messages.send(sender, "template-create-failed", "error" to messages.describe(sender, error))
                     }
                 )
             }

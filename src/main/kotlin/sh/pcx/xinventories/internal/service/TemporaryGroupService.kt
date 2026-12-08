@@ -1,5 +1,7 @@
 package sh.pcx.xinventories.internal.service
 
+import sh.pcx.xinventories.internal.util.LocalizedArgumentException
+import sh.pcx.xinventories.internal.util.LocalizedException
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.event.InventorySwitchEvent
 import sh.pcx.xinventories.api.event.TemporaryGroupAssignEvent
@@ -98,7 +100,7 @@ class TemporaryGroupService(
     ): Result<TemporaryGroupAssignment> {
         // Validate the temporary group exists
         val tempGroup = groupService.getGroup(temporaryGroup)
-            ?: return Result.failure(IllegalArgumentException("Group '$temporaryGroup' not found"))
+            ?: return Result.failure(LocalizedArgumentException("failure-group-not-found", "Group '$temporaryGroup' not found", "group" to temporaryGroup))
 
         // Get the player's current group
         val currentGroup = groupService.getGroupForPlayer(player)
@@ -107,7 +109,7 @@ class TemporaryGroupService(
         // Check if already in this temp group
         val existing = assignments[player.uniqueId]
         if (existing != null && existing.temporaryGroup == temporaryGroup) {
-            return Result.failure(IllegalStateException("Player is already in temporary group '$temporaryGroup'"))
+            return Result.failure(LocalizedException("failure-tempgroup-already", "Player is already in temporary group '$temporaryGroup'", "group" to temporaryGroup))
         }
 
         // Create the assignment
@@ -125,7 +127,7 @@ class TemporaryGroupService(
         Bukkit.getPluginManager().callEvent(event)
 
         if (event.isCancelled) {
-            return Result.failure(IllegalStateException("Temporary group assignment was cancelled by another plugin"))
+            return Result.failure(LocalizedException("failure-tempgroup-cancelled", "Temporary group assignment was cancelled by another plugin"))
         }
 
         // If replacing an existing assignment, handle the transition
@@ -218,7 +220,7 @@ class TemporaryGroupService(
      */
     suspend fun extendTemporaryGroup(playerUuid: UUID, extension: Duration): Result<TemporaryGroupAssignment> {
         val current = assignments[playerUuid]
-            ?: return Result.failure(IllegalStateException("Player has no temporary group assignment"))
+            ?: return Result.failure(LocalizedException("failure-tempgroup-none", "Player has no temporary group assignment"))
 
         val extended = current.extend(extension)
         assignments[playerUuid] = extended

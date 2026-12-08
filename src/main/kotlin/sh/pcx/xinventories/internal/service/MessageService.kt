@@ -1,10 +1,12 @@
 package sh.pcx.xinventories.internal.service
 
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.util.Localized
 import sh.pcx.xinventories.internal.util.applyPlaceholders
 import sh.pcx.xinventories.internal.util.miniMessage
 import sh.pcx.xinventories.internal.util.toComponent
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import sh.pcx.xinventories.internal.platform.sendMessage
@@ -170,6 +172,18 @@ class MessageService(private val plugin: PluginContext) {
         plugin.plugin.server.onlinePlayers
             .filter { it.hasPermission("xinventories.admin") }
             .forEach { it.sendMessage(getFor(it, "admin-warning", "message" to message)) }
+    }
+
+    /**
+     * [error] as one line of plain text for [recipient], to put into a message's `{error}`: a
+     * [Localized] failure in the recipient's language, anything else by its own message (or
+     * `error-unknown` when it has none). Null [error] reads as unknown too.
+     */
+    fun describe(recipient: CommandSender?, error: Throwable?): String = when {
+        error is Localized ->
+            PlainTextComponentSerializer.plainText().serialize(getFor(recipient, error.key, *error.placeholders))
+        error?.message != null -> error.message!!
+        else -> getRawFor(recipient, "error-unknown")
     }
 
     /**

@@ -70,7 +70,7 @@ class RestoreCommand : Subcommand {
             onFailure = { error ->
                 messages.send(sender, "version-restore-failed",
                     "player" to target.name,
-                    "error" to (error.message ?: messages.getRawFor(sender, "error-unknown"))
+                    "error" to messages.describe(sender, error)
                 )
             }
         )

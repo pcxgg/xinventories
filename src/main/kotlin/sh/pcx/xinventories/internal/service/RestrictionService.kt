@@ -338,7 +338,7 @@ class RestrictionService(
     fun validatePattern(pattern: String): Result<ItemPattern> {
         val parsed = parsePattern(pattern)
         return if (parsed is ItemPattern.Invalid) {
-            Result.failure(IllegalArgumentException(parsed.reason))
+            Result.failure(sh.pcx.xinventories.internal.util.LocalizedArgumentException(parsed.key, parsed.reason, *parsed.placeholders.toTypedArray()))
         } else {
             Result.success(parsed)
         }

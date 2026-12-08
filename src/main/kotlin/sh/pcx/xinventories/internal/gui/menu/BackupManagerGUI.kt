@@ -294,7 +294,7 @@ class BackupManagerGUI(
             }
 
             result.onFailure { error ->
-                messages.sendRaw(player, "gui-backups-create-failed", "error" to error.message.toString())
+                messages.sendRaw(player, "gui-backups-create-failed", "error" to messages.describe(player, error))
             }
         }
     }
@@ -312,7 +312,7 @@ class BackupManagerGUI(
             }
 
             result.onFailure { error ->
-                messages.sendRaw(player, "gui-backups-restore-failed", "error" to error.message.toString())
+                messages.sendRaw(player, "gui-backups-restore-failed", "error" to messages.describe(player, error))
             }
         }
     }
@@ -328,7 +328,7 @@ class BackupManagerGUI(
             }
 
             result.onFailure { error ->
-                messages.sendRaw(player, "gui-backups-delete-failed", "error" to error.message.toString())
+                messages.sendRaw(player, "gui-backups-delete-failed", "error" to messages.describe(player, error))
             }
         }
     }

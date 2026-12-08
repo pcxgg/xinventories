@@ -1,5 +1,7 @@
 package sh.pcx.xinventories.internal.service
 
+import sh.pcx.xinventories.internal.util.LocalizedArgumentException
+import sh.pcx.xinventories.internal.util.LocalizedException
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.model.BackupMetadata
 import sh.pcx.xinventories.api.model.StorageType
@@ -173,7 +175,7 @@ class BackupService(
         return withContext(Dispatchers.IO) {
             try {
                 val backupFile = findBackupFile(backupId)
-                    ?: return@withContext Result.failure(IllegalArgumentException("Backup not found: $backupId"))
+                    ?: return@withContext Result.failure(LocalizedArgumentException("failure-backup-not-found", "Backup not found: $backupId", "backup" to backupId))
 
                 val content = if (backupFile.extension == "gz") {
                     GZIPInputStream(FileInputStream(backupFile)).use { gzip ->
@@ -218,13 +220,13 @@ class BackupService(
         return withContext(Dispatchers.IO) {
             try {
                 val file = findBackupFile(backupId)
-                    ?: return@withContext Result.failure(IllegalArgumentException("Backup not found: $backupId"))
+                    ?: return@withContext Result.failure(LocalizedArgumentException("failure-backup-not-found", "Backup not found: $backupId", "backup" to backupId))
 
                 if (file.delete()) {
                     Logging.info("Deleted backup: $backupId")
                     Result.success(Unit)
                 } else {
-                    Result.failure(IllegalStateException("Failed to delete backup file"))
+                    Result.failure(LocalizedException("failure-backup-not-deleted", "Failed to delete backup file"))
                 }
             } catch (e: Exception) {
                 Logging.error("Failed to delete backup", e)

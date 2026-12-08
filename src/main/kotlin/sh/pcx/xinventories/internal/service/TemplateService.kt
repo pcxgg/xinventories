@@ -1,5 +1,7 @@
 package sh.pcx.xinventories.internal.service
 
+import sh.pcx.xinventories.internal.util.LocalizedArgumentException
+import sh.pcx.xinventories.internal.util.LocalizedException
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.event.TemplateApplyEvent
 import sh.pcx.xinventories.api.model.GroupSettings
@@ -321,7 +323,7 @@ class TemplateService(
         description: String? = null
     ): Result<InventoryTemplate> {
         if (templates.containsKey(name)) {
-            return Result.failure(IllegalArgumentException("Template '$name' already exists"))
+            return Result.failure(LocalizedArgumentException("failure-template-exists", "Template '$name' already exists", "template" to name))
         }
 
         val template = InventoryTemplate.fromPlayer(
@@ -335,7 +337,7 @@ class TemplateService(
         return if (saveTemplate(template)) {
             Result.success(template)
         } else {
-            Result.failure(Exception("Failed to save template"))
+            Result.failure(LocalizedException("failure-template-not-saved", "Failed to save template"))
         }
     }
 

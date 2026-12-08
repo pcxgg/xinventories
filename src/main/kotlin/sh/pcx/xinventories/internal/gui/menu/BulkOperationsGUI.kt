@@ -549,7 +549,7 @@ class BulkOperationConfirmGUI(
             }
 
             if (result.error != null) {
-                messages.sendRaw(player, "gui-bulk-error", "error" to result.error.toString())
+                messages.sendRaw(player, "gui-bulk-error", "error" to messages.describe(player, result.problem))
             }
         }
     }

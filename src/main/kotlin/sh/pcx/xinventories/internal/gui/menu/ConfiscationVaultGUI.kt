@@ -185,7 +185,7 @@ class ConfiscationVaultGUI(
         }
 
         // Add confiscation info
-        newLore += loreOf("gui-vault-item-info", "reason" to confiscatedItem.reason.toString(), "group" to confiscatedItem.groupName)
+        newLore += loreOf("gui-vault-item-info", "reason" to reasonText(confiscatedItem.reason), "group" to confiscatedItem.groupName)
         confiscatedItem.worldName?.let {
             newLore += loreOf("gui-vault-item-world", "world" to it)
         }
@@ -235,6 +235,17 @@ class ConfiscationVaultGUI(
         }
     }
 
+    /**
+     * The reason a confiscation was stored with, in the configured language: an item taken for a
+     * restriction ("Restricted item: <pattern>", how the record is stored) by its message.
+     */
+    private fun reasonText(reason: String?): String {
+        val pattern = reason?.removePrefix(RESTRICTED_REASON)?.takeIf { it != reason }
+            ?: return reason ?: messages.getRaw("error-unknown")
+        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+            .serialize(messages.get("gui-vault-reason-restricted", "pattern" to pattern))
+    }
+
     override fun fillEmptySlots(inventory: Inventory) {
         val filler = GUIComponents.filler(Material.LIGHT_GRAY_STAINED_GLASS_PANE)
         for (i in 0 until 36) {
@@ -243,5 +254,10 @@ class ConfiscationVaultGUI(
                 inventory.setItem(i, filler.itemStack)
             }
         }
+    }
+
+    private companion object {
+        /** How [sh.pcx.xinventories.internal.service.RestrictionService] stores a restriction's reason. */
+        const val RESTRICTED_REASON = "Restricted item: "
     }
 }

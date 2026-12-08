@@ -113,7 +113,7 @@ class BulkCommand : Subcommand {
                 messages.sendRaw(sender, "bulk-clear-completed")
                 sendResult(messages, sender, result)
             }
-            BulkOperationStatus.FAILED -> messages.sendRaw(sender, "bulk-clear-failed", "error" to result.error.toString())
+            BulkOperationStatus.FAILED -> messages.sendRaw(sender, "bulk-clear-failed", "error" to messages.describe(sender, result.problem))
             BulkOperationStatus.CANCELLED -> messages.sendRaw(sender, "bulk-clear-cancelled")
             else -> {}
         }
@@ -162,7 +162,7 @@ class BulkCommand : Subcommand {
                 messages.sendRaw(sender, "bulk-template-completed")
                 sendResult(messages, sender, result)
             }
-            BulkOperationStatus.FAILED -> messages.sendRaw(sender, "bulk-template-failed", "error" to result.error.toString())
+            BulkOperationStatus.FAILED -> messages.sendRaw(sender, "bulk-template-failed", "error" to messages.describe(sender, result.problem))
             BulkOperationStatus.CANCELLED -> messages.sendRaw(sender, "bulk-template-cancelled")
             else -> {}
         }
@@ -201,7 +201,7 @@ class BulkCommand : Subcommand {
                 messages.sendRaw(sender, "bulk-stats-completed")
                 sendResult(messages, sender, result)
             }
-            BulkOperationStatus.FAILED -> messages.sendRaw(sender, "bulk-stats-failed", "error" to result.error.toString())
+            BulkOperationStatus.FAILED -> messages.sendRaw(sender, "bulk-stats-failed", "error" to messages.describe(sender, result.problem))
             BulkOperationStatus.CANCELLED -> messages.sendRaw(sender, "bulk-stats-cancelled")
             else -> {}
         }
@@ -239,7 +239,7 @@ class BulkCommand : Subcommand {
             BulkOperationStatus.COMPLETED -> messages.sendRaw(sender, "bulk-export-completed",
                 "players" to result.successCount.toString(), "file" to outputFile.absolutePath,
                 "duration" to result.durationMs.toString())
-            BulkOperationStatus.FAILED -> messages.sendRaw(sender, "bulk-export-failed", "error" to result.error.toString())
+            BulkOperationStatus.FAILED -> messages.sendRaw(sender, "bulk-export-failed", "error" to messages.describe(sender, result.problem))
             BulkOperationStatus.CANCELLED -> messages.sendRaw(sender, "bulk-export-cancelled")
             else -> {}
         }

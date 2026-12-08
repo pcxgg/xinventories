@@ -92,8 +92,14 @@ data class BulkOperationResult(
     val failCount: Int,
     val durationMs: Long,
     val status: BulkOperationStatus,
-    val error: String? = null
-)
+    /** English, for the console and the API. */
+    val error: String? = null,
+    /** [error] in the reader's language when the plugin knows it (MessageService.describe). */
+    val failure: sh.pcx.xinventories.internal.util.LocalizedException? = null
+) {
+    /** What went wrong, to show with MessageService.describe. */
+    val problem: Throwable? get() = failure ?: error?.let { IllegalStateException(it) }
+}
 
 /**
  * Service for performing bulk operations on player inventories.
@@ -263,7 +269,10 @@ class BulkOperationService(
                 failCount = 0,
                 durationMs = 0,
                 status = BulkOperationStatus.FAILED,
-                error = "Template '$templateName' not found"
+                error = "Template '$templateName' not found",
+                failure = sh.pcx.xinventories.internal.util.LocalizedException(
+                    "failure-template-not-found", "Template '$templateName' not found", "template" to templateName
+                )
             )
 
         // Get all players with data in this group

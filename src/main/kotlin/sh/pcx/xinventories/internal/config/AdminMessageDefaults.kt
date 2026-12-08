@@ -25,6 +25,7 @@ internal object AdminMessageDefaults {
         putAll(xinvWhoami())
         putAll(xinvConditions())
         putAll(xinvConvertReloadUnlockAndVault())
+        putAll(serviceFailures())
         putAll(menuMain())
         putAll(menuInventoryVersions())
         putAll(menuDeathRecovery())
@@ -1896,5 +1897,58 @@ internal object AdminMessageDefaults {
         "gui-ender-ender-chest-lore" to "Group: {group}\nGameMode: {gamemode}",
         "gui-ender-close" to "<red>Close",
         "gui-ender-title" to "<dark_purple>{player} - Ender Chest",
+    )
+
+    /**
+     * Why an action failed, from the services: shown inside the messages that have an `{error}`,
+     * and the merge notes. MessageService.describe turns a LocalizedException into this text.
+     */
+    private fun serviceFailures(): Map<String, String> = mapOf(
+        "failure-version-not-found" to "Version {version} not found",
+        "failure-version-other-player" to "that version belongs to another player",
+        "failure-player-offline" to "{player} is no longer online",
+        "failure-death-not-found" to "Death record {death} not found",
+        "failure-death-other-player" to "that death record belongs to another player",
+        "failure-convert-same-type" to "source and target storage types are the same",
+        "failure-convert-running" to "a storage conversion is already running",
+        "failure-sqlite-no-file" to "no SQLite file is configured",
+        "failure-server-no-host" to "no {type} host is configured",
+        "failure-server-no-database" to "no {type} database is configured",
+        "failure-template-exists" to "Template '{template}' already exists",
+        "failure-template-not-found" to "Template '{template}' not found",
+        "failure-template-not-saved" to "the template could not be saved",
+        "failure-group-exists" to "Group '{group}' already exists",
+        "failure-group-bad-pattern" to "a world pattern is not a valid regular expression",
+        "failure-group-default" to "the default group cannot be deleted",
+        "failure-group-not-found" to "Group '{group}' not found",
+        "failure-pattern-invalid" to "'{pattern}' is not a valid pattern, or the group has it already",
+        "failure-pattern-not-found" to "Pattern '{pattern}' not found",
+        "failure-backup-not-found" to "Backup '{backup}' not found",
+        "failure-backup-not-deleted" to "the backup file could not be deleted",
+        "failure-tempgroup-already" to "the player is already in the temporary group '{group}'",
+        "failure-tempgroup-cancelled" to "another plugin cancelled the temporary group",
+        "failure-tempgroup-none" to "the player has no temporary group",
+        "failure-expiration-backup" to "the backup before the cleanup failed: {error}",
+        "failure-expiration-delete" to "the data of {player} could not be deleted: {error}",
+        "failure-item-pattern-format" to "not a pattern: use MATERIAL, MATERIAL:* or MATERIAL:ENCHANTMENT:LEVEL",
+        "failure-item-pattern-material" to "unknown material: {material}",
+        "failure-item-pattern-level" to "not an enchantment level: {level}",
+        "failure-item-pattern-enchantment" to "unknown enchantment: {enchantment}",
+        "merge-msg-no-source" to "no stored inventory of the player in group '{group}'",
+        "merge-msg-target-empty" to "<gray>The target is empty; the source is copied as it is.",
+        "merge-msg-save-failed" to "the merged inventory could not be saved",
+        "merge-msg-refused" to "{error}; nothing was changed",
+        "merge-msg-no-pending" to "no merge is waiting; use /xinv merge to start one",
+        "merge-msg-expired" to "the merge waited too long; start it again",
+        "merge-msg-replace" to "<gray>The target inventory is replaced with the source inventory.",
+        "merge-msg-combined" to "<gray>Inventories combined.",
+        "merge-msg-combined-overflow" to "<gray>Inventories combined. {count} item(s) did not fit and are dropped.",
+        "merge-msg-higher" to "<gray>Kept the higher count of each item.",
+        "merge-msg-conflicts-found" to "<yellow>{count} conflict(s) found. Resolve them in the merge menu before confirming.",
+        "merge-msg-no-conflicts" to "<gray>No conflicts. Ready to merge.",
+        "merge-msg-unresolved" to "{count} conflict(s) still unresolved",
+        "merge-msg-resolved" to "<gray>Merge done; every conflict resolved.",
+        "merge-msg-done" to "<gray>Merge done.",
+        "gui-vault-reason-restricted" to "Restricted item: {pattern}",
     )
 }

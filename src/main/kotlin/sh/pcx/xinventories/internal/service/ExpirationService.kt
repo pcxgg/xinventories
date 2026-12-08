@@ -3,6 +3,7 @@ package sh.pcx.xinventories.internal.service
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.storage.StorageUnavailableException
 import sh.pcx.xinventories.internal.util.CronExpression
+import sh.pcx.xinventories.internal.util.LocalizedException
 import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -266,7 +267,7 @@ class ExpirationService(
 
         var backupName: String? = null
         var totalDeleted = 0
-        val errors = mutableListOf<String>()
+        val errors = mutableListOf<LocalizedException>()
 
         // Create backup if configured and not a dry run
         if (config.backupBeforeDelete && !dryRun) {
@@ -277,7 +278,7 @@ class ExpirationService(
                     Logging.info("Created backup before expiration cleanup: $backupName")
                 }
             } catch (e: Exception) {
-                errors.add("Failed to create backup: ${e.message}")
+                errors.add(LocalizedException("failure-expiration-backup", "Failed to create backup: ${e.message}", "error" to e.message.toString()))
                 Logging.error("Failed to create backup before expiration cleanup", e)
             }
         }
@@ -295,7 +296,12 @@ class ExpirationService(
                 } catch (e: StorageUnavailableException) {
                     throw e
                 } catch (e: Exception) {
-                    errors.add("Failed to delete data for ${player.uuid}: ${e.message}")
+                    errors.add(
+                        LocalizedException(
+                            "failure-expiration-delete", "Failed to delete data for ${player.uuid}: ${e.message}",
+                            "player" to player.name, "error" to e.message.toString()
+                        )
+                    )
                     Logging.error("Failed to delete expired data for ${player.uuid}", e)
                 }
             }
@@ -437,7 +443,8 @@ data class ExpirationResult(
     val backupCreated: String?,
     val startTime: Instant,
     val endTime: Instant,
-    val errors: List<String>
+    /** What went wrong, each shown in the reader's language (MessageService.describe). */
+    val errors: List<LocalizedException>
 ) {
     val duration: Duration get() = Duration.between(startTime, endTime)
 }

@@ -55,12 +55,12 @@ class ConvertCommand : Subcommand {
 
         // Validate configurations
         migrationService.validateStorageConfig(from).onFailure { e ->
-            messages.sendRaw(sender, "convert-invalid-from", "type" to from.toString(), "error" to e.message.toString())
+            messages.sendRaw(sender, "convert-invalid-from", "type" to from.toString(), "error" to messages.describe(sender, e))
             return true
         }
 
         migrationService.validateStorageConfig(to).onFailure { e ->
-            messages.sendRaw(sender, "convert-invalid-to", "type" to to.toString(), "error" to e.message.toString())
+            messages.sendRaw(sender, "convert-invalid-to", "type" to to.toString(), "error" to messages.describe(sender, e))
             return true
         }
 
@@ -78,7 +78,7 @@ class ConvertCommand : Subcommand {
             },
             onFailure = { e ->
                 messages.send(sender, "convert-failed")
-                messages.sendRaw(sender, "convert-error", "error" to e.message.toString())
+                messages.sendRaw(sender, "convert-error", "error" to messages.describe(sender, e))
             }
         )
 

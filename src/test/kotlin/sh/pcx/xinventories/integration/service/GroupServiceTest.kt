@@ -540,6 +540,23 @@ class GroupServiceTest {
 
             assertTrue(result.isFailure)
             assertTrue(result.exceptionOrNull()!!.message!!.contains("not found"))
+            // Shown to the admin from the message files, with the group's name.
+            val failure = result.exceptionOrNull() as sh.pcx.xinventories.internal.util.Localized
+            assertEquals("failure-group-not-found", failure.key)
+            assertEquals(listOf("group" to "nonexistent"), failure.placeholders.toList())
+        }
+
+        @Test
+        @DisplayName("refusing to delete the default group says so by its message key")
+        fun defaultGroupRefusalHasItsKey() {
+            setupStandardConfig()
+
+            groupService = GroupService(plugin)
+            groupService.initialize()
+
+            val result = groupService.deleteGroup(groupService.getDefaultGroup().name)
+
+            assertEquals("failure-group-default", (result.exceptionOrNull() as sh.pcx.xinventories.internal.util.Localized).key)
         }
 
         @Test

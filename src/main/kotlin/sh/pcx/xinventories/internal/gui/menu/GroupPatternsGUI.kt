@@ -183,7 +183,7 @@ class GroupPatternsGUI(
                 if (result.isSuccess) {
                     messages.sendRaw(player, "gui-patterns-removed", "pattern" to pattern, "group" to groupName)
                 } else {
-                    messages.sendRaw(player, "gui-patterns-remove-failed", "error" to result.exceptionOrNull()?.message.toString())
+                    messages.sendRaw(player, "gui-patterns-remove-failed", "error" to messages.describe(player, result.exceptionOrNull()))
                 }
 
                 // Refresh

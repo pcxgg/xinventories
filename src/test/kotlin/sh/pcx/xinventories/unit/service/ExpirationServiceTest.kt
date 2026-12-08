@@ -155,12 +155,16 @@ class ExpirationServiceTest {
                 backupCreated = null,
                 startTime = Instant.now(),
                 endTime = Instant.now(),
-                errors = listOf("Error 1", "Error 2")
+                errors = listOf(
+                    sh.pcx.xinventories.internal.util.LocalizedException("failure-expiration-backup", "Error 1", "error" to "disk full"),
+                    sh.pcx.xinventories.internal.util.LocalizedException("failure-expiration-delete", "Error 2", "player" to "Alex", "error" to "gone")
+                )
             )
 
             assertFalse(result.success)
             assertEquals(2, result.errors.size)
-            assertTrue(result.errors.contains("Error 1"))
+            assertEquals("Error 1", result.errors[0].message)
+            assertEquals("failure-expiration-delete", result.errors[1].key)
         }
     }
 

@@ -36,6 +36,8 @@ internal object AdminMessageDefaults {
         putAll(menuImportWizard())
         putAll(menuAuditLog())
         putAll(menuInventorySearch())
+        putAll(menuConfiscationvault())
+        putAll(menuLockmanager())
     }
 
     /** Menus: shared buttons. */
@@ -1053,5 +1055,73 @@ internal object AdminMessageDefaults {
         "gui-search-location-helmet" to "Helmet",
         "gui-search-location-armor" to "Armor",
         "gui-search-result-lore" to "\n<dark_gray>------- Search Result -------\n<yellow>Player: {player}\n<aqua>Group: {group}\nLocation: {location}\n<white>Quantity: {quantity}\n\n<green>Click to view player inventory",
+    )
+
+    /** Menu: ConfiscationVault. */
+    private fun menuConfiscationvault(): Map<String, String> = mapOf(
+        "gui-vault-back" to "<gray>Back",
+        "gui-vault-back-lore" to "Close this menu",
+        "gui-vault-claim-all-items" to "<green>Claim All Items",
+        "gui-vault-claim-all-items-lore" to "Retrieve all {count} items\nto your inventory\n\nItems that don't fit will\nbe dropped at your feet",
+        "gui-vault-confiscated-items" to "<gold>Confiscated Items",
+        "gui-vault-confiscated-items-lore" to "These items were removed because\nthey violated item restrictions.\n\nClick an item to claim it back.\nLeft-click: Claim item",
+        "gui-vault-previous-page" to "<yellow>Previous Page",
+        "gui-vault-previous-page-lore" to "Go to page {page}",
+        "gui-vault-page" to "<yellow>Page {page}/{pages}",
+        "gui-vault-page-lore" to "{count} total items",
+        "gui-vault-next-page" to "<yellow>Next Page",
+        "gui-vault-next-page-lore" to "Go to page {page}",
+        "gui-vault-close" to "<red>Close",
+        "gui-vault-own-only" to "<red>You can only claim your own items!",
+        "gui-vault-target-offline" to "<red>Target player is not online!",
+        "gui-vault-claimed-all" to "<green>Claimed {count} confiscated items",
+        "gui-vault-deleted" to "<yellow>Deleted confiscated item",
+        "gui-vault-claimed" to "<green>Claimed {item} x{amount}",
+        "gui-vault-claim-failed" to "<red>Failed to claim item",
+        "gui-vault-title" to "<dark_aqua>Your Confiscated Items",
+        "gui-vault-title-admin" to "<dark_aqua>Vault: {player}",
+        "gui-vault-right-click-delete" to "Right-click: Delete item",
+        "gui-vault-item-info" to "<dark_gray>--- Confiscation Info ---\n<red>Reason: {reason}\nGroup: {group}",
+        "gui-vault-item-world" to "World: {world}",
+        "gui-vault-item-date" to "Date: {date}\n\n<green>Left-click to claim",
+        "gui-vault-item-delete" to "<red>Right-click to delete",
+    )
+
+    /** Menu: LockManager. */
+    private fun menuLockmanager(): Map<String, String> = mapOf(
+        "gui-locks-create-new-lock" to "<gold>Create New Lock",
+        "gui-locks-create-new-lock-lore" to "Click to lock a player's inventory",
+        "gui-locks-bulk-unlock" to "<red>Bulk Unlock",
+        "gui-locks-bulk-unlock-lore" to "Shift+Click to unlock ALL players\n\nThis action cannot be undone!",
+        "gui-locks-refresh" to "<yellow>Refresh",
+        "gui-locks-refresh-lore" to "Click to refresh the lock list",
+        "gui-locks-lock-statistics" to "<aqua>Lock Statistics",
+        "gui-locks-lock-statistics-lore" to "Total Locks: {total}\nShowing: {count} ({filter})\nPage: {page}",
+        "gui-locks-no-lock" to "<gray>No Lock",
+        "gui-locks-lore-locked-by-locked" to "Locked by: {by}\nLocked at: {time}",
+        "gui-locks-all-removed" to "<red>All locks have been removed!",
+        "gui-locks-unlocked" to "<green>Unlocked {player}!",
+        "gui-locks-unlock-failed" to "<red>Failed to unlock {player}",
+        "gui-locks-enter-player" to "<yellow>Enter the player name to lock:",
+        "gui-locks-player-not-found" to "<red>Player not found: {player}",
+        "gui-locks-enter-duration" to "<yellow>Enter lock duration (e.g., 30m, 1h, 1d, or 'permanent'):",
+        "gui-locks-invalid-duration" to "<red>Invalid duration format. Use: 30s, 5m, 1h, 1d, 1w, or 'permanent'",
+        "gui-locks-enter-reason" to "<yellow>Enter lock reason (or 'none' for no reason):",
+        "gui-locks-locked" to "<green>Locked {player}'s inventory!",
+        "gui-locks-lock-failed" to "<red>Failed to lock inventory (may have been cancelled)",
+        "gui-locks-title" to "<dark_red>Lock Manager",
+        "gui-locks-filter-all" to "All Locks",
+        "gui-locks-filter-expiring" to "Expiring Soon",
+        "gui-locks-filter-permanent" to "Permanent",
+        "gui-locks-filter-selected" to "Currently selected",
+        "gui-locks-filter-click" to "Click to filter",
+        "gui-locks-system" to "SYSTEM",
+        "gui-locks-expires" to "Expires: {time}",
+        "gui-locks-permanent" to "Duration: Permanent",
+        "gui-locks-reason" to "\nReason: {reason}",
+        "gui-locks-scope" to "\nScope: {scope}",
+        "gui-locks-group" to "Group: {group}",
+        "gui-locks-slots" to "Slots: {slots}",
+        "gui-locks-actions" to "\nLeft-click: Unlock player\nRight-click: View player inventory",
     )
 }

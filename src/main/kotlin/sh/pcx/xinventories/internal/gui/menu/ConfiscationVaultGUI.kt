@@ -33,7 +33,8 @@ class ConfiscationVaultGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    Component.text(if (isAdmin) "Vault: $targetName" else "Your Confiscated Items", NamedTextColor.DARK_AQUA),
+    if (isAdmin) plugin.serviceManager.messageService.get("gui-vault-title-admin", "player" to targetName)
+    else plugin.serviceManager.messageService.get("gui-vault-title"),
     54
 ) {
 
@@ -61,8 +62,8 @@ class ConfiscationVaultGUI(
         // Back button
         setItem(45, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Close this menu")
+            .name(messages.get("gui-vault-back"))
+            .lore(messages.lines("gui-vault-back-lore"))
             .onClick { event ->
                 (event.whoClicked as Player).closeInventory()
             }
@@ -73,28 +74,24 @@ class ConfiscationVaultGUI(
         if (confiscatedItems.isNotEmpty()) {
             setItem(46, GUIItemBuilder()
                 .material(Material.HOPPER)
-                .name("Claim All Items", NamedTextColor.GREEN)
-                .lore("Retrieve all ${confiscatedItems.size} items")
-                .lore("to your inventory")
-                .lore("")
-                .lore("Items that don't fit will")
-                .lore("be dropped at your feet")
+                .name(messages.get("gui-vault-claim-all-items"))
+                .lore(messages.lines("gui-vault-claim-all-items-lore", "count" to confiscatedItems.size.toString()))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     if (!isAdmin && player.uniqueId != targetUuid) {
-                        player.sendMessage(Component.text("You can only claim your own items!", NamedTextColor.RED))
+                        messages.sendRaw(player, "gui-vault-own-only")
                         return@onClick
                     }
                     val targetPlayer = if (isAdmin) plugin.plugin.server.getPlayer(targetUuid) else player
                     if (targetPlayer == null) {
-                        player.sendMessage(Component.text("Target player is not online!", NamedTextColor.RED))
+                        messages.sendRaw(player, "gui-vault-target-offline")
                         return@onClick
                     }
 
                     plugin.scope.launch(plugin.dispatcherFor(player)) {
                         val claimed = offThread { plugin.serviceManager.restrictionService.claimAllConfiscatedItems(targetPlayer) }
                         withContext(plugin.dispatcherFor(player)) {
-                            player.sendMessage(Component.text("Claimed $claimed confiscated items", NamedTextColor.GREEN))
+                            messages.sendRaw(player, "gui-vault-claimed-all", "count" to claimed.toString())
                             ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, 0).open(player)
                         }
                     }
@@ -106,15 +103,11 @@ class ConfiscationVaultGUI(
         // Info
         setItem(47, GUIItemBuilder()
             .material(Material.BOOK)
-            .name("Confiscated Items", NamedTextColor.GOLD)
-            .lore("These items were removed because")
-            .lore("they violated item restrictions.")
-            .lore("")
-            .lore("Click an item to claim it back.")
-            .lore("Left-click: Claim item")
+            .name(messages.get("gui-vault-confiscated-items"))
+            .lore(messages.lines("gui-vault-confiscated-items-lore"))
             .apply {
                 if (isAdmin) {
-                    lore("Right-click: Delete item")
+                    lore(messages.lines("gui-vault-right-click-delete"))
                 }
             }
             .build()
@@ -124,8 +117,8 @@ class ConfiscationVaultGUI(
         if (page > 0) {
             setItem(48, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Previous Page", NamedTextColor.YELLOW)
-                .lore("Go to page $page")
+                .name(messages.get("gui-vault-previous-page"))
+                .lore(messages.lines("gui-vault-previous-page-lore", "page" to page.toString()))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, page - 1).open(player)
@@ -137,8 +130,8 @@ class ConfiscationVaultGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Page ${page + 1}/${maxPage + 1}", NamedTextColor.YELLOW)
-            .lore("${confiscatedItems.size} total items")
+            .name(messages.get("gui-vault-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
+            .lore(messages.lines("gui-vault-page-lore", "count" to confiscatedItems.size.toString()))
             .build()
         )
 
@@ -146,8 +139,8 @@ class ConfiscationVaultGUI(
         if (page < maxPage) {
             setItem(50, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Next Page", NamedTextColor.YELLOW)
-                .lore("Go to page ${page + 2}")
+                .name(messages.get("gui-vault-next-page"))
+                .lore(messages.lines("gui-vault-next-page-lore", "page" to (page + 2).toString()))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, page + 1).open(player)
@@ -159,7 +152,7 @@ class ConfiscationVaultGUI(
         // Close button
         setItem(53, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-vault-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -192,24 +185,13 @@ class ConfiscationVaultGUI(
         }
 
         // Add confiscation info
-        newLore.add(Component.text("--- Confiscation Info ---", NamedTextColor.DARK_GRAY)
-            .decoration(TextDecoration.ITALIC, false))
-        newLore.add(Component.text("Reason: ${confiscatedItem.reason}", NamedTextColor.RED)
-            .decoration(TextDecoration.ITALIC, false))
-        newLore.add(Component.text("Group: ${confiscatedItem.groupName}", NamedTextColor.GRAY)
-            .decoration(TextDecoration.ITALIC, false))
+        newLore += loreOf("gui-vault-item-info", "reason" to confiscatedItem.reason.toString(), "group" to confiscatedItem.groupName)
         confiscatedItem.worldName?.let {
-            newLore.add(Component.text("World: $it", NamedTextColor.GRAY)
-                .decoration(TextDecoration.ITALIC, false))
+            newLore += loreOf("gui-vault-item-world", "world" to it)
         }
-        newLore.add(Component.text("Date: ${dateFormatter.format(confiscatedItem.confiscatedAt)}", NamedTextColor.GRAY)
-            .decoration(TextDecoration.ITALIC, false))
-        newLore.add(Component.empty())
-        newLore.add(Component.text("Left-click to claim", NamedTextColor.GREEN)
-            .decoration(TextDecoration.ITALIC, false))
+        newLore += loreOf("gui-vault-item-date", "date" to dateFormatter.format(confiscatedItem.confiscatedAt))
         if (isAdmin) {
-            newLore.add(Component.text("Right-click to delete", NamedTextColor.RED)
-                .decoration(TextDecoration.ITALIC, false))
+            newLore += loreOf("gui-vault-item-delete")
         }
 
         meta.lore(newLore)
@@ -222,19 +204,19 @@ class ConfiscationVaultGUI(
                 // Delete the item
                 plugin.scope.launch(plugin.dispatcherFor(player)) {
                     offThread { plugin.serviceManager.restrictionService.deleteConfiscatedItem(confiscatedItem.id) }
-                    player.sendMessage(Component.text("Deleted confiscated item", NamedTextColor.YELLOW))
+                    messages.sendRaw(player, "gui-vault-deleted")
                     ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, page).open(player)
                 }
             } else {
                 // Claim the item
                 if (!isAdmin && player.uniqueId != targetUuid) {
-                    player.sendMessage(Component.text("You can only claim your own items!", NamedTextColor.RED))
+                    messages.sendRaw(player, "gui-vault-own-only")
                     return@GUIItem
                 }
 
                 val targetPlayer = if (isAdmin) plugin.plugin.server.getPlayer(targetUuid) else player
                 if (targetPlayer == null) {
-                    player.sendMessage(Component.text("Target player is not online!", NamedTextColor.RED))
+                    messages.sendRaw(player, "gui-vault-target-offline")
                     return@GUIItem
                 }
 
@@ -242,9 +224,9 @@ class ConfiscationVaultGUI(
                     val claimed = offThread { plugin.serviceManager.restrictionService.claimConfiscatedItem(targetPlayer, confiscatedItem.id) }
                     withContext(plugin.dispatcherFor(player)) {
                         if (claimed != null) {
-                            player.sendMessage(Component.text("Claimed ${claimed.itemType} x${claimed.amount}", NamedTextColor.GREEN))
+                            messages.sendRaw(player, "gui-vault-claimed", "item" to claimed.itemType, "amount" to claimed.amount.toString())
                         } else {
-                            player.sendMessage(Component.text("Failed to claim item", NamedTextColor.RED))
+                            messages.sendRaw(player, "gui-vault-claim-failed")
                         }
                         ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, page).open(player)
                     }

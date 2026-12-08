@@ -258,6 +258,26 @@ class InventoryServiceOutageTest {
     }
 
     @Test
+    fun `a new player who joins during the outage and moves on keeps their items in the group they arrived in`() = runBlocking {
+        val player = player(worldA)
+        player.inventory.setItem(0, ItemStack(Material.IRON_INGOT, 6))
+        val fx = fixture(down = true)
+
+        fx.service.handlePlayerJoin(player)
+        player.teleport(worldB.spawnLocation)
+        fx.service.handleWorldChange(player, "world_a", "world_b")
+        assertEquals(mapOf(0 to (Material.IRON_INGOT to 6)), player.items(), "nothing switched meanwhile")
+
+        outage.down = false
+        await("storage back and the player in beta") {
+            fx.service.getCurrentGroup(player) == "beta" && !fx.service.isSwitching(player.uniqueId)
+        }
+
+        assertEquals(mapOf(0 to (Material.IRON_INGOT to 6)), stored(player, "alpha"), "kept as their alpha inventory")
+        assertTrue(player.items().isEmpty(), "and beta starts empty, as a first visit does")
+    }
+
+    @Test
     fun `lost mid-run - a world change is held, and done once storage is back`() = runBlocking {
         val player = player(worldA)
         storeBefore(player, "beta", mapOf(0 to ItemStack(Material.EMERALD, 3)))

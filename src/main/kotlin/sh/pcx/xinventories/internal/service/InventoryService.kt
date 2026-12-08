@@ -269,8 +269,9 @@ class InventoryService(
     /**
      * [player] joined during an outage (now or earlier) carrying an inventory with [arrival]'s
      * fingerprint, and storage is back. If their record of that group is still what they arrived
-     * with, what they carry is that inventory with what they did since: it is kept, saved, and
-     * they are switched to where they are now. Otherwise their record wins, as on a normal join.
+     * with (or they have none and the group does not clear on join), what they carry is that
+     * inventory with what they did since: it is kept, saved, and they are switched to where they
+     * are now. Otherwise their record wins, as on a normal join.
      */
     private suspend fun resumeArrival(player: Player, arrival: OutageArrivals.Arrival): ArrivalOutcome {
         val uuid = player.uniqueId
@@ -286,7 +287,14 @@ class InventoryService(
         }
         val stored = result.dataOrNull
         val group = groupService.getGroup(arrival.group)
-        if (stored == null || group == null || OutageArrivals.fingerprint(stored) != arrival.fingerprint) {
+        // No record: a normal join would have left them as they were (unless the group clears
+        // on join), so what they carry is kept as that group's inventory.
+        val unchanged = group != null && if (stored == null) {
+            !groupService.effectiveSettings(group).clearOnJoin
+        } else {
+            OutageArrivals.fingerprint(stored) == arrival.fingerprint
+        }
+        if (!unchanged) {
             if (arrivals.remove(uuid)) persistArrivals()
             if (stored != null) {
                 Logging.warning(
@@ -302,7 +310,7 @@ class InventoryService(
         onPlayerThread(player) { p ->
             playerGroups[uuid] = arrival.group
             heldGameModes[uuid] = arrival.gameMode ?: p.gameMode
-            heldExtra[uuid] = stored.extra.toMap()
+            heldExtra[uuid] = stored?.extra?.toMap().orEmpty()
             activeSnapshots[uuid] = PlayerInventorySnapshot.fromPlayer(p, arrival.group)
         } ?: return ArrivalOutcome.STOPPED
         notLoadedOnJoin.remove(uuid)
@@ -310,7 +318,7 @@ class InventoryService(
         saveLocked(player, arrival.group)
         Logging.info(
             "${player.name} kept what they carried since joining during the storage outage as their " +
-                "'${arrival.group}' inventory (their stored one had not changed)"
+                "'${arrival.group}' inventory (" + (if (stored == null) "they had none stored" else "their stored one had not changed") + ")"
         )
         bringUpToDate(player)
         onPlayerThread(player) { p -> plugin.serviceManager.sharedSlotService.applyEnforcedItems(p) }

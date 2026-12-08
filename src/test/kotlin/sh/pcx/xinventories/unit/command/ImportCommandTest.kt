@@ -14,6 +14,9 @@ import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.command.subcommand.ImportCommand
 import sh.pcx.xinventories.internal.import.ImportService
 import sh.pcx.xinventories.internal.model.ImportSource
+import net.kyori.adventure.text.Component
+import sh.pcx.xinventories.testsupport.plain
+import sh.pcx.xinventories.testsupport.useRealMessages
 import java.io.File
 
 @DisplayName("/xinv import: mapping syntax and the list of sources")
@@ -44,8 +47,13 @@ class ImportCommandTest {
             every { loadMapping(any()) } returns null
         }
         command = ImportCommand(importService)
+        plugin.useRealMessages()
         val message = slot<String>()
-        sender = mockk(relaxed = true) { every { sendMessage(capture(message)) } answers { sent += message.captured } }
+        val component = slot<Component>()
+        sender = mockk(relaxed = true) {
+            every { sendMessage(capture(message)) } answers { sent += message.captured }
+            every { sendMessage(capture(component)) } answers { sent += plain(component.captured).split('\n') }
+        }
     }
 
     private fun run(vararg args: String) = runBlocking { command.execute(plugin, sender, arrayOf(*args)) }

@@ -5,6 +5,7 @@ import sh.pcx.xinventories.internal.import.ImportService
 import sh.pcx.xinventories.internal.model.ImportMapping
 import sh.pcx.xinventories.internal.model.ImportOptions
 import org.bukkit.command.CommandSender
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
@@ -29,97 +30,89 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
         val messages = plugin.serviceManager.messageService
 
         if (args.isEmpty()) {
-            showHelp(sender)
+            showHelp(messages, sender)
             return true
         }
 
         val subcommand = args[0].lowercase()
 
         return when (subcommand) {
-            "detect" -> handleDetect(sender)
-            "preview" -> handlePreview(sender, args.drop(1).toTypedArray())
+            "detect" -> handleDetect(messages, sender)
+            "preview" -> handlePreview(messages, sender, args.drop(1).toTypedArray())
             "mapping" -> {
                 if (args.size < 2) {
-                    sender.sendMessage("Usage: /xinv import mapping <plugin>")
+                    messages.sendRaw(sender, "import-mapping-usage")
                     return true
                 }
-                handleMapping(sender, args[1])
+                handleMapping(messages, sender, args[1])
             }
-            "report" -> handleReport(sender)
+            "report" -> handleReport(messages, sender)
             else -> {
                 // Treat as plugin name; "<plugin> mapping" is the same as "mapping <plugin>"
                 if (args.size >= 2 && args[1].equals("mapping", ignoreCase = true)) {
-                    handleMapping(sender, args[0])
+                    handleMapping(messages, sender, args[0])
                 } else {
-                    handleImport(sender, args)
+                    handleImport(messages, sender, args)
                 }
             }
         }
     }
 
-    private fun showHelp(sender: CommandSender) {
-        sender.sendMessage("Import data from other inventory plugins:")
-        sender.sendMessage("")
-        sender.sendMessage("  /xinv import detect")
-        sender.sendMessage("    Detect available import sources")
-        sender.sendMessage("")
-        sender.sendMessage("  /xinv import preview <plugin>")
-        sender.sendMessage("    Preview what will be imported (dry run)")
-        sender.sendMessage("")
-        sender.sendMessage("  /xinv import <plugin> [--confirm]")
-        sender.sendMessage("    Import data from a plugin")
-        sender.sendMessage("    Use --confirm to skip confirmation prompt")
-        sender.sendMessage("")
-        sender.sendMessage("  /xinv import mapping <plugin>")
-        sender.sendMessage("    View or edit group mappings")
-        sender.sendMessage("")
-        sender.sendMessage("  /xinv import report")
-        sender.sendMessage("    View last import report")
-        sender.sendMessage("")
-        sender.sendMessage("Supported plugins: " + importService.getSources().joinToString(", ") { "${it.id} (${it.name})" })
+    private fun showHelp(messages: MessageService, sender: CommandSender) {
+        messages.sendRaw(sender, "import-help",
+            "sources" to importService.getSources().joinToString(", ") { "${it.id} (${it.name})" })
     }
 
     /** Every registered import source id, for the "Available:" lines. */
-    private fun availableSources(): String = "Available: " + importService.getSources().joinToString(", ") { it.id }
+    private fun sendAvailableSources(messages: MessageService, sender: CommandSender) =
+        messages.sendRaw(sender, "import-available", "sources" to importService.getSources().joinToString(", ") { it.id })
 
-    private fun handleDetect(sender: CommandSender): Boolean {
+    /** An unknown source named [id], and the ones there are. */
+    private fun sendUnknownSource(messages: MessageService, sender: CommandSender, id: String) {
+        messages.sendRaw(sender, "import-unknown-source", "source" to id)
+        sendAvailableSources(messages, sender)
+    }
+
+    private fun handleDetect(messages: MessageService, sender: CommandSender): Boolean {
         val availableSources = importService.detectSources()
 
         if (availableSources.isEmpty()) {
-            sender.sendMessage("No importable data sources detected.")
-            sender.sendMessage("Checked for: " + importService.getSources().joinToString(", ") { it.name })
+            messages.sendRaw(sender, "import-detect-none",
+                "sources" to importService.getSources().joinToString(", ") { it.name })
             return true
         }
 
-        sender.sendMessage("Detected import sources:")
-        sender.sendMessage("")
+        messages.sendRaw(sender, "import-detect-header")
 
         availableSources.forEach { source ->
             val validation = source.validate()
-            val apiStatus = if (source.hasApiAccess) "API available" else "File-based only"
+            val apiStatus = if (source.hasApiAccess) {
+                messages.getRawFor(sender, "import-detect-api")
+            } else {
+                messages.getRawFor(sender, "import-detect-files")
+            }
 
-            sender.sendMessage("  ${source.name} (${source.id})")
-            sender.sendMessage("    Status: $apiStatus")
-            sender.sendMessage("    Players: ${validation.playerCount}")
-            sender.sendMessage("    Groups: ${validation.groupCount}")
+            messages.sendRaw(sender, "import-detect-source",
+                "name" to source.name, "id" to source.id, "status" to apiStatus,
+                "players" to validation.playerCount.toString(), "groups" to validation.groupCount.toString())
 
             if (validation.warnings.isNotEmpty()) {
-                sender.sendMessage("    Warnings:")
+                messages.sendRaw(sender, "import-detect-warnings")
                 validation.warnings.take(3).forEach { warning ->
-                    sender.sendMessage("      - $warning")
+                    messages.sendRaw(sender, "import-detect-warning", "warning" to warning)
                 }
             }
             sender.sendMessage("")
         }
 
-        sender.sendMessage("Use '/xinv import preview <plugin>' to preview an import")
+        messages.sendRaw(sender, "import-detect-footer")
         return true
     }
 
-    private suspend fun handlePreview(sender: CommandSender, args: Array<String>): Boolean {
+    private suspend fun handlePreview(messages: MessageService, sender: CommandSender, args: Array<String>): Boolean {
         if (args.isEmpty()) {
-            sender.sendMessage("Usage: /xinv import preview <plugin>")
-            sender.sendMessage(availableSources())
+            messages.sendRaw(sender, "import-preview-usage")
+            sendAvailableSources(messages, sender)
             return true
         }
 
@@ -127,17 +120,16 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
         val source = importService.getSource(sourceId)
 
         if (source == null) {
-            sender.sendMessage("Unknown import source: ${args[0]}")
-            sender.sendMessage(availableSources())
+            sendUnknownSource(messages, sender, args[0])
             return true
         }
 
         if (!source.isAvailable) {
-            sender.sendMessage("Import source '${source.name}' is not available (no data found)")
+            messages.sendRaw(sender, "import-source-no-data", "source" to source.name)
             return true
         }
 
-        sender.sendMessage("Generating import preview for ${source.name}...")
+        messages.sendRaw(sender, "import-preview-generating", "source" to source.name)
 
         // Load existing mapping or create default
         val mappingFile = importService.getMappingFile()
@@ -152,33 +144,30 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
         val preview = importService.previewImport(sourceId, mapping)
 
         if (preview == null) {
-            sender.sendMessage("Failed to generate preview")
+            messages.sendRaw(sender, "import-preview-failed")
             return true
         }
 
         sender.sendMessage("")
         sender.sendMessage(preview.getSummary())
-        sender.sendMessage("")
-        sender.sendMessage("To import, run: /xinv import $sourceId --confirm")
-        sender.sendMessage("To edit mappings: /xinv import mapping $sourceId")
+        messages.sendRaw(sender, "import-preview-next", "source" to sourceId)
 
         return true
     }
 
-    private suspend fun handleImport(sender: CommandSender, args: Array<String>): Boolean {
+    private suspend fun handleImport(messages: MessageService, sender: CommandSender, args: Array<String>): Boolean {
         val sourceId = args[0].lowercase()
         val confirmed = args.any { it == "--confirm" || it == "-c" }
 
         val source = importService.getSource(sourceId)
 
         if (source == null) {
-            sender.sendMessage("Unknown import source: ${args[0]}")
-            sender.sendMessage(availableSources())
+            sendUnknownSource(messages, sender, args[0])
             return true
         }
 
         if (!source.isAvailable) {
-            sender.sendMessage("Import source '${source.name}' is not available (no data found)")
+            messages.sendRaw(sender, "import-source-no-data", "source" to source.name)
             return true
         }
 
@@ -196,80 +185,74 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
             val preview = importService.previewImport(sourceId, mapping)
 
             if (preview == null) {
-                sender.sendMessage("Failed to generate preview")
+                messages.sendRaw(sender, "import-preview-failed")
                 return true
             }
 
-            sender.sendMessage("")
-            sender.sendMessage("Import Preview:")
-            sender.sendMessage("  Source: ${source.name}")
-            sender.sendMessage("  Players to import: ${preview.totalPlayers - preview.playersToSkip}")
-            sender.sendMessage("  Players to skip: ${preview.playersToSkip}")
-            sender.sendMessage("  Groups: ${preview.groups.size}")
-            sender.sendMessage("")
+            messages.sendRaw(sender, "import-confirm-preview",
+                "source" to source.name,
+                "players" to (preview.totalPlayers - preview.playersToSkip).toString(),
+                "skipped" to preview.playersToSkip.toString(),
+                "groups" to preview.groups.size.toString())
 
             if (preview.warnings.isNotEmpty()) {
-                sender.sendMessage("Warnings:")
+                messages.sendRaw(sender, "import-warnings-header")
                 preview.warnings.forEach { warning ->
-                    sender.sendMessage("  - $warning")
+                    messages.sendRaw(sender, "import-list-entry", "text" to warning)
                 }
                 sender.sendMessage("")
             }
 
-            sender.sendMessage("Add --confirm to execute the import:")
-            sender.sendMessage("  /xinv import $sourceId --confirm")
+            messages.sendRaw(sender, "import-confirm-hint", "source" to sourceId)
             return true
         }
 
         // Execute import
-        sender.sendMessage("Starting import from ${source.name}...")
-        sender.sendMessage("This may take a while for large datasets.")
+        messages.sendRaw(sender, "import-starting", "source" to source.name)
 
         val result = importService.executeImport(sourceId, mapping)
 
-        sender.sendMessage("")
-        sender.sendMessage("Import Complete!")
-        sender.sendMessage("  Players imported: ${result.playersImported}")
-        sender.sendMessage("  Players skipped: ${result.playersSkipped}")
-        sender.sendMessage("  Players failed: ${result.playersFailed}")
-        sender.sendMessage("  Duration: ${result.durationMs}ms")
+        messages.sendRaw(sender, "import-complete",
+            "imported" to result.playersImported.toString(),
+            "skipped" to result.playersSkipped.toString(),
+            "failed" to result.playersFailed.toString(),
+            "duration" to result.durationMs.toString())
 
         if (result.errors.isNotEmpty()) {
             sender.sendMessage("")
-            sender.sendMessage("Errors (${result.errors.size}):")
+            messages.sendRaw(sender, "import-errors-header", "count" to result.errors.size.toString())
             result.errors.take(5).forEach { error ->
-                sender.sendMessage("  - ${error.message}")
+                messages.sendRaw(sender, "import-list-entry", "text" to error.message)
             }
             if (result.errors.size > 5) {
-                sender.sendMessage("  ... and ${result.errors.size - 5} more errors")
+                messages.sendRaw(sender, "import-errors-more", "count" to (result.errors.size - 5).toString())
             }
         }
 
         if (result.warnings.isNotEmpty()) {
             sender.sendMessage("")
-            sender.sendMessage("Warnings (${result.warnings.size}):")
+            messages.sendRaw(sender, "import-warnings-count", "count" to result.warnings.size.toString())
             result.warnings.take(3).forEach { warning ->
-                sender.sendMessage("  - $warning")
+                messages.sendRaw(sender, "import-list-entry", "text" to warning)
             }
         }
 
         sender.sendMessage("")
-        sender.sendMessage("Use '/xinv import report' for full details")
+        messages.sendRaw(sender, "import-report-hint")
 
         return true
     }
 
-    private fun handleMapping(sender: CommandSender, sourceId: String): Boolean {
+    private fun handleMapping(messages: MessageService, sender: CommandSender, sourceId: String): Boolean {
         val source = importService.getSource(sourceId.lowercase())
 
         if (source == null) {
-            sender.sendMessage("Unknown import source: $sourceId")
-            sender.sendMessage(availableSources())
+            sendUnknownSource(messages, sender, sourceId)
             return true
         }
 
         if (!source.isAvailable) {
-            sender.sendMessage("Import source '${source.name}' is not available")
+            messages.sendRaw(sender, "import-source-unavailable", "source" to source.name)
             return true
         }
 
@@ -280,9 +263,9 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
         val existingMapping = importService.loadMapping(mappingFile)
 
         sender.sendMessage("")
-        sender.sendMessage("Group Mappings for ${source.name}:")
+        messages.sendRaw(sender, "import-mapping-header", "source" to source.name)
         sender.sendMessage("")
-        sender.sendMessage("Source Group -> Target Group")
+        messages.sendRaw(sender, "import-mapping-columns")
         sender.sendMessage("-".repeat(40))
 
         groups.forEach { group ->
@@ -290,38 +273,31 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
             val worlds = if (group.worlds.isNotEmpty()) {
                 " [${group.worlds.joinToString(", ")}]"
             } else ""
-            sender.sendMessage("  ${group.name}$worlds -> $targetGroup")
+            messages.sendRaw(sender, "import-mapping-entry", "group" to group.name, "worlds" to worlds, "target" to targetGroup)
         }
 
-        sender.sendMessage("")
-        sender.sendMessage("Edit mappings in: plugins/xInventories/import-mapping.yml")
-        sender.sendMessage("")
-        sender.sendMessage("Example mapping file:")
-        sender.sendMessage("  source: ${source.id}")
-        sender.sendMessage("  mappings:")
+        messages.sendRaw(sender, "import-mapping-file", "source" to source.id)
         groups.take(3).forEach { group ->
-            sender.sendMessage("    ${group.name}: ${group.name}")
+            messages.sendRaw(sender, "import-mapping-file-entry", "group" to group.name)
         }
-        sender.sendMessage("  options:")
-        sender.sendMessage("    overwriteExisting: false")
-        sender.sendMessage("    importBalances: true")
+        messages.sendRaw(sender, "import-mapping-file-options")
 
         // Save default mapping if none exists
         if (existingMapping == null || existingMapping.source != source.id) {
             val defaultMapping = ImportMapping.identity(source.id, groups)
             importService.saveMapping(defaultMapping, mappingFile)
             sender.sendMessage("")
-            sender.sendMessage("Default mapping file created.")
+            messages.sendRaw(sender, "import-mapping-created")
         }
 
         return true
     }
 
-    private fun handleReport(sender: CommandSender): Boolean {
+    private fun handleReport(messages: MessageService, sender: CommandSender): Boolean {
         val result = importService.getLastImportResult()
 
         if (result == null) {
-            sender.sendMessage("No import has been run yet.")
+            messages.sendRaw(sender, "import-report-none")
             return true
         }
 

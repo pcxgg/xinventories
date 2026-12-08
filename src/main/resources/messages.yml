@@ -469,3 +469,55 @@ messages:
   # {permission}: the permission the command needs.
   help-permission: "<dark_gray>Permission: <gray>{permission}"
   help-click-to-run: "<green>▶ Click to run"
+
+  # ═══════════════════════════════════════
+  # /xinv import
+  # ═══════════════════════════════════════
+  import-mapping-usage: "Usage: /xinv import mapping <plugin>"
+  # {sources}: the import sources, as "id (name)".
+  import-help: "Import data from other inventory plugins:\n\n  /xinv import detect\n    Detect available import sources\n\n  /xinv import preview <plugin>\n    Preview what will be imported (dry run)\n\n  /xinv import <plugin> [--confirm]\n    Import data from a plugin\n    Use --confirm to skip confirmation prompt\n\n  /xinv import mapping <plugin>\n    View or edit group mappings\n\n  /xinv import report\n    View last import report\n\nSupported plugins: {sources}"
+  # {sources}: the ids of the import sources.
+  import-available: "Available: {sources}"
+  import-unknown-source: "Unknown import source: {source}"
+  # {sources}: the names of the plugins looked for.
+  import-detect-none: "No importable data sources detected.\nChecked for: {sources}"
+  import-detect-header: "Detected import sources:\n"
+  import-detect-api: "API available"
+  import-detect-files: "File-based only"
+  # {name}, {id}: the source, {status}: API or files, {players}, {groups}: what it holds.
+  import-detect-source: "  {name} ({id})\n    Status: {status}\n    Players: {players}\n    Groups: {groups}"
+  import-detect-warnings: "    Warnings:"
+  import-detect-warning: "      - {warning}"
+  import-detect-footer: "Use '/xinv import preview <plugin>' to preview an import"
+  import-preview-usage: "Usage: /xinv import preview <plugin>"
+  import-source-no-data: "Import source '{source}' is not available (no data found)"
+  import-source-unavailable: "Import source '{source}' is not available"
+  import-preview-generating: "Generating import preview for {source}..."
+  import-preview-failed: "Failed to generate preview"
+  # {source}: the source id.
+  import-preview-next: "\nTo import, run: /xinv import {source} --confirm\nTo edit mappings: /xinv import mapping {source}"
+  # {source}: the source, {players}: players to import, {skipped}: players to skip, {groups}: how many groups.
+  import-confirm-preview: "\nImport Preview:\n  Source: {source}\n  Players to import: {players}\n  Players to skip: {skipped}\n  Groups: {groups}\n"
+  import-warnings-header: "Warnings:"
+  # {text}: a warning or an error.
+  import-list-entry: "  - {text}"
+  # {source}: the source id.
+  import-confirm-hint: "Add --confirm to execute the import:\n  /xinv import {source} --confirm"
+  import-starting: "Starting import from {source}...\nThis may take a while for large datasets."
+  # {imported}, {skipped}, {failed}: players, {duration}: milliseconds.
+  import-complete: "\nImport Complete!\n  Players imported: {imported}\n  Players skipped: {skipped}\n  Players failed: {failed}\n  Duration: {duration}ms"
+  import-errors-header: "Errors ({count}):"
+  import-errors-more: "  ... and {count} more errors"
+  import-warnings-count: "Warnings ({count}):"
+  import-report-hint: "Use '/xinv import report' for full details"
+  import-mapping-header: "Group Mappings for {source}:"
+  import-mapping-columns: "Source Group -> Target Group"
+  # {group}: the source's group, {worlds}: its worlds in brackets (or nothing), {target}: the xInventories group.
+  import-mapping-entry: "  {group}{worlds} -> {target}"
+  # The YAML keys (source, mappings) are read from the file and stay in English. {source}: the source id.
+  import-mapping-file: "\nEdit mappings in: plugins/xInventories/import-mapping.yml\n\nExample mapping file:\n  source: {source}\n  mappings:"
+  import-mapping-file-entry: "    {group}: {group}"
+  # YAML keys and values, read from the file: they stay in English.
+  import-mapping-file-options: "  options:\n    overwriteExisting: false\n    importBalances: true"
+  import-mapping-created: "Default mapping file created."
+  import-report-none: "No import has been run yet."

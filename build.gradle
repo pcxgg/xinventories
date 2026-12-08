@@ -483,9 +483,10 @@ plugwright {
             spec.rconPort.set(e2eMyWorldsRconPort)
             spec.jvmArgs.set(['-Xmx2G'])
             spec.downloadPlugins { dl ->
-                // The BKCommonLib 2.0.6 release from mg-dev's Maven repository (newer than the 2.0.5
-                // snapshot build 2073 used before); MyWorlds build 370 is the 2.0.1 release.
-                dl.url('https://ci.mg-dev.eu/plugin/repository/everything/com/bergerkiller/bukkit/BKCommonLib/2.0.6/BKCommonLib-2.0.6.jar')
+                // The BKCommonLib 2.0.6 release from mg-dev's Maven repository. It must be the shaded
+                // '-all' jar: the plain BKCommonLib-2.0.6.jar lacks the bundled softdependency and
+                // Mountiplex classes and fails to enable. MyWorlds build 370 is the 2.0.1 release.
+                dl.url('https://ci.mg-dev.eu/plugin/repository/everything/com/bergerkiller/bukkit/BKCommonLib/2.0.6/BKCommonLib-2.0.6-all.jar')
                 dl.url('https://ci.mg-dev.eu/job/MyWorlds/370/artifact/target/MyWorlds-2.0.1-370.jar')
             }
             spec.writeFiles { files ->

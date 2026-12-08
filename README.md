@@ -40,6 +40,8 @@ handles every switch without losing or duplicating anything.
 - **Integrations.** PlaceholderAPI, per-group Vault economy, LuckPerms, Discord alerts.
 - **Languages and API.** Messages in each player's own language, and a documented API with events for
   other plugins.
+- **Update notices.** Admins hear about new releases and known problems in the console and when they
+  join, and can download translations and send an error report from the game.
 
 Each of these is described in detail further down.
 
@@ -130,13 +132,16 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `/xinv expiration <status\|preview\|run\|exclude>` | Data expiration | `xinventories.admin.expiration` |
 | `/xinv tempgroup <assign\|remove\|list\|extend> [player] [group] [duration]` | Temporary groups | `xinventories.admin.tempgroup` |
 | `/xinv reset [group]` | Reset your inventory to your current group's template (only the group you are in) | `xinventories.reset` |
+| `/xinv changelog` | The recent xInventories releases (`service.changelog`) | `xinventories.changelog` |
+| `/xinv language download <code>` | Download a translation of the messages (`service.languages`) | `xinventories.language` |
+| `/xinv report [notes]`, `/xinv report confirm` | Prepare an error report, then send it (`service.reports`) | `xinventories.report` |
 
 ## Permissions
 
 ### Admin Permission
 | Permission | Description | Default |
 |------------|-------------|---------|
-| `xinventories.admin` | Full admin access: `xinventories.command.*` and `xinventories.admin.*` (not bypass) | op |
+| `xinventories.admin` | Full admin access: `xinventories.command.*`, `xinventories.admin.*` and the PCX service permissions below (not bypass) | op |
 | `xinventories.command.*` | Every `/xinv` command | op |
 | `xinventories.admin.*` | Every admin tool below | op |
 
@@ -188,6 +193,14 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `xinventories.admin.tempgroup` | Temporary groups | op |
 | `xinventories.admin.templates`, `.groups`, `.search`, `.edit`, `.versions`, `.deaths`, `.compare` | GUI sections | op |
 | `xinventories.expiration.exempt` | Stored data never expires | op |
+
+### PCX Service Permissions
+| Permission | Description | Default |
+|------------|-------------|---------|
+| `xinventories.notify` | Told on join about a newer release, announcements and known problems | op |
+| `xinventories.changelog` | `/xinv changelog` | op |
+| `xinventories.language` | `/xinv language download` | op |
+| `xinventories.report` | `/xinv report` | op |
 
 ### Bypass Permissions
 | Permission | Description | Default |
@@ -602,7 +615,8 @@ Each has a `title`, `description` and `color` with placeholders (listed in confi
 a `messages_<code>.yml` in the plugin folder. With `per-player-language: true` each player gets the
 file for their own client language (`de_de`, then `de`) when there is one, otherwise `language`.
 A key a translation lacks is taken from messages.yml, and console messages stay in English. Add a
-language by copying messages.yml to `messages_<code>.yml` and translating the values.
+language by copying messages.yml to `messages_<code>.yml` and translating the values, or download
+one with `/xinv language download <code>` when the PCX service has it (see below).
 
 | File | Language | Status |
 |------|----------|--------|
@@ -787,6 +801,34 @@ A: Run `/xinv import detect` to check for compatible plugins, then `/xinv import
 
 **Q: How do I set up conditional groups?**
 A: In groups.yml, add a `conditions` section with permission, schedule, cron, or placeholder requirements. Conditions are checked when a player joins and when they change worlds. A player whose conditions change while they stay in one world (a permission granted, a schedule starting) is moved on their next world change or rejoin, or within `group-checks.condition-recheck-seconds` when that is set (see [Region groups and live checks](#region-groups-and-live-checks)).
+
+## Update notices and the PCX service
+
+xInventories asks the PCX service (api.pcx.sh) what is new for xInventories once at start-up and
+then every six hours. The question is a plain request for xInventories' public record: nothing about
+your server is sent, nothing is downloaded or installed on its own, and the plugin works the same
+when the service is slow, down or blocked. What the answer says goes to the console, and players
+with `xinventories.notify` are told when they join:
+
+- a newer release, with its download link;
+- announcements from the author, each shown once (an urgent one on every start);
+- a warning when this Minecraft version needs a newer xInventories, or when the running version has
+  a known problem.
+
+Three commands use the service only when an admin runs them:
+
+- `/xinv changelog` lists the recent releases.
+- `/xinv language download <code>` saves a translation as `messages_<code>.yml` after checking it
+  against its checksum. A file you edited is kept as a backup first. To use it, set `language` to
+  that code (or turn on `per-player-language`) and run `/xinv reload`.
+- `/xinv report [notes]` prepares an error report: the plugin's last error, config.yml with
+  passwords, addresses and links stripped, and your notes. It shows a summary and writes every line
+  to `report-preview.txt`; nothing is sent until you run `/xinv report confirm` within five minutes.
+  You get a private link to the report, which is kept for 30 days.
+
+Each part has its own switch under `service:` in config.yml (`updates`, `announcements`,
+`compatibility`, `changelog`, `languages`, `reports`), and `service.enabled: false` stops every
+request to the service. Announcements already shown are listed in `announcements-shown.txt`.
 
 ## Metrics
 

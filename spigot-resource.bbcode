@@ -25,6 +25,7 @@ It is built for servers with more than one kind of world: survival next to creat
 [*][B]Importers[/B] - move over from Multiverse-Inventories, PerWorldInventory, MyWorlds, HuskSync or MysqlPlayerDataBridge
 [*][B]Integrations[/B] - PlaceholderAPI, Vault economy per group, LuckPerms, Discord alerts
 [*][B]Plugin API[/B] - events and an API for other plugins
+[*][B]Update notices[/B] - admins hear about new releases and known problems in the console and when they join, and can download translations and send an error report from the game; each part can be switched off
 [/LIST]
 
 [SIZE=5][B]Downloads[/B][/SIZE]
@@ -68,6 +69,9 @@ Tested by hand and by an automated end-to-end suite that boots real Paper, Folia
 /xinv import detect|<plugin>           Import from another plugin
 /xinv convert <from> <to>              Move to another storage type
 /xinv backup create|restore|list       Backups
+/xinv changelog                        Recent releases
+/xinv language download <code>         Download a translation
+/xinv report [notes] | confirm         Send the last error to the author (you see it first)
 /xinv reload
 [/CODE]
 
@@ -75,6 +79,10 @@ Tested by hand and by an automated end-to-end suite that boots real Paper, Folia
 [CODE]
 xinventories.admin            Everything (op)
 xinventories.command.<name>   Each command on its own (op; .mine and .mine.death: false)
+xinventories.notify           Update notices and announcements on join (op)
+xinventories.changelog        /xinv changelog (op)
+xinventories.language         /xinv language download (op)
+xinventories.report           /xinv report (op)
 xinventories.reset            /xinv reset (everyone)
 xinventories.bypass           Keep one inventory everywhere (nobody; not given to ops)
 [/CODE]

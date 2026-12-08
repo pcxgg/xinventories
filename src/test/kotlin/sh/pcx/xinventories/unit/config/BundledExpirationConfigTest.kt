@@ -16,17 +16,14 @@ import sh.pcx.xinventories.internal.util.Logging
 import java.io.File
 import java.util.logging.Logger
 
-/** The bundled config.yml lists every `expiration` setting the code reads, at its default. */
+/**
+ * The bundled config.yml's `expiration` settings are the built-in defaults. That it lists every
+ * one the code reads is the kit's ConfigContract (ConfigContractTest).
+ */
 @DisplayName("Bundled config: expiration")
 class BundledExpirationConfigTest {
 
     private val bundled = YamlConfiguration.loadConfiguration(File("src/main/resources/config.yml"))
-
-    @Test
-    fun `every expiration key the service reads is in the bundled config`() {
-        listOf("enabled", "inactivity-days", "exclude-permission", "backup-before-delete", "schedule", "excluded-players")
-            .forEach { assertTrue(bundled.contains("expiration.$it"), "expiration.$it is missing from config.yml") }
-    }
 
     @Test
     fun `the bundled values are the built-in defaults`() {

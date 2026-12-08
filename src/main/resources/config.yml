@@ -323,6 +323,8 @@ import-sources:
     username: "root"
     password: ""
     use-ssl: false
+    # Extra JDBC URL parameters, as in storage.mysql.properties.
+    properties: ""
     users-table: "husksync_users"
     user-data-table: "husksync_user_data"
   mpdb:
@@ -335,6 +337,8 @@ import-sources:
     username: "root"
     password: ""
     use-ssl: false
+    # Extra JDBC URL parameters, as in storage.mysql.properties.
+    properties: ""
     inventory-table: "mpdb_inventory"
     ender-chest-table: "mpdb_enderchest"
     experience-table: "mpdb_experience"

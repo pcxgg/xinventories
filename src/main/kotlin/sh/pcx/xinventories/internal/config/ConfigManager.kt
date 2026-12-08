@@ -379,7 +379,7 @@ class ConfigManager(private val plugin: PluginContext) {
     )
 
     private fun itemFormat(value: String): ItemFormat = ItemFormat.fromId(value) ?: run {
-        Logging.warning(
+        problem(
             "storage.item-format: unknown format '$value' (${ItemFormat.entries.joinToString { it.id }}); using bukkit"
         )
         ItemFormat.BUKKIT
@@ -389,7 +389,7 @@ class ConfigManager(private val plugin: PluginContext) {
     private fun tablePrefix(value: String): String = try {
         SqlSchema.validatePrefix(value)
     } catch (e: IllegalArgumentException) {
-        Logging.warning("storage.table-prefix: ${e.message}; using '${SqlSchema.DEFAULT_PREFIX}'")
+        problem("storage.table-prefix: ${e.message}; using '${SqlSchema.DEFAULT_PREFIX}'")
         SqlSchema.DEFAULT_PREFIX
     }
 
@@ -435,19 +435,94 @@ class ConfigManager(private val plugin: PluginContext) {
                 lastGood.yaml
             }
         }
-        loadMainConfig(config)
+        mainConfig = readMainConfig(config, found)
+        Logging.setDebug(mainConfig.debug)
+        Logging.debug { "Loaded main configuration" }
         return true
     }
 
-    private fun loadMainConfig(config: org.bukkit.configuration.file.FileConfiguration) {
+    // What the config.yml read in progress found wrong with it; see [problem].
+    private var readProblems: MutableList<String>? = null
+
+    /** Reports a problem with a config.yml setting: in the console, and in [problems]. */
+    private fun problem(message: String) {
+        Logging.warning("config.yml: $message")
+        readProblems?.add("config.yml: $message")
+    }
+
+    /**
+     * The settings in [config] (config.yml). A value that cannot be used is reported (console and
+     * [problems]) and replaced by its default; reading never fails over one value.
+     */
+    internal fun readMainConfig(config: org.bukkit.configuration.file.FileConfiguration, problems: MutableList<String>): MainConfig {
+        readProblems = problems
+        try {
+            checkValueKinds(config)
+            return buildMainConfig(config)
+        } finally {
+            readProblems = null
+        }
+    }
+
+    /** The bundled config.yml, parsed once: the kind of value each setting takes. */
+    private val bundledConfig: YamlConfiguration? by lazy {
+        try {
+            ConfigManager::class.java.classLoader.getResourceAsStream("config.yml")?.use { stream ->
+                YamlConfiguration().apply { loadFromString(stream.readBytes().toString(Charsets.UTF_8)) }
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Reports every setting whose value is of another kind than in the bundled config.yml: a
+     * section or a list where a number, a switch or a text belongs, and the reverse. Bukkit reads
+     * such a value as the setting's default (or as its text) without a word, so a typo or a lost
+     * indentation would otherwise go unnoticed.
+     */
+    private fun checkValueKinds(config: ConfigurationSection) {
+        val bundled = bundledConfig ?: return
+        val values = config.getValues(true)
+        for ((path, expected) in bundled.getValues(true)) {
+            val found = values[path] ?: continue
+            val want = ValueKind.of(expected) ?: continue
+            val got = ValueKind.of(found) ?: continue
+            if (!want.accepts(got)) {
+                problem("'$path' should be ${want.text}, but is ${got.text}; it is not used. See the bundled config.yml")
+            }
+        }
+    }
+
+    /** The kinds of value a setting takes, as the bundled config.yml shows them. */
+    private enum class ValueKind(val text: String) {
+        SECTION("a section"), LIST("a list"), SWITCH("true or false"), NUMBER("a number"), TEXT("a text");
+
+        /** Bukkit reads a number or a switch as text too, so text takes any single value. */
+        fun accepts(found: ValueKind): Boolean =
+            found == this || (this == TEXT && (found == NUMBER || found == SWITCH))
+
+        companion object {
+            fun of(value: Any?): ValueKind? = when (value) {
+                null -> null
+                is ConfigurationSection, is Map<*, *> -> SECTION
+                is List<*> -> LIST
+                is Boolean -> SWITCH
+                is Number -> NUMBER
+                else -> TEXT
+            }
+        }
+    }
+
+    private fun buildMainConfig(config: org.bukkit.configuration.file.FileConfiguration): MainConfig {
         val storageType = try {
             StorageType.valueOf(config.getString("storage.type", "YAML")!!.uppercase())
         } catch (e: Exception) {
-            Logging.warning("Invalid storage type, defaulting to YAML")
+            problem("storage.type: '${config.getString("storage.type")}' is not yaml, sqlite, mysql, mariadb or postgresql; using yaml")
             StorageType.YAML
         }
 
-        mainConfig = MainConfig(
+        return MainConfig(
             storage = StorageConfig(
                 type = storageType,
                 sqlite = SqliteConfig(
@@ -542,9 +617,6 @@ class ConfigManager(private val plugin: PluginContext) {
             metrics = config.getBoolean("metrics", true),
             debug = config.getBoolean("debug", false)
         )
-
-        Logging.setDebug(mainConfig.debug)
-        Logging.debug { "Loaded main configuration" }
     }
 
     /**
@@ -944,14 +1016,14 @@ class ConfigManager(private val plugin: PluginContext) {
         val syncMode = try {
             SyncMode.valueOf(config.getString("sync.mode", "REDIS")!!.uppercase())
         } catch (e: Exception) {
-            Logging.warning("Invalid sync mode, defaulting to REDIS")
+            problem("sync.mode: '${config.getString("sync.mode")}' is not a sync mode; using REDIS")
             SyncMode.REDIS
         }
 
         val conflictStrategy = try {
             ConflictStrategy.valueOf(config.getString("sync.conflicts.strategy", "LAST_WRITE_WINS")!!.uppercase())
         } catch (e: Exception) {
-            Logging.warning("Invalid conflict strategy, defaulting to LAST_WRITE_WINS")
+            problem("sync.conflicts.strategy: '${config.getString("sync.conflicts.strategy")}' is not a conflict strategy; using LAST_WRITE_WINS")
             ConflictStrategy.LAST_WRITE_WINS
         }
 
@@ -969,10 +1041,10 @@ class ConfigManager(private val plugin: PluginContext) {
             conflicts = ConflictSyncConfig(
                 strategy = conflictStrategy,
                 mergeRules = MergeRulesSyncConfig(
-                    inventory = parseMergeRule(config.getString("sync.conflicts.merge-rules.inventory", "NEWER")),
-                    experience = parseMergeRule(config.getString("sync.conflicts.merge-rules.experience", "HIGHER")),
-                    health = parseMergeRule(config.getString("sync.conflicts.merge-rules.health", "CURRENT_SERVER")),
-                    potionEffects = parseMergeRule(config.getString("sync.conflicts.merge-rules.potion-effects", "UNION"))
+                    inventory = mergeRule(config, "sync.conflicts.merge-rules.inventory", "NEWER"),
+                    experience = mergeRule(config, "sync.conflicts.merge-rules.experience", "HIGHER"),
+                    health = mergeRule(config, "sync.conflicts.merge-rules.health", "CURRENT_SERVER"),
+                    potionEffects = mergeRule(config, "sync.conflicts.merge-rules.potion-effects", "UNION")
                 )
             ),
             transferLock = TransferLockSyncConfig(
@@ -993,6 +1065,14 @@ class ConfigManager(private val plugin: PluginContext) {
         } catch (e: Exception) {
             MergeRule.NEWER
         }
+    }
+
+    /** The merge rule at [path]; an unknown one is reported and read as NEWER. */
+    private fun mergeRule(config: ConfigurationSection, path: String, default: String): MergeRule {
+        val value = config.getString(path, default)
+        val rule = MergeRule.entries.find { it.name.equals(value, ignoreCase = true) }
+        if (rule == null) problem("$path: '$value' is not a merge rule (${MergeRule.entries.joinToString()}); using NEWER")
+        return rule ?: MergeRule.NEWER
     }
 
     /**
@@ -1016,16 +1096,16 @@ class ConfigManager(private val plugin: PluginContext) {
         val enabled = config.getBoolean("webhooks.enabled", false)
         var url = config.getString("webhooks.url", "")!!.trim()
         if (url.isNotEmpty() && !WebhookConfig.isValidUrl(url)) {
-            Logging.warning("webhooks.url is not an http(s) URL; webhooks are off until it is fixed")
+            problem("webhooks.url is not an http(s) URL; webhooks are off until it is fixed")
             url = ""
         }
-        if (enabled && url.isEmpty()) Logging.warning("webhooks.enabled is true but webhooks.url is empty; webhooks are off")
+        if (enabled && url.isEmpty()) problem("webhooks.enabled is true but webhooks.url is empty; webhooks are off")
 
         fun template(path: String, def: WebhookConfig.Template): WebhookConfig.Template {
             val colorText = config.getString("$path.color")
             val color = colorText?.let {
                 WebhookConfig.parseColor(it) ?: def.color.also { _ ->
-                    Logging.warning("$path.color: '$it' is not a colour such as \"#E67E22\"; using the default")
+                    problem("$path.color: '$it' is not a colour such as \"#E67E22\"; using the default")
                 }
             } ?: def.color
             return WebhookConfig.Template(
@@ -1037,13 +1117,13 @@ class ConfigManager(private val plugin: PluginContext) {
 
         val actions = config.getStringList("webhooks.audit.actions").mapNotNull { name ->
             sh.pcx.xinventories.internal.model.AuditAction.fromName(name.trim())
-                ?: null.also { Logging.warning("webhooks.audit.actions: unknown audit action '$name' ignored") }
+                ?: null.also { problem("webhooks.audit.actions: unknown audit action '$name' ignored") }
         }.toSet()
         val severityText = config.getString("webhooks.dupe.min-severity", defaults.dupe.minSeverity.name)!!
         val severity = sh.pcx.xinventories.internal.service.DupeSeverity.entries
             .find { it.name.equals(severityText.trim(), ignoreCase = true) }
             ?: defaults.dupe.minSeverity.also {
-                Logging.warning("webhooks.dupe.min-severity: '$severityText' is not LOW, MEDIUM or HIGH; using MEDIUM")
+                problem("webhooks.dupe.min-severity: '$severityText' is not LOW, MEDIUM or HIGH; using MEDIUM")
             }
 
         return WebhookConfig(
@@ -1074,7 +1154,7 @@ class ConfigManager(private val plugin: PluginContext) {
         val sensitivity = try {
             DupeSensitivity.valueOf(sensitivityStr.uppercase())
         } catch (e: Exception) {
-            Logging.warning("Invalid anti-dupe sensitivity '$sensitivityStr', defaulting to MEDIUM")
+            problem("anti-dupe.sensitivity: '$sensitivityStr' is not LOW, MEDIUM or HIGH; using MEDIUM")
             DupeSensitivity.MEDIUM
         }
 
@@ -1159,7 +1239,7 @@ class ConfigManager(private val plugin: PluginContext) {
                     item = itemConfig
                 ))
             } catch (e: Exception) {
-                Logging.warning("Failed to parse shared slot config entry: ${e.message}")
+                problem("shared-slots.slots: an entry could not be read (${e.message}); it is left out")
             }
         }
 

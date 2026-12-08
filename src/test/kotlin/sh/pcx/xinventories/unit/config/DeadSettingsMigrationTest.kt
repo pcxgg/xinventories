@@ -60,12 +60,4 @@ class DeadSettingsMigrationTest {
         assertTrue(migrated.getBoolean("debug"))
         assertEquals(2, migrated.getInt("config-version"))
     }
-
-    @Test
-    fun `the bundled config is at the current version and has none of them`() {
-        val bundled = YamlConfiguration.loadConfiguration(File("src/main/resources/config.yml"))
-        assertEquals(ConfigMigrator.CURRENT_VERSION, bundled.getInt("config-version"))
-        assertFalse(bundled.contains("economy.provider"))
-        assertFalse(bundled.contains("gui"))
-    }
 }

@@ -165,7 +165,8 @@ class ConfigManagerTest {
         configManager.loadAll()
 
         assertEquals("xinventories_", configManager.mainConfig.storage.tablePrefix)
-        verify { Logging.warning(match { it.startsWith("storage.table-prefix") }) }
+        verify { Logging.warning(match { it.startsWith("config.yml: storage.table-prefix") }) }
+        assertTrue(configManager.problems.any { it.startsWith("config.yml: storage.table-prefix") })
     }
 
     @Test

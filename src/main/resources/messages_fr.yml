@@ -1276,7 +1276,7 @@ messages:
   gui-search-location-armor: "Armure"
   gui-search-result-lore: "\n<dark_gray>------- Résultat -------\n<yellow>Joueur : {player}\n<aqua>Groupe : {group}\nEmplacement : {location}\n<white>Quantité : {quantity}\n\n<green>Clique pour voir l'inventaire du joueur"
 
-  # Menu: ConfiscationVault
+  # Menu: confiscation vault
   gui-vault-back: "<gray>Retour"
   gui-vault-back-lore: "Fermer ce menu"
   gui-vault-claim-all-items: "<green>Tout récupérer"
@@ -1304,7 +1304,7 @@ messages:
   gui-vault-item-date: "Date : {date}\n\n<green>Clic gauche pour récupérer"
   gui-vault-item-delete: "<red>Clic droit pour supprimer"
 
-  # Menu: LockManager
+  # Menu: lock manager
   gui-locks-create-new-lock: "<gold>Créer un verrou"
   gui-locks-create-new-lock-lore: "Clique pour verrouiller l'inventaire d'un joueur"
   gui-locks-bulk-unlock: "<red>Tout déverrouiller"
@@ -1340,7 +1340,7 @@ messages:
   gui-locks-slots: "Emplacements : {slots}"
   gui-locks-actions: "\nClic gauche : déverrouiller le joueur\nClic droit : voir l'inventaire du joueur"
 
-  # Menu: TemplateManager
+  # Menu: template manager
   gui-templates-back: "<gray>Retour"
   gui-templates-back-lore: "Retour au menu principal"
   gui-templates-create-template: "<green>Créer un modèle"
@@ -1397,7 +1397,7 @@ messages:
   gui-templates-effect: "{effect} {level}"
   gui-templates-more: "... et {count} de plus"
 
-  # Menu: ExportTool
+  # Menu: export tool
   gui-export-select-export-scope: "<aqua>Choisir la portée de l'export"
   gui-export-select-export-scope-lore: "Choisis ce qu'il faut exporter"
   gui-export-single-player: "<yellow>Un seul joueur"
@@ -1439,7 +1439,7 @@ messages:
   gui-export-complete: "<green>Export terminé !\n<gray>Fichier : <yellow>{file}\n<gray>Joueurs : {players}"
   gui-export-failed: "<red>Échec de l'export : {error}"
 
-  # Menu: EconomyOverview
+  # Menu: economy overview
   gui-economy-economy-disabled: "<red>Économie désactivée"
   gui-economy-economy-disabled-lore: "L'économie par groupe n'est pas activée\n\nActive-la dans config.yml :\neconomy:\n  enabled: true\n  separate-by-group: true"
   gui-economy-total-economy-value: "<gold>Valeur totale de l'économie"
@@ -1460,7 +1460,7 @@ messages:
   gui-economy-player-count: "{count} joueurs"
   gui-economy-rank: "#{rank} {player}"
 
-  # Menu: BulkOperations
+  # Menu: bulk operations
   gui-bulk-clear-inventories: "<red>Vider les inventaires"
   gui-bulk-clear-inventories-lore: "Vider tous les inventaires de\ntous les joueurs d'un groupe\n\nClique pour choisir un groupe"
   gui-bulk-apply-template: "<green>Appliquer un modèle"
@@ -1520,7 +1520,7 @@ messages:
   gui-bulk-cancelled: "<yellow>Opération annulée"
   gui-bulk-cancel-failed: "<red>Impossible d'annuler l'opération"
 
-  # Menu: GroupBrowser
+  # Menu: group browser
   gui-browser-back: "<gray>Retour"
   gui-browser-back-lore: "Retour au menu principal"
   gui-browser-bulk-operations: "<light_purple>Opérations groupées"
@@ -1575,7 +1575,7 @@ messages:
   gui-browser-applied: "<green>Modèle '{template}' appliqué à {success}/{total} joueurs du groupe '{group}'"
   gui-browser-applied-with-failures: "<yellow>Modèle '{template}' appliqué à {success}/{total} joueurs du groupe '{group}'"
 
-  # Menu: PlayerLookup
+  # Menu: player lookup
   gui-lookup-search-players: "<green>Rechercher des joueurs"
   gui-lookup-search-players-lore: "\nSaisis le début d'un nom de joueur"
   gui-lookup-clear-search: "<red>Effacer la recherche"
@@ -1605,7 +1605,7 @@ messages:
   gui-lookup-enter-name: "<green>Saisis un nom de joueur à rechercher (dans le chat) :\n<gray>Tape 'cancel' pour annuler."
   gui-lookup-command-hint: "<yellow>Ou utilise : /xinv gui lookup <name>"
 
-  # Menu: ItemRestrictions
+  # Menu: item restrictions
   gui-restrictions-group-not-found: "<red>Groupe introuvable"
   gui-restrictions-group-not-found-lore: "Le groupe '{group}' n'existe pas"
   gui-restrictions-back: "<red>Retour"
@@ -1646,7 +1646,7 @@ messages:
   gui-restrictions-added: "<green>Restriction ajoutée : {pattern}"
   gui-restrictions-unsaved-close: "<yellow>Attention : tu as des modifications non enregistrées sur les restrictions !"
 
-  # Menu: GroupPatterns
+  # Menu: group patterns
   gui-patterns-add-pattern: "<green>Ajouter un motif"
   gui-patterns-add-pattern-lore: "Ajoute des motifs avec la commande :\n/xinv pattern add {group} <regex>\n\nExemples de motifs :\n  ^survival_.*  (commence par survival_)\n  .*_nether$    (finit par _nether)\n  ^(hub|lobby)$ (exactement hub ou lobby)"
   gui-patterns-pattern-info: "<aqua>Infos sur les motifs"
@@ -1671,7 +1671,7 @@ messages:
   gui-patterns-none-defined: "<gray>Aucun motif défini."
   gui-patterns-match: "<green>  {world}"
 
-  # Menu: GroupEditor
+  # Menu: group editor
   gui-groupedit-group-not-found: "<red>Groupe introuvable"
   gui-groupedit-lore-priority: "\nPriorité : {priority}"
   gui-groupedit-manage-worlds: "<green>Gérer les mondes"
@@ -1702,7 +1702,7 @@ messages:
   gui-groupedit-delete-failed: "<red>Impossible de supprimer le groupe : {error}"
   gui-groupedit-delete-confirm: "<gray>Maj + clic pour confirmer la suppression"
 
-  # Menu: MergePreview
+  # Menu: merge preview
   gui-merge-player: "<gold>Joueur : {player}"
   gui-merge-player-lore: "Fusion d'inventaires entre groupes"
   gui-merge-source: "<aqua>Source : {group}"
@@ -1743,7 +1743,7 @@ messages:
   gui-merge-resolve-first: "<gray>Résous d'abord les conflits"
   gui-merge-resolve-first-lore: "{count} conflit(s) non résolu(s)"
 
-  # Menu: PlayerDetail
+  # Menu: player details
   gui-player-force-save: "<green>Forcer la sauvegarde"
   gui-player-force-save-lore: "Enregistrer l'inventaire actuel du joueur"
   gui-player-force-load: "<aqua>Forcer le chargement"
@@ -1759,7 +1759,7 @@ messages:
   gui-player-saved: "<green>Inventaire de {player} enregistré."
   gui-player-reloaded: "<aqua>Inventaire de {player} rechargé."
 
-  # Menu: SharedSlotsEditor
+  # Menu: shared slots
   gui-shared-preset-share-hotbar: "<gold>Préréglage : partager la barre rapide"
   gui-shared-preset-share-hotbar-lore: "Clique pour basculer tous les emplacements\nde la barre rapide en partagés (PRESERVE)"
   gui-shared-preset-share-armor: "<aqua>Préréglage : partager l'armure"
@@ -1785,7 +1785,7 @@ messages:
   gui-shared-status-not-shared: "Non partagé"
   gui-shared-unsaved-close: "<yellow>Attention : tu as des modifications non enregistrées sur les emplacements partagés !"
 
-  # Menu: PlayerList
+  # Menu: player list
   gui-players-back: "<gray>Retour"
   gui-players-back-lore: "Retour au menu principal"
   gui-players-lore-click-to-toggle: "Clique pour basculer"
@@ -1803,7 +1803,7 @@ messages:
   gui-players-entry-online: "État : en ligne\n\n<yellow>Clique pour voir les données d'inventaire"
   gui-players-entry-offline: "État : hors ligne\n\n<yellow>Clique pour voir les données d'inventaire"
 
-  # Menu: GroupWorlds
+  # Menu: group worlds
   gui-worlds-world-assignment: "<aqua>Attribution des mondes"
   gui-worlds-world-assignment-lore: "Vert = attribué à ce groupe\nJaune = attribué à un autre groupe\nGris = par motif ou par défaut\n\nClique sur un monde pour basculer l'attribution"
   gui-worlds-back: "<gray>Retour"
@@ -1823,7 +1823,7 @@ messages:
   gui-worlds-removed: "<aqua>'{world}' retiré du groupe '{group}'"
   gui-worlds-added: "<green>'{world}' ajouté au groupe '{group}'"
 
-  # Menu: WorldManager
+  # Menu: world manager
   gui-worldmgr-world-assignments: "<aqua>Attribution des mondes"
   gui-worldmgr-world-assignments-lore: "Clique sur un monde pour parcourir les groupes\n\nVert = attribué explicitement\nJaune = par motif\nGris = groupe par défaut"
   gui-worldmgr-back: "<gray>Retour"
@@ -1841,7 +1841,7 @@ messages:
   gui-worldmgr-removed: "<aqua>Attribution de '{world}' retirée"
   gui-worldmgr-assigned: "<green>'{world}' attribué au groupe '{group}'"
 
-  # Menu: InventoryView
+  # Menu: inventory view
   gui-view-no-data: "<red>Aucune donnée"
   gui-view-no-data-lore: "Aucune donnée d'inventaire pour ce groupe"
   gui-view-back: "<gray>Retour"
@@ -1857,7 +1857,7 @@ messages:
   gui-view-close: "<red>Fermer"
   gui-view-title: "<dark_aqua>{player} - {group}"
 
-  # Menu: GroupSettings
+  # Menu: group settings
   gui-settings-group-not-found: "<red>Groupe introuvable"
   gui-settings-group-settings: "<aqua>Paramètres du groupe"
   gui-settings-group-settings-lore: "Configure les données enregistrées\net restaurées pour ce groupe.\n\nClique sur un paramètre pour le basculer."
@@ -1893,7 +1893,7 @@ messages:
   gui-settings-clear-on-join: "Vider à l'entrée"
   gui-settings-clear-on-join-lore: "Vider l'inventaire en entrant dans le groupe"
 
-  # Menu: GroupList
+  # Menu: group list
   gui-groups-back: "<gray>Retour"
   gui-groups-back-lore: "Retour au menu principal"
   gui-groups-create-group: "<green>Créer un groupe"
@@ -1910,7 +1910,7 @@ messages:
   gui-groups-title: "<dark_aqua>Groupes d'inventaire"
   gui-groups-default: "Groupe par défaut"
 
-  # Menu: GroupDetail
+  # Menu: group details
   gui-groupdetail-group-not-found: "<red>Groupe introuvable"
   gui-groupdetail-settings: "<yellow>Paramètres"
   gui-groupdetail-settings-lore: "Inventaires séparés par mode : {separate}\nEnregistrer le coffre de l'Ender : {ender_chest}"
@@ -1927,7 +1927,7 @@ messages:
   gui-groupdetail-more: "... et {count} de plus"
   gui-patterns-none-defined-lore: "Aucun motif défini"
 
-  # Menu: EnderChestView
+  # Menu: ender chest view
   gui-ender-no-data: "<red>Aucune donnée"
   gui-ender-no-data-lore: "Aucune donnée de coffre de l'Ender"
   gui-ender-back: "<gray>Retour"

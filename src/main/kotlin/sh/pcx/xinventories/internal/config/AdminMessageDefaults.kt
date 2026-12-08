@@ -36,28 +36,28 @@ internal object AdminMessageDefaults {
         putAll(menuImportWizard())
         putAll(menuAuditLog())
         putAll(menuInventorySearch())
-        putAll(menuConfiscationvault())
-        putAll(menuLockmanager())
-        putAll(menuTemplatemanager())
-        putAll(menuExporttool())
-        putAll(menuEconomyoverview())
-        putAll(menuBulkoperations())
-        putAll(menuGroupbrowser())
-        putAll(menuPlayerlookup())
-        putAll(menuItemrestrictions())
-        putAll(menuGrouppatterns())
-        putAll(menuGroupeditor())
-        putAll(menuMergepreview())
-        putAll(menuPlayerdetail())
-        putAll(menuSharedslotseditor())
-        putAll(menuPlayerlist())
-        putAll(menuGroupworlds())
-        putAll(menuWorldmanager())
-        putAll(menuInventoryview())
-        putAll(menuGroupsettings())
-        putAll(menuGrouplist())
-        putAll(menuGroupdetail())
-        putAll(menuEnderchestview())
+        putAll(menuConfiscationVault())
+        putAll(menuLockManager())
+        putAll(menuTemplateManager())
+        putAll(menuExportTool())
+        putAll(menuEconomyOverview())
+        putAll(menuBulkOperations())
+        putAll(menuGroupBrowser())
+        putAll(menuPlayerLookup())
+        putAll(menuItemRestrictions())
+        putAll(menuGroupPatterns())
+        putAll(menuGroupEditor())
+        putAll(menuMergePreview())
+        putAll(menuPlayerDetails())
+        putAll(menuSharedSlots())
+        putAll(menuPlayerList())
+        putAll(menuGroupWorlds())
+        putAll(menuWorldManager())
+        putAll(menuInventoryView())
+        putAll(menuGroupSettings())
+        putAll(menuGroupList())
+        putAll(menuGroupDetails())
+        putAll(menuEnderChestView())
     }
 
     /** Menus: shared buttons. */
@@ -1078,8 +1078,8 @@ internal object AdminMessageDefaults {
         "gui-search-result-lore" to "\n<dark_gray>------- Search Result -------\n<yellow>Player: {player}\n<aqua>Group: {group}\nLocation: {location}\n<white>Quantity: {quantity}\n\n<green>Click to view player inventory",
     )
 
-    /** Menu: ConfiscationVault. */
-    private fun menuConfiscationvault(): Map<String, String> = mapOf(
+    /** Menu: confiscation vault. */
+    private fun menuConfiscationVault(): Map<String, String> = mapOf(
         "gui-vault-back" to "<gray>Back",
         "gui-vault-back-lore" to "Close this menu",
         "gui-vault-claim-all-items" to "<green>Claim All Items",
@@ -1108,8 +1108,8 @@ internal object AdminMessageDefaults {
         "gui-vault-item-delete" to "<red>Right-click to delete",
     )
 
-    /** Menu: LockManager. */
-    private fun menuLockmanager(): Map<String, String> = mapOf(
+    /** Menu: lock manager. */
+    private fun menuLockManager(): Map<String, String> = mapOf(
         "gui-locks-create-new-lock" to "<gold>Create New Lock",
         "gui-locks-create-new-lock-lore" to "Click to lock a player's inventory",
         "gui-locks-bulk-unlock" to "<red>Bulk Unlock",
@@ -1146,8 +1146,8 @@ internal object AdminMessageDefaults {
         "gui-locks-actions" to "\nLeft-click: Unlock player\nRight-click: View player inventory",
     )
 
-    /** Menu: TemplateManager. */
-    private fun menuTemplatemanager(): Map<String, String> = mapOf(
+    /** Menu: template manager. */
+    private fun menuTemplateManager(): Map<String, String> = mapOf(
         "gui-templates-back" to "<gray>Back",
         "gui-templates-back-lore" to "Return to main menu",
         "gui-templates-create-template" to "<green>Create Template",
@@ -1205,8 +1205,8 @@ internal object AdminMessageDefaults {
         "gui-templates-more" to "... and {count} more",
     )
 
-    /** Menu: ExportTool. */
-    private fun menuExporttool(): Map<String, String> = mapOf(
+    /** Menu: export tool. */
+    private fun menuExportTool(): Map<String, String> = mapOf(
         "gui-export-select-export-scope" to "<aqua>Select Export Scope",
         "gui-export-select-export-scope-lore" to "Choose what to export",
         "gui-export-single-player" to "<yellow>Single Player",
@@ -1249,8 +1249,8 @@ internal object AdminMessageDefaults {
         "gui-export-failed" to "<red>Export failed: {error}",
     )
 
-    /** Menu: EconomyOverview. */
-    private fun menuEconomyoverview(): Map<String, String> = mapOf(
+    /** Menu: economy overview. */
+    private fun menuEconomyOverview(): Map<String, String> = mapOf(
         "gui-economy-economy-disabled" to "<red>Economy Disabled",
         "gui-economy-economy-disabled-lore" to "Per-group economy is not enabled\n\nEnable in config.yml:\neconomy:\n  enabled: true\n  separate-by-group: true",
         "gui-economy-total-economy-value" to "<gold>Total Economy Value",
@@ -1272,8 +1272,8 @@ internal object AdminMessageDefaults {
         "gui-economy-rank" to "#{rank} {player}",
     )
 
-    /** Menu: BulkOperations. */
-    private fun menuBulkoperations(): Map<String, String> = mapOf(
+    /** Menu: bulk operations. */
+    private fun menuBulkOperations(): Map<String, String> = mapOf(
         "gui-bulk-clear-inventories" to "<red>Clear Inventories",
         "gui-bulk-clear-inventories-lore" to "Clear all inventories for\nall players in a group\n\nClick to select a group",
         "gui-bulk-apply-template" to "<green>Apply Template",
@@ -1334,8 +1334,8 @@ internal object AdminMessageDefaults {
         "gui-bulk-cancel-failed" to "<red>Could not cancel operation",
     )
 
-    /** Menu: GroupBrowser. */
-    private fun menuGroupbrowser(): Map<String, String> = mapOf(
+    /** Menu: group browser. */
+    private fun menuGroupBrowser(): Map<String, String> = mapOf(
         "gui-browser-back" to "<gray>Back",
         "gui-browser-back-lore" to "Return to main menu",
         "gui-browser-bulk-operations" to "<light_purple>Bulk Operations",
@@ -1391,8 +1391,8 @@ internal object AdminMessageDefaults {
         "gui-browser-applied-with-failures" to "<yellow>Applied template '{template}' to {success}/{total} players in group '{group}'",
     )
 
-    /** Menu: PlayerLookup. */
-    private fun menuPlayerlookup(): Map<String, String> = mapOf(
+    /** Menu: player lookup. */
+    private fun menuPlayerLookup(): Map<String, String> = mapOf(
         "gui-lookup-search-players" to "<green>Search Players",
         "gui-lookup-search-players-lore" to "\nEnter a player name prefix",
         "gui-lookup-clear-search" to "<red>Clear Search",
@@ -1423,8 +1423,8 @@ internal object AdminMessageDefaults {
         "gui-lookup-command-hint" to "<yellow>Or use: /xinv gui lookup <name>",
     )
 
-    /** Menu: ItemRestrictions. */
-    private fun menuItemrestrictions(): Map<String, String> = mapOf(
+    /** Menu: item restrictions. */
+    private fun menuItemRestrictions(): Map<String, String> = mapOf(
         "gui-restrictions-group-not-found" to "<red>Group Not Found",
         "gui-restrictions-group-not-found-lore" to "The group '{group}' does not exist",
         "gui-restrictions-back" to "<red>Back",
@@ -1466,8 +1466,8 @@ internal object AdminMessageDefaults {
         "gui-restrictions-unsaved-close" to "<yellow>Warning: You have unsaved changes to restrictions!",
     )
 
-    /** Menu: GroupPatterns. */
-    private fun menuGrouppatterns(): Map<String, String> = mapOf(
+    /** Menu: group patterns. */
+    private fun menuGroupPatterns(): Map<String, String> = mapOf(
         "gui-patterns-add-pattern" to "<green>Add Pattern",
         "gui-patterns-add-pattern-lore" to "Use command to add patterns:\n/xinv pattern add {group} <regex>\n\nExample patterns:\n  ^survival_.*  (starts with survival_)\n  .*_nether\$    (ends with _nether)\n  ^(hub|lobby)\$ (exactly hub or lobby)",
         "gui-patterns-pattern-info" to "<aqua>Pattern Info",
@@ -1493,8 +1493,8 @@ internal object AdminMessageDefaults {
         "gui-patterns-match" to "<green>  {world}",
     )
 
-    /** Menu: GroupEditor. */
-    private fun menuGroupeditor(): Map<String, String> = mapOf(
+    /** Menu: group editor. */
+    private fun menuGroupEditor(): Map<String, String> = mapOf(
         "gui-groupedit-group-not-found" to "<red>Group Not Found",
         "gui-groupedit-lore-priority" to "\nPriority: {priority}",
         "gui-groupedit-manage-worlds" to "<green>Manage Worlds",
@@ -1526,8 +1526,8 @@ internal object AdminMessageDefaults {
         "gui-groupedit-delete-confirm" to "<gray>Shift+click to confirm deletion",
     )
 
-    /** Menu: MergePreview. */
-    private fun menuMergepreview(): Map<String, String> = mapOf(
+    /** Menu: merge preview. */
+    private fun menuMergePreview(): Map<String, String> = mapOf(
         "gui-merge-player" to "<gold>Player: {player}",
         "gui-merge-player-lore" to "Merging inventories between groups",
         "gui-merge-source" to "<aqua>Source: {group}",
@@ -1569,8 +1569,8 @@ internal object AdminMessageDefaults {
         "gui-merge-resolve-first-lore" to "{count} conflict(s) unresolved",
     )
 
-    /** Menu: PlayerDetail. */
-    private fun menuPlayerdetail(): Map<String, String> = mapOf(
+    /** Menu: player details. */
+    private fun menuPlayerDetails(): Map<String, String> = mapOf(
         "gui-player-force-save" to "<green>Force Save",
         "gui-player-force-save-lore" to "Save player's current inventory",
         "gui-player-force-load" to "<aqua>Force Load",
@@ -1587,8 +1587,8 @@ internal object AdminMessageDefaults {
         "gui-player-reloaded" to "<aqua>Reloaded {player}'s inventory.",
     )
 
-    /** Menu: SharedSlotsEditor. */
-    private fun menuSharedslotseditor(): Map<String, String> = mapOf(
+    /** Menu: shared slots. */
+    private fun menuSharedSlots(): Map<String, String> = mapOf(
         "gui-shared-preset-share-hotbar" to "<gold>Preset: Share Hotbar",
         "gui-shared-preset-share-hotbar-lore" to "Click to toggle all hotbar slots\nas shared (PRESERVE mode)",
         "gui-shared-preset-share-armor" to "<aqua>Preset: Share Armor",
@@ -1615,8 +1615,8 @@ internal object AdminMessageDefaults {
         "gui-shared-unsaved-close" to "<yellow>Warning: You have unsaved changes to shared slots!",
     )
 
-    /** Menu: PlayerList. */
-    private fun menuPlayerlist(): Map<String, String> = mapOf(
+    /** Menu: player list. */
+    private fun menuPlayerList(): Map<String, String> = mapOf(
         "gui-players-back" to "<gray>Back",
         "gui-players-back-lore" to "Return to main menu",
         "gui-players-lore-click-to-toggle" to "Click to toggle",
@@ -1635,8 +1635,8 @@ internal object AdminMessageDefaults {
         "gui-players-entry-offline" to "Status: Offline\n\n<yellow>Click to view inventory data",
     )
 
-    /** Menu: GroupWorlds. */
-    private fun menuGroupworlds(): Map<String, String> = mapOf(
+    /** Menu: group worlds. */
+    private fun menuGroupWorlds(): Map<String, String> = mapOf(
         "gui-worlds-world-assignment" to "<aqua>World Assignment",
         "gui-worlds-world-assignment-lore" to "Green = Assigned to this group\nYellow = Assigned to another group\nGray = Uses pattern/default\n\nClick a world to toggle assignment",
         "gui-worlds-back" to "<gray>Back",
@@ -1657,8 +1657,8 @@ internal object AdminMessageDefaults {
         "gui-worlds-added" to "<green>Added '{world}' to group '{group}'",
     )
 
-    /** Menu: WorldManager. */
-    private fun menuWorldmanager(): Map<String, String> = mapOf(
+    /** Menu: world manager. */
+    private fun menuWorldManager(): Map<String, String> = mapOf(
         "gui-worldmgr-world-assignments" to "<aqua>World Assignments",
         "gui-worldmgr-world-assignments-lore" to "Click a world to cycle through groups\n\nGreen = Explicitly assigned\nYellow = Pattern match\nGray = Using default group",
         "gui-worldmgr-back" to "<gray>Back",
@@ -1677,8 +1677,8 @@ internal object AdminMessageDefaults {
         "gui-worldmgr-assigned" to "<green>Assigned '{world}' to group '{group}'",
     )
 
-    /** Menu: InventoryView. */
-    private fun menuInventoryview(): Map<String, String> = mapOf(
+    /** Menu: inventory view. */
+    private fun menuInventoryView(): Map<String, String> = mapOf(
         "gui-view-no-data" to "<red>No Data",
         "gui-view-no-data-lore" to "No inventory data found for this group",
         "gui-view-back" to "<gray>Back",
@@ -1695,8 +1695,8 @@ internal object AdminMessageDefaults {
         "gui-view-title" to "<dark_aqua>{player} - {group}",
     )
 
-    /** Menu: GroupSettings. */
-    private fun menuGroupsettings(): Map<String, String> = mapOf(
+    /** Menu: group settings. */
+    private fun menuGroupSettings(): Map<String, String> = mapOf(
         "gui-settings-group-not-found" to "<red>Group Not Found",
         "gui-settings-group-settings" to "<aqua>Group Settings",
         "gui-settings-group-settings-lore" to "Configure what data is saved\nand restored for this group.\n\nClick a setting to toggle it.",
@@ -1733,8 +1733,8 @@ internal object AdminMessageDefaults {
         "gui-settings-clear-on-join-lore" to "Clear inventory when entering group",
     )
 
-    /** Menu: GroupList. */
-    private fun menuGrouplist(): Map<String, String> = mapOf(
+    /** Menu: group list. */
+    private fun menuGroupList(): Map<String, String> = mapOf(
         "gui-groups-back" to "<gray>Back",
         "gui-groups-back-lore" to "Return to main menu",
         "gui-groups-create-group" to "<green>Create Group",
@@ -1752,8 +1752,8 @@ internal object AdminMessageDefaults {
         "gui-groups-default" to "Default group",
     )
 
-    /** Menu: GroupDetail. */
-    private fun menuGroupdetail(): Map<String, String> = mapOf(
+    /** Menu: group details. */
+    private fun menuGroupDetails(): Map<String, String> = mapOf(
         "gui-groupdetail-group-not-found" to "<red>Group Not Found",
         "gui-groupdetail-settings" to "<yellow>Settings",
         "gui-groupdetail-settings-lore" to "Separate GameMode Inventories: {separate}\nSave Ender Chest: {ender_chest}",
@@ -1771,8 +1771,8 @@ internal object AdminMessageDefaults {
         "gui-patterns-none-defined-lore" to "No patterns defined",
     )
 
-    /** Menu: EnderChestView. */
-    private fun menuEnderchestview(): Map<String, String> = mapOf(
+    /** Menu: ender chest view. */
+    private fun menuEnderChestView(): Map<String, String> = mapOf(
         "gui-ender-no-data" to "<red>No Data",
         "gui-ender-no-data-lore" to "No ender chest data found",
         "gui-ender-back" to "<gray>Back",

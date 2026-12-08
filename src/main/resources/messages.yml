@@ -433,6 +433,9 @@ messages:
   # {error}: why.
   report-failed: "<red>The report could not be sent: {error}"
 
+  # Admin commands and menus. In a menu item's lore a \n starts a new line, and a line
+  # without a colour of its own is gray; item names are never italic.
+
   # ═══════════════════════════════════════
   # Menus: shared buttons
   # ═══════════════════════════════════════
@@ -1515,7 +1518,7 @@ messages:
   gui-search-result-lore: "\n<dark_gray>------- Search Result -------\n<yellow>Player: {player}\n<aqua>Group: {group}\nLocation: {location}\n<white>Quantity: {quantity}\n\n<green>Click to view player inventory"
 
   # ═══════════════════════════════════════
-  # Menu: ConfiscationVault
+  # Menu: confiscation vault
   # ═══════════════════════════════════════
   gui-vault-back: "<gray>Back"
   gui-vault-back-lore: "Close this menu"
@@ -1545,7 +1548,7 @@ messages:
   gui-vault-item-delete: "<red>Right-click to delete"
 
   # ═══════════════════════════════════════
-  # Menu: LockManager
+  # Menu: lock manager
   # ═══════════════════════════════════════
   gui-locks-create-new-lock: "<gold>Create New Lock"
   gui-locks-create-new-lock-lore: "Click to lock a player's inventory"
@@ -1583,7 +1586,7 @@ messages:
   gui-locks-actions: "\nLeft-click: Unlock player\nRight-click: View player inventory"
 
   # ═══════════════════════════════════════
-  # Menu: TemplateManager
+  # Menu: template manager
   # ═══════════════════════════════════════
   gui-templates-back: "<gray>Back"
   gui-templates-back-lore: "Return to main menu"
@@ -1642,7 +1645,7 @@ messages:
   gui-templates-more: "... and {count} more"
 
   # ═══════════════════════════════════════
-  # Menu: ExportTool
+  # Menu: export tool
   # ═══════════════════════════════════════
   gui-export-select-export-scope: "<aqua>Select Export Scope"
   gui-export-select-export-scope-lore: "Choose what to export"
@@ -1687,7 +1690,7 @@ messages:
   gui-export-failed: "<red>Export failed: {error}"
 
   # ═══════════════════════════════════════
-  # Menu: EconomyOverview
+  # Menu: economy overview
   # ═══════════════════════════════════════
   gui-economy-economy-disabled: "<red>Economy Disabled"
   gui-economy-economy-disabled-lore: "Per-group economy is not enabled\n\nEnable in config.yml:\neconomy:\n  enabled: true\n  separate-by-group: true"
@@ -1711,7 +1714,7 @@ messages:
   gui-economy-rank: "#{rank} {player}"
 
   # ═══════════════════════════════════════
-  # Menu: BulkOperations
+  # Menu: bulk operations
   # ═══════════════════════════════════════
   gui-bulk-clear-inventories: "<red>Clear Inventories"
   gui-bulk-clear-inventories-lore: "Clear all inventories for\nall players in a group\n\nClick to select a group"
@@ -1776,7 +1779,7 @@ messages:
   gui-bulk-cancel-failed: "<red>Could not cancel operation"
 
   # ═══════════════════════════════════════
-  # Menu: GroupBrowser
+  # Menu: group browser
   # ═══════════════════════════════════════
   gui-browser-back: "<gray>Back"
   gui-browser-back-lore: "Return to main menu"
@@ -1834,7 +1837,7 @@ messages:
   gui-browser-applied-with-failures: "<yellow>Applied template '{template}' to {success}/{total} players in group '{group}'"
 
   # ═══════════════════════════════════════
-  # Menu: PlayerLookup
+  # Menu: player lookup
   # ═══════════════════════════════════════
   gui-lookup-search-players: "<green>Search Players"
   gui-lookup-search-players-lore: "\nEnter a player name prefix"
@@ -1866,7 +1869,7 @@ messages:
   gui-lookup-command-hint: "<yellow>Or use: /xinv gui lookup <name>"
 
   # ═══════════════════════════════════════
-  # Menu: ItemRestrictions
+  # Menu: item restrictions
   # ═══════════════════════════════════════
   gui-restrictions-group-not-found: "<red>Group Not Found"
   gui-restrictions-group-not-found-lore: "The group '{group}' does not exist"
@@ -1909,7 +1912,7 @@ messages:
   gui-restrictions-unsaved-close: "<yellow>Warning: You have unsaved changes to restrictions!"
 
   # ═══════════════════════════════════════
-  # Menu: GroupPatterns
+  # Menu: group patterns
   # ═══════════════════════════════════════
   gui-patterns-add-pattern: "<green>Add Pattern"
   gui-patterns-add-pattern-lore: "Use command to add patterns:\n/xinv pattern add {group} <regex>\n\nExample patterns:\n  ^survival_.*  (starts with survival_)\n  .*_nether$    (ends with _nether)\n  ^(hub|lobby)$ (exactly hub or lobby)"
@@ -1936,7 +1939,7 @@ messages:
   gui-patterns-match: "<green>  {world}"
 
   # ═══════════════════════════════════════
-  # Menu: GroupEditor
+  # Menu: group editor
   # ═══════════════════════════════════════
   gui-groupedit-group-not-found: "<red>Group Not Found"
   gui-groupedit-lore-priority: "\nPriority: {priority}"
@@ -1969,7 +1972,7 @@ messages:
   gui-groupedit-delete-confirm: "<gray>Shift+click to confirm deletion"
 
   # ═══════════════════════════════════════
-  # Menu: MergePreview
+  # Menu: merge preview
   # ═══════════════════════════════════════
   gui-merge-player: "<gold>Player: {player}"
   gui-merge-player-lore: "Merging inventories between groups"
@@ -2013,7 +2016,7 @@ messages:
   gui-merge-resolve-first-lore: "{count} conflict(s) unresolved"
 
   # ═══════════════════════════════════════
-  # Menu: PlayerDetail
+  # Menu: player details
   # ═══════════════════════════════════════
   gui-player-force-save: "<green>Force Save"
   gui-player-force-save-lore: "Save player's current inventory"
@@ -2031,7 +2034,7 @@ messages:
   gui-player-reloaded: "<aqua>Reloaded {player}'s inventory."
 
   # ═══════════════════════════════════════
-  # Menu: SharedSlotsEditor
+  # Menu: shared slots
   # ═══════════════════════════════════════
   gui-shared-preset-share-hotbar: "<gold>Preset: Share Hotbar"
   gui-shared-preset-share-hotbar-lore: "Click to toggle all hotbar slots\nas shared (PRESERVE mode)"
@@ -2060,7 +2063,7 @@ messages:
   gui-shared-unsaved-close: "<yellow>Warning: You have unsaved changes to shared slots!"
 
   # ═══════════════════════════════════════
-  # Menu: PlayerList
+  # Menu: player list
   # ═══════════════════════════════════════
   gui-players-back: "<gray>Back"
   gui-players-back-lore: "Return to main menu"
@@ -2080,7 +2083,7 @@ messages:
   gui-players-entry-offline: "Status: Offline\n\n<yellow>Click to view inventory data"
 
   # ═══════════════════════════════════════
-  # Menu: GroupWorlds
+  # Menu: group worlds
   # ═══════════════════════════════════════
   gui-worlds-world-assignment: "<aqua>World Assignment"
   gui-worlds-world-assignment-lore: "Green = Assigned to this group\nYellow = Assigned to another group\nGray = Uses pattern/default\n\nClick a world to toggle assignment"
@@ -2102,7 +2105,7 @@ messages:
   gui-worlds-added: "<green>Added '{world}' to group '{group}'"
 
   # ═══════════════════════════════════════
-  # Menu: WorldManager
+  # Menu: world manager
   # ═══════════════════════════════════════
   gui-worldmgr-world-assignments: "<aqua>World Assignments"
   gui-worldmgr-world-assignments-lore: "Click a world to cycle through groups\n\nGreen = Explicitly assigned\nYellow = Pattern match\nGray = Using default group"
@@ -2122,7 +2125,7 @@ messages:
   gui-worldmgr-assigned: "<green>Assigned '{world}' to group '{group}'"
 
   # ═══════════════════════════════════════
-  # Menu: InventoryView
+  # Menu: inventory view
   # ═══════════════════════════════════════
   gui-view-no-data: "<red>No Data"
   gui-view-no-data-lore: "No inventory data found for this group"
@@ -2140,7 +2143,7 @@ messages:
   gui-view-title: "<dark_aqua>{player} - {group}"
 
   # ═══════════════════════════════════════
-  # Menu: GroupSettings
+  # Menu: group settings
   # ═══════════════════════════════════════
   gui-settings-group-not-found: "<red>Group Not Found"
   gui-settings-group-settings: "<aqua>Group Settings"
@@ -2179,7 +2182,7 @@ messages:
   gui-settings-clear-on-join-lore: "Clear inventory when entering group"
 
   # ═══════════════════════════════════════
-  # Menu: GroupList
+  # Menu: group list
   # ═══════════════════════════════════════
   gui-groups-back: "<gray>Back"
   gui-groups-back-lore: "Return to main menu"
@@ -2198,7 +2201,7 @@ messages:
   gui-groups-default: "Default group"
 
   # ═══════════════════════════════════════
-  # Menu: GroupDetail
+  # Menu: group details
   # ═══════════════════════════════════════
   gui-groupdetail-group-not-found: "<red>Group Not Found"
   gui-groupdetail-settings: "<yellow>Settings"
@@ -2217,7 +2220,7 @@ messages:
   gui-patterns-none-defined-lore: "No patterns defined"
 
   # ═══════════════════════════════════════
-  # Menu: EnderChestView
+  # Menu: ender chest view
   # ═══════════════════════════════════════
   gui-ender-no-data: "<red>No Data"
   gui-ender-no-data-lore: "No ender chest data found"

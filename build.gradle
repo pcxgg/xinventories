@@ -193,11 +193,13 @@ dependencies {
     compileOnly('com.github.MilkBowl:VaultAPI:1.7.1') {
         exclude group: 'org.bukkit', module: 'bukkit'
     }
-    compileOnly 'me.clip:placeholderapi:2.12.2'
+    compileOnly 'me.clip:placeholderapi:2.12.3'
     compileOnly 'net.luckperms:api:5.5'
     // WorldGuard for region groups (groups.yml `regions`). Only hook/WorldGuardRegionProvider uses
     // it, and only after WorldGuard was found on the server. 7.0.9 is the oldest WorldGuard for
-    // 1.20.5; the region query API used is unchanged up to the current 7.0.x. No transitive
+    // 1.20.5; the region query API used is unchanged up to the current 7.0.x (7.0.21). Held back on
+    // purpose, like the server API: compiled against the oldest WorldGuard a supported server runs,
+    // so the jar binds only to API that one has. No transitive
     // dependencies: they would bring a second Bukkit API onto the compile classpath.
     compileOnly('com.sk89q.worldguard:worldguard-core:7.0.9') { transitive = false }
     compileOnly('com.sk89q.worldguard:worldguard-bukkit:7.0.9') { transitive = false }
@@ -213,10 +215,10 @@ dependencies {
         transitive = false
     }
     // MyWorlds + BKCommonLib for NBT parsing
-    compileOnly('com.bergerkiller.bukkit:MyWorlds:1.21.11-v2') {
+    compileOnly('com.bergerkiller.bukkit:MyWorlds:2.0.1') {
         transitive = false
     }
-    compileOnly('com.bergerkiller.bukkit:BKCommonLib:1.20.4-v3') {
+    compileOnly('com.bergerkiller.bukkit:BKCommonLib:2.0.6') {
         transitive = false
     }
 
@@ -255,7 +257,7 @@ dependencies {
     // LuckPerms API for hook tests
     testImplementation 'net.luckperms:api:5.5'
     // PlaceholderAPI for hook tests
-    testImplementation 'me.clip:placeholderapi:2.12.2'
+    testImplementation 'me.clip:placeholderapi:2.12.3'
 
     // Embedded Redis for sync tests
     testImplementation 'com.github.codemonstur:embedded-redis:1.4.4'

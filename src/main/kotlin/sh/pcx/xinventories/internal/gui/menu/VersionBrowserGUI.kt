@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.gui.menu
 
+import sh.pcx.xinventories.internal.util.HistoryText
 import kotlinx.coroutines.launch
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
@@ -162,7 +163,7 @@ class VersionBrowserGUI(
 
         val lore = mutableListOf<Component>()
         lore += loreOf("gui-versions-entry-time",
-            "time" to dateFormatter.format(version.timestamp), "relative" to version.getRelativeTimeDescription())
+            "time" to dateFormatter.format(version.timestamp), "relative" to HistoryText.age(messages, null, version.timestamp))
         lore += Component.text()
             .append(messages.get("gui-versions-entry-trigger"))
             .append(formatTrigger(version.trigger))
@@ -172,7 +173,7 @@ class VersionBrowserGUI(
         version.gameMode?.let { gm ->
             lore += loreOf("gui-versions-entry-gamemode", "gamemode" to gm.name)
         }
-        lore += loreOf("gui-versions-entry-contents", "contents" to version.getItemSummary())
+        lore += loreOf("gui-versions-entry-contents", "contents" to HistoryText.contents(messages, null, version.data))
 
         // Metadata
         if (version.metadata.isNotEmpty()) {
@@ -234,7 +235,7 @@ class VersionBrowserGUI(
         ConfirmationGUI(
             plugin,
             messages.get("gui-versions-restore-title"),
-            messages.get("gui-versions-restore-line1", "time" to version.getRelativeTimeDescription()),
+            messages.get("gui-versions-restore-line1", "time" to HistoryText.age(messages, null, version.timestamp)),
             messages.get("gui-versions-restore-line2"),
             onConfirm = {
                 restoreVersion(player, version, targetPlayer)
@@ -256,7 +257,7 @@ class VersionBrowserGUI(
 
                 kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     if (result.isSuccess) {
-                        messages.sendRaw(admin, "gui-versions-restored", "time" to version.getRelativeTimeDescription())
+                        messages.sendRaw(admin, "gui-versions-restored", "time" to HistoryText.age(messages, admin, version.timestamp))
                         messages.sendRaw(targetPlayer, "gui-versions-restored-target", "admin" to admin.name)
 
                         // Log to audit
@@ -288,7 +289,7 @@ class VersionBrowserGUI(
         ConfirmationGUI(
             plugin,
             messages.get("gui-versions-delete-title"),
-            messages.get("gui-versions-delete-line1", "time" to version.getRelativeTimeDescription()),
+            messages.get("gui-versions-delete-line1", "time" to HistoryText.age(messages, null, version.timestamp)),
             messages.get("gui-versions-delete-line2"),
             onConfirm = {
                 deleteVersion(player, version)
@@ -437,7 +438,7 @@ class VersionPreviewGUI(
     private val version: InventoryVersion
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-versions-preview-title", "time" to version.getRelativeTimeDescription()),
+    plugin.serviceManager.messageService.get("gui-versions-preview-title", "time" to HistoryText.age(plugin.serviceManager.messageService, null, version.timestamp)),
     54
 ) {
 

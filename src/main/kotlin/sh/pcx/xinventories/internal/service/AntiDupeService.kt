@@ -328,18 +328,11 @@ class AntiDupeService(
     }
 
     private fun notifyAdmins(detection: DupeDetection) {
-        val message = buildString {
-            append("[xInventories] Dupe Detection: ")
-            append(detection.playerName)
-            append(" - ")
-            append(detection.type)
-            append(" (")
-            append(detection.severity)
-            append(")")
-        }
-
-        Bukkit.getOnlinePlayers()
-            .filter { it.hasPermission("xinventories.admin") }
-            .forEach { it.sendMessage(message) }
+        plugin.serviceManager.messageService.alertAdmins(
+            "admin-dupe-detected",
+            "player" to detection.playerName,
+            "type" to detection.type.name,
+            "severity" to detection.severity.name
+        )
     }
 }

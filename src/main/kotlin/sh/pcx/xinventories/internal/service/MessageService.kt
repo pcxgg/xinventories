@@ -141,6 +141,16 @@ class MessageService(private val plugin: PluginContext) {
     }
 
     /**
+     * Sends the message [key] to every online admin (`xinventories.admin`), each in their own
+     * language. Callers decide whether the notification is wanted (admin-notifications and the like).
+     */
+    fun alertAdmins(key: String, vararg placeholders: Pair<String, String>) {
+        plugin.plugin.server.onlinePlayers
+            .filter { it.hasPermission("xinventories.admin") }
+            .forEach { it.sendMessage(getWithPrefixFor(it, key, *placeholders)) }
+    }
+
+    /**
      * Sends an error notification to admins.
      */
     fun notifyAdmins(message: String) {

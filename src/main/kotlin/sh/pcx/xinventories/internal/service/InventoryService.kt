@@ -915,9 +915,9 @@ class InventoryService(
                     "Could not save ${player.name}'s '${fromGroup.name}' inventory; not switching them to " +
                         "'${toGroup.name}' so it is not lost"
                 )
-                messageService.notifyAdmins(
-                    "Could not save ${player.name}'s '${fromGroup.name}' inventory; they keep it and stay in that group. See the console."
-                )
+                if (config.features.adminNotifications) {
+                    messageService.alertAdmins("admin-switch-save-failed", "player" to player.name, "group" to fromGroup.name)
+                }
                 return false
             }
         }
@@ -1422,9 +1422,9 @@ class InventoryService(
             "Not loading ${player.name}'s inventory: another server still held their network lock after " +
                 "${waitedMillis}ms. Disconnecting them; nothing was loaded or saved."
         )
-        messageService.notifyAdmins(
-            "${player.name} was disconnected: another server still held their inventory lock. See the console."
-        )
+        if (config.features.adminNotifications) {
+            messageService.alertAdmins("admin-locked-elsewhere", "player" to player.name)
+        }
         val reason = messageService.stripTags(messageService.getRawFor(player, "inventory-locked-elsewhere"))
         onPlayerThread(player) { p ->
             @Suppress("DEPRECATION") // kick(Component) is Paper-only; kickPlayer works on Spigot too
@@ -1516,21 +1516,21 @@ class InventoryService(
                 (result.quarantinedTo?.let { " A copy is in $it." } ?: "")
         )
         messageService.send(player, "inventory-unreadable", "group" to group)
-        messageService.notifyAdmins(
-            "Could not read ${player.name}'s '$group' inventory (${result.error.message}). " +
-                "Nothing was applied or saved over it; see the console."
-        )
+        if (config.features.adminNotifications) {
+            messageService.alertAdmins(
+                "admin-inventory-unreadable",
+                "player" to player.name, "group" to group, "error" to (result.error.message ?: result.error.javaClass.simpleName)
+            )
+        }
     }
 
     private fun reportUnreadableItems(player: Player, group: String, result: LoadResult) {
         if (result !is LoadResult.Found || result.data.unreadableItems == 0) return
         val count = result.data.unreadableItems.toString()
         messageService.send(player, "inventory-items-unreadable", "count" to count, "group" to group)
-        messageService.notifyAdmins(
-            "$count item(s) of ${player.name}'s '$group' inventory could not be read and were left out. " +
-                (result.quarantinedTo?.let { "The original record was copied to ${it.path}." }
-                    ?: "")
-        )
+        if (config.features.adminNotifications) {
+            messageService.alertAdmins("admin-items-unreadable", "count" to count, "player" to player.name, "group" to group)
+        }
     }
 
     private fun notifySwitch(player: Player, fromGroup: String, toGroup: String) {

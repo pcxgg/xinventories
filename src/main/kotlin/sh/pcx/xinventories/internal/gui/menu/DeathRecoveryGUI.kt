@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.gui.menu
 
+import sh.pcx.xinventories.internal.util.HistoryText
 import kotlinx.coroutines.launch
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
@@ -163,11 +164,11 @@ class DeathRecoveryGUI(
         meta.displayName(nameOf("gui-deaths-entry", "number" to displayNumber.toString()))
         meta.lore(loreOf("gui-deaths-entry-lore",
             "time" to dateFormatter.format(deathRecord.timestamp),
-            "relative" to deathRecord.getRelativeTimeDescription(),
-            "cause" to deathRecord.getDeathDescription(),
+            "relative" to HistoryText.age(messages, null, deathRecord.timestamp),
+            "cause" to HistoryText.deathCause(messages, null, deathRecord),
             "location" to deathRecord.getLocationString(),
             "group" to deathRecord.group,
-            "contents" to deathRecord.getItemSummary()))
+            "contents" to HistoryText.contents(messages, null, deathRecord.inventoryData)))
         item.itemMeta = meta
 
         return GUIItem(item) { event ->
@@ -204,7 +205,7 @@ class DeathRecoveryGUI(
         ConfirmationGUI(
             plugin,
             messages.get("gui-deaths-restore-title"),
-            messages.get("gui-deaths-restore-line1", "time" to deathRecord.getRelativeTimeDescription()),
+            messages.get("gui-deaths-restore-line1", "time" to HistoryText.age(messages, null, deathRecord.timestamp)),
             messages.get("gui-versions-restore-line2"),
             onConfirm = {
                 restoreDeathInventory(player, deathRecord, targetPlayer)
@@ -225,7 +226,7 @@ class DeathRecoveryGUI(
 
                 kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     if (result.isSuccess) {
-                        messages.sendRaw(admin, "gui-deaths-restored", "time" to deathRecord.getRelativeTimeDescription())
+                        messages.sendRaw(admin, "gui-deaths-restored", "time" to HistoryText.age(messages, admin, deathRecord.timestamp))
                         messages.sendRaw(targetPlayer, "gui-deaths-restored-target", "admin" to admin.name)
 
                         // Log to audit
@@ -257,7 +258,7 @@ class DeathRecoveryGUI(
         ConfirmationGUI(
             plugin,
             messages.get("gui-deaths-delete-title"),
-            messages.get("gui-deaths-delete-line1", "time" to deathRecord.getRelativeTimeDescription()),
+            messages.get("gui-deaths-delete-line1", "time" to HistoryText.age(messages, null, deathRecord.timestamp)),
             messages.get("gui-versions-delete-line2"),
             onConfirm = {
                 deleteDeathRecord(player, deathRecord)
@@ -312,7 +313,7 @@ class DeathRecoveryGUI(
             .name(messages.get("gui-deaths-death-statistics"))
             .lore(messages.lines("gui-deaths-death-statistics-lore", "count" to deathRecords.size.toString()))
             .lore(if (deathRecords.isNotEmpty()) {
-                messages.lines("gui-deaths-most-recent", "time" to deathRecords.first().getRelativeTimeDescription())
+                messages.lines("gui-deaths-most-recent", "time" to HistoryText.age(messages, null, deathRecords.first().timestamp))
             } else {
                 messages.lines("gui-deaths-none-recorded")
             })
@@ -387,7 +388,7 @@ class DeathPreviewGUI(
     private val deathRecord: DeathRecord
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-deaths-preview-title", "time" to deathRecord.getRelativeTimeDescription()),
+    plugin.serviceManager.messageService.get("gui-deaths-preview-title", "time" to HistoryText.age(plugin.serviceManager.messageService, null, deathRecord.timestamp)),
     54
 ) {
 
@@ -458,7 +459,7 @@ class DeathPreviewGUI(
         setItem(45, GUIItemBuilder()
             .material(Material.SKELETON_SKULL)
             .name(messages.get("gui-deaths-death-info"))
-            .lore(messages.lines("gui-deaths-death-info-lore", "time" to dateFormatter.format(deathRecord.timestamp), "cause" to deathRecord.getDeathDescription(), "location" to deathRecord.getLocationString()))
+            .lore(messages.lines("gui-deaths-death-info-lore", "time" to dateFormatter.format(deathRecord.timestamp), "cause" to HistoryText.deathCause(messages, null, deathRecord), "location" to deathRecord.getLocationString()))
             .build()
         )
 
@@ -522,7 +523,7 @@ class DeathPreviewGUI(
         ConfirmationGUI(
             plugin,
             messages.get("gui-deaths-restore-title"),
-            messages.get("gui-deaths-restore-line1", "time" to deathRecord.getRelativeTimeDescription()),
+            messages.get("gui-deaths-restore-line1", "time" to HistoryText.age(messages, null, deathRecord.timestamp)),
             messages.get("gui-versions-restore-line2"),
             onConfirm = {
                 restoreDeathInventory(admin, targetPlayer)
@@ -543,7 +544,7 @@ class DeathPreviewGUI(
 
                 kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     if (result.isSuccess) {
-                        messages.sendRaw(admin, "gui-deaths-restored", "time" to deathRecord.getRelativeTimeDescription())
+                        messages.sendRaw(admin, "gui-deaths-restored", "time" to HistoryText.age(messages, admin, deathRecord.timestamp))
                         messages.sendRaw(targetPlayer, "gui-deaths-restored-target", "admin" to admin.name)
 
                         // Log to audit

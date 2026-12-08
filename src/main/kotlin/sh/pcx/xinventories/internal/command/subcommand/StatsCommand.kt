@@ -83,7 +83,7 @@ class StatsCommand : Subcommand {
             sender.sendMessage(Component.empty())
             sender.sendMessage(Component.text("  ").append(messages.getFor(sender, "stats-heading-sync")))
             sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-status"), messages.getRawFor(sender, "stats-enabled"), NamedTextColor.GREEN))
-            sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-server-id"), metrics.syncServerId ?: "N/A"))
+            sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-server-id"), metrics.syncServerId ?: messages.getRawFor(sender, "value-none")))
         }
 
         // Audit (if enabled)

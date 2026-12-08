@@ -266,7 +266,7 @@ class ExpirationCommand : Subcommand {
         )
 
         excluded.forEach { uuid ->
-            val name = Bukkit.getOfflinePlayer(uuid).name ?: "Unknown"
+            val name = Bukkit.getOfflinePlayer(uuid).name ?: messages.getRawFor(sender, "name-unknown")
             messages.sendRaw(sender, "expiration-excluded-entry",
                 "name" to name,
                 "uuid" to uuid.toString().substring(0, 8)

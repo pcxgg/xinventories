@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.util.HistoryText
 import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.util.PlayerLookup
 import org.bukkit.Bukkit
@@ -77,8 +78,8 @@ class HistoryCommand : Subcommand {
                 "group" to version.group,
                 "trigger" to version.trigger.name.lowercase().replace("_", " "),
                 "time" to formattedTime,
-                "relative_time" to version.getRelativeTimeDescription(),
-                "items" to version.getItemSummary()
+                "relative_time" to HistoryText.age(messages, sender, version.timestamp),
+                "items" to HistoryText.contents(messages, sender, version.data)
             )
         }
 

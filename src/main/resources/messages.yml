@@ -170,6 +170,31 @@ messages:
   # Admin notifications
   admin-error: "<dark_red>[xInventories Error]</dark_red> <red>{message}</red>"
   admin-warning: "<gold>[xInventories Warning]</gold> <yellow>{message}</yellow>"
+  # Words put into other messages: how long ago a version or death was taken, what it holds, what caused a death (plain text).
+  history-age-now: "just now"
+  history-age-minutes: "{count} minutes ago"
+  history-age-hours: "{count} hours ago"
+  history-age-days: "{count} days ago"
+  history-age-weeks: "{count} weeks ago"
+  history-contents-items: "{count} items"
+  history-contents-armor: "{count} armor"
+  history-contents-offhand: "off hand"
+  history-contents-ender: "{count} ender chest"
+  history-contents-empty: "empty"
+  history-death-by-player: "Killed by player {killer}"
+  history-death-by: "Killed by {killer}"
+  history-death-unknown: "Unknown cause"
+  error-unknown: "Unknown error"
+  name-unknown: "Unknown"
+  value-none: "N/A"
+  language-not-a-code: "not a language code (such as de or pt_br)"
+  admin-switch-save-failed: "<red>Could not save <white>{player}</white>'s <aqua>{group}</aqua> inventory; they keep it and stay in that group. See the console."
+  admin-locked-elsewhere: "<red><white>{player}</white> was disconnected: another server still held their inventory lock. See the console."
+  admin-inventory-unreadable: "<red>Could not read <white>{player}</white>'s <aqua>{group}</aqua> inventory (<white>{error}</white>). Nothing was applied or saved over it; see the console."
+  admin-items-unreadable: "<yellow>{count} item(s) of <white>{player}</white>'s <aqua>{group}</aqua> inventory could not be read and were left out. A copy of the original record was kept; see the console."
+  admin-restriction-blocked: "<yellow><white>{player}</white> had {count} restricted item(s) blocked in group <aqua>{group}</aqua>."
+  admin-restriction-removed: "<yellow><white>{player}</white> had {count} restricted item(s) removed in group <aqua>{group}</aqua>."
+  admin-dupe-detected: "<red>Possible duplication: <white>{player}</white> - {type} ({severity})"
 
   # ═══════════════════════════════════════
   # Inventory Versioning

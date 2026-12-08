@@ -747,7 +747,11 @@ class RestrictionServiceTest {
                 player, group, config, violations, RestrictionAction.ENTERING
             )
 
-            verify { Logging.notifyAdmins(any()) }
+            verify {
+                messageService.alertAdmins(
+                    "admin-restriction-removed", "player" to "TestPlayer", "count" to "1", "group" to group.name
+                )
+            }
 
             unmockkStatic(Bukkit::class)
         }

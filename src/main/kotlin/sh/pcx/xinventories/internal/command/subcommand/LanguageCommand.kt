@@ -44,7 +44,7 @@ class LanguageCommand : Subcommand {
             return true
         }
         if (!ServiceClient.LANGUAGE_CODE.matches(code)) {
-            messages.send(sender, "language-failed", "code" to args[1], "error" to "not a language code (such as de or pt_br)")
+            messages.send(sender, "language-failed", "code" to args[1], "error" to messages.getRawFor(sender, "language-not-a-code"))
             return true
         }
         messages.send(sender, "language-downloading", "code" to code)

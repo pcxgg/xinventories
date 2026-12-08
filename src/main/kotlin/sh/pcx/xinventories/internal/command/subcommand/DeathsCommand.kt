@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.command.subcommand
 
+import sh.pcx.xinventories.internal.util.HistoryText
 import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.util.PlayerLookup
 import org.bukkit.Bukkit
@@ -95,7 +96,7 @@ class DeathsCommand : Subcommand {
                     onFailure = { error ->
                         messages.send(sender, "death-restore-failed",
                             "player" to targetPlayer.name,
-                            "error" to (error.message ?: "Unknown error")
+                            "error" to (error.message ?: messages.getRawFor(sender, "error-unknown"))
                         )
                     }
                 )
@@ -131,11 +132,11 @@ class DeathsCommand : Subcommand {
                 messages.send(sender, "death-record-detail-id", "id" to deathRecord.id)
                 messages.send(sender, "death-record-detail-time",
                     "time" to dateFormatter.format(deathRecord.timestamp),
-                    "relative_time" to deathRecord.getRelativeTimeDescription()
+                    "relative_time" to HistoryText.age(messages, sender, deathRecord.timestamp)
                 )
                 messages.send(sender, "death-record-detail-location", "location" to deathRecord.getLocationString())
-                messages.send(sender, "death-record-detail-cause", "cause" to deathRecord.getDeathDescription())
-                messages.send(sender, "death-record-detail-items", "items" to deathRecord.getItemSummary())
+                messages.send(sender, "death-record-detail-cause", "cause" to HistoryText.deathCause(messages, sender, deathRecord))
+                messages.send(sender, "death-record-detail-items", "items" to HistoryText.contents(messages, sender, deathRecord.inventoryData))
             }
 
             else -> {
@@ -159,10 +160,10 @@ class DeathsCommand : Subcommand {
                         "id" to death.id.substring(0, 8),
                         "full_id" to death.id,
                         "location" to death.getLocationString(),
-                        "cause" to death.getDeathDescription(),
+                        "cause" to HistoryText.deathCause(messages, sender, death),
                         "time" to formattedTime,
-                        "relative_time" to death.getRelativeTimeDescription(),
-                        "items" to death.getItemSummary()
+                        "relative_time" to HistoryText.age(messages, sender, death.timestamp),
+                        "items" to HistoryText.contents(messages, sender, death.inventoryData)
                     )
                 }
 

@@ -66,7 +66,7 @@ class RestrictCommand : Subcommand {
                 if (validationResult.isFailure) {
                     messages.send(sender, "invalid-pattern",
                         "pattern" to pattern,
-                        "error" to (validationResult.exceptionOrNull()?.message ?: "Unknown error")
+                        "error" to (validationResult.exceptionOrNull()?.message ?: messages.getRawFor(sender, "error-unknown"))
                     )
                     return true
                 }
@@ -221,7 +221,7 @@ class RestrictCommand : Subcommand {
                         if (validationResult.isFailure) {
                             messages.send(sender, "invalid-pattern",
                                 "pattern" to pattern,
-                                "error" to (validationResult.exceptionOrNull()?.message ?: "Unknown error")
+                                "error" to (validationResult.exceptionOrNull()?.message ?: messages.getRawFor(sender, "error-unknown"))
                             )
                             return true
                         }

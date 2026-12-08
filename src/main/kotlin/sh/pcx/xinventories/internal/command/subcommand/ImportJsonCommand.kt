@@ -54,7 +54,7 @@ class ImportJsonCommand : Subcommand {
                     sender.sendMessage("")
                     messages.sendRaw(sender, "importjson-version", "version" to result.version.toString())
                     messages.sendRaw(sender, "importjson-players", "count" to result.playerCount.toString())
-                    messages.sendRaw(sender, "importjson-group", "group" to (result.groupName ?: "N/A"))
+                    messages.sendRaw(sender, "importjson-group", "group" to (result.groupName ?: messages.getRawFor(sender, "value-none")))
 
                     if (result.warnings.isNotEmpty()) {
                         sender.sendMessage("")

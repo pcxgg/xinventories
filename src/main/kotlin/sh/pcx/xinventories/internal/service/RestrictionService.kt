@@ -289,8 +289,12 @@ class RestrictionService(
 
         // Notify admins
         if (config.notifyAdmins && violations.isNotEmpty()) {
-            val message = "Player ${player.name} had ${violations.size} restricted items ${if (shouldBlock) "blocked" else "removed"} in group ${group.name}"
-            Logging.notifyAdmins(message)
+            val placeholders = arrayOf("player" to player.name, "count" to violations.size.toString(), "group" to group.name)
+            if (shouldBlock) {
+                messageService.alertAdmins("admin-restriction-blocked", *placeholders)
+            } else {
+                messageService.alertAdmins("admin-restriction-removed", *placeholders)
+            }
         }
 
         return !shouldBlock

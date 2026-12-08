@@ -28,7 +28,7 @@ class MessagesContractTest : MessagesContract() {
 
     /** MessageService's calls that take a key: send, sendRaw, getFor, getRawFor, getWithPrefixFor, ... */
     override fun sendingCall(): Pattern = Pattern.compile(
-        "(?:\\bsend|\\bsendRaw|\\bgetFor|\\bgetRaw|\\bgetRawFor|\\bgetWithPrefix|\\bgetWithPrefixFor|\\bbroadcastAll" +
+        "(?:\\bsend|\\bsendRaw|\\bgetFor|\\bgetRaw|\\bgetRawFor|\\bgetWithPrefix|\\bgetWithPrefixFor|\\bbroadcastAll|\\balertAdmins" +
             "|\\bNotice|messageService\\.get|messages\\.get|messageService\\.lines|messages\\.lines|\\bnameOf|\\bloreOf)\\(" +
             "(?:[^()\"]|\\([^()]*\\))*?\"([a-z][a-z0-9-]*)\"(\\s*\\+)?"
     )

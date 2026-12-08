@@ -55,7 +55,7 @@ class TemplateCommand : Subcommand {
                 } else {
                     templates.sortedBy { it.name }.forEach { template ->
                         val creator = template.createdBy?.let {
-                            Bukkit.getOfflinePlayer(it).name ?: "Unknown"
+                            Bukkit.getOfflinePlayer(it).name ?: messages.getRawFor(sender, "name-unknown")
                         } ?: "System"
 
                         messages.sendRaw(sender, "template-list-entry",
@@ -93,7 +93,7 @@ class TemplateCommand : Subcommand {
                 }
 
                 val creator = template.createdBy?.let {
-                    Bukkit.getOfflinePlayer(it).name ?: "Unknown"
+                    Bukkit.getOfflinePlayer(it).name ?: messages.getRawFor(sender, "name-unknown")
                 } ?: "System"
                 messages.sendRaw(sender, "template-view-creator", "value" to creator)
                 messages.sendRaw(sender, "template-view-created", "value" to dateFormatter.format(template.createdAt))
@@ -161,7 +161,7 @@ class TemplateCommand : Subcommand {
                         )
                     },
                     onFailure = { error ->
-                        messages.send(sender, "template-create-failed", "error" to (error.message ?: "Unknown error"))
+                        messages.send(sender, "template-create-failed", "error" to (error.message ?: messages.getRawFor(sender, "error-unknown")))
                     }
                 )
             }

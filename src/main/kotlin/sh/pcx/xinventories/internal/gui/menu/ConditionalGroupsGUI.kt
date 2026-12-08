@@ -45,7 +45,7 @@ class ConditionalGroupsGUI(
     private val groupName: String
 ) : AbstractGUI(
     plugin,
-    Component.text("Conditions: $groupName", NamedTextColor.DARK_PURPLE),
+    plugin.serviceManager.messageService.get("gui-conditions-title", "group" to groupName),
     54
 ) {
     private val group: Group? = plugin.serviceManager.groupService.getGroup(groupName)
@@ -73,8 +73,8 @@ class ConditionalGroupsGUI(
             // Group not found
             setItem(22, GUIItemBuilder()
                 .material(Material.BARRIER)
-                .name("Group Not Found", NamedTextColor.RED)
-                .lore("The group '$groupName' does not exist")
+                .name(messages.get("gui-conditions-group-not-found"))
+                .lore(messages.lines("gui-conditions-group-not-found-lore", "group" to groupName))
                 .build()
             )
             setItem(49, GUIComponents.closeButton(messages))
@@ -93,15 +93,10 @@ class ConditionalGroupsGUI(
 
         setItem(10, GUIItemBuilder()
             .material(Material.NAME_TAG)
-            .name("Permission Condition", NamedTextColor.GOLD)
-            .lore(if (workingConditions.permission != null) {
-                "Current: ${workingConditions.permission}"
-            } else {
-                "Not set"
-            })
-            .lore("")
-            .lore("Left-click: Set permission")
-            .lore("Right-click: Remove permission")
+            .name(messages.get("gui-conditions-permission-condition"))
+            .lore(workingConditions.permission?.let { messages.lines("gui-conditions-current", "value" to it) }
+                ?: messages.lines("gui-conditions-not-set"))
+            .lore(messages.lines("gui-conditions-lore-left-click-set"))
             .onClick { event ->
                 when (event.click) {
                     ClickType.RIGHT, ClickType.SHIFT_RIGHT -> {
@@ -122,11 +117,8 @@ class ConditionalGroupsGUI(
         // Permission info
         setItem(11, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Permission Info", NamedTextColor.AQUA)
-            .lore("Permission conditions check if a player")
-            .lore("has a specific permission node.")
-            .lore("")
-            .lore("Example: xinventories.group.vip")
+            .name(messages.get("gui-conditions-permission-info"))
+            .lore(messages.lines("gui-conditions-permission-info-lore"))
             .build()
         )
 
@@ -134,27 +126,24 @@ class ConditionalGroupsGUI(
 
         setItem(19, GUIItemBuilder()
             .material(Material.CLOCK)
-            .name("Schedule Conditions", NamedTextColor.YELLOW)
-            .lore("Time ranges when this group is active")
-            .lore("")
+            .name(messages.get("gui-conditions-schedule-conditions"))
+            .lore(messages.lines("gui-conditions-schedule-conditions-lore"))
             .apply {
                 val schedules = workingConditions.schedule
                 if (schedules.isNullOrEmpty()) {
-                    lore("No schedules defined")
+                    lore(messages.lines("gui-conditions-no-schedules"))
                 } else {
                     schedules.take(5).forEach { range ->
                         val start = dateTimeFormatter.format(range.getStartZoned())
                         val end = dateTimeFormatter.format(range.getEndZoned())
-                        lore("- $start to $end")
+                        lore(messages.lines("gui-conditions-schedule-entry", "start" to start, "end" to end))
                     }
                     if (schedules.size > 5) {
-                        lore("... and ${schedules.size - 5} more")
+                        lore(messages.lines("gui-conditions-more", "count" to (schedules.size - 5).toString()))
                     }
                 }
             }
-            .lore("")
-            .lore("Left-click: Add schedule")
-            .lore("Right-click: Clear all schedules")
+            .lore(messages.lines("gui-conditions-lore-left-click-add"))
             .onClick { event ->
                 when (event.click) {
                     ClickType.RIGHT, ClickType.SHIFT_RIGHT -> {
@@ -175,12 +164,8 @@ class ConditionalGroupsGUI(
         // Schedule info
         setItem(20, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Schedule Info", NamedTextColor.AQUA)
-            .lore("Schedule conditions limit when the")
-            .lore("group is active to specific time ranges.")
-            .lore("")
-            .lore("Format: yyyy-MM-dd'T'HH:mm:ss")
-            .lore("Example: 2026-01-01T00:00:00")
+            .name(messages.get("gui-conditions-schedule-info"))
+            .lore(messages.lines("gui-conditions-schedule-info-lore"))
             .build()
         )
 
@@ -188,15 +173,10 @@ class ConditionalGroupsGUI(
 
         setItem(23, GUIItemBuilder()
             .material(Material.REPEATER)
-            .name("Cron Condition", NamedTextColor.LIGHT_PURPLE)
-            .lore(if (workingConditions.cron != null) {
-                "Current: ${workingConditions.cron}"
-            } else {
-                "Not set"
-            })
-            .lore("")
-            .lore("Left-click: Set cron expression")
-            .lore("Right-click: Remove cron")
+            .name(messages.get("gui-conditions-cron-condition"))
+            .lore(workingConditions.cron?.let { messages.lines("gui-conditions-current", "value" to it) }
+                ?: messages.lines("gui-conditions-not-set"))
+            .lore(messages.lines("gui-conditions-lore-left-click-set-2"))
             .onClick { event ->
                 when (event.click) {
                     ClickType.RIGHT, ClickType.SHIFT_RIGHT -> {
@@ -217,13 +197,8 @@ class ConditionalGroupsGUI(
         // Cron info
         setItem(24, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Cron Info", NamedTextColor.AQUA)
-            .lore("Cron expressions define recurring")
-            .lore("time-based conditions.")
-            .lore("")
-            .lore("Format: minute hour day month weekday")
-            .lore("Example: 0 18-22 * * FRI,SAT")
-            .lore("(Fridays and Saturdays 6-10 PM)")
+            .name(messages.get("gui-conditions-cron-info"))
+            .lore(messages.lines("gui-conditions-cron-info-lore"))
             .build()
         )
 
@@ -231,25 +206,22 @@ class ConditionalGroupsGUI(
 
         setItem(28, GUIItemBuilder()
             .material(Material.OAK_SIGN)
-            .name("Placeholder Conditions", NamedTextColor.GREEN)
-            .lore("PlaceholderAPI-based conditions")
-            .lore("")
+            .name(messages.get("gui-conditions-placeholder-conditions"))
+            .lore(messages.lines("gui-conditions-placeholder-conditions-lore"))
             .apply {
                 val placeholders = workingConditions.getAllPlaceholderConditions()
                 if (placeholders.isEmpty()) {
-                    lore("No placeholders defined")
+                    lore(messages.lines("gui-conditions-no-placeholders"))
                 } else {
                     placeholders.take(5).forEach { cond ->
-                        lore("- ${cond.toDisplayString()}")
+                        lore(messages.lines("gui-conditions-placeholder-entry", "condition" to cond.toDisplayString()))
                     }
                     if (placeholders.size > 5) {
-                        lore("... and ${placeholders.size - 5} more")
+                        lore(messages.lines("gui-conditions-more", "count" to (placeholders.size - 5).toString()))
                     }
                 }
             }
-            .lore("")
-            .lore("Left-click: Add placeholder condition")
-            .lore("Right-click: Clear all placeholders")
+            .lore(messages.lines("gui-conditions-lore-left-click-add-2"))
             .onClick { event ->
                 when (event.click) {
                     ClickType.RIGHT, ClickType.SHIFT_RIGHT -> {
@@ -273,14 +245,8 @@ class ConditionalGroupsGUI(
         // Placeholder info
         setItem(29, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Placeholder Info", NamedTextColor.AQUA)
-            .lore("Placeholder conditions evaluate")
-            .lore("PlaceholderAPI placeholders.")
-            .lore("")
-            .lore("Format: %placeholder% operator value")
-            .lore("Example: %player_level% >= 50")
-            .lore("")
-            .lore("Operators: =, !=, >, <, >=, <=, contains")
+            .name(messages.get("gui-conditions-placeholder-info"))
+            .lore(messages.lines("gui-conditions-placeholder-info-lore"))
             .build()
         )
 
@@ -291,9 +257,8 @@ class ConditionalGroupsGUI(
 
         setItem(40, GUIItemBuilder()
             .material(Material.ENDER_EYE)
-            .name("Test Conditions", NamedTextColor.DARK_AQUA)
-            .lore("Click to test conditions against")
-            .lore("yourself or another player")
+            .name(messages.get("gui-conditions-test-conditions"))
+            .lore(messages.lines("gui-conditions-test-conditions-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 testConditionsAgainstPlayer(player, player)
@@ -306,10 +271,9 @@ class ConditionalGroupsGUI(
         // Back button
         setItem(45, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.RED)
-            .lore("Return to group list")
-            .lore("")
-            .lore(if (hasChanges) "Warning: Unsaved changes!" else "")
+            .name(messages.get("gui-conditions-back"))
+            .lore(messages.lines("gui-conditions-back-lore"))
+            .lore(messages.lines(if (hasChanges) "gui-conditions-unsaved-warning" else "gui-conditions-no-unsaved"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupListGUI(plugin).open(player)
@@ -320,15 +284,15 @@ class ConditionalGroupsGUI(
         // Cancel button
         setItem(47, GUIItemBuilder()
             .material(Material.RED_WOOL)
-            .name("Cancel", NamedTextColor.RED)
-            .lore("Discard all changes")
+            .name(messages.get("gui-conditions-cancel"))
+            .lore(messages.lines("gui-conditions-cancel-lore"))
             .onClick { event ->
                 hasChanges = false
                 workingConditions = group.conditions?.copy() ?: GroupConditions.empty()
                 setupItems()
                 refreshInventory()
                 val player = event.whoClicked as Player
-                player.sendMessage(Component.text("Changes discarded.", NamedTextColor.YELLOW))
+                messages.sendRaw(player, "gui-conditions-discarded")
             }
             .build()
         )
@@ -336,14 +300,13 @@ class ConditionalGroupsGUI(
         // Save button
         setItem(51, GUIItemBuilder()
             .material(if (hasChanges) Material.LIME_WOOL else Material.GRAY_WOOL)
-            .name(if (hasChanges) "Save Changes" else "No Changes",
-                  if (hasChanges) NamedTextColor.GREEN else NamedTextColor.GRAY)
-            .lore(if (hasChanges) "Click to save conditions" else "Make changes to enable saving")
+            .name(messages.get(if (hasChanges) "gui-conditions-save" else "gui-conditions-no-changes"))
+            .lore(messages.lines(if (hasChanges) "gui-conditions-save-lore" else "gui-conditions-no-changes-lore"))
             .onClick { event ->
                 if (hasChanges) {
                     saveChanges()
                     val player = event.whoClicked as Player
-                    player.sendMessage(Component.text("Conditions saved!", NamedTextColor.GREEN))
+                    messages.sendRaw(player, "gui-conditions-saved")
                     setupItems()
                     refreshInventory()
                 }
@@ -359,15 +322,9 @@ class ConditionalGroupsGUI(
         val requireAll = workingConditions.requireAll
         return GUIItemBuilder()
             .material(if (requireAll) Material.IRON_BARS else Material.STRING)
-            .name(if (requireAll) "Mode: Require ALL" else "Mode: Require ANY",
-                  if (requireAll) NamedTextColor.RED else NamedTextColor.GREEN)
-            .lore(if (requireAll) {
-                "ALL conditions must be met (AND logic)"
-            } else {
-                "ANY condition can be met (OR logic)"
-            })
-            .lore("")
-            .lore("Click to toggle")
+            .name(messages.get(if (requireAll) "gui-conditions-mode-all" else "gui-conditions-mode-any"))
+            .lore(messages.lines(if (requireAll) "gui-conditions-mode-all-lore" else "gui-conditions-mode-any-lore"))
+            .lore(messages.lines("gui-conditions-lore-click-to-toggle"))
             .onClick { event ->
                 workingConditions = workingConditions.copy(requireAll = !workingConditions.requireAll)
                 hasChanges = true
@@ -387,10 +344,7 @@ class ConditionalGroupsGUI(
                 setItem(slot, GUIItemBuilder()
                     .material(Material.COMPARATOR)
                     .name(condition.placeholder, NamedTextColor.YELLOW)
-                    .lore("Operator: ${condition.operator.name}")
-                    .lore("Value: ${condition.value}")
-                    .lore("")
-                    .lore("Click to remove")
+                    .lore(messages.lines("gui-conditions-lore-operator-value-click", "operator" to condition.operator.name, "value" to condition.value))
                     .onClick { event ->
                         removePlaceholderCondition(condition)
                         hasChanges = true
@@ -407,7 +361,7 @@ class ConditionalGroupsGUI(
             val slot = placeholderSlots[i]
             setItem(slot, GUIItemBuilder()
                 .material(Material.LIGHT_GRAY_STAINED_GLASS_PANE)
-                .name("Empty Slot", NamedTextColor.GRAY)
+                .name(messages.get("gui-conditions-empty-slot"))
                 .build()
             )
         }
@@ -428,14 +382,14 @@ class ConditionalGroupsGUI(
 
     private fun startPermissionInput(player: Player) {
         player.closeInventory()
-        player.sendMessage(Component.text("Enter the permission node (e.g., xinventories.group.vip):", NamedTextColor.YELLOW))
+        messages.sendRaw(player, "gui-conditions-enter-permission")
 
         plugin.inputManager.awaitChatInput(player) { input ->
             val permission = input.trim()
             if (permission.isNotEmpty()) {
                 workingConditions = workingConditions.copy(permission = permission)
                 hasChanges = true
-                player.sendMessage(Component.text("Permission set: $permission", NamedTextColor.GREEN))
+                messages.sendRaw(player, "gui-conditions-permission-set", "permission" to permission)
             }
             reopenGUI(player)
         }
@@ -443,10 +397,10 @@ class ConditionalGroupsGUI(
 
     private fun startScheduleInput(player: Player) {
         player.closeInventory()
-        player.sendMessage(Component.text("Enter the schedule start time (yyyy-MM-dd'T'HH:mm:ss or YYYY-MM-DD HH:mm):", NamedTextColor.YELLOW))
+        messages.sendRaw(player, "gui-conditions-enter-start")
 
         plugin.inputManager.awaitChatInput(player) { startInput ->
-            player.sendMessage(Component.text("Enter the schedule end time:", NamedTextColor.YELLOW))
+            messages.sendRaw(player, "gui-conditions-enter-end")
 
             plugin.inputManager.awaitChatInput(player) { endInput ->
                 val range = TimeRange.fromStrings(
@@ -459,9 +413,9 @@ class ConditionalGroupsGUI(
                     currentSchedules.add(range)
                     workingConditions = workingConditions.copy(schedule = currentSchedules)
                     hasChanges = true
-                    player.sendMessage(Component.text("Schedule added!", NamedTextColor.GREEN))
+                    messages.sendRaw(player, "gui-conditions-schedule-added")
                 } else {
-                    player.sendMessage(Component.text("Invalid date format. Use yyyy-MM-dd'T'HH:mm:ss", NamedTextColor.RED))
+                    messages.sendRaw(player, "gui-conditions-invalid-date")
                 }
 
                 reopenGUI(player)
@@ -471,15 +425,15 @@ class ConditionalGroupsGUI(
 
     private fun startCronInput(player: Player) {
         player.closeInventory()
-        player.sendMessage(Component.text("Enter the cron expression (minute hour day month weekday):", NamedTextColor.YELLOW))
-        player.sendMessage(Component.text("Example: 0 18-22 * * FRI,SAT", NamedTextColor.GRAY))
+        messages.sendRaw(player, "gui-conditions-enter-cron")
+        messages.sendRaw(player, "gui-conditions-cron-example")
 
         plugin.inputManager.awaitChatInput(player) { input ->
             val cron = input.trim()
             if (cron.isNotEmpty()) {
                 workingConditions = workingConditions.copy(cron = cron)
                 hasChanges = true
-                player.sendMessage(Component.text("Cron expression set: $cron", NamedTextColor.GREEN))
+                messages.sendRaw(player, "gui-conditions-cron-set", "cron" to cron)
             }
             reopenGUI(player)
         }
@@ -487,23 +441,23 @@ class ConditionalGroupsGUI(
 
     private fun startPlaceholderInput(player: Player) {
         player.closeInventory()
-        player.sendMessage(Component.text("Enter the placeholder (e.g., %player_level%):", NamedTextColor.YELLOW))
+        messages.sendRaw(player, "gui-conditions-enter-placeholder")
 
         plugin.inputManager.awaitChatInput(player) { placeholderInput ->
             val placeholder = placeholderInput.trim()
 
-            player.sendMessage(Component.text("Enter the operator (=, !=, >, <, >=, <=, contains):", NamedTextColor.YELLOW))
+            messages.sendRaw(player, "gui-conditions-enter-operator")
 
             plugin.inputManager.awaitChatInput(player) { operatorInput ->
                 val operator = ComparisonOperator.fromString(operatorInput.trim())
 
                 if (operator == null) {
-                    player.sendMessage(Component.text("Invalid operator. Use: =, !=, >, <, >=, <=, contains", NamedTextColor.RED))
+                    messages.sendRaw(player, "gui-conditions-invalid-operator")
                     reopenGUI(player)
                     return@awaitChatInput
                 }
 
-                player.sendMessage(Component.text("Enter the comparison value:", NamedTextColor.YELLOW))
+                messages.sendRaw(player, "gui-conditions-enter-value")
 
                 plugin.inputManager.awaitChatInput(player) { valueInput ->
                     val value = valueInput.trim()
@@ -519,7 +473,7 @@ class ConditionalGroupsGUI(
                     }
 
                     hasChanges = true
-                    player.sendMessage(Component.text("Placeholder condition added: ${condition.toDisplayString()}", NamedTextColor.GREEN))
+                    messages.sendRaw(player, "gui-conditions-placeholder-added", "condition" to condition.toDisplayString())
 
                     reopenGUI(player)
                 }
@@ -529,7 +483,7 @@ class ConditionalGroupsGUI(
 
     private fun testConditionsAgainstPlayer(viewer: Player, target: Player) {
         if (!workingConditions.hasConditions()) {
-            viewer.sendMessage(Component.text("No conditions defined for this group.", NamedTextColor.YELLOW))
+            messages.sendRaw(viewer, "gui-conditions-test-none")
             return
         }
 
@@ -541,22 +495,17 @@ class ConditionalGroupsGUI(
 
         val result = plugin.serviceManager.conditionEvaluator.evaluateConditions(target, testGroup, useCache = false)
 
-        viewer.sendMessage(Component.text("=== Condition Test Results ===", NamedTextColor.GOLD))
-        viewer.sendMessage(Component.text("Target: ${target.name}", NamedTextColor.GRAY))
-        viewer.sendMessage(Component.text("Group: $groupName", NamedTextColor.GRAY))
-        viewer.sendMessage(Component.text(
-            "Result: ${if (result.matches) "MATCH" else "NO MATCH"}",
-            if (result.matches) NamedTextColor.GREEN else NamedTextColor.RED
-        ))
+        messages.sendRaw(viewer, if (result.matches) "gui-conditions-test-match" else "gui-conditions-test-no-match",
+            "player" to target.name, "group" to groupName)
 
         if (result.matchedConditions.isNotEmpty()) {
-            viewer.sendMessage(Component.text("Matched: ${result.matchedConditions.joinToString(", ")}", NamedTextColor.GREEN))
+            messages.sendRaw(viewer, "gui-conditions-test-matched", "conditions" to result.matchedConditions.joinToString(", "))
         }
         if (result.failedConditions.isNotEmpty()) {
-            viewer.sendMessage(Component.text("Failed: ${result.failedConditions.joinToString(", ")}", NamedTextColor.RED))
+            messages.sendRaw(viewer, "gui-conditions-test-failed", "conditions" to result.failedConditions.joinToString(", "))
         }
 
-        viewer.sendMessage(Component.text("Mode: ${if (workingConditions.requireAll) "ALL required" else "ANY sufficient"}", NamedTextColor.GRAY))
+        messages.sendRaw(viewer, if (workingConditions.requireAll) "gui-conditions-test-mode-all" else "gui-conditions-test-mode-any")
     }
 
     private fun reopenGUI(player: Player) {
@@ -604,9 +553,7 @@ class ConditionalGroupsGUI(
     override fun onClose(event: InventoryCloseEvent) {
         if (hasChanges) {
             val player = event.player as? Player ?: return
-            player.sendMessage(
-                Component.text("Warning: You have unsaved changes to conditions!", NamedTextColor.YELLOW)
-            )
+            messages.sendRaw(player, "gui-conditions-unsaved-close")
         }
     }
 }

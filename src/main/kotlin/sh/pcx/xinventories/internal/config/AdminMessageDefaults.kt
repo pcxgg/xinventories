@@ -15,6 +15,7 @@ internal object AdminMessageDefaults {
         putAll(xinvSync())
         putAll(xinvDebug())
         putAll(xinvAudit())
+        putAll(xinvGui())
     }
 
     /** Menus: shared buttons. */
@@ -232,5 +233,34 @@ internal object AdminMessageDefaults {
         "audit-entry" to "<gray>[{time}] <yellow>{actor}</yellow> <green>{action}</green> <aqua>{target}",
         "audit-entry-destructive" to "<gray>[{time}] <yellow>{actor}</yellow> <red>{action}</red> <aqua>{target}",
         "audit-entry-group" to "<gray> in <white>{group}",
+    )
+
+    /** /xinv gui. */
+    private fun xinvGui(): Map<String, String> = mapOf(
+        "guicmd-players-only" to "This command can only be used by players.",
+        "guicmd-unknown-subcommand" to "<red>Unknown subcommand: {sub}",
+        "guicmd-usage" to "<gray>Usage: {usage}",
+        "guicmd-available" to "<gray>Available: {list}",
+        "guicmd-no-permission-templates" to "<red>You don't have permission to manage templates.",
+        "guicmd-no-permission-groups" to "<red>You don't have permission to browse groups.",
+        "guicmd-no-permission-bulk" to "<red>You don't have permission to use bulk operations.",
+        "guicmd-no-permission-search" to "<red>You don't have permission to search inventories.",
+        "guicmd-search-name-usage" to "<red>Usage: /xinv gui search name <text>",
+        "guicmd-search-material-usage" to "<red>Usage: /xinv gui search material <material>",
+        "guicmd-unknown-material" to "<red>Unknown material: {material}",
+        "guicmd-search-enchantment-usage" to "<red>Usage: /xinv gui search enchantment <enchantment>",
+        "guicmd-unknown-enchantment" to "<red>Unknown enchantment: {enchantment}",
+        "guicmd-unknown-search-type" to "<red>Unknown search type: {type}",
+        "guicmd-search-types" to "<gray>Available: name, material, enchantment",
+        "guicmd-no-permission-editor" to "<red>You don't have permission to edit inventories.",
+        "guicmd-editor-usage" to "<red>Usage: /xinv gui editor <player> [group]",
+        "guicmd-player-not-found" to "<red>Player '{player}' not found.",
+        "guicmd-group-not-found" to "<red>Group '{group}' not found.",
+        "guicmd-no-permission-versions" to "<red>You don't have permission to view versions.",
+        "guicmd-versions-usage" to "<red>Usage: /xinv gui versions <player> [group]",
+        "guicmd-no-permission-deaths" to "<red>You don't have permission to view death records.",
+        "guicmd-deaths-usage" to "<red>Usage: /xinv gui deaths <player>",
+        "guicmd-no-permission-compare" to "<red>You don't have permission to compare inventories.",
+        "guicmd-compare-usage" to "<red>Usage: /xinv gui compare <player1> <player2>",
     )
 }

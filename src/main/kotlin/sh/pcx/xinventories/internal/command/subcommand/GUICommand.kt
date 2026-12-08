@@ -52,8 +52,9 @@ class GUICommand : Subcommand {
     private val subcommands = listOf("compare", "templates", "groups", "bulk", "search", "lookup", "editor", "versions", "deaths")
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
+        val messages = plugin.serviceManager.messageService
         if (sender !is Player) {
-            sender.sendMessage("This command can only be used by players.")
+            messages.sendRaw(sender, "guicmd-players-only")
             return true
         }
 
@@ -73,9 +74,9 @@ class GUICommand : Subcommand {
             "versions" -> handleVersions(plugin, sender, args.drop(1).toTypedArray())
             "deaths" -> handleDeaths(plugin, sender, args.drop(1).toTypedArray())
             else -> {
-                sender.sendMessage(Component.text("Unknown subcommand: ${args[0]}", NamedTextColor.RED))
-                sender.sendMessage(Component.text("Usage: $usage", NamedTextColor.GRAY))
-                sender.sendMessage(Component.text("Available: ${subcommands.joinToString(", ")}", NamedTextColor.GRAY))
+                messages.sendRaw(sender, "guicmd-unknown-subcommand", "sub" to args[0])
+                messages.sendRaw(sender, "guicmd-usage", "usage" to usage)
+                messages.sendRaw(sender, "guicmd-available", "list" to subcommands.joinToString(", "))
             }
         }
 
@@ -83,32 +84,36 @@ class GUICommand : Subcommand {
     }
 
     private fun handleTemplates(plugin: PluginContext, sender: Player) {
+        val messages = plugin.serviceManager.messageService
         if (!sender.hasPermission("xinventories.admin.templates")) {
-            sender.sendMessage(Component.text("You don't have permission to manage templates.", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-no-permission-templates")
             return
         }
         TemplateManagerGUI(plugin).open(sender)
     }
 
     private fun handleGroups(plugin: PluginContext, sender: Player) {
+        val messages = plugin.serviceManager.messageService
         if (!sender.hasPermission("xinventories.admin.groups")) {
-            sender.sendMessage(Component.text("You don't have permission to browse groups.", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-no-permission-groups")
             return
         }
         GroupBrowserGUI(plugin).open(sender)
     }
 
     private fun handleBulk(plugin: PluginContext, sender: Player) {
+        val messages = plugin.serviceManager.messageService
         if (!sender.hasPermission("xinventories.admin.bulk")) {
-            sender.sendMessage(Component.text("You don't have permission to use bulk operations.", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-no-permission-bulk")
             return
         }
         BulkOperationsGUI(plugin).open(sender)
     }
 
     private fun handleSearch(plugin: PluginContext, sender: Player, args: Array<String>) {
+        val messages = plugin.serviceManager.messageService
         if (!sender.hasPermission("xinventories.admin.search")) {
-            sender.sendMessage(Component.text("You don't have permission to search inventories.", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-no-permission-search")
             return
         }
 
@@ -120,7 +125,7 @@ class GUICommand : Subcommand {
         when (args[0].lowercase()) {
             "name" -> {
                 if (args.size < 2) {
-                    sender.sendMessage(Component.text("Usage: /xinv gui search name <text>", NamedTextColor.RED))
+                    messages.sendRaw(sender, "guicmd-search-name-usage")
                     return
                 }
                 val query = args.drop(1).joinToString(" ")
@@ -128,20 +133,20 @@ class GUICommand : Subcommand {
             }
             "material" -> {
                 if (args.size < 2) {
-                    sender.sendMessage(Component.text("Usage: /xinv gui search material <material>", NamedTextColor.RED))
+                    messages.sendRaw(sender, "guicmd-search-material-usage")
                     return
                 }
                 val materialName = args[1].uppercase()
                 val material = Material.matchMaterial(materialName)
                 if (material == null) {
-                    sender.sendMessage(Component.text("Unknown material: $materialName", NamedTextColor.RED))
+                    messages.sendRaw(sender, "guicmd-unknown-material", "material" to materialName)
                     return
                 }
                 SearchScopeSelectGUI(plugin, SearchType.MATERIAL, material = material).open(sender)
             }
             "enchantment" -> {
                 if (args.size < 2) {
-                    sender.sendMessage(Component.text("Usage: /xinv gui search enchantment <enchantment>", NamedTextColor.RED))
+                    messages.sendRaw(sender, "guicmd-search-enchantment-usage")
                     return
                 }
                 val enchantName = args[1].lowercase()
@@ -149,14 +154,14 @@ class GUICommand : Subcommand {
                     it.key.key.equals(enchantName, ignoreCase = true)
                 }
                 if (enchantment == null) {
-                    sender.sendMessage(Component.text("Unknown enchantment: $enchantName", NamedTextColor.RED))
+                    messages.sendRaw(sender, "guicmd-unknown-enchantment", "enchantment" to enchantName)
                     return
                 }
                 SearchScopeSelectGUI(plugin, SearchType.ENCHANTMENT, enchantment = enchantment).open(sender)
             }
             else -> {
-                sender.sendMessage(Component.text("Unknown search type: ${args[0]}", NamedTextColor.RED))
-                sender.sendMessage(Component.text("Available: name, material, enchantment", NamedTextColor.GRAY))
+                messages.sendRaw(sender, "guicmd-unknown-search-type", "type" to args[0])
+                messages.sendRaw(sender, "guicmd-search-types")
             }
         }
     }
@@ -169,13 +174,14 @@ class GUICommand : Subcommand {
     }
 
     private suspend fun handleEditor(plugin: PluginContext, sender: Player, args: Array<String>) {
+        val messages = plugin.serviceManager.messageService
         if (!sender.hasPermission("xinventories.admin.edit")) {
-            sender.sendMessage(Component.text("You don't have permission to edit inventories.", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-no-permission-editor")
             return
         }
 
         if (args.isEmpty()) {
-            sender.sendMessage(Component.text("Usage: /xinv gui editor <player> [group]", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-editor-usage")
             return
         }
 
@@ -183,7 +189,7 @@ class GUICommand : Subcommand {
         val player = PlayerLookup.find(plugin, playerName)
 
         if (player == null) {
-            sender.sendMessage(Component.text("Player '$playerName' not found.", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-player-not-found", "player" to playerName)
             return
         }
 
@@ -194,7 +200,7 @@ class GUICommand : Subcommand {
         }
 
         if (plugin.serviceManager.groupService.getGroup(groupName) == null) {
-            sender.sendMessage(Component.text("Group '$groupName' not found.", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-group-not-found", "group" to groupName)
             return
         }
 
@@ -208,13 +214,14 @@ class GUICommand : Subcommand {
     }
 
     private suspend fun handleVersions(plugin: PluginContext, sender: Player, args: Array<String>) {
+        val messages = plugin.serviceManager.messageService
         if (!sender.hasPermission("xinventories.admin.versions")) {
-            sender.sendMessage(Component.text("You don't have permission to view versions.", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-no-permission-versions")
             return
         }
 
         if (args.isEmpty()) {
-            sender.sendMessage(Component.text("Usage: /xinv gui versions <player> [group]", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-versions-usage")
             return
         }
 
@@ -222,7 +229,7 @@ class GUICommand : Subcommand {
         val player = PlayerLookup.find(plugin, playerName)
 
         if (player == null) {
-            sender.sendMessage(Component.text("Player '$playerName' not found.", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-player-not-found", "player" to playerName)
             return
         }
 
@@ -237,13 +244,14 @@ class GUICommand : Subcommand {
     }
 
     private suspend fun handleDeaths(plugin: PluginContext, sender: Player, args: Array<String>) {
+        val messages = plugin.serviceManager.messageService
         if (!sender.hasPermission("xinventories.admin.deaths")) {
-            sender.sendMessage(Component.text("You don't have permission to view death records.", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-no-permission-deaths")
             return
         }
 
         if (args.isEmpty()) {
-            sender.sendMessage(Component.text("Usage: /xinv gui deaths <player>", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-deaths-usage")
             return
         }
 
@@ -251,7 +259,7 @@ class GUICommand : Subcommand {
         val player = PlayerLookup.find(plugin, playerName)
 
         if (player == null) {
-            sender.sendMessage(Component.text("Player '$playerName' not found.", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-player-not-found", "player" to playerName)
             return
         }
 
@@ -263,13 +271,14 @@ class GUICommand : Subcommand {
     }
 
     private suspend fun handleCompare(plugin: PluginContext, sender: Player, args: Array<String>) {
+        val messages = plugin.serviceManager.messageService
         if (!sender.hasPermission("xinventories.admin.compare")) {
-            sender.sendMessage(Component.text("You don't have permission to compare inventories.", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-no-permission-compare")
             return
         }
 
         if (args.size < 2) {
-            sender.sendMessage(Component.text("Usage: /xinv gui compare <player1> <player2>", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-compare-usage")
             return
         }
 
@@ -281,12 +290,12 @@ class GUICommand : Subcommand {
         val player2 = PlayerLookup.find(plugin, player2Name)
 
         if (player1 == null) {
-            sender.sendMessage(Component.text("Player '$player1Name' not found.", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-player-not-found", "player" to player1Name)
             return
         }
 
         if (player2 == null) {
-            sender.sendMessage(Component.text("Player '$player2Name' not found.", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-player-not-found", "player" to player2Name)
             return
         }
 
@@ -299,7 +308,7 @@ class GUICommand : Subcommand {
 
         // Verify group exists
         if (plugin.serviceManager.groupService.getGroup(groupName) == null) {
-            sender.sendMessage(Component.text("Group '$groupName' not found.", NamedTextColor.RED))
+            messages.sendRaw(sender, "guicmd-group-not-found", "group" to groupName)
             return
         }
 

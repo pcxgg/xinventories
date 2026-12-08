@@ -46,6 +46,15 @@ messages:
   storage-restored: "<green>Inventory storage is back; your inventory is up to date."
   storage-unavailable-admin: "<red>xInventories cannot reach its storage (<white>{reason}</white>). Inventories are not switched, loaded or saved over until it is back; it is retried in the background. See <aqua>/xinv status</aqua>."
   storage-restored-admin: "<green>xInventories reached its storage again; waiting saves are written and online players are brought up to date."
+  # /xinv status. {type}: storage type; {since}, {next}: seconds; {attempts}: reconnect attempts so far.
+  status-header: "<gold><bold>xInventories status</bold></gold>"
+  status-storage-connected: "<gray>Storage: <white>{type}</white>, <green>connected</green>"
+  status-storage-connecting: "<gray>Storage: <white>{type}</white>, <red>not connected since the start</red> <gray>({since} s, {attempts} attempt(s) so far, next in {next} s)"
+  status-storage-lost: "<gray>Storage: <white>{type}</white>, <red>connection lost</red> <gray>({since} s ago, {attempts} attempt(s) so far, next in {next} s)"
+  status-storage-error: "<gray>Last error: <white>{error}"
+  status-protected: "<yellow>Protected mode: inventories are not switched, loaded or saved over until storage is back."
+  status-pending: "<gray>Saves waiting for storage: <white>{count}"
+  status-awaiting: "<gray>Online players not loaded yet (joined while storage was unavailable): <white>{count}"
 
   # Inventory switch notifications
   inventory-switched: "<gray>Inventory switched: <aqua>{from_group}</aqua> → <green>{to_group}</green>"

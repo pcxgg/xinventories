@@ -759,7 +759,7 @@ class CommandManagerTest {
                 "balance", "import",
                 "merge", "export", "importjson",
                 "bulk", "audit", "stats",
-                "expiration", "tempgroup"
+                "expiration", "tempgroup", "status"
             )
 
             expectedNames.forEach { expected ->

@@ -83,6 +83,7 @@ permissions:
       xinventories.command.save: true
       xinventories.command.save.others: true
       xinventories.command.snapshot: true
+      xinventories.command.status: true
       xinventories.command.sync: true
       xinventories.command.sync.unlock: true
       xinventories.command.template: true
@@ -116,6 +117,7 @@ permissions:
       xinventories.command.mine: true
       xinventories.command.mine.death: true
       xinventories.command.debug: true
+      xinventories.command.status: true
       xinventories.command.balance: true
       xinventories.command.balance.set: true
       xinventories.command.balance.transfer: true
@@ -341,6 +343,10 @@ permissions:
 
   xinventories.command.import:
     description: Import from other plugins
+    default: op
+
+  xinventories.command.status:
+    description: See whether storage can be reached (/xinv status)
     default: op
 
   xinventories.command.sync:

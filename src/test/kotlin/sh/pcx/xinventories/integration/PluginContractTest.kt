@@ -33,7 +33,7 @@ class PluginContractTest : PluginContract() {
 
     override fun consoleCommands(): List<String> = listOf(
         "xinv", "xinv save KitPlayer", "xinv group list", "xinv cache stats", "xinv stats", "xinv backup list",
-        "xinv sync status", "xinv itemformat status", "xinv reload"
+        "xinv sync status", "xinv itemformat status", "xinv status", "xinv reload"
     )
 
     override fun reloadCommand(): String = "xinv reload"

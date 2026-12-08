@@ -4,6 +4,7 @@ import sh.pcx.xinventories.internal.util.PlayerLookup
 import sh.pcx.xinventories.PluginContext
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
+import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.platform.sendMessage
 
 /**
@@ -27,7 +28,7 @@ class ImportJsonCommand : Subcommand {
         val exportService = plugin.serviceManager.exportService
 
         if (args.isEmpty()) {
-            showHelp(sender)
+            showHelp(messages, sender)
             return true
         }
 
@@ -50,26 +51,26 @@ class ImportJsonCommand : Subcommand {
                 if (result.valid) {
                     messages.sendRaw(sender, "import-validation-success")
                     sender.sendMessage("")
-                    sender.sendMessage("  Version: ${result.version}")
-                    sender.sendMessage("  Players: ${result.playerCount}")
-                    sender.sendMessage("  Group: ${result.groupName ?: "N/A"}")
+                    messages.sendRaw(sender, "importjson-version", "version" to result.version.toString())
+                    messages.sendRaw(sender, "importjson-players", "count" to result.playerCount.toString())
+                    messages.sendRaw(sender, "importjson-group", "group" to (result.groupName ?: "N/A"))
 
                     if (result.warnings.isNotEmpty()) {
                         sender.sendMessage("")
-                        sender.sendMessage("Warnings:")
+                        messages.sendRaw(sender, "importjson-warnings")
                         result.warnings.forEach { warning ->
-                            sender.sendMessage("  - $warning")
+                            messages.sendRaw(sender, "importjson-list-entry", "text" to warning)
                         }
                     }
 
                     sender.sendMessage("")
-                    sender.sendMessage("File is valid and ready for import.")
+                    messages.sendRaw(sender, "importjson-valid")
                 } else {
                     messages.sendRaw(sender, "import-validation-failed")
                     sender.sendMessage("")
-                    sender.sendMessage("Errors:")
+                    messages.sendRaw(sender, "importjson-errors")
                     result.errors.forEach { error ->
-                        sender.sendMessage("  - $error")
+                        messages.sendRaw(sender, "importjson-list-entry", "text" to error)
                     }
                 }
 
@@ -122,12 +123,12 @@ class ImportJsonCommand : Subcommand {
 
                 if (result.errors.isNotEmpty()) {
                     sender.sendMessage("")
-                    sender.sendMessage("Errors (${result.errors.size}):")
+                    messages.sendRaw(sender, "importjson-errors-count", "count" to result.errors.size.toString())
                     result.errors.take(5).forEach { error ->
-                        sender.sendMessage("  - $error")
+                        messages.sendRaw(sender, "importjson-list-entry", "text" to error)
                     }
                     if (result.errors.size > 5) {
-                        sender.sendMessage("  ... and ${result.errors.size - 5} more")
+                        messages.sendRaw(sender, "importjson-errors-more", "count" to (result.errors.size - 5).toString())
                     }
                 }
 
@@ -196,7 +197,7 @@ class ImportJsonCommand : Subcommand {
 
                     if (result.errors.isNotEmpty()) {
                         result.errors.forEach { error ->
-                            sender.sendMessage("  - $error")
+                            messages.sendRaw(sender, "importjson-list-entry", "text" to error)
                         }
                     }
                 }
@@ -206,21 +207,8 @@ class ImportJsonCommand : Subcommand {
         }
     }
 
-    private fun showHelp(sender: CommandSender) {
-        sender.sendMessage("Import inventory data from JSON:")
-        sender.sendMessage("")
-        sender.sendMessage("  /xinv importjson <player> <file> [group] [--overwrite]")
-        sender.sendMessage("    Import data for a specific player")
-        sender.sendMessage("    Use --overwrite to replace existing data")
-        sender.sendMessage("")
-        sender.sendMessage("  /xinv importjson bulk <file> [group] [--overwrite]")
-        sender.sendMessage("    Import a bulk export file (multiple players)")
-        sender.sendMessage("")
-        sender.sendMessage("  /xinv importjson validate <file>")
-        sender.sendMessage("    Validate a file without importing")
-        sender.sendMessage("")
-        sender.sendMessage("Files are read from: plugins/xInventories/exports/")
-        sender.sendMessage("Or specify an absolute path")
+    private fun showHelp(messages: MessageService, sender: CommandSender) {
+        messages.sendRaw(sender, "importjson-help")
     }
 
     override fun tabComplete(plugin: PluginContext, sender: CommandSender, args: Array<String>): List<String> {

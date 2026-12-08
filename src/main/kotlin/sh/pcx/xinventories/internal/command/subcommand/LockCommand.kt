@@ -32,7 +32,7 @@ class LockCommand : Subcommand {
         val config = plugin.configManager.mainConfig.locking
 
         if (!config.enabled) {
-            sender.sendMessage(Component.text("Inventory locking is disabled in config.", NamedTextColor.RED))
+            messages.sendRaw(sender, "lock-disabled")
             return true
         }
 
@@ -47,35 +47,22 @@ class LockCommand : Subcommand {
                 val locks = lockingService.getLockedPlayers()
 
                 if (locks.isEmpty()) {
-                    sender.sendMessage(Component.text("No players are currently locked.", NamedTextColor.YELLOW))
+                    messages.sendRaw(sender, "lock-list-none")
                     return true
                 }
 
-                sender.sendMessage(Component.text()
-                    .append(Component.text("=== ", NamedTextColor.DARK_GRAY))
-                    .append(Component.text("Locked Players (${locks.size})", NamedTextColor.GOLD, TextDecoration.BOLD))
-                    .append(Component.text(" ===", NamedTextColor.DARK_GRAY))
-                    .build())
+                messages.sendRaw(sender, "lock-list-header", "count" to locks.size.toString())
 
                 for (lock in locks) {
                     val playerName = Bukkit.getOfflinePlayer(lock.playerUuid).name ?: lock.playerUuid.toString()
-                    val lockedByName = lock.lockedBy?.let { Bukkit.getOfflinePlayer(it).name } ?: "System"
+                    val lockedByName = lock.lockedBy?.let { Bukkit.getOfflinePlayer(it).name }
+                        ?: messages.getRawFor(sender, "lock-by-system")
 
-                    sender.sendMessage(Component.text()
-                        .append(Component.text("  - ", NamedTextColor.DARK_GRAY))
-                        .append(Component.text(playerName, NamedTextColor.WHITE))
-                        .append(Component.text(" by ", NamedTextColor.GRAY))
-                        .append(Component.text(lockedByName, NamedTextColor.AQUA))
-                        .append(Component.text(" (", NamedTextColor.GRAY))
-                        .append(Component.text(lock.getRemainingTimeString(), NamedTextColor.YELLOW))
-                        .append(Component.text(")", NamedTextColor.GRAY))
-                        .build())
+                    messages.sendRaw(sender, "lock-list-entry",
+                        "player" to playerName, "by" to lockedByName, "time" to lock.getRemainingTimeString())
 
                     lock.reason?.let { reason ->
-                        sender.sendMessage(Component.text()
-                            .append(Component.text("    Reason: ", NamedTextColor.DARK_GRAY))
-                            .append(Component.text(reason, NamedTextColor.GRAY))
-                            .build())
+                        messages.sendRaw(sender, "lock-list-reason", "reason" to reason)
                     }
                 }
 
@@ -93,46 +80,24 @@ class LockCommand : Subcommand {
                 val target = PlayerLookup.find(plugin, targetName)
 
                 if (target == null) {
-                    sender.sendMessage(Component.text("Player '$targetName' not found.", NamedTextColor.RED))
+                    messages.sendRaw(sender, "lock-player-not-found", "player" to targetName)
                     return true
                 }
 
                 val lock = lockingService.getLock(target.uniqueId)
 
                 if (lock == null) {
-                    sender.sendMessage(Component.text()
-                        .append(Component.text(target.name ?: targetName, NamedTextColor.WHITE))
-                        .append(Component.text(" is not locked.", NamedTextColor.GREEN))
-                        .build())
+                    messages.sendRaw(sender, "lock-status-unlocked", "player" to (target.name ?: targetName))
                 } else {
-                    val lockedByName = lock.lockedBy?.let { Bukkit.getOfflinePlayer(it).name } ?: "System"
+                    val lockedByName = lock.lockedBy?.let { Bukkit.getOfflinePlayer(it).name }
+                        ?: messages.getRawFor(sender, "lock-by-system")
 
-                    sender.sendMessage(Component.text()
-                        .append(Component.text(target.name ?: targetName, NamedTextColor.WHITE))
-                        .append(Component.text(" is ", NamedTextColor.GRAY))
-                        .append(Component.text("LOCKED", NamedTextColor.RED, TextDecoration.BOLD))
-                        .build())
-
-                    sender.sendMessage(Component.text()
-                        .append(Component.text("  Locked by: ", NamedTextColor.GRAY))
-                        .append(Component.text(lockedByName, NamedTextColor.AQUA))
-                        .build())
-
-                    sender.sendMessage(Component.text()
-                        .append(Component.text("  Expires: ", NamedTextColor.GRAY))
-                        .append(Component.text(lock.getRemainingTimeString(), NamedTextColor.YELLOW))
-                        .build())
-
-                    sender.sendMessage(Component.text()
-                        .append(Component.text("  Scope: ", NamedTextColor.GRAY))
-                        .append(Component.text(lock.scope.name, NamedTextColor.WHITE))
-                        .build())
+                    messages.sendRaw(sender, "lock-status-locked",
+                        "player" to (target.name ?: targetName), "by" to lockedByName,
+                        "time" to lock.getRemainingTimeString(), "scope" to lock.scope.name)
 
                     lock.reason?.let { reason ->
-                        sender.sendMessage(Component.text()
-                            .append(Component.text("  Reason: ", NamedTextColor.GRAY))
-                            .append(Component.text(reason, NamedTextColor.WHITE))
-                            .build())
+                        messages.sendRaw(sender, "lock-reason", "reason" to reason)
                     }
                 }
 
@@ -145,16 +110,13 @@ class LockCommand : Subcommand {
                 val target = PlayerLookup.find(plugin, targetName)
 
                 if (target == null) {
-                    sender.sendMessage(Component.text("Player '$targetName' not found.", NamedTextColor.RED))
+                    messages.sendRaw(sender, "lock-player-not-found", "player" to targetName)
                     return true
                 }
 
                 // Check if already locked
                 if (lockingService.isLocked(target.uniqueId)) {
-                    sender.sendMessage(Component.text()
-                        .append(Component.text(target.name ?: targetName, NamedTextColor.WHITE))
-                        .append(Component.text(" is already locked.", NamedTextColor.RED))
-                        .build())
+                    messages.sendRaw(sender, "lock-already-locked", "player" to (target.name ?: targetName))
                     return true
                 }
 
@@ -191,26 +153,16 @@ class LockCommand : Subcommand {
                 val lock = lockingService.lockInventoryAsync(target.uniqueId, lockedBy, duration, reason)
 
                 if (lock == null) {
-                    sender.sendMessage(Component.text("Failed to lock inventory (may have been cancelled).", NamedTextColor.RED))
+                    messages.sendRaw(sender, "lock-failed")
                     return true
                 }
 
                 // Success message
-                sender.sendMessage(Component.text()
-                    .append(Component.text("Locked inventory for ", NamedTextColor.GREEN))
-                    .append(Component.text(target.name ?: targetName, NamedTextColor.WHITE, TextDecoration.BOLD))
-                    .build())
-
-                sender.sendMessage(Component.text()
-                    .append(Component.text("  Duration: ", NamedTextColor.GRAY))
-                    .append(Component.text(lock.getRemainingTimeString(), NamedTextColor.YELLOW))
-                    .build())
+                messages.sendRaw(sender, "lock-locked",
+                    "player" to (target.name ?: targetName), "time" to lock.getRemainingTimeString())
 
                 if (reason != null) {
-                    sender.sendMessage(Component.text()
-                        .append(Component.text("  Reason: ", NamedTextColor.GRAY))
-                        .append(Component.text(reason, NamedTextColor.WHITE))
-                        .build())
+                    messages.sendRaw(sender, "lock-reason", "reason" to reason)
                 }
 
                 // Notify the locked player if online

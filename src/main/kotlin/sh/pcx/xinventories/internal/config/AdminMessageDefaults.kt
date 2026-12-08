@@ -16,6 +16,9 @@ internal object AdminMessageDefaults {
         putAll(xinvDebug())
         putAll(xinvAudit())
         putAll(xinvGui())
+        putAll(xinvImportjson())
+        putAll(xinvLock())
+        putAll(xinvBalance())
     }
 
     /** Menus: shared buttons. */
@@ -262,5 +265,57 @@ internal object AdminMessageDefaults {
         "guicmd-deaths-usage" to "<red>Usage: /xinv gui deaths <player>",
         "guicmd-no-permission-compare" to "<red>You don't have permission to compare inventories.",
         "guicmd-compare-usage" to "<red>Usage: /xinv gui compare <player1> <player2>",
+    )
+
+    /** /xinv importjson. */
+    private fun xinvImportjson(): Map<String, String> = mapOf(
+        "importjson-version" to "  Version: {version}",
+        "importjson-players" to "  Players: {count}",
+        "importjson-group" to "  Group: {group}",
+        "importjson-warnings" to "Warnings:",
+        "importjson-list-entry" to "  - {text}",
+        "importjson-valid" to "File is valid and ready for import.",
+        "importjson-errors" to "Errors:",
+        "importjson-errors-count" to "Errors ({count}):",
+        "importjson-errors-more" to "  ... and {count} more",
+        "importjson-help" to "Import inventory data from JSON:\n\n  /xinv importjson <player> <file> [group] [--overwrite]\n    Import data for a specific player\n    Use --overwrite to replace existing data\n\n  /xinv importjson bulk <file> [group] [--overwrite]\n    Import a bulk export file (multiple players)\n\n  /xinv importjson validate <file>\n    Validate a file without importing\n\nFiles are read from: plugins/xInventories/exports/\nOr specify an absolute path",
+    )
+
+    /** /xinv lock. */
+    private fun xinvLock(): Map<String, String> = mapOf(
+        "lock-disabled" to "<red>Inventory locking is disabled in config.",
+        "lock-list-none" to "<yellow>No players are currently locked.",
+        "lock-list-header" to "<dark_gray>=== <gold><bold>Locked Players ({count})</bold></gold> ===",
+        "lock-by-system" to "System",
+        "lock-list-entry" to "<dark_gray>  - <white>{player}</white><gray> by <aqua>{by}</aqua> (<yellow>{time}</yellow>)",
+        "lock-list-reason" to "<dark_gray>    Reason: <gray>{reason}",
+        "lock-player-not-found" to "<red>Player '{player}' not found.",
+        "lock-status-unlocked" to "<white>{player}<green> is not locked.",
+        "lock-status-locked" to "<white>{player}<gray> is <red><bold>LOCKED</bold></red>\n<gray>  Locked by: <aqua>{by}\n<gray>  Expires: <yellow>{time}\n<gray>  Scope: <white>{scope}",
+        "lock-reason" to "<gray>  Reason: <white>{reason}",
+        "lock-already-locked" to "<white>{player}<red> is already locked.",
+        "lock-failed" to "<red>Failed to lock inventory (may have been cancelled).",
+        "lock-locked" to "<green>Locked inventory for <white><bold>{player}</bold></white>\n<gray>  Duration: <yellow>{time}",
+    )
+
+    /** /xinv balance. */
+    private fun xinvBalance(): Map<String, String> = mapOf(
+        "balance-usage" to "Usage: {usage}",
+        "balance-set-usage" to "Usage: /xinv balance set <player> <group> <amount>",
+        "balance-transfer-usage" to "Usage: /xinv balance transfer <player> <from> <to> <amount>",
+        "balance-player-set-usage" to "Usage: /xinv balance <player> set <group> <amount>",
+        "balance-player-transfer-usage" to "Usage: /xinv balance <player> transfer <from> <to> <amount>",
+        "balance-own-group" to "{amount} in group '{group}'",
+        "balance-player-group" to "{player}'s balance in '{group}': {amount}",
+        "balance-none" to "No balances found.",
+        "balance-own-header" to "Your balances:",
+        "balance-player-header" to "{player}'s balances:",
+        "balance-entry" to "  {group}: {amount}",
+        "balance-total" to "  Total: {amount}",
+        "balance-invalid-amount" to "Invalid amount. Must be a positive number.",
+        "balance-set" to "Set {player}'s balance in '{group}' to {amount}",
+        "balance-set-failed" to "Failed to set balance.",
+        "balance-transferred" to "Transferred {amount} from '{from}' to '{to}' for {player}",
+        "balance-transfer-failed" to "Failed to transfer. Insufficient funds or invalid groups.",
     )
 }

@@ -710,3 +710,59 @@ messages:
   guicmd-deaths-usage: "<red>Usage: /xinv gui deaths <player>"
   guicmd-no-permission-compare: "<red>You don't have permission to compare inventories."
   guicmd-compare-usage: "<red>Usage: /xinv gui compare <player1> <player2>"
+
+  # ═══════════════════════════════════════
+  # /xinv importjson
+  # ═══════════════════════════════════════
+  importjson-version: "  Version: {version}"
+  importjson-players: "  Players: {count}"
+  importjson-group: "  Group: {group}"
+  importjson-warnings: "Warnings:"
+  importjson-list-entry: "  - {text}"
+  importjson-valid: "File is valid and ready for import."
+  importjson-errors: "Errors:"
+  importjson-errors-count: "Errors ({count}):"
+  importjson-errors-more: "  ... and {count} more"
+  importjson-help: "Import inventory data from JSON:\n\n  /xinv importjson <player> <file> [group] [--overwrite]\n    Import data for a specific player\n    Use --overwrite to replace existing data\n\n  /xinv importjson bulk <file> [group] [--overwrite]\n    Import a bulk export file (multiple players)\n\n  /xinv importjson validate <file>\n    Validate a file without importing\n\nFiles are read from: plugins/xInventories/exports/\nOr specify an absolute path"
+
+  # ═══════════════════════════════════════
+  # /xinv lock
+  # ═══════════════════════════════════════
+  lock-disabled: "<red>Inventory locking is disabled in config."
+  lock-list-none: "<yellow>No players are currently locked."
+  lock-list-header: "<dark_gray>=== <gold><bold>Locked Players ({count})</bold></gold> ==="
+  # Shown as the locker of a lock nobody placed by hand.
+  lock-by-system: "System"
+  # {player}: who is locked, {by}: who locked them, {time}: how long the lock has left.
+  lock-list-entry: "<dark_gray>  - <white>{player}</white><gray> by <aqua>{by}</aqua> (<yellow>{time}</yellow>)"
+  lock-list-reason: "<dark_gray>    Reason: <gray>{reason}"
+  lock-player-not-found: "<red>Player '{player}' not found."
+  lock-status-unlocked: "<white>{player}<green> is not locked."
+  # {player}, {by}: who locked them, {time}: time left, {scope}: what is locked.
+  lock-status-locked: "<white>{player}<gray> is <red><bold>LOCKED</bold></red>\n<gray>  Locked by: <aqua>{by}\n<gray>  Expires: <yellow>{time}\n<gray>  Scope: <white>{scope}"
+  lock-reason: "<gray>  Reason: <white>{reason}"
+  lock-already-locked: "<white>{player}<red> is already locked."
+  lock-failed: "<red>Failed to lock inventory (may have been cancelled)."
+  # {player}, {time}: how long the lock lasts.
+  lock-locked: "<green>Locked inventory for <white><bold>{player}</bold></white>\n<gray>  Duration: <yellow>{time}"
+
+  # ═══════════════════════════════════════
+  # /xinv balance
+  # ═══════════════════════════════════════
+  balance-usage: "Usage: {usage}"
+  balance-set-usage: "Usage: /xinv balance set <player> <group> <amount>"
+  balance-transfer-usage: "Usage: /xinv balance transfer <player> <from> <to> <amount>"
+  balance-player-set-usage: "Usage: /xinv balance <player> set <group> <amount>"
+  balance-player-transfer-usage: "Usage: /xinv balance <player> transfer <from> <to> <amount>"
+  balance-own-group: "{amount} in group '{group}'"
+  balance-player-group: "{player}'s balance in '{group}': {amount}"
+  balance-none: "No balances found."
+  balance-own-header: "Your balances:"
+  balance-player-header: "{player}'s balances:"
+  balance-entry: "  {group}: {amount}"
+  balance-total: "  Total: {amount}"
+  balance-invalid-amount: "Invalid amount. Must be a positive number."
+  balance-set: "Set {player}'s balance in '{group}' to {amount}"
+  balance-set-failed: "Failed to set balance."
+  balance-transferred: "Transferred {amount} from '{from}' to '{to}' for {player}"
+  balance-transfer-failed: "Failed to transfer. Insufficient funds or invalid groups."

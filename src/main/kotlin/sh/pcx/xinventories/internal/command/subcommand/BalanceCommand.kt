@@ -42,7 +42,7 @@ class BalanceCommand(
                 showBalance(sender, sender, null, messages)
                 return true
             }
-            sender.sendMessage("Usage: $usage")
+            messages.sendRaw(sender, "balance-usage", "usage" to usage)
             return true
         }
 
@@ -52,14 +52,14 @@ class BalanceCommand(
         when (firstArg) {
             "set" -> {
                 if (args.size < 4) {
-                    sender.sendMessage("Usage: /xinv balance set <player> <group> <amount>")
+                    messages.sendRaw(sender, "balance-set-usage")
                     return true
                 }
                 return handleSet(plugin, sender, args.drop(1).toTypedArray(), messages)
             }
             "transfer" -> {
                 if (args.size < 5) {
-                    sender.sendMessage("Usage: /xinv balance transfer <player> <from> <to> <amount>")
+                    messages.sendRaw(sender, "balance-transfer-usage")
                     return true
                 }
                 return handleTransfer(plugin, sender, args.drop(1).toTypedArray(), messages)
@@ -77,14 +77,14 @@ class BalanceCommand(
                     when (args[1].lowercase()) {
                         "set" -> {
                             if (args.size < 4) {
-                                sender.sendMessage("Usage: /xinv balance <player> set <group> <amount>")
+                                messages.sendRaw(sender, "balance-player-set-usage")
                                 return true
                             }
                             return handleSetForPlayer(sender, target.uniqueId, args.drop(2).toTypedArray(), messages)
                         }
                         "transfer" -> {
                             if (args.size < 5) {
-                                sender.sendMessage("Usage: /xinv balance <player> transfer <from> <to> <amount>")
+                                messages.sendRaw(sender, "balance-player-transfer-usage")
                                 return true
                             }
                             return handleTransferForPlayer(sender, target.uniqueId, args.drop(2).toTypedArray(), messages)
@@ -121,31 +121,31 @@ class BalanceCommand(
             // Show specific group balance
             val balance = economyService.getBalanceAsync(target.uniqueId, group)
             if (isSelf) {
-                sender.sendMessage("${formatCurrency(balance)} in group '$group'")
+                messages.sendRaw(sender, "balance-own-group", "amount" to formatCurrency(balance), "group" to group)
             } else {
-                sender.sendMessage("${target.name}'s balance in '$group': ${formatCurrency(balance)}")
+                messages.sendRaw(sender, "balance-player-group", "player" to target.name.toString(), "group" to group, "amount" to formatCurrency(balance))
             }
         } else {
             // Show all balances
             val balances = economyService.getAllBalancesAsync(target.uniqueId)
 
             if (balances.isEmpty()) {
-                sender.sendMessage("No balances found.")
+                messages.sendRaw(sender, "balance-none")
                 return
             }
 
             if (isSelf) {
-                sender.sendMessage("Your balances:")
+                messages.sendRaw(sender, "balance-own-header")
             } else {
-                sender.sendMessage("${target.name}'s balances:")
+                messages.sendRaw(sender, "balance-player-header", "player" to target.name.toString())
             }
 
             balances.forEach { (groupName, balance) ->
-                sender.sendMessage("  $groupName: ${formatCurrency(balance)}")
+                messages.sendRaw(sender, "balance-entry", "group" to groupName, "amount" to formatCurrency(balance))
             }
 
             val total = balances.values.sum()
-            sender.sendMessage("  Total: ${formatCurrency(total)}")
+            messages.sendRaw(sender, "balance-total", "amount" to formatCurrency(total))
         }
     }
 
@@ -191,7 +191,7 @@ class BalanceCommand(
         }
 
         if (amount == null || amount < 0) {
-            sender.sendMessage("Invalid amount. Must be a positive number.")
+            messages.sendRaw(sender, "balance-invalid-amount")
             return true
         }
 
@@ -199,9 +199,9 @@ class BalanceCommand(
         val success = economyService.setBalance(targetUuid, group, amount)
 
         if (success) {
-            sender.sendMessage("Set ${target.name}'s balance in '$group' to ${formatCurrency(amount)}")
+            messages.sendRaw(sender, "balance-set", "player" to target.name.toString(), "group" to group, "amount" to formatCurrency(amount))
         } else {
-            sender.sendMessage("Failed to set balance.")
+            messages.sendRaw(sender, "balance-set-failed")
         }
 
         return true
@@ -255,7 +255,7 @@ class BalanceCommand(
         }
 
         if (amount == null || amount <= 0) {
-            sender.sendMessage("Invalid amount. Must be a positive number.")
+            messages.sendRaw(sender, "balance-invalid-amount")
             return true
         }
 
@@ -263,9 +263,9 @@ class BalanceCommand(
         val success = economyService.transfer(targetUuid, fromGroup, toGroup, amount)
 
         if (success) {
-            sender.sendMessage("Transferred ${formatCurrency(amount)} from '$fromGroup' to '$toGroup' for ${target.name}")
+            messages.sendRaw(sender, "balance-transferred", "amount" to formatCurrency(amount), "from" to fromGroup, "to" to toGroup, "player" to target.name.toString())
         } else {
-            sender.sendMessage("Failed to transfer. Insufficient funds or invalid groups.")
+            messages.sendRaw(sender, "balance-transfer-failed")
         }
 
         return true

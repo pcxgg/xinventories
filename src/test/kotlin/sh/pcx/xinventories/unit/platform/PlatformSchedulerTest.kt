@@ -61,57 +61,19 @@ class PlatformSchedulerTest {
         fun tearDown() = MockBukkit.unmock()
 
         @Test
-        fun `entity tasks run on the next tick while the player is online`() {
-            val player = server.addPlayer()
-            var ran = false
-            var retired = false
-            assertTrue(scheduler.runForEntity(player, { retired = true }) { ran = true } != null)
-            assertFalse(ran)
-            server.scheduler.performOneTick()
-            assertTrue(ran)
-            assertFalse(retired)
-        }
-
-        @Test
-        fun `entity tasks retire instead when the player left first`() {
-            val player = server.addPlayer()
-            var ran = false
-            var retired = false
-            scheduler.runForEntity(player, { retired = true }) { ran = true }
-            player.disconnect()
-            server.scheduler.performOneTick()
-            assertFalse(ran)
-            assertTrue(retired)
-        }
-
-        @Test
         fun `entity tasks retire at once when nothing can be scheduled`() {
             val player = server.addPlayer()
+            // Enabled, but the scheduler refuses (the plugin is being disabled). The kit's
+            // SchedulerContractTest covers a plugin that is already disabled, and the rest of the
+            // Bukkit scheduler's rules.
             val refusing = mockk<Plugin>(relaxed = true) {
+                every { isEnabled } returns true
                 every { this@mockk.server.scheduler.runTask(any<Plugin>(), any<Runnable>()) } throws
                     IllegalStateException("Plugin attempted to register task while disabled")
             }
             var retired = false
             assertNull(BukkitPlatformScheduler(refusing).runForEntity(player, { retired = true }) {})
             assertTrue(retired)
-        }
-
-        @Test
-        fun `global and delayed tasks use the main thread scheduler`() {
-            var count = 0
-            scheduler.runGlobal { count++ }
-            scheduler.runGlobalLater(3) { count += 10 }
-            server.scheduler.performOneTick()
-            assertEquals(1, count)
-            server.scheduler.performTicks(3)
-            assertEquals(11, count)
-
-            var runs = 0
-            val timer = scheduler.runGlobalTimer(1, 1) { runs++ }
-            server.scheduler.performTicks(3)
-            timer.cancel()
-            server.scheduler.performTicks(3)
-            assertEquals(3, runs)
         }
 
         @Test
@@ -141,6 +103,7 @@ class PlatformSchedulerTest {
 
         @BeforeEach
         fun setUp() {
+            every { plugin.isEnabled } returns true
             mockkStatic(org.bukkit.Bukkit::class)
             every { org.bukkit.Bukkit.getGlobalRegionScheduler() } returns global
             every { org.bukkit.Bukkit.getAsyncScheduler() } returns async
@@ -157,12 +120,18 @@ class PlatformSchedulerTest {
         @Test
         fun `entity tasks go to the entity's scheduler with the retired callback`() {
             val consumer = slot<Consumer<ScheduledTask>>()
-            val retired = Runnable {}
-            every { entityScheduler.run(plugin, capture(consumer), retired) } returns mockk(relaxed = true)
+            val onRetired = slot<Runnable>()
+            every { entityScheduler.run(plugin, capture(consumer), capture(onRetired)) } returns mockk(relaxed = true)
+            every { player.isOnline } returns true
             var ran = false
-            assertTrue(scheduler.runForEntity(player, retired) { ran = true } != null)
+            var retired = false
+            assertTrue(scheduler.runForEntity(player, { retired = true }) { ran = true } != null)
             consumer.captured.accept(mockk())
             assertTrue(ran)
+            // What Folia calls when it retires the task instead (the entity was removed).
+            assertTrue(scheduler.runForEntity(player, { retired = true }) {} != null)
+            onRetired.captured.run()
+            assertTrue(retired)
         }
 
         @Test
@@ -178,7 +147,7 @@ class PlatformSchedulerTest {
             scheduler.runGlobalLater(0) {}
             verify { global.runDelayed(plugin, any(), 1L) }
             scheduler.runForEntityLater(player, -5, null) {}
-            verify { entityScheduler.runDelayed(plugin, any(), null, 1L) }
+            verify { entityScheduler.runDelayed(plugin, any(), any(), 1L) }
             scheduler.runAsyncLater(4) {}
             verify { async.runDelayed(plugin, any(), 200L, TimeUnit.MILLISECONDS) }
             scheduler.runAsyncTimer(0, 20) {}

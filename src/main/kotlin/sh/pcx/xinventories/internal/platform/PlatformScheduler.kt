@@ -3,13 +3,40 @@ package sh.pcx.xinventories.internal.platform
 import org.bukkit.Location
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
+import org.bukkit.plugin.IllegalPluginAccessException
 import org.bukkit.plugin.Plugin
 import org.bukkit.scheduler.BukkitTask
 import sh.pcx.xinventories.internal.util.Logging
 
 /** A scheduled task that can be cancelled. */
-fun interface TaskHandle {
+interface TaskHandle {
     fun cancel()
+
+    /** True once [cancel] was called, and for [NONE]. */
+    fun isCancelled(): Boolean
+
+    companion object {
+        /** Nothing was scheduled (the plugin is disabled); cancelling it does nothing. */
+        val NONE: TaskHandle = object : TaskHandle {
+            override fun cancel() {}
+            override fun isCancelled() = true
+            override fun toString() = "TaskHandle.NONE"
+        }
+
+        /** A handle that runs [onCancel] on its first [cancel]. */
+        operator fun invoke(onCancel: () -> Unit): TaskHandle = object : TaskHandle {
+            @Volatile
+            private var cancelled = false
+
+            override fun cancel() {
+                if (cancelled) return
+                cancelled = true
+                onCancel()
+            }
+
+            override fun isCancelled() = cancelled
+        }
+    }
 }
 
 /**
@@ -40,6 +67,8 @@ interface PlatformScheduler {
      * Runs [task] on the thread that owns [entity]. If the entity is gone before it runs (a player
      * quit), [retired] runs instead, so exactly one of the two runs. Returns null, after calling
      * [retired], when it cannot be scheduled at all (entity already removed, plugin disabled).
+     *
+     * The other methods return [TaskHandle.NONE] and run nothing once the plugin is disabled.
      */
     fun runForEntity(entity: Entity, retired: Runnable?, task: Runnable): TaskHandle?
 
@@ -89,15 +118,31 @@ class BukkitPlatformScheduler(private val plugin: Plugin) : PlatformScheduler {
 
     private val scheduler get() = plugin.server.scheduler
 
-    private fun BukkitTask.handle() = TaskHandle { cancel() }
+    private fun BukkitTask.handle(): TaskHandle = object : TaskHandle {
+        override fun cancel() = this@handle.cancel()
+        override fun isCancelled() = this@handle.isCancelled
+    }
 
-    override fun runGlobal(task: Runnable): TaskHandle = scheduler.runTask(plugin, task).handle()
+    /**
+     * Schedules through [submit]; [TaskHandle.NONE] once the plugin is disabled, where the Bukkit
+     * scheduler would throw IllegalPluginAccessException at the caller.
+     */
+    private inline fun schedule(submit: () -> BukkitTask): TaskHandle {
+        if (!plugin.isEnabled) return TaskHandle.NONE
+        return try {
+            submit().handle()
+        } catch (e: IllegalPluginAccessException) {
+            TaskHandle.NONE
+        }
+    }
+
+    override fun runGlobal(task: Runnable): TaskHandle = schedule { scheduler.runTask(plugin, task) }
 
     override fun runGlobalLater(delayTicks: Long, task: Runnable): TaskHandle =
-        scheduler.runTaskLater(plugin, task, delayTicks).handle()
+        schedule { scheduler.runTaskLater(plugin, task, delayTicks) }
 
     override fun runGlobalTimer(delayTicks: Long, periodTicks: Long, task: Runnable): TaskHandle =
-        scheduler.runTaskTimer(plugin, task, delayTicks, periodTicks).handle()
+        schedule { scheduler.runTaskTimer(plugin, task, delayTicks, periodTicks) }
 
     override fun runAt(location: Location, task: Runnable): TaskHandle = runGlobal(task)
 
@@ -105,6 +150,10 @@ class BukkitPlatformScheduler(private val plugin: Plugin) : PlatformScheduler {
         runForEntityLater(entity, 0L, retired, task)
 
     override fun runForEntityLater(entity: Entity, delayTicks: Long, retired: Runnable?, task: Runnable): TaskHandle? {
+        if (!plugin.isEnabled) {
+            retired?.run()
+            return null
+        }
         val body = Runnable { if (isPresent(entity)) task.run() else retired?.run() }
         return try {
             (if (delayTicks <= 0) scheduler.runTask(plugin, body) else scheduler.runTaskLater(plugin, body, delayTicks))
@@ -117,13 +166,13 @@ class BukkitPlatformScheduler(private val plugin: Plugin) : PlatformScheduler {
         }
     }
 
-    override fun runAsync(task: Runnable): TaskHandle = scheduler.runTaskAsynchronously(plugin, task).handle()
+    override fun runAsync(task: Runnable): TaskHandle = schedule { scheduler.runTaskAsynchronously(plugin, task) }
 
     override fun runAsyncLater(delayTicks: Long, task: Runnable): TaskHandle =
-        scheduler.runTaskLaterAsynchronously(plugin, task, delayTicks).handle()
+        schedule { scheduler.runTaskLaterAsynchronously(plugin, task, delayTicks) }
 
     override fun runAsyncTimer(delayTicks: Long, periodTicks: Long, task: Runnable): TaskHandle =
-        scheduler.runTaskTimerAsynchronously(plugin, task, delayTicks, periodTicks).handle()
+        schedule { scheduler.runTaskTimerAsynchronously(plugin, task, delayTicks, periodTicks) }
 
     override fun isGlobalThread(): Boolean = plugin.server.isPrimaryThread
 

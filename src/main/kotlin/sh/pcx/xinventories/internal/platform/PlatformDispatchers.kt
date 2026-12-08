@@ -9,7 +9,7 @@ import kotlin.coroutines.CoroutineContext
  * Coroutines on the global thread: the global region on Folia, the main thread elsewhere.
  *
  * Runs in place when already there. When the plugin can no longer schedule tasks (it is being
- * disabled), the work runs in place on whatever thread resumed it, so shutdown code waiting on a
+ * disabled: the scheduler answers [TaskHandle.NONE] or throws), the work runs in place on whatever thread resumed it, so shutdown code waiting on a
  * coroutine is never left hanging.
  */
 class GlobalDispatcher(private val scheduler: PlatformScheduler) : CoroutineDispatcher() {
@@ -17,11 +17,12 @@ class GlobalDispatcher(private val scheduler: PlatformScheduler) : CoroutineDisp
     override fun isDispatchNeeded(context: CoroutineContext): Boolean = !scheduler.isGlobalThread()
 
     override fun dispatch(context: CoroutineContext, block: Runnable) {
-        try {
+        val scheduled = try {
             scheduler.runGlobal(block)
         } catch (_: Exception) {
-            block.run()
+            TaskHandle.NONE
         }
+        if (scheduled === TaskHandle.NONE) block.run()
     }
 
     override fun toString(): String = "xInventories-global"
@@ -59,11 +60,12 @@ class EntityDispatcher(
             block.run()
             return
         }
-        try {
+        val scheduled = try {
             scheduler.runGlobal(block)
         } catch (_: Exception) {
-            block.run()
+            TaskHandle.NONE
         }
+        if (scheduled === TaskHandle.NONE) block.run()
     }
 
     override fun equals(other: Any?): Boolean =

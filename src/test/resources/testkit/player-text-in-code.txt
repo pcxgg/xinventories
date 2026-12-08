@@ -16,17 +16,6 @@ src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/EconomyOverviewGUI.kt	.nam
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/EconomyOverviewGUI.kt	else Component.text("Economy Overview", NamedTextColor.GOLD),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/EconomyOverviewGUI.kt	if (selectedGroup != null) Component.text("Economy: $selectedGroup", NamedTextColor.GOLD)
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/EnderChestViewGUI.kt	Component.text("$targetName - Ender Chest", NamedTextColor.DARK_PURPLE),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ExportToolGUI.kt	.append(Component.text(result.filePath ?: "Unknown", NamedTextColor.YELLOW)))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ExportToolGUI.kt	.lore(Component.text("${group.worlds.size} worlds", NamedTextColor.GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ExportToolGUI.kt	ExportScope.ALL -> Component.text("Export: All Data", NamedTextColor.GREEN)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ExportToolGUI.kt	ExportScope.GROUP -> Component.text("Export: ${groupName ?: "Select Group"}", NamedTextColor.GREEN)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ExportToolGUI.kt	ExportScope.SELECT -> Component.text("Export Tool", NamedTextColor.GREEN)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ExportToolGUI.kt	ExportScope.SINGLE_PLAYER -> Component.text("Export: ${playerName ?: "Select Player"}", NamedTextColor.GREEN)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ExportToolGUI.kt	player.sendMessage(Component.text("Export complete!", NamedTextColor.GREEN))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ExportToolGUI.kt	player.sendMessage(Component.text("Export failed: ${result.message}", NamedTextColor.RED))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ExportToolGUI.kt	player.sendMessage(Component.text("File: ", NamedTextColor.GRAY)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ExportToolGUI.kt	player.sendMessage(Component.text("Players: ${result.playerCount}", NamedTextColor.GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ExportToolGUI.kt	player.sendMessage(Component.text("Starting export...", NamedTextColor.YELLOW))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupBrowserGUI.kt	Component.text("Apply Template to Group?", NamedTextColor.DARK_AQUA),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupBrowserGUI.kt	Component.text("Clear Group Inventories?", NamedTextColor.DARK_RED),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupBrowserGUI.kt	Component.text("Group Browser", NamedTextColor.DARK_AQUA),
@@ -84,17 +73,6 @@ src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/SharedSlotsEditorGUI.kt	Co
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/SharedSlotsEditorGUI.kt	Component.text("Warning: You have unsaved changes to shared slots!", NamedTextColor.YELLOW)
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/SharedSlotsEditorGUI.kt	player.sendMessage(Component.text("Changes discarded.", NamedTextColor.YELLOW))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/SharedSlotsEditorGUI.kt	player.sendMessage(Component.text("Shared slots configuration saved!", NamedTextColor.GREEN))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/TemplateManagerGUI.kt	Component.text("Click to apply template")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/TemplateManagerGUI.kt	Component.text("Confirm Apply Template", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/TemplateManagerGUI.kt	Component.text("Create Template", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/TemplateManagerGUI.kt	Component.text("Delete Template?", NamedTextColor.DARK_RED),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/TemplateManagerGUI.kt	Component.text("Empty $name Slot")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/TemplateManagerGUI.kt	Component.text("Select Player - ${template.name}", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/TemplateManagerGUI.kt	Component.text("Template Manager", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/TemplateManagerGUI.kt	Component.text("Template: ${template.name}", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/TemplateManagerGUI.kt	Component.text("Template: ${template.name}", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/TemplateManagerGUI.kt	player.sendMessage(Component.text("Template '${template.name}' applied to ${targetPlayer.name}", NamedTextColor.GREEN))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/TemplateManagerGUI.kt	player.sendMessage(Component.text("Template '${template.name}' deleted", NamedTextColor.RED))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/WorldManagerGUI.kt	Component.text("World Management", NamedTextColor.DARK_AQUA),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/WorldManagerGUI.kt	player.sendMessage(Component.text("Assigned '${world.name}' to group '${nextGroup.name}'", NamedTextColor.GREEN))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/WorldManagerGUI.kt	player.sendMessage(Component.text("Removed assignment for '${world.name}'", NamedTextColor.AQUA))

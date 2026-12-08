@@ -39,7 +39,7 @@ class TemplateManagerGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    Component.text("Template Manager", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-templates-title"),
     54
 ) {
 
@@ -65,8 +65,8 @@ class TemplateManagerGUI(
         // Back button
         setItem(45, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to main menu")
+            .name(messages.get("gui-templates-back"))
+            .lore(messages.lines("gui-templates-back-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 MainMenuGUI(plugin).open(player)
@@ -77,11 +77,8 @@ class TemplateManagerGUI(
         // Create template button
         setItem(46, GUIItemBuilder()
             .material(Material.EMERALD)
-            .name("Create Template", NamedTextColor.GREEN)
-            .lore("Create a new template from")
-            .lore("your current inventory")
-            .lore("")
-            .lore("Click to create")
+            .name(messages.get("gui-templates-create-template"))
+            .lore(messages.lines("gui-templates-create-template-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 CreateTemplateGUI(plugin).open(player)
@@ -92,8 +89,8 @@ class TemplateManagerGUI(
         // Refresh button
         setItem(47, GUIItemBuilder()
             .material(Material.SUNFLOWER)
-            .name("Refresh", NamedTextColor.YELLOW)
-            .lore("Reload templates from disk")
+            .name(messages.get("gui-templates-refresh"))
+            .lore(messages.lines("gui-templates-refresh-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 plugin.scope.launch(plugin.dispatcherFor(player)) {
@@ -108,8 +105,8 @@ class TemplateManagerGUI(
         if (page > 0) {
             setItem(48, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Previous Page", NamedTextColor.YELLOW)
-                .lore("Go to page $page")
+                .name(messages.get("gui-templates-previous-page"))
+                .lore(messages.lines("gui-templates-previous-page-lore", "page" to page.toString()))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     TemplateManagerGUI(plugin, page - 1).open(player)
@@ -121,8 +118,8 @@ class TemplateManagerGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Page ${page + 1}/${maxPage + 1}", NamedTextColor.YELLOW)
-            .lore("${templates.size} total templates")
+            .name(messages.get("gui-templates-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
+            .lore(messages.lines("gui-templates-page-lore", "count" to templates.size.toString()))
             .build()
         )
 
@@ -130,8 +127,8 @@ class TemplateManagerGUI(
         if (page < maxPage) {
             setItem(50, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Next Page", NamedTextColor.YELLOW)
-                .lore("Go to page ${page + 2}")
+                .name(messages.get("gui-templates-next-page"))
+                .lore(messages.lines("gui-templates-previous-page-lore", "page" to (page + 2).toString()))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     TemplateManagerGUI(plugin, page + 1).open(player)
@@ -143,7 +140,7 @@ class TemplateManagerGUI(
         // Close button
         setItem(53, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-templates-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -168,25 +165,19 @@ class TemplateManagerGUI(
                 (if (template.inventory.offhand != null) 1 else 0)
 
         val createdBy = template.createdBy?.let {
-            Bukkit.getOfflinePlayer(it).name ?: "Unknown"
-        } ?: "System"
+            Bukkit.getOfflinePlayer(it).name ?: messages.getRaw("gui-templates-unknown")
+        } ?: messages.getRaw("gui-templates-system")
 
         val createdDate = dateFormatter.format(template.createdAt)
 
         return GUIItemBuilder()
             .material(Material.CHEST)
             .name(template.getEffectiveDisplayName(), NamedTextColor.GOLD)
-            .lore("ID: ${template.name}")
+            .lore(messages.lines("gui-templates-entry-id", "template" to template.name.toString()))
             .apply {
                 template.description?.let { lore(it) }
             }
-            .lore("")
-            .lore("Items: $itemCount")
-            .lore("Created: $createdDate")
-            .lore("By: $createdBy")
-            .lore("")
-            .lore("Left-click: View/Edit")
-            .lore("Right-click: Quick actions")
+            .lore(messages.lines("gui-templates-entry-lore", "items" to itemCount.toString(), "date" to createdDate.toString(), "by" to createdBy.toString()))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 if (event.isRightClick) {
@@ -216,7 +207,7 @@ class CreateTemplateGUI(
     plugin: PluginContext
 ) : AbstractGUI(
     plugin,
-    Component.text("Create Template", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-templates-create-title"),
     27
 ) {
 
@@ -230,20 +221,16 @@ class CreateTemplateGUI(
         // Info
         setItem(1, 4, GUIItemBuilder()
             .material(Material.BOOK)
-            .name("Create New Template", NamedTextColor.GOLD)
-            .lore("Creates a template from your")
-            .lore("current inventory state.")
-            .lore("")
-            .lore("Use /xinv template create <name>")
-            .lore("to create a template.")
+            .name(messages.get("gui-templates-create-new-template"))
+            .lore(messages.lines("gui-templates-create-new-template-lore"))
             .build()
         )
 
         // Back button
         setItem(2, 0, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to template manager")
+            .name(messages.get("gui-templates-back"))
+            .lore(messages.lines("gui-templates-back-to-manager-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 TemplateManagerGUI(plugin).open(player)
@@ -254,7 +241,7 @@ class CreateTemplateGUI(
         // Close button
         setItem(2, 8, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-templates-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -281,7 +268,7 @@ class TemplateActionsGUI(
     private val template: InventoryTemplate
 ) : AbstractGUI(
     plugin,
-    Component.text("Template: ${template.name}", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-templates-template-title", "template" to template.name),
     27
 ) {
 
@@ -305,9 +292,8 @@ class TemplateActionsGUI(
         // Apply to player button
         setItem(1, 3, GUIItemBuilder()
             .material(Material.PLAYER_HEAD)
-            .name("Apply to Player", NamedTextColor.GREEN)
-            .lore("Select a player to apply")
-            .lore("this template to")
+            .name(messages.get("gui-templates-apply-to-player"))
+            .lore(messages.lines("gui-templates-apply-to-player-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 TemplatePlayerSelectorGUI(plugin, template).open(player)
@@ -318,8 +304,8 @@ class TemplateActionsGUI(
         // Edit template button
         setItem(1, 5, GUIItemBuilder()
             .material(Material.WRITABLE_BOOK)
-            .name("Edit Template", NamedTextColor.YELLOW)
-            .lore("View and modify template contents")
+            .name(messages.get("gui-templates-edit-template"))
+            .lore(messages.lines("gui-templates-edit-template-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 TemplateEditorGUI(plugin, template).open(player)
@@ -330,10 +316,8 @@ class TemplateActionsGUI(
         // Delete template button
         setItem(1, 7, GUIItemBuilder()
             .material(Material.TNT)
-            .name("Delete Template", NamedTextColor.RED)
-            .lore("Permanently delete this template")
-            .lore("")
-            .lore("This cannot be undone!")
+            .name(messages.get("gui-templates-delete-template"))
+            .lore(messages.lines("gui-templates-delete-template-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 TemplateDeleteConfirmGUI(plugin, template).open(player)
@@ -344,8 +328,8 @@ class TemplateActionsGUI(
         // Back button
         setItem(2, 0, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to template manager")
+            .name(messages.get("gui-templates-back"))
+            .lore(messages.lines("gui-templates-back-to-manager-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 TemplateManagerGUI(plugin).open(player)
@@ -356,7 +340,7 @@ class TemplateActionsGUI(
         // Close button
         setItem(2, 8, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-templates-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -384,7 +368,7 @@ class TemplatePlayerSelectorGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    Component.text("Select Player - ${template.name}", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-templates-select-player-title", "template" to template.name),
     54
 ) {
 
@@ -406,8 +390,8 @@ class TemplatePlayerSelectorGUI(
         // Back button
         setItem(45, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to template actions")
+            .name(messages.get("gui-templates-back"))
+            .lore(messages.lines("gui-templates-back-to-actions-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 TemplateActionsGUI(plugin, template).open(player)
@@ -419,7 +403,7 @@ class TemplatePlayerSelectorGUI(
         if (page > 0) {
             setItem(48, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Previous Page", NamedTextColor.YELLOW)
+                .name(messages.get("gui-templates-previous-page"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     TemplatePlayerSelectorGUI(plugin, template, page - 1).open(player)
@@ -431,8 +415,8 @@ class TemplatePlayerSelectorGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Page ${page + 1}/${maxPage + 1}", NamedTextColor.YELLOW)
-            .lore("${players.size} online players")
+            .name(messages.get("gui-templates-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
+            .lore(messages.lines("gui-templates-players-page-lore", "count" to players.size.toString()))
             .build()
         )
 
@@ -440,7 +424,7 @@ class TemplatePlayerSelectorGUI(
         if (page < maxPage) {
             setItem(50, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Next Page", NamedTextColor.YELLOW)
+                .name(messages.get("gui-templates-next-page"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     TemplatePlayerSelectorGUI(plugin, template, page + 1).open(player)
@@ -452,7 +436,7 @@ class TemplatePlayerSelectorGUI(
         // Close button
         setItem(53, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-templates-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -482,11 +466,7 @@ class TemplatePlayerSelectorGUI(
                 .decoration(TextDecoration.ITALIC, false)
         )
 
-        meta.lore(listOf(
-            Component.text("Click to apply template")
-                .color(NamedTextColor.YELLOW)
-                .decoration(TextDecoration.ITALIC, false)
-        ))
+        meta.lore(loreOf("gui-templates-click-to-apply"))
 
         item.itemMeta = meta
 
@@ -516,7 +496,7 @@ class TemplateApplyConfirmGUI(
     private val targetPlayer: Player
 ) : AbstractGUI(
     plugin,
-    Component.text("Confirm Apply Template", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-templates-confirm-apply-title"),
     27
 ) {
 
@@ -530,20 +510,16 @@ class TemplateApplyConfirmGUI(
         // Warning info
         setItem(1, 4, GUIItemBuilder()
             .material(Material.NETHER_STAR)
-            .name("Apply Template?", NamedTextColor.GOLD)
-            .lore("Template: ${template.name}")
-            .lore("Target: ${targetPlayer.name}")
-            .lore("")
-            .lore("This will replace the player's")
-            .lore("current inventory!")
+            .name(messages.get("gui-templates-apply-template"))
+            .lore(messages.lines("gui-templates-apply-template-lore", "template" to template.name.toString(), "player" to targetPlayer.name.toString()))
             .build()
         )
 
         // Confirm button
         setItem(1, 2, GUIItemBuilder()
             .material(Material.LIME_WOOL)
-            .name("Confirm", NamedTextColor.GREEN)
-            .lore("Apply the template")
+            .name(messages.get("gui-templates-confirm"))
+            .lore(messages.lines("gui-templates-confirm-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 player.closeInventory()
@@ -560,7 +536,7 @@ class TemplateApplyConfirmGUI(
                         true
                     )
                     withContext(plugin.dispatcherFor(player)) {
-                        player.sendMessage(Component.text("Template '${template.name}' applied to ${targetPlayer.name}", NamedTextColor.GREEN))
+                        messages.sendRaw(player, "gui-templates-applied", "template" to template.name, "player" to targetPlayer.name)
                     }
                 }
             }
@@ -570,8 +546,8 @@ class TemplateApplyConfirmGUI(
         // Cancel button
         setItem(1, 6, GUIItemBuilder()
             .material(Material.RED_WOOL)
-            .name("Cancel", NamedTextColor.RED)
-            .lore("Go back")
+            .name(messages.get("gui-templates-cancel"))
+            .lore(messages.lines("gui-templates-cancel-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 TemplatePlayerSelectorGUI(plugin, template).open(player)
@@ -599,7 +575,7 @@ class TemplateDeleteConfirmGUI(
     private val template: InventoryTemplate
 ) : AbstractGUI(
     plugin,
-    Component.text("Delete Template?", NamedTextColor.DARK_RED),
+    plugin.serviceManager.messageService.get("gui-templates-delete-title"),
     27
 ) {
 
@@ -613,25 +589,22 @@ class TemplateDeleteConfirmGUI(
         // Warning info
         setItem(1, 4, GUIItemBuilder()
             .material(Material.TNT)
-            .name("Delete Template?", NamedTextColor.RED)
-            .lore("Template: ${template.name}")
-            .lore("")
-            .lore("This action cannot be undone!")
-            .lore("The template will be permanently deleted.")
+            .name(messages.get("gui-templates-delete-confirm"))
+            .lore(messages.lines("gui-templates-delete-confirm-lore", "template" to template.name.toString()))
             .build()
         )
 
         // Confirm button
         setItem(1, 2, GUIItemBuilder()
             .material(Material.LIME_WOOL)
-            .name("Confirm Delete", NamedTextColor.GREEN)
-            .lore("Permanently delete this template")
+            .name(messages.get("gui-templates-confirm-delete"))
+            .lore(messages.lines("gui-templates-confirm-delete-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
 
                 plugin.scope.launch(plugin.dispatcherFor(player)) {
                     offThread { plugin.serviceManager.templateService.deleteTemplate(template.name) }
-                    player.sendMessage(Component.text("Template '${template.name}' deleted", NamedTextColor.RED))
+                    messages.sendRaw(player, "gui-templates-deleted", "template" to template.name)
                     TemplateManagerGUI(plugin).open(player)
                 }
             }
@@ -641,8 +614,8 @@ class TemplateDeleteConfirmGUI(
         // Cancel button
         setItem(1, 6, GUIItemBuilder()
             .material(Material.RED_WOOL)
-            .name("Cancel", NamedTextColor.RED)
-            .lore("Keep the template")
+            .name(messages.get("gui-templates-cancel"))
+            .lore(messages.lines("gui-templates-cancel-delete-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 TemplateActionsGUI(plugin, template).open(player)
@@ -670,7 +643,7 @@ class TemplateEditorGUI(
     private val template: InventoryTemplate
 ) : AbstractGUI(
     plugin,
-    Component.text("Template: ${template.name}", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-templates-template-title", "template" to template.name),
     54
 ) {
 
@@ -718,34 +691,31 @@ class TemplateEditorGUI(
         // Stats info
         setItem(45, GUIItemBuilder()
             .material(Material.EXPERIENCE_BOTTLE)
-            .name("Experience", NamedTextColor.GREEN)
-            .lore("Level: ${data.level}")
-            .lore("Progress: ${String.format("%.1f", data.experience * 100)}%")
+            .name(messages.get("gui-templates-experience"))
+            .lore(messages.lines("gui-templates-experience-lore", "level" to data.level.toString(), "progress" to String.format("%.1f", data.experience * 100)))
             .build()
         )
 
         setItem(46, GUIItemBuilder()
             .material(Material.GOLDEN_APPLE)
-            .name("Health & Food", NamedTextColor.RED)
-            .lore("Health: ${String.format("%.1f", data.health)}")
-            .lore("Food: ${data.foodLevel}")
-            .lore("Saturation: ${String.format("%.1f", data.saturation)}")
+            .name(messages.get("gui-templates-health-food"))
+            .lore(messages.lines("gui-templates-health-food-lore", "health" to String.format("%.1f", data.health), "food" to data.foodLevel.toString(), "saturation" to String.format("%.1f", data.saturation)))
             .build()
         )
 
         // Effects info
         setItem(47, GUIItemBuilder()
             .material(Material.POTION)
-            .name("Potion Effects", NamedTextColor.LIGHT_PURPLE)
+            .name(messages.get("gui-templates-potion-effects"))
             .apply {
                 if (data.potionEffects.isEmpty()) {
-                    lore("No effects")
+                    lore(messages.lines("gui-templates-no-effects"))
                 } else {
                     data.potionEffects.take(5).forEach { effect ->
-                        lore("${effect.type.name} ${effect.amplifier + 1}")
+                        lore(messages.lines("gui-templates-effect", "effect" to effect.type.name, "level" to (effect.amplifier + 1).toString()))
                     }
                     if (data.potionEffects.size > 5) {
-                        lore("... and ${data.potionEffects.size - 5} more")
+                        lore(messages.lines("gui-templates-more", "count" to (data.potionEffects.size - 5).toString()))
                     }
                 }
             }
@@ -755,8 +725,8 @@ class TemplateEditorGUI(
         // Back button
         setItem(49, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to template manager")
+            .name(messages.get("gui-templates-back"))
+            .lore(messages.lines("gui-templates-back-to-manager-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 TemplateManagerGUI(plugin).open(player)
@@ -767,7 +737,7 @@ class TemplateEditorGUI(
         // Close button
         setItem(53, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-templates-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -777,21 +747,17 @@ class TemplateEditorGUI(
 
     private fun createArmorPlaceholder(index: Int): GUIItem {
         val (name, material) = when (index) {
-            0 -> "Helmet" to Material.LEATHER_HELMET
-            1 -> "Chestplate" to Material.LEATHER_CHESTPLATE
-            2 -> "Leggings" to Material.LEATHER_LEGGINGS
-            3 -> "Boots" to Material.LEATHER_BOOTS
-            4 -> "Offhand" to Material.SHIELD
-            else -> "Unknown" to Material.BARRIER
+            0 -> nameOf("gui-empty-helmet") to Material.LEATHER_HELMET
+            1 -> nameOf("gui-empty-chestplate") to Material.LEATHER_CHESTPLATE
+            2 -> nameOf("gui-empty-leggings") to Material.LEATHER_LEGGINGS
+            3 -> nameOf("gui-empty-boots") to Material.LEATHER_BOOTS
+            4 -> nameOf("gui-empty-offhand") to Material.SHIELD
+            else -> nameOf("gui-empty-unknown") to Material.BARRIER
         }
 
         val item = ItemStack(material)
         val meta = item.itemMeta!!
-        meta.displayName(
-            Component.text("Empty $name Slot")
-                .color(NamedTextColor.DARK_GRAY)
-                .decoration(TextDecoration.ITALIC, false)
-        )
+        meta.displayName(name)
         item.itemMeta = meta
         return GUIItem(item)
     }

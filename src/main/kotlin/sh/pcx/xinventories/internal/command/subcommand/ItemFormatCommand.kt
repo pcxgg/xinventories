@@ -76,12 +76,13 @@ class ItemFormatCommand : Subcommand {
         return true
     }
 
-    private fun status(plugin: PluginContext, sender: CommandSender) {
+    private suspend fun status(plugin: PluginContext, sender: CommandSender) {
         val config = plugin.configManager.mainConfig.storage
         val service = plugin.serviceManager.itemFormatService
         sender.sendMessage("Item format (storage.item-format): ${config.itemFormat.id}")
         sender.sendMessage("New records are written as: ${ItemCodec.writeFormat.id}")
-        val last = service.lastMigration()
+        // A file read: off the sender's thread (the server thread for the console).
+        val last = withContext(Dispatchers.IO) { service.lastMigration() }
         if (last == null) {
             sender.sendMessage("No conversion on record.")
         } else {

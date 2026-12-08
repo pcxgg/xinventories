@@ -97,7 +97,7 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `/xinv save [player]` | Save player inventory | `xinventories.command.save` |
 | `/xinv load <player> [group]` | Load player inventory | `xinventories.command.load` |
 | `/xinv gui [compare\|templates\|groups\|bulk\|search\|lookup\|editor\|versions\|deaths]` | Open admin GUI | `xinventories.command.gui` (sections: `xinventories.admin.<section>`) |
-| `/xinv group <list\|info\|create\|delete\|setdefault> [name]` | Manage groups | `xinventories.command.group` |
+| `/xinv group <list\|info\|create\|delete> [name]` | Manage groups | `xinventories.command.group` |
 | `/xinv world <assign\|unassign\|list> [world] [group]` | Manage world assignments | `xinventories.command.world` |
 | `/xinv pattern <add\|remove\|list> <group> [pattern]` | Manage regex patterns | `xinventories.command.pattern` |
 | `/xinv cache <stats\|clear> [player]` | Manage cache | `xinventories.command.cache` |
@@ -109,13 +109,13 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `/xinv restore <player> <version>` | Restore a version | `xinventories.command.restore` |
 | `/xinv snapshot <player>` | Create a manual snapshot | `xinventories.command.snapshot` |
 | `/xinv deaths <player> [restore\|view] [death-id]` | Death recovery | `xinventories.command.deaths` (restore: `.restore`) |
-| `/xinv template <list\|apply\|create> [name]` | Inventory templates | `xinventories.command.template` |
-| `/xinv restrict <list\|add\|remove> [group]` | Item restrictions | `xinventories.command.restrict` |
+| `/xinv template <list\|view\|create\|apply\|delete\|edit\|reload> [args]` | Inventory templates | `xinventories.command.template` |
+| `/xinv restrict <group> <list\|add\|remove\|mode\|test\|strip> [args]` | Item restrictions | `xinventories.command.restrict` |
 | `/xinv vault [player\|claim]` | View/claim confiscated items | `xinventories.command.vault` (others: `.others`) |
 | `/xinv conditions <group>` | View group conditions | `xinventories.command.group` |
 | `/xinv whoami` | Show current group and match reason | `xinventories.command` |
 | `/xinv mine view <group>` | Look at your own stored inventory in another group (read-only; `self-service.view`) | `xinventories.command.mine` |
-| `/xinv mine death` | Get back what you lost at your last death (`self-service.death-restore`) | `xinventories.command.mine.death` |
+| `/xinv mine death` | Get back what you lost at your last death (`self-service.death-restore`) | `xinventories.command.mine` and `.mine.death` |
 | `/xinv return [group]` | Teleport back to your last location in a group (default: the group you were in before this one; needs `save-location`) | `xinventories.command.return` |
 | `/xinv lock <player> [reason] [duration]` | Lock player inventory | `xinventories.command.lock` |
 | `/xinv unlock <player>` | Unlock player inventory | `xinventories.command.lock` |
@@ -173,7 +173,7 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `xinventories.command.sync.unlock` | Force-release a network lock | op |
 | `xinventories.command.return` | `/xinv return` (grant it to players who should use it) | op |
 | `xinventories.command.mine` | `/xinv mine view` (also needs `self-service.view.enabled`) | false |
-| `xinventories.command.mine.death` | `/xinv mine death` (also needs `self-service.death-restore.enabled`; only deaths while the player had it count) | false |
+| `xinventories.command.mine.death` | `/xinv mine death` (also needs `xinventories.command.mine` and `self-service.death-restore.enabled`; only deaths while the player had it count) | false |
 | `xinventories.reset` | `/xinv reset` | true |
 
 ### Admin Tool Permissions
@@ -227,37 +227,34 @@ storage:
     username: "root"
     password: ""
     pool:
-      maximumPoolSize: 10
-      minimumIdle: 2
-      connectionTimeout: 30000
-      idleTimeout: 600000
-      maxLifetime: 1800000
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
 
 # Cache settings
 cache:
   enabled: true
-  maxSize: 1000
-  expireAfterAccessMinutes: 30
-  expireAfterWriteMinutes: 60
-  writeBehindSeconds: 30
+  max-size: 1000
+  ttl-minutes: 30
+  write-behind-seconds: 5
 
 # Feature toggles
 features:
-  asyncSaving: true
-  asyncLoading: true
-  logInventorySwitches: false
-  adminNotifications: true
+  async-saving: true
+  admin-notifications: true
 
 # Performance settings
 performance:
-  threadPoolSize: 4
+  thread-pool-size: 4
 
 # Backup settings
 backup:
   directory: "backups"
-  maxBackups: 10
-  autoBackup: false
-  autoBackupIntervalHours: 24
+  max-backups: 7
+  auto-backup: true
+  interval-hours: 24
 
 # Anti-dupe checks (on by default; they only report, freezing is off)
 anti-dupe:
@@ -277,82 +274,75 @@ operations, imports, merges) are not reported.
 ### groups.yml
 
 ```yaml
-# Default group - catches all worlds not assigned elsewhere
-default:
-  default: true
-  priority: 0
-  worlds: []
-  patterns: []
-  settings:
-    saveHealth: true
-    saveHunger: true
-    saveSaturation: true
-    saveExhaustion: true
-    saveExperience: true
-    savePotionEffects: true
-    saveEnderChest: true
-    saveGameMode: false
-    separateGameModeInventories: true
-    clearOnDeath: false
-    clearOnJoin: false
+# Group for every world not assigned elsewhere
+default-group: survival
 
-# Example: Survival worlds group
-survival:
-  priority: 10
-  worlds:
-    - "world"
-    - "world_nether"
-    - "world_the_end"
-  patterns: []
-  settings:
-    separateGameModeInventories: true
-    saveEnderChest: true
+groups:
+  # Example: Survival worlds group
+  survival:
+    priority: 10
+    worlds:
+      - "world"
+      - "world_nether"
+      - "world_the_end"
+    patterns: []
+    settings:
+      save-health: true
+      save-hunger: true
+      save-saturation: true
+      save-exhaustion: true
+      save-experience: true
+      save-potion-effects: true
+      save-ender-chest: true
+      save-gamemode: false
+      separate-gamemode-inventories: true
+      clear-on-death: false
+      clear-on-join: false
 
-# Example: Creative worlds group
-creative:
-  priority: 10
-  worlds:
-    - "creative"
-    - "plots"
-  patterns:
-    - "creative_.*"
-  settings:
-    separateGameModeInventories: false
-    saveEnderChest: false
+  # Example: Creative worlds group
+  creative:
+    priority: 10
+    worlds:
+      - "creative"
+      - "plots"
+    patterns:
+      - "creative_.*"
+    settings:
+      separate-gamemode-inventories: false
+      save-ender-chest: false
 
-# Example: Minigames using regex pattern
-minigames:
-  priority: 20
-  worlds: []
-  patterns:
-    - "game_.*"
-    - "arena_.*"
-  settings:
-    saveHealth: false
-    saveHunger: false
-    saveExperience: false
-    savePotionEffects: false
-    clearOnJoin: true
+  # Example: Minigames using regex pattern
+  minigames:
+    priority: 20
+    worlds: []
+    patterns:
+      - "game_.*"
+      - "arena_.*"
+    settings:
+      save-health: false
+      save-hunger: false
+      save-experience: false
+      save-potion-effects: false
+      clear-on-join: true
 ```
 
 ### Group Settings
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| `saveHealth` | Save/restore player health | `true` |
-| `saveHunger` | Save/restore food level | `true` |
-| `saveSaturation` | Save/restore saturation | `true` |
-| `saveExhaustion` | Save/restore exhaustion | `true` |
-| `saveExperience` | Save/restore XP and levels | `true` |
-| `savePotionEffects` | Save/restore potion effects | `true` |
-| `saveEnderChest` | Save/restore ender chest | `true` |
-| `saveGameMode` | Restore gamemode on switch | `false` |
-| `separateGameModeInventories` | Separate inventories per gamemode | `true` |
-| `clearOnDeath` | Clear inventory on death | `false` |
-| `clearOnJoin` | Clear inventory when entering group | `false` |
+| `save-health` | Save/restore player health | `true` |
+| `save-hunger` | Save/restore food level | `true` |
+| `save-saturation` | Save/restore saturation | `true` |
+| `save-exhaustion` | Save/restore exhaustion | `true` |
+| `save-experience` | Save/restore XP and levels | `true` |
+| `save-potion-effects` | Save/restore potion effects | `true` |
+| `save-ender-chest` | Save/restore ender chest | `true` |
+| `save-gamemode` | Restore gamemode on switch | `false` |
+| `separate-gamemode-inventories` | Separate inventories per gamemode | `true` |
+| `clear-on-death` | Clear inventory on death | `false` |
+| `clear-on-join` | Clear inventory when entering a group that has nothing stored for the player | `false` |
 
-The settings below (1.3.0) are written in `groups.yml` in their kebab-case form (`save-location`,
-`enforce-gamemode`, ...). All are off by default.
+The settings below are off by default.
 
 | Setting (groups.yml) | Description | Default |
 |---------|-------------|---------|
@@ -579,8 +569,8 @@ Both parts are off by default and each also needs a permission (default false).
   read-only copy of the player's stored inventory in another group (for their current gamemode).
   Every click, drag, shift-click, number-key swap, drop, double-click and middle-click in it is
   cancelled, and it is refused in creative mode, so nothing can be taken out or copied.
-- **`/xinv mine death`** (`self-service.death-restore`, `xinventories.command.mine.death`) gives back
-  what the player dropped at their last death and nobody picked up: items that despawned, burned or
+- **`/xinv mine death`** (`self-service.death-restore`, `xinventories.command.mine` and
+  `.mine.death`) gives back what the player dropped at their last death and nobody picked up: items that despawned, burned or
   fell out of the world. At the death, each dropped stack is marked; a stack picked up by anyone
   (a player, a mob, a hopper; a pickup another plugin cancels does not count) is left out of the
   restore, and once a death is restored its marked stacks still on the ground vanish when something
@@ -628,7 +618,7 @@ the code.
 
 ## Importing from other plugins
 
-`/xinv import detect` lists the sources that have data; `/xinv import <source>` previews and runs an import (or use the import wizard in `/xinv gui`).
+`/xinv import detect` lists the sources that have data; `/xinv import <source>` previews and runs an import.
 
 | Source | Versions | Where the data is read from | Groups |
 |---|---|---|---|
@@ -714,17 +704,7 @@ subscription.unsubscribe()
 
 ```kotlin
 // build.gradle.kts
-compileOnly(files("libs/xInventories-1.1.0.jar"))
-```
-
-```xml
-<!-- pom.xml -->
-<dependency>
-    <groupId>sh.pcx</groupId>
-    <artifactId>xInventories</artifactId>
-    <version>1.1.0</version>
-    <scope>provided</scope>
-</dependency>
+compileOnly(files("libs/xInventories-1.3.0.jar"))
 ```
 
 Make sure to add `xInventories` as a dependency or soft-dependency in your `plugin.yml`:
@@ -797,10 +777,10 @@ A: Use regex patterns in groups.yml, e.g., `patterns: ["skyblock_.*"]` matches s
 A: Yes! Use `/xinv gui`, navigate to Player Management, select a player, and you can view and manage their inventories for each group.
 
 **Q: How do I recover a player's inventory after death?**
-A: Use `/xinv death list <player>` to see recent deaths, then `/xinv death restore <player> <id>` to restore.
+A: Use `/xinv deaths <player>` to see recent deaths, then `/xinv deaths <player> restore <id>` to restore.
 
 **Q: Can I have different balances per inventory group?**
-A: Yes! Enable Vault economy integration in config.yml with `economy.separate-by-group: true`.
+A: Yes, with Vault installed: `economy.separate-by-group` is on by default. xInventories then registers itself as the server's Vault economy, and each group's balance starts at 0.
 
 **Q: How do I import data from PerWorldInventory?**
 A: Run `/xinv import detect` to check for compatible plugins, then `/xinv import pwi` to start the import.

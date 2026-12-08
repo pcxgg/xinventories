@@ -58,10 +58,11 @@ Tested by hand and by an automated end-to-end suite that boots real Paper, Folia
 /xinv group list|info|create|delete    Manage groups
 /xinv world assign|unassign|list       Assign worlds to groups
 /xinv pattern add|remove|list          Assign worlds by pattern
-/xinv version list|restore|diff        Inventory history
-/xinv death list|restore|preview       Death recovery
-/xinv template list|apply|create       Starter inventories
-/xinv restrict list|add|remove         Item restrictions
+/xinv history <player> [group]         Inventory history
+/xinv restore <player> <version>       Roll back to a version
+/xinv deaths <player> [view|restore]   Death recovery
+/xinv template list|view|create|apply  Starter inventories
+/xinv restrict <group> list|add|remove Item restrictions
 /xinv lock|unlock <player>             Freeze an inventory
 /xinv return [group]                   Go back to where you were in a group
 /xinv import detect|<plugin>           Import from another plugin
@@ -73,7 +74,8 @@ Tested by hand and by an automated end-to-end suite that boots real Paper, Folia
 [SIZE=5][B]Permissions[/B][/SIZE]
 [CODE]
 xinventories.admin            Everything (op)
-xinventories.command.<name>   Each command on its own (op)
+xinventories.command.<name>   Each command on its own (op; .mine and .mine.death: false)
+xinventories.reset            /xinv reset (everyone)
 xinventories.bypass           Keep one inventory everywhere (nobody; not given to ops)
 [/CODE]
 
@@ -85,7 +87,8 @@ groups:
     worlds: [world, world_nether, world_the_end]
   creative:
     worlds: [creative]
-    separate-gamemode-inventories: false
+    settings:
+      separate-gamemode-inventories: false
   skyblock:
     patterns: ["skyblock_.*"]
 [/CODE]

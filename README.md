@@ -33,6 +33,8 @@ handles every switch without losing or duplicating anything.
   restrictions, locks, bulk operations and an audit log.
 - **Storage that fits your server.** YAML, SQLite, MySQL, MariaDB or PostgreSQL, with one command to
   move between them.
+- **Keeps running when the database is down.** Players keep what they carry and nothing is
+  overwritten until it is back; it reconnects on its own and catches everyone up without a restart.
 - **Networks.** Carries inventories safely between servers that share a database, with an optional
   Velocity companion.
 - **Importers.** Move over from Multiverse-Inventories, PerWorldInventory, MyWorlds, HuskSync or
@@ -107,6 +109,7 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `/xinv convert <from> <to>` | Migrate storage (yaml/sqlite/mysql/mariadb/postgresql) | `xinventories.command.convert` |
 | `/xinv itemformat [status\|verify\|migrate [bukkit\|paper-bytes]]` | Show, check or convert the item format of stored inventories | `xinventories.command.itemformat` |
 | `/xinv debug [info\|player\|storage] [player]` | Debug information | `xinventories.command.debug` |
+| `/xinv status` | Whether storage can be reached, and what waits for it | `xinventories.command.status` |
 | `/xinv history <player> [group]` | Inventory version history | `xinventories.command.history` |
 | `/xinv restore <player> <version>` | Restore a version | `xinventories.command.restore` |
 | `/xinv snapshot <player>` | Create a manual snapshot | `xinventories.command.snapshot` |
@@ -161,6 +164,7 @@ All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
 | `xinventories.command.convert` | Migrate storage | op |
 | `xinventories.command.itemformat` | Show, verify and convert the item format | op |
 | `xinventories.command.debug` | Debug commands | op |
+| `xinventories.command.status` | See whether storage can be reached (`/xinv status`) | op |
 | `xinventories.command.gui` | Open admin GUI (`xinventories.gui`, the old name, still grants it) | op |
 | `xinventories.command.history` | Version history | op |
 | `xinventories.command.restore` | Restore versions | op |
@@ -485,6 +489,28 @@ and the older save skipped with a warning). A `pending-writes.bin` that cannot b
 read completely is moved to `pending-writes.bin.unreadable-<time>`, never deleted, and reported in
 the console; the saves that could be read from it are still written.
 
+### When storage cannot be reached
+
+xInventories always finishes starting, also when its database cannot be reached, and keeps running
+when the connection is lost later. Until storage is back it runs in protected mode:
+
+- A player who joins keeps what they carry; nothing is loaded over it and nothing is saved for them.
+  They are told why, and so are admins (`xinventories.admin`).
+- World, gamemode, region and condition changes do not switch inventories; the player keeps the one
+  they hold and is told it switches once storage is back.
+- Saves of players who were loaded before the connection was lost wait in `pending-writes.bin`, as
+  above.
+- The connection is tried again in the background, 5 seconds after the failure, then twice as long
+  each time up to once a minute. `/xinv status` shows the state, the attempts, the next one and the
+  last error. `/xinv reload` applies corrected storage settings at once.
+
+Once storage answers, the waiting saves are written and every online player is brought up to date
+once, without a restart: held switches are made, and a player who joined during the outage keeps
+what they carry now (whatever they did meanwhile included) as long as their stored inventory is
+still the one they arrived with. If it changed meanwhile (another server or an admin saved it), the
+stored one is loaded, as on any join. A player who left before storage came back is checked the
+same way at their next join, also after a restart (`plugins/xInventories/outage-arrivals.yml`).
+
 ### Table prefix
 `storage.table-prefix` (default `xinventories_`, the names of every earlier release) is put in
 front of every table name, so several servers can keep separate data in one database. Letters,
@@ -784,6 +810,9 @@ A: Yes! Enable `separate-gamemode-inventories: true` in the group settings.
 
 **Q: How do I exclude certain players from inventory switching?**
 A: Give them the `xinventories.bypass` permission, or `xinventories.bypass.<groupname>` for specific groups.
+
+**Q: What happens when my database goes down?**
+A: Nothing is lost or overwritten: xInventories holds inventories as they are and reconnects on its own; see [When storage cannot be reached](#when-storage-cannot-be-reached). `/xinv status` shows what is going on.
 
 **Q: My players lost their inventory!**
 A: Check `/xinv debug player <name>` for their data. You can also restore from backup with `/xinv backup restore <id>`.

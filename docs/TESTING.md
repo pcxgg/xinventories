@@ -50,7 +50,7 @@ extend them:
 | `PluginContract` | `PluginContractTest` | the whole plugin on MockBukkit, with `ServerThreadGuard` (JFR) watching the server thread |
 
 What the contracts allow, each with its reason in the test: no read-only storage client and no
-database clock (`StorageContractTest`); no start without the database (`DataServiceContractTest`);
+database clock (`StorageContractTest`);
 `/xinv reload` reading its files on the command's thread (`PluginContractTest`); and the English
 text the admin commands and menus write into the code, listed in
 `src/test/resources/testkit/player-text-in-code.txt` (`MessagesContractTest`: a new line fails, and
@@ -82,6 +82,7 @@ classes are Java 17 at most.
 | `imports` | 25600 / 25610 | + Multiverse-Core 5.8.2 and Multiverse-Inventories 5.3.6 (downloaded; `server-files/imports/mvi-groups.yml`), and a PerWorldInventory data folder written by hand in the PerWorldInventory-kt 2.3.2 format (`server-files/imports/PerWorldInventory`) | `import-mvi.spec.ts`, `import-pwi.spec.ts`, `import-myworlds-files.spec.ts` |
 | `myworlds` | 25601 / 25611 | + BKCommonLib 2.0.6 (the shaded `-all` jar of the mg-dev Maven release) and MyWorlds 2.0.1 build 370 from ci.mg-dev.eu (`useWorldInventories: true`), and a Multiverse-Inventories data folder without the plugin (`server-files/myworlds`, files written by MVI 5.3.6) | `import-myworlds.spec.ts`, `import-mvi-files.spec.ts` |
 | `folia` | 25571 / 25581 | The `local` setup on Folia 26.3 (newest build from the PaperMC downloads API, staged by `e2eServerJarFolia`) | the `SMOKE` specs: plugin enables (`lifecycle.spec.ts`), per-world separation (`separation.spec.ts`), group inventories survive a reconnect (`persistence.spec.ts`) |
+| `outage` | 25603 / 25613 | The `local` setup with MySQL settings pointing at a closed port (`server-files/config-outage.yml`), so xInventories starts in protected mode. Not part of `plugwrightTest` | `outage.spec.ts`: the plugin finishes enabling, a joining player keeps what they carry and is not switched, `/xinv status` reports it, `/xinv reload` pointing at SQLite connects and catches the player up |
 | `spigot` | 25572 / 25582 | The `local` setup on Spigot 26.3 built by BuildTools (`e2eServerJarSpigot`; the first run takes a few minutes, the jar is cached in `~/.gradle/caches/xinventories-e2e-servers`; `-Pe2eSpigotJar=<path>` uses a jar you built) | the `SMOKE` specs |
 
 Every e2e server sets `-Dxinventories.service.url=http://127.0.0.1:1`, so none reaches api.pcx.sh, except `local`, which asks `http://127.0.0.1:25590` (`XINV_E2E_SERVICE_PORT`, or `-Pe2eServicePort` for the server alone). `service.spec.ts` listens there only while each of its tests runs: `/xinv changelog`, `/xinv language download` and `/xinv report` against a stand-in. Nothing listens at start-up, so the plugin starts without an answer, as it does when the service is down.
@@ -94,6 +95,7 @@ Specs pin themselves to their environment (`LOCAL_ONLY` or `SMOKE` from `tests/s
 ./gradlew plugwrightTest -PtestFiles=convert           # one spec file (in every environment)
 ./gradlew plugwrightTestFolia                          # Folia smoke run
 ./gradlew plugwrightTestSpigot                         # Spigot smoke run (BuildTools on first use)
+./gradlew plugwrightTestOutage                         # storage unreachable at start (protected mode)
 ```
 
 Reports: `build/reports/plugwright/<env>.json`; server log: `src/test/e2e/generated/<env>/run/logs/latest.log`.
@@ -136,7 +138,7 @@ Unit tests (`./gradlew test`, JUnit 5 + MockK + MockBukkit 26.3):
   `XINVENTORIES_TEST_MYSQL_URL` set; CI does not set it either.
 - `DependencyIntegrationTest` (8 cases, runtime dependency downloads) runs only with
   `XINVENTORIES_INTEGRATION_TESTS=true`.
-- Of the other skipped cases, 25 are `@Disabled` (two of them kit contract cases allowed with a
+- Of the other skipped cases, 24 are `@Disabled` (among them the kit contract cases allowed with a
   reason, see above) and 9 skip themselves where MockBukkit throws `UnimplementedOperationException`
   (as of the 4538-case run on 2026-12-08: 79 skipped in all without a database server, 53 with
   MariaDB, where `MysqlStorageContractTest` skips its own 2 allowed cases).

@@ -39,6 +39,12 @@ storage:
   sqlite:
     file: "data/inventories.db"
 
+  # When storage cannot be reached (at start or later), xInventories keeps running in protected
+  # mode: players keep what they carry, inventories are not switched, loaded or saved over, and
+  # waiting saves are kept in pending-writes.bin. The connection is tried again after 5 s, then
+  # twice as long each time up to once a minute; /xinv status shows it, and /xinv reload applies
+  # corrected settings at once. Once storage answers, online players are brought up to date.
+
   # MySQL settings (type: mysql, and type: mariadb)
   mysql:
     host: "localhost"

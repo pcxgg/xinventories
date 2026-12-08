@@ -29,6 +29,7 @@ internal object AdminMessageDefaults {
         putAll(menuInventoryVersions())
         putAll(menuDeathRecovery())
         putAll(menuInventoryEditor())
+        putAll(menuInventoryComparison())
     }
 
     /** Menus: shared buttons. */
@@ -685,5 +686,45 @@ internal object AdminMessageDefaults {
         "gui-editor-saved-applied" to "<green>Changes saved and applied to {player}.",
         "gui-editor-saved" to "<green>Changes saved successfully!",
         "gui-editor-save-failed" to "<red>Failed to save changes: {error}",
+    )
+
+    /** Menu: inventory comparison. */
+    private fun menuInventoryComparison(): Map<String, String> = mapOf(
+        "gui-compare-lore-click-to-view" to "Click to view main inventory comparison",
+        "gui-compare-lore-click-to-view-2" to "Click to view armor comparison",
+        "gui-compare-lore-click-to-view-3" to "Click to view ender chest comparison",
+        "gui-compare-gamemode" to "<aqua>GameMode: {gamemode}",
+        "gui-compare-gamemode-lore" to "Click to cycle game modes",
+        "gui-compare-lore-group-gamemode" to "Group: {group}\nGameMode: {gamemode}",
+        "gui-compare-lore-other-player-has" to "Other player has: {type}",
+        "gui-compare-stats-comparison" to "<gold>Stats Comparison",
+        "gui-compare-title" to "<dark_aqua>Compare: {player} vs {other}",
+        "gui-compare-slot-boots" to "Boots",
+        "gui-compare-slot-leggings" to "Leggings",
+        "gui-compare-slot-chestplate" to "Chestplate",
+        "gui-compare-slot-helmet" to "Helmet",
+        "gui-compare-slot-offhand" to "Offhand",
+        "gui-compare-view-main" to "<gray>Main Inventory",
+        "gui-compare-view-main-active" to "<green>Main Inventory",
+        "gui-compare-view-armor" to "<gray>Armor & Offhand",
+        "gui-compare-view-armor-active" to "<green>Armor & Offhand",
+        "gui-compare-view-ender" to "<gray>Ender Chest",
+        "gui-compare-view-ender-active" to "<green>Ender Chest",
+        "gui-compare-data-loaded" to "Data loaded",
+        "gui-compare-no-data" to "No data found",
+        "gui-compare-empty" to "<red>Empty",
+        "gui-compare-other-has" to "<yellow>Other player has: {item}\nAmount: {amount}",
+        "gui-compare-heading" to "<dark_gray>--- Comparison ---",
+        "gui-compare-unique-missing" to "<green>UNIQUE - Other player missing",
+        "gui-compare-match-identical" to "<aqua>MATCH - Identical",
+        "gui-compare-differ-amount" to "<yellow>DIFFER - Amount: {difference}",
+        "gui-compare-differ-metadata" to "<yellow>DIFFER - Different metadata",
+        "gui-compare-differ-type" to "<red>DIFFER - Other has: {item}",
+        "gui-compare-empty-slot-missing" to "<red>Empty {slot}",
+        "gui-compare-empty-slot" to "<gray>Empty {slot}",
+        "gui-compare-unique" to "<green>UNIQUE",
+        "gui-compare-match" to "<aqua>MATCH",
+        "gui-compare-differ" to "<yellow>DIFFER",
+        "gui-compare-stats-lore" to "Health: <green>{health}</green><white> vs </white><red>{other_health}\nFood: <green>{food}</green><white> vs </white><red>{other_food}\nLevel: <green>{level}</green><white> vs </white><red>{other_level}\nXP: <green>{xp}%</green><white> vs </white><red>{other_xp}%",
     )
 }

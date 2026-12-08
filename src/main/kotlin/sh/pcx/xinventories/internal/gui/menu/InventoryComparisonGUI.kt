@@ -42,7 +42,7 @@ class InventoryComparisonGUI(
     private val viewMode: ComparisonViewMode = ComparisonViewMode.MAIN_INVENTORY
 ) : AbstractGUI(
     plugin,
-    Component.text("Compare: $player1Name vs $player2Name", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-compare-title", "player" to player1Name, "other" to player2Name),
     54
 ) {
 
@@ -131,7 +131,10 @@ class InventoryComparisonGUI(
         val data2 = player2Data
 
         // Armor slots: 0=boots, 1=leggings, 2=chestplate, 3=helmet
-        val armorNames = listOf("Boots", "Leggings", "Chestplate", "Helmet")
+        val armorNames = listOf(
+            messages.getRaw("gui-compare-slot-boots"), messages.getRaw("gui-compare-slot-leggings"),
+            messages.getRaw("gui-compare-slot-chestplate"), messages.getRaw("gui-compare-slot-helmet")
+        )
 
         for (i in 0..3) {
             val row = i + 1
@@ -188,8 +191,8 @@ class InventoryComparisonGUI(
         // Main Inventory button
         setItem(5, 0, GUIItemBuilder()
             .material(if (viewMode == ComparisonViewMode.MAIN_INVENTORY) Material.CHEST else Material.TRAPPED_CHEST)
-            .name(Component.text("Main Inventory", if (viewMode == ComparisonViewMode.MAIN_INVENTORY) NamedTextColor.GREEN else NamedTextColor.GRAY))
-            .lore("Click to view main inventory comparison")
+            .name(messages.get(if (viewMode == ComparisonViewMode.MAIN_INVENTORY) "gui-compare-view-main-active" else "gui-compare-view-main"))
+            .lore(messages.lines("gui-compare-lore-click-to-view"))
             .onClick { event ->
                 if (viewMode != ComparisonViewMode.MAIN_INVENTORY) {
                     val player = event.whoClicked as Player
@@ -202,8 +205,8 @@ class InventoryComparisonGUI(
         // Armor button
         setItem(5, 1, GUIItemBuilder()
             .material(if (viewMode == ComparisonViewMode.ARMOR) Material.DIAMOND_CHESTPLATE else Material.LEATHER_CHESTPLATE)
-            .name(Component.text("Armor & Offhand", if (viewMode == ComparisonViewMode.ARMOR) NamedTextColor.GREEN else NamedTextColor.GRAY))
-            .lore("Click to view armor comparison")
+            .name(messages.get(if (viewMode == ComparisonViewMode.ARMOR) "gui-compare-view-armor-active" else "gui-compare-view-armor"))
+            .lore(messages.lines("gui-compare-lore-click-to-view-2"))
             .onClick { event ->
                 if (viewMode != ComparisonViewMode.ARMOR) {
                     val player = event.whoClicked as Player
@@ -216,8 +219,8 @@ class InventoryComparisonGUI(
         // Ender Chest button
         setItem(5, 2, GUIItemBuilder()
             .material(if (viewMode == ComparisonViewMode.ENDER_CHEST) Material.ENDER_CHEST else Material.ENDER_EYE)
-            .name(Component.text("Ender Chest", if (viewMode == ComparisonViewMode.ENDER_CHEST) NamedTextColor.GREEN else NamedTextColor.GRAY))
-            .lore("Click to view ender chest comparison")
+            .name(messages.get(if (viewMode == ComparisonViewMode.ENDER_CHEST) "gui-compare-view-ender-active" else "gui-compare-view-ender"))
+            .lore(messages.lines("gui-compare-lore-click-to-view-3"))
             .onClick { event ->
                 if (viewMode != ComparisonViewMode.ENDER_CHEST) {
                     val player = event.whoClicked as Player
@@ -230,8 +233,8 @@ class InventoryComparisonGUI(
         // GameMode selector
         setItem(5, 4, GUIItemBuilder()
             .material(getMaterialForGameMode(gameMode))
-            .name("GameMode: $gameMode", NamedTextColor.AQUA)
-            .lore("Click to cycle game modes")
+            .name(messages.get("gui-compare-gamemode", "gamemode" to gameMode.toString()))
+            .lore(messages.lines("gui-compare-gamemode-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 val nextMode = getNextGameMode(gameMode)
@@ -251,9 +254,8 @@ class InventoryComparisonGUI(
         return GUIItemBuilder()
             .material(Material.PLAYER_HEAD)
             .name(Component.text(name, if (hasData) NamedTextColor.GREEN else NamedTextColor.RED))
-            .lore(if (hasData) "Data loaded" else "No data found")
-            .lore("Group: $groupName")
-            .lore("GameMode: $gameMode")
+            .lore(messages.lines(if (hasData) "gui-compare-data-loaded" else "gui-compare-no-data"))
+            .lore(messages.lines("gui-compare-lore-group-gamemode", "group" to groupName.toString(), "gamemode" to gameMode.toString()))
             .build()
     }
 
@@ -264,9 +266,8 @@ class InventoryComparisonGUI(
                 // Other player has item, highlight as missing
                 return GUIItemBuilder()
                     .material(Material.RED_STAINED_GLASS_PANE)
-                    .name(Component.text("Empty", NamedTextColor.RED))
-                    .lore(Component.text("Other player has: ${otherItem.type.name}", NamedTextColor.YELLOW))
-                    .lore(Component.text("Amount: ${otherItem.amount}", NamedTextColor.GRAY))
+                    .name(messages.get("gui-compare-empty"))
+                    .lore(messages.lines("gui-compare-other-has", "item" to otherItem.type.name, "amount" to otherItem.amount.toString()))
                     .build()
             } else {
                 // Both empty
@@ -280,27 +281,27 @@ class InventoryComparisonGUI(
 
         val lore = meta.lore()?.toMutableList() ?: mutableListOf()
         lore.add(Component.empty())
-        lore.add(Component.text("--- Comparison ---", NamedTextColor.DARK_GRAY).decoration(TextDecoration.ITALIC, false))
+        lore += loreOf("gui-compare-heading")
 
         if (otherItem == null || otherItem.type.isAir) {
             // Only this player has the item
-            lore.add(Component.text("UNIQUE - Other player missing", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false))
+            lore += loreOf("gui-compare-unique-missing")
         } else if (thisItem.isSimilar(otherItem)) {
             if (thisItem.amount == otherItem.amount) {
                 // Identical
-                lore.add(Component.text("MATCH - Identical", NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false))
+                lore += loreOf("gui-compare-match-identical")
             } else {
                 // Same item, different amount
                 val diff = thisItem.amount - otherItem.amount
                 val diffStr = if (diff > 0) "+$diff" else "$diff"
-                lore.add(Component.text("DIFFER - Amount: $diffStr", NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false))
+                lore += loreOf("gui-compare-differ-amount", "difference" to diffStr)
             }
         } else if (thisItem.type == otherItem.type) {
             // Same type, different metadata
-            lore.add(Component.text("DIFFER - Different metadata", NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false))
+            lore += loreOf("gui-compare-differ-metadata")
         } else {
             // Different item entirely
-            lore.add(Component.text("DIFFER - Other has: ${otherItem.type.name}", NamedTextColor.RED).decoration(TextDecoration.ITALIC, false))
+            lore += loreOf("gui-compare-differ-type", "item" to otherItem.type.name)
         }
 
         meta.lore(lore)
@@ -314,13 +315,13 @@ class InventoryComparisonGUI(
             if (otherItem != null && !otherItem.type.isAir) {
                 return GUIItemBuilder()
                     .material(Material.RED_STAINED_GLASS_PANE)
-                    .name(Component.text("Empty $slotName", NamedTextColor.RED))
-                    .lore("Other player has: ${otherItem.type.name}")
+                    .name(messages.get("gui-compare-empty-slot-missing", "slot" to slotName))
+                    .lore(messages.lines("gui-compare-lore-other-player-has", "type" to otherItem.type.name.toString()))
                     .build()
             }
             return GUIItemBuilder()
                 .material(Material.LIGHT_GRAY_STAINED_GLASS_PANE)
-                .name(Component.text("Empty $slotName", NamedTextColor.GRAY))
+                .name(messages.get("gui-compare-empty-slot", "slot" to slotName))
                 .build()
         }
 
@@ -330,11 +331,11 @@ class InventoryComparisonGUI(
         lore.add(Component.empty())
 
         if (otherItem == null || otherItem.type.isAir) {
-            lore.add(Component.text("UNIQUE", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false))
+            lore += loreOf("gui-compare-unique")
         } else if (thisItem.isSimilar(otherItem)) {
-            lore.add(Component.text("MATCH", NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false))
+            lore += loreOf("gui-compare-match")
         } else {
-            lore.add(Component.text("DIFFER", NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false))
+            lore += loreOf("gui-compare-differ")
         }
 
         meta.lore(lore)
@@ -343,7 +344,7 @@ class InventoryComparisonGUI(
     }
 
     private fun createOffhandComparisonItem(thisItem: ItemStack?, otherItem: ItemStack?, isPlayer1: Boolean): GUIItem {
-        return createArmorComparisonItem(thisItem, otherItem, "Offhand", isPlayer1)
+        return createArmorComparisonItem(thisItem, otherItem, messages.getRaw("gui-compare-slot-offhand"), isPlayer1)
     }
 
     private fun createStatsComparisonItem(): GUIItem {
@@ -352,24 +353,14 @@ class InventoryComparisonGUI(
 
         return GUIItemBuilder()
             .material(Material.COMPARATOR)
-            .name("Stats Comparison", NamedTextColor.GOLD)
+            .name(messages.get("gui-compare-stats-comparison"))
             .lore("")
-            .lore(Component.text("Health: ", NamedTextColor.GRAY)
-                .append(Component.text("${data1?.health ?: 0}", NamedTextColor.GREEN))
-                .append(Component.text(" vs ", NamedTextColor.WHITE))
-                .append(Component.text("${data2?.health ?: 0}", NamedTextColor.RED)))
-            .lore(Component.text("Food: ", NamedTextColor.GRAY)
-                .append(Component.text("${data1?.foodLevel ?: 0}", NamedTextColor.GREEN))
-                .append(Component.text(" vs ", NamedTextColor.WHITE))
-                .append(Component.text("${data2?.foodLevel ?: 0}", NamedTextColor.RED)))
-            .lore(Component.text("Level: ", NamedTextColor.GRAY)
-                .append(Component.text("${data1?.level ?: 0}", NamedTextColor.GREEN))
-                .append(Component.text(" vs ", NamedTextColor.WHITE))
-                .append(Component.text("${data2?.level ?: 0}", NamedTextColor.RED)))
-            .lore(Component.text("XP: ", NamedTextColor.GRAY)
-                .append(Component.text("${String.format("%.1f", (data1?.experience ?: 0f) * 100)}%", NamedTextColor.GREEN))
-                .append(Component.text(" vs ", NamedTextColor.WHITE))
-                .append(Component.text("${String.format("%.1f", (data2?.experience ?: 0f) * 100)}%", NamedTextColor.RED)))
+            .lore(messages.lines("gui-compare-stats-lore",
+                "health" to "${data1?.health ?: 0}", "other_health" to "${data2?.health ?: 0}",
+                "food" to "${data1?.foodLevel ?: 0}", "other_food" to "${data2?.foodLevel ?: 0}",
+                "level" to "${data1?.level ?: 0}", "other_level" to "${data2?.level ?: 0}",
+                "xp" to String.format("%.1f", (data1?.experience ?: 0f) * 100),
+                "other_xp" to String.format("%.1f", (data2?.experience ?: 0f) * 100)))
             .build()
     }
 

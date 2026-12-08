@@ -32,61 +32,25 @@ class WhoamiCommand : Subcommand {
             ?: groupService.getGroupForPlayer(player).name
         val currentGroup = groupService.getGroup(currentGroupName)
 
-        // Header
-        val header = Component.text()
-            .append(Component.text("=== ", NamedTextColor.DARK_GRAY))
-            .append(Component.text("Inventory Status", NamedTextColor.GOLD, TextDecoration.BOLD))
-            .append(Component.text(" ===", NamedTextColor.DARK_GRAY))
-            .build()
-        sender.sendMessage(header)
-
-        // Current world
-        sender.sendMessage(Component.text()
-            .append(Component.text("World: ", NamedTextColor.GRAY))
-            .append(Component.text(player.world.name, NamedTextColor.WHITE))
-            .build())
-
-        // Current group
-        sender.sendMessage(Component.text()
-            .append(Component.text("Group: ", NamedTextColor.GRAY))
-            .append(Component.text(currentGroupName, NamedTextColor.GREEN, TextDecoration.BOLD))
-            .build())
-
-        // GameMode
-        sender.sendMessage(Component.text()
-            .append(Component.text("GameMode: ", NamedTextColor.GRAY))
-            .append(Component.text(player.gameMode.name, NamedTextColor.WHITE))
-            .build())
-
-        // Match reason
+        val messages = plugin.serviceManager.messageService
         val matchReason = groupService.getGroupMatchReason(player)
-        sender.sendMessage(Component.text()
-            .append(Component.text("Reason: ", NamedTextColor.GRAY))
-            .append(Component.text(matchReason, NamedTextColor.AQUA))
-            .build())
+        messages.sendRaw(sender, "whoami-status",
+            "world" to player.world.name, "group" to currentGroupName,
+            "gamemode" to player.gameMode.name, "reason" to matchReason)
 
         // Show conditions if group has them
         currentGroup?.conditions?.let { conditions ->
             if (conditions.hasConditions()) {
                 val result = conditionEvaluator.evaluateConditions(player, currentGroup)
 
-                sender.sendMessage(Component.text())
-                sender.sendMessage(Component.text()
-                    .append(Component.text("Condition Details:", NamedTextColor.YELLOW))
-                    .build())
+                messages.sendRaw(sender, "whoami-conditions")
 
                 if (result.matchedConditions.isNotEmpty()) {
-                    sender.sendMessage(Component.text()
-                        .append(Component.text("  Matched: ", NamedTextColor.GREEN))
-                        .append(Component.text(result.matchedConditions.joinToString(", "), NamedTextColor.WHITE))
-                        .build())
+                    messages.sendRaw(sender, "whoami-conditions-matched", "conditions" to result.matchedConditions.joinToString(", "))
                 }
 
                 if (result.failedConditions.isNotEmpty()) {
-                    sender.sendMessage(Component.text()
-                        .append(Component.text("  Failed: ", NamedTextColor.RED))
-                        .append(Component.text(result.failedConditions.joinToString(", "), NamedTextColor.WHITE))
-                        .build())
+                    messages.sendRaw(sender, "whoami-conditions-failed", "conditions" to result.failedConditions.joinToString(", "))
                 }
             }
         }
@@ -103,18 +67,10 @@ class WhoamiCommand : Subcommand {
             }
 
         if (otherMatchingGroups.isNotEmpty()) {
-            sender.sendMessage(Component.text())
-            sender.sendMessage(Component.text()
-                .append(Component.text("Other matching groups (lower priority):", NamedTextColor.GRAY))
-                .build())
+            messages.sendRaw(sender, "whoami-other-groups")
 
             for (group in otherMatchingGroups.sortedByDescending { it.priority }.take(5)) {
-                val priorityInfo = "(priority: ${group.priority})"
-                sender.sendMessage(Component.text()
-                    .append(Component.text("  - ", NamedTextColor.DARK_GRAY))
-                    .append(Component.text(group.name, NamedTextColor.YELLOW))
-                    .append(Component.text(" $priorityInfo", NamedTextColor.DARK_GRAY))
-                    .build())
+                messages.sendRaw(sender, "whoami-other-group", "group" to group.name, "priority" to group.priority.toString())
             }
         }
 
@@ -122,15 +78,9 @@ class WhoamiCommand : Subcommand {
         val lockingService = plugin.serviceManager.lockingService
         val lock = lockingService.getLock(player.uniqueId)
         if (lock != null) {
-            sender.sendMessage(Component.text())
-            sender.sendMessage(Component.text()
-                .append(Component.text("Inventory Locked: ", NamedTextColor.RED, TextDecoration.BOLD))
-                .append(Component.text(lock.reason ?: "No reason given", NamedTextColor.WHITE))
-                .build())
-            sender.sendMessage(Component.text()
-                .append(Component.text("  Expires: ", NamedTextColor.GRAY))
-                .append(Component.text(lock.getRemainingTimeString(), NamedTextColor.YELLOW))
-                .build())
+            messages.sendRaw(sender, "whoami-locked",
+                "reason" to (lock.reason ?: messages.getRawFor(sender, "whoami-no-reason")),
+                "time" to lock.getRemainingTimeString())
         }
 
         return true

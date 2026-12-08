@@ -851,3 +851,42 @@ messages:
   # {format}, {time}: when it finished, {converted}, {left}: the two texts above, or nothing.
   itemformat-status-last: "Last conversion: to {format} at {time}{converted}{left}"
   itemformat-status-hint: "/xinv itemformat verify reads every record; /xinv itemformat migrate converts them."
+
+  # ═══════════════════════════════════════
+  # /xinv export and merge
+  # ═══════════════════════════════════════
+  export-list-more: "... and {count} more files"
+  export-directory: "Export directory: {path}"
+  export-help: "Export inventory data to JSON:\n\n  /xinv export <player> [group] [file]\n    Export a single player's inventory\n    Group defaults to player's current group if online\n\n  /xinv export all <group> [file]\n    Export all players in a group\n\n  /xinv export list\n    List available export files\n\nFiles are saved to: plugins/xInventories/exports/"
+  # The strategy names (combine, replace, keep_higher, manual) are typed in the command: keep them.
+  merge-help: "Merge inventories between groups:\n\n  /xinv merge <player> <source> <target> [strategy] [--preview]\n    Merge player's inventory from source group to target group\n\n  Strategies:\n    combine     - Add items, stack where possible (default)\n    replace     - Replace target with source\n    keep_higher - Keep item with higher count per slot\n    manual      - Resolve conflicts manually via GUI\n\n  /xinv merge confirm\n    Confirm a pending merge operation\n\n  /xinv merge cancel\n    Cancel a pending merge operation\n\n  /xinv merge gui\n    Open merge preview GUI for manual resolution"
+
+  # ═══════════════════════════════════════
+  # /xinv whoami
+  # ═══════════════════════════════════════
+  # {world}, {group}: the player's group, {gamemode}, {reason}: why that group applies.
+  whoami-status: "<dark_gray>=== <gold><bold>Inventory Status</bold></gold> ===\n<gray>World: <white>{world}\n<gray>Group: <green><bold>{group}</bold></green>\n<gray>GameMode: <white>{gamemode}\n<gray>Reason: <aqua>{reason}"
+  whoami-conditions: "\n<yellow>Condition Details:"
+  whoami-conditions-matched: "<green>  Matched: <white>{conditions}"
+  whoami-conditions-failed: "<red>  Failed: <white>{conditions}"
+  whoami-other-groups: "\n<gray>Other matching groups (lower priority):"
+  whoami-other-group: "<dark_gray>  - <yellow>{group}</yellow> (priority: {priority})"
+  # {reason}: why it was locked, {time}: time left.
+  whoami-locked: "\n<red><bold>Inventory Locked: </bold><white>{reason}\n<gray>  Expires: <yellow>{time}"
+  whoami-no-reason: "No reason given"
+
+  # ═══════════════════════════════════════
+  # /xinv conditions
+  # ═══════════════════════════════════════
+  conditions-header: "<gray>Conditions for group <gold><bold>{group}"
+  conditions-none: "<yellow>  No conditions defined\n<gray>  Group uses world/pattern matching only"
+  conditions-logic-all: "<gray>  Logic: <aqua>AND (all must match)"
+  conditions-logic-any: "<gray>  Logic: <aqua>OR (any can match)"
+  conditions-permission: "<gray>  Permission: <green>{permission}"
+  conditions-schedule: "<gray>  Schedule:"
+  # {index}: its number, {start}, {end}: the time range.
+  conditions-schedule-entry: "<dark_gray>    {index}. <yellow>{start} - {end}"
+  conditions-schedule-entry-active: "<dark_gray>    {index}. <yellow>{start} - {end}<green> (ACTIVE)"
+  conditions-cron: "<gray>  Cron: <yellow>{cron}"
+  conditions-placeholders: "<gray>  Placeholders:"
+  conditions-placeholder: "<dark_gray>    - <light_purple>{condition}"

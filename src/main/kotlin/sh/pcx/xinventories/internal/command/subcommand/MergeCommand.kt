@@ -6,6 +6,7 @@ import sh.pcx.xinventories.internal.gui.menu.MergePreviewGUI
 import sh.pcx.xinventories.internal.service.MergeStrategy
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
+import sh.pcx.xinventories.internal.service.MessageService
 import org.bukkit.entity.Player
 import sh.pcx.xinventories.internal.platform.sendMessage
 
@@ -31,7 +32,7 @@ class MergeCommand : Subcommand {
         val mergeService = plugin.serviceManager.mergeService
 
         if (args.isEmpty()) {
-            showHelp(sender)
+            showHelp(messages, sender)
             return true
         }
 
@@ -218,26 +219,8 @@ class MergeCommand : Subcommand {
         }
     }
 
-    private fun showHelp(sender: CommandSender) {
-        sender.sendMessage("Merge inventories between groups:")
-        sender.sendMessage("")
-        sender.sendMessage("  /xinv merge <player> <source> <target> [strategy] [--preview]")
-        sender.sendMessage("    Merge player's inventory from source group to target group")
-        sender.sendMessage("")
-        sender.sendMessage("  Strategies:")
-        sender.sendMessage("    combine     - Add items, stack where possible (default)")
-        sender.sendMessage("    replace     - Replace target with source")
-        sender.sendMessage("    keep_higher - Keep item with higher count per slot")
-        sender.sendMessage("    manual      - Resolve conflicts manually via GUI")
-        sender.sendMessage("")
-        sender.sendMessage("  /xinv merge confirm")
-        sender.sendMessage("    Confirm a pending merge operation")
-        sender.sendMessage("")
-        sender.sendMessage("  /xinv merge cancel")
-        sender.sendMessage("    Cancel a pending merge operation")
-        sender.sendMessage("")
-        sender.sendMessage("  /xinv merge gui")
-        sender.sendMessage("    Open merge preview GUI for manual resolution")
+    private fun showHelp(messages: MessageService, sender: CommandSender) {
+        messages.sendRaw(sender, "merge-help")
     }
 
     override fun tabComplete(plugin: PluginContext, sender: CommandSender, args: Array<String>): List<String> {

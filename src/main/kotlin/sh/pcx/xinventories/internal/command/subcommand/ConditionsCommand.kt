@@ -38,64 +38,49 @@ class ConditionsCommand : Subcommand {
 
         val conditions = group.conditions
 
-        // Build header
-        val header = Component.text()
-            .append(Component.text("Conditions for group ", NamedTextColor.GRAY))
-            .append(Component.text(groupName, NamedTextColor.GOLD, TextDecoration.BOLD))
-            .build()
-        sender.sendMessage(header)
+        messages.sendRaw(sender, "conditions-header", "group" to groupName)
 
         if (conditions == null || !conditions.hasConditions()) {
-            sender.sendMessage(Component.text("  No conditions defined", NamedTextColor.YELLOW))
-            sender.sendMessage(Component.text("  Group uses world/pattern matching only", NamedTextColor.GRAY))
+            messages.sendRaw(sender, "conditions-none")
             return true
         }
 
         // Show logic mode
-        val logicMode = if (conditions.requireAll) "AND (all must match)" else "OR (any can match)"
-        sender.sendMessage(Component.text()
-            .append(Component.text("  Logic: ", NamedTextColor.GRAY))
-            .append(Component.text(logicMode, NamedTextColor.AQUA))
-            .build())
+        messages.sendRaw(sender, if (conditions.requireAll) "conditions-logic-all" else "conditions-logic-any")
 
         // Show permission condition
         conditions.permission?.let { perm ->
-            sender.sendMessage(Component.text()
-                .append(Component.text("  Permission: ", NamedTextColor.GRAY))
-                .append(Component.text(perm, NamedTextColor.GREEN))
-                .build())
+            messages.sendRaw(sender, "conditions-permission", "permission" to perm)
         }
 
         // Show schedule conditions
         conditions.schedule?.takeIf { it.isNotEmpty() }?.let { ranges ->
-            sender.sendMessage(Component.text("  Schedule:", NamedTextColor.GRAY))
+            messages.sendRaw(sender, "conditions-schedule")
             for ((index, range) in ranges.withIndex()) {
-                val active = if (range.isActive()) " (ACTIVE)" else ""
-                sender.sendMessage(Component.text()
-                    .append(Component.text("    ${index + 1}. ", NamedTextColor.DARK_GRAY))
-                    .append(Component.text("${range.getStartZoned()} - ${range.getEndZoned()}", NamedTextColor.YELLOW))
-                    .append(Component.text(active, NamedTextColor.GREEN))
-                    .build())
+                val placeholders = arrayOf(
+                    "index" to (index + 1).toString(),
+                    "start" to range.getStartZoned().toString(),
+                    "end" to range.getEndZoned().toString()
+                )
+                if (range.isActive()) {
+                    messages.sendRaw(sender, "conditions-schedule-entry-active", *placeholders)
+                } else {
+                    messages.sendRaw(sender, "conditions-schedule-entry", *placeholders)
+                }
             }
         }
 
         // Show cron condition
         conditions.cron?.let { cron ->
-            sender.sendMessage(Component.text()
-                .append(Component.text("  Cron: ", NamedTextColor.GRAY))
-                .append(Component.text(cron, NamedTextColor.YELLOW))
-                .build())
+            messages.sendRaw(sender, "conditions-cron", "cron" to cron)
         }
 
         // Show placeholder conditions
         val allPlaceholders = conditions.getAllPlaceholderConditions()
         if (allPlaceholders.isNotEmpty()) {
-            sender.sendMessage(Component.text("  Placeholders:", NamedTextColor.GRAY))
+            messages.sendRaw(sender, "conditions-placeholders")
             for (condition in allPlaceholders) {
-                sender.sendMessage(Component.text()
-                    .append(Component.text("    - ", NamedTextColor.DARK_GRAY))
-                    .append(Component.text(condition.toDisplayString(), NamedTextColor.LIGHT_PURPLE))
-                    .build())
+                messages.sendRaw(sender, "conditions-placeholder", "condition" to condition.toDisplayString())
             }
         }
 

@@ -8,12 +8,16 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.command.subcommand.BalanceCommand
+import sh.pcx.xinventories.internal.command.subcommand.ConditionsCommand
+import sh.pcx.xinventories.internal.command.subcommand.ExportCommand
 import sh.pcx.xinventories.internal.command.subcommand.GUICommand
+import sh.pcx.xinventories.internal.command.subcommand.MergeCommand
 import sh.pcx.xinventories.internal.command.subcommand.ImportJsonCommand
 import sh.pcx.xinventories.internal.command.subcommand.LockCommand
 import sh.pcx.xinventories.internal.command.subcommand.StatsCommand
 import sh.pcx.xinventories.internal.command.subcommand.Subcommand
 import sh.pcx.xinventories.internal.service.EconomyService
+import sh.pcx.xinventories.internal.model.Group
 import sh.pcx.xinventories.testsupport.recordingSender
 import sh.pcx.xinventories.testsupport.useRealMessages
 
@@ -60,5 +64,27 @@ class AdminCommandTextTest {
         every { plugin.serviceManager.metricsService.getCacheMetrics().enabled } returns false
         run(StatsCommand(), "cache")
         assertEquals(listOf("", "Cache Statistics", "━━━━━━━━━━━━━━━━━━━━━━━━━━", "  Cache is disabled"), lines)
+    }
+
+    @Test
+    fun `export and merge without arguments show their help`() {
+        run(ExportCommand())
+        assertEquals("Export inventory data to JSON:", lines.first())
+        assertEquals("Files are saved to: plugins/xInventories/exports/", lines.last())
+        lines.clear()
+        run(MergeCommand())
+        assertEquals("Merge inventories between groups:", lines.first())
+        assertEquals("    Open merge preview GUI for manual resolution", lines.last())
+    }
+
+    @Test
+    fun `conditions of a group without any say how it matches`() {
+        every { plugin.serviceManager.groupService.getGroup("survival") } returns Group(name = "survival")
+        run(ConditionsCommand(), "survival")
+        assertEquals(listOf(
+            "Conditions for group survival",
+            "  No conditions defined",
+            "  Group uses world/pattern matching only"
+        ), lines)
     }
 }

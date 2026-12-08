@@ -21,6 +21,9 @@ internal object AdminMessageDefaults {
         putAll(xinvBalance())
         putAll(xinvStats())
         putAll(xinvItemformat())
+        putAll(xinvExportAndMerge())
+        putAll(xinvWhoami())
+        putAll(xinvConditions())
     }
 
     /** Menus: shared buttons. */
@@ -397,5 +400,40 @@ internal object AdminMessageDefaults {
         "itemformat-status-left" to ", {count} left as they were",
         "itemformat-status-last" to "Last conversion: to {format} at {time}{converted}{left}",
         "itemformat-status-hint" to "/xinv itemformat verify reads every record; /xinv itemformat migrate converts them.",
+    )
+
+    /** /xinv export and merge. */
+    private fun xinvExportAndMerge(): Map<String, String> = mapOf(
+        "export-list-more" to "... and {count} more files",
+        "export-directory" to "Export directory: {path}",
+        "export-help" to "Export inventory data to JSON:\n\n  /xinv export <player> [group] [file]\n    Export a single player's inventory\n    Group defaults to player's current group if online\n\n  /xinv export all <group> [file]\n    Export all players in a group\n\n  /xinv export list\n    List available export files\n\nFiles are saved to: plugins/xInventories/exports/",
+        "merge-help" to "Merge inventories between groups:\n\n  /xinv merge <player> <source> <target> [strategy] [--preview]\n    Merge player's inventory from source group to target group\n\n  Strategies:\n    combine     - Add items, stack where possible (default)\n    replace     - Replace target with source\n    keep_higher - Keep item with higher count per slot\n    manual      - Resolve conflicts manually via GUI\n\n  /xinv merge confirm\n    Confirm a pending merge operation\n\n  /xinv merge cancel\n    Cancel a pending merge operation\n\n  /xinv merge gui\n    Open merge preview GUI for manual resolution",
+    )
+
+    /** /xinv whoami. */
+    private fun xinvWhoami(): Map<String, String> = mapOf(
+        "whoami-status" to "<dark_gray>=== <gold><bold>Inventory Status</bold></gold> ===\n<gray>World: <white>{world}\n<gray>Group: <green><bold>{group}</bold></green>\n<gray>GameMode: <white>{gamemode}\n<gray>Reason: <aqua>{reason}",
+        "whoami-conditions" to "\n<yellow>Condition Details:",
+        "whoami-conditions-matched" to "<green>  Matched: <white>{conditions}",
+        "whoami-conditions-failed" to "<red>  Failed: <white>{conditions}",
+        "whoami-other-groups" to "\n<gray>Other matching groups (lower priority):",
+        "whoami-other-group" to "<dark_gray>  - <yellow>{group}</yellow> (priority: {priority})",
+        "whoami-locked" to "\n<red><bold>Inventory Locked: </bold><white>{reason}\n<gray>  Expires: <yellow>{time}",
+        "whoami-no-reason" to "No reason given",
+    )
+
+    /** /xinv conditions. */
+    private fun xinvConditions(): Map<String, String> = mapOf(
+        "conditions-header" to "<gray>Conditions for group <gold><bold>{group}",
+        "conditions-none" to "<yellow>  No conditions defined\n<gray>  Group uses world/pattern matching only",
+        "conditions-logic-all" to "<gray>  Logic: <aqua>AND (all must match)",
+        "conditions-logic-any" to "<gray>  Logic: <aqua>OR (any can match)",
+        "conditions-permission" to "<gray>  Permission: <green>{permission}",
+        "conditions-schedule" to "<gray>  Schedule:",
+        "conditions-schedule-entry" to "<dark_gray>    {index}. <yellow>{start} - {end}",
+        "conditions-schedule-entry-active" to "<dark_gray>    {index}. <yellow>{start} - {end}<green> (ACTIVE)",
+        "conditions-cron" to "<gray>  Cron: <yellow>{cron}",
+        "conditions-placeholders" to "<gray>  Placeholders:",
+        "conditions-placeholder" to "<dark_gray>    - <light_purple>{condition}",
     )
 }

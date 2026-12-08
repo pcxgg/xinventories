@@ -5,6 +5,7 @@ import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.util.toReadableSize
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
+import sh.pcx.xinventories.internal.service.MessageService
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -34,7 +35,7 @@ class ExportCommand : Subcommand {
         val exportService = plugin.serviceManager.exportService
 
         if (args.isEmpty()) {
-            showHelp(sender)
+            showHelp(messages, sender)
             return true
         }
 
@@ -60,12 +61,12 @@ class ExportCommand : Subcommand {
                     }
 
                     if (files.size > 20) {
-                        sender.sendMessage("... and ${files.size - 20} more files")
+                        messages.sendRaw(sender, "export-list-more", "count" to (files.size - 20).toString())
                     }
                 }
 
                 sender.sendMessage("")
-                sender.sendMessage("Export directory: ${exportService.getExportDirectory().absolutePath}")
+                messages.sendRaw(sender, "export-directory", "path" to exportService.getExportDirectory().absolutePath)
 
                 return true
             }
@@ -158,20 +159,8 @@ class ExportCommand : Subcommand {
         }
     }
 
-    private fun showHelp(sender: CommandSender) {
-        sender.sendMessage("Export inventory data to JSON:")
-        sender.sendMessage("")
-        sender.sendMessage("  /xinv export <player> [group] [file]")
-        sender.sendMessage("    Export a single player's inventory")
-        sender.sendMessage("    Group defaults to player's current group if online")
-        sender.sendMessage("")
-        sender.sendMessage("  /xinv export all <group> [file]")
-        sender.sendMessage("    Export all players in a group")
-        sender.sendMessage("")
-        sender.sendMessage("  /xinv export list")
-        sender.sendMessage("    List available export files")
-        sender.sendMessage("")
-        sender.sendMessage("Files are saved to: plugins/xInventories/exports/")
+    private fun showHelp(messages: MessageService, sender: CommandSender) {
+        messages.sendRaw(sender, "export-help")
     }
 
     override fun tabComplete(plugin: PluginContext, sender: CommandSender, args: Array<String>): List<String> {

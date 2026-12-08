@@ -663,3 +663,32 @@ messages:
   itemformat-status-left: ", {count} se dejaron como estaban"
   itemformat-status-last: "Última conversión: a {format} el {time}{converted}{left}"
   itemformat-status-hint: "/xinv itemformat verify lee todos los registros; /xinv itemformat migrate los convierte."
+
+  # /xinv export and merge
+  export-list-more: "... y {count} archivos más"
+  export-directory: "Directorio de exportación: {path}"
+  export-help: "Exportar datos de inventario a JSON:\n\n  /xinv export <player> [group] [file]\n    Exportar el inventario de un jugador\n    Sin grupo se usa el grupo actual del jugador si está conectado\n\n  /xinv export all <group> [file]\n    Exportar todos los jugadores de un grupo\n\n  /xinv export list\n    Listar los archivos de exportación disponibles\n\nLos archivos se guardan en: plugins/xInventories/exports/"
+  merge-help: "Fusionar inventarios entre grupos:\n\n  /xinv merge <player> <source> <target> [strategy] [--preview]\n    Fusionar el inventario de un jugador del grupo de origen al de destino\n\n  Estrategias:\n    combine     - Añadir objetos y apilar cuando se pueda (predeterminada)\n    replace     - Sustituir el destino por el origen\n    keep_higher - Conservar en cada casilla el objeto con más cantidad\n    manual      - Resolver los conflictos a mano en el menú\n\n  /xinv merge confirm\n    Confirmar una fusión pendiente\n\n  /xinv merge cancel\n    Cancelar una fusión pendiente\n\n  /xinv merge gui\n    Abrir la vista previa en el menú para resolverla a mano"
+
+  # /xinv whoami
+  whoami-status: "<dark_gray>=== <gold><bold>Estado del inventario</bold></gold> ===\n<gray>Mundo: <white>{world}\n<gray>Grupo: <green><bold>{group}</bold></green>\n<gray>Modo de juego: <white>{gamemode}\n<gray>Motivo: <aqua>{reason}"
+  whoami-conditions: "\n<yellow>Detalle de condiciones:"
+  whoami-conditions-matched: "<green>  Cumplidas: <white>{conditions}"
+  whoami-conditions-failed: "<red>  No cumplidas: <white>{conditions}"
+  whoami-other-groups: "\n<gray>Otros grupos que coinciden (menor prioridad):"
+  whoami-other-group: "<dark_gray>  - <yellow>{group}</yellow> (prioridad: {priority})"
+  whoami-locked: "\n<red><bold>Inventario bloqueado: </bold><white>{reason}\n<gray>  Caduca: <yellow>{time}"
+  whoami-no-reason: "Sin motivo indicado"
+
+  # /xinv conditions
+  conditions-header: "<gray>Condiciones del grupo <gold><bold>{group}"
+  conditions-none: "<yellow>  No hay condiciones definidas\n<gray>  El grupo solo usa mundos y patrones"
+  conditions-logic-all: "<gray>  Lógica: <aqua>Y (deben cumplirse todas)"
+  conditions-logic-any: "<gray>  Lógica: <aqua>O (basta con una)"
+  conditions-permission: "<gray>  Permiso: <green>{permission}"
+  conditions-schedule: "<gray>  Horario:"
+  conditions-schedule-entry: "<dark_gray>    {index}. <yellow>{start} - {end}"
+  conditions-schedule-entry-active: "<dark_gray>    {index}. <yellow>{start} - {end}<green> (ACTIVO)"
+  conditions-cron: "<gray>  Cron: <yellow>{cron}"
+  conditions-placeholders: "<gray>  Placeholders:"
+  conditions-placeholder: "<dark_gray>    - <light_purple>{condition}"

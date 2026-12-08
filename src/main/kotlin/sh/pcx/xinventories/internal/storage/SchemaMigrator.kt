@@ -63,13 +63,19 @@ class SchemaMigrator(
         if (current > latest) throw SchemaTooNewException(current, latest, table)
         val pending = migrations.filter { it.version > current }
         if (pending.isEmpty()) return current
-        if (current > 0) {
-            Logging.info("Updating the database schema from version $current to $latest...")
-        }
+        Logging.info("Updating the database schema from version $current to $latest...")
         for (migration in pending) {
             Logging.debug { "Schema migration ${migration.version}: ${migration.description}" }
-            migration.apply(conn, schema)
-            record(conn, migration)
+            try {
+                migration.apply(conn, schema)
+                record(conn, migration)
+            } catch (e: SQLException) {
+                // Two servers starting on one database both run the missing steps. A step the other
+                // server finished first can fail here (its column or index exists by now), and its
+                // version is then recorded: the step is done either way.
+                if (currentVersion(conn) < migration.version) throw e
+                Logging.debug { "Schema migration ${migration.version} was applied by another server meanwhile" }
+            }
         }
         return latest
     }

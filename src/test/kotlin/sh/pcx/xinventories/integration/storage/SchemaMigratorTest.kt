@@ -119,6 +119,38 @@ class SchemaMigratorTest {
     }
 
     @Test
+    fun `a step that fails because another server applied and recorded it first counts as applied`(@TempDir dir: Path) {
+        // Two servers on one empty database: the other server ran step 2 and recorded it while this
+        // one was running it, so this one's copy fails (the column or index exists by now).
+        val steps = listOf(
+            SchemaMigration(1, "create tables and indexes", SchemaMigrator.MIGRATIONS[0].apply),
+            SchemaMigration(2, "raced") { conn, schema ->
+                conn.createStatement().use {
+                    it.execute("INSERT INTO ${schema.schemaVersion} (version, description, applied_at) VALUES (2, 'other server', 0)")
+                }
+                throw java.sql.SQLException("duplicate column name")
+            },
+            SchemaMigration(3, "after it") { _, _ -> }
+        )
+        connect(dir).use { conn ->
+            assertEquals(3, SchemaMigrator(sql, steps).migrate(conn))
+            assertEquals(listOf(1, 2, 3), conn.recordedVersions())
+        }
+    }
+
+    @Test
+    fun `a step that fails on its own is still an error`(@TempDir dir: Path) {
+        val steps = listOf(
+            SchemaMigration(1, "create tables and indexes", SchemaMigrator.MIGRATIONS[0].apply),
+            SchemaMigration(2, "broken") { _, _ -> throw java.sql.SQLException("boom") }
+        )
+        connect(dir).use { conn ->
+            assertThrows<java.sql.SQLException> { SchemaMigrator(sql, steps).migrate(conn) }
+            assertEquals(listOf(1), conn.recordedVersions())
+        }
+    }
+
+    @Test
     fun `migrations must be numbered in order`() {
         assertThrows<IllegalArgumentException> {
             SchemaMigrator(sql, listOf(SchemaMigration(2, "two") { _, _ -> }))

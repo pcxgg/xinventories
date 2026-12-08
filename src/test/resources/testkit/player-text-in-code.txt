@@ -1,28 +1,4 @@
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BulkOperationsGUI.kt	Component.text("Bulk Operations", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BulkOperationsGUI.kt	Component.text("Confirm ${operationType.name}", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BulkOperationsGUI.kt	Component.text("Operation Status", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BulkOperationsGUI.kt	Component.text("Select Group - ${operationType.name}", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BulkOperationsGUI.kt	Component.text("Select Template - ${group.name}", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BulkOperationsGUI.kt	player.sendMessage(Component.text("Could not cancel operation", NamedTextColor.RED))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BulkOperationsGUI.kt	player.sendMessage(Component.text("Operation cancelled", NamedTextColor.YELLOW))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BulkOperationsGUI.kt	player.sendMessage(Component.text("Starting ${getOperationName().lowercase()}...", NamedTextColor.YELLOW))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/EconomyOverviewGUI.kt	.lore(Component.text("${groupTotals.size} groups", NamedTextColor.GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/EconomyOverviewGUI.kt	.lore(Component.text("${topPlayers.size} players", NamedTextColor.GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/EconomyOverviewGUI.kt	.lore(Component.text("Click to view leaderboard", NamedTextColor.YELLOW))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/EconomyOverviewGUI.kt	.lore(Component.text("Gini coefficient: ${String.format("%.2f", wealthDistribution)}", NamedTextColor.DARK_GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/EconomyOverviewGUI.kt	.lore(Component.text("Total: ", NamedTextColor.GRAY)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/EconomyOverviewGUI.kt	.lore(Component.text("Total: ", NamedTextColor.GRAY)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/EconomyOverviewGUI.kt	.name(Component.text("#$rank $name", rankColor).decoration(TextDecoration.ITALIC, false))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/EconomyOverviewGUI.kt	else Component.text("Economy Overview", NamedTextColor.GOLD),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/EconomyOverviewGUI.kt	if (selectedGroup != null) Component.text("Economy: $selectedGroup", NamedTextColor.GOLD)
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/EnderChestViewGUI.kt	Component.text("$targetName - Ender Chest", NamedTextColor.DARK_PURPLE),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupBrowserGUI.kt	Component.text("Apply Template to Group?", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupBrowserGUI.kt	Component.text("Clear Group Inventories?", NamedTextColor.DARK_RED),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupBrowserGUI.kt	Component.text("Group Browser", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupBrowserGUI.kt	Component.text("Group: ${group.name}", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupBrowserGUI.kt	Component.text("Select Template - ${group.name}", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupBrowserGUI.kt	player.sendMessage(Component.text("Starting bulk clear operation...", NamedTextColor.YELLOW))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupBrowserGUI.kt	player.sendMessage(Component.text("Starting bulk template apply...", NamedTextColor.YELLOW))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupDetailGUI.kt	Component.text("Group: $groupName", NamedTextColor.DARK_AQUA),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupEditorGUI.kt	Component.text("Edit Group: $groupName", NamedTextColor.DARK_AQUA),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupEditorGUI.kt	player.sendMessage(Component.text("Failed to delete group: ${result.exceptionOrNull()?.message}", NamedTextColor.RED))

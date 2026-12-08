@@ -34,7 +34,7 @@ class GroupBrowserGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    Component.text("Group Browser", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-browser-title"),
     54
 ) {
 
@@ -83,8 +83,8 @@ class GroupBrowserGUI(
         // Back button
         setItem(45, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to main menu")
+            .name(messages.get("gui-browser-back"))
+            .lore(messages.lines("gui-browser-back-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 MainMenuGUI(plugin).open(player)
@@ -95,9 +95,8 @@ class GroupBrowserGUI(
         // Bulk operations button
         setItem(46, GUIItemBuilder()
             .material(Material.COMMAND_BLOCK)
-            .name("Bulk Operations", NamedTextColor.LIGHT_PURPLE)
-            .lore("Perform operations on")
-            .lore("all players in a group")
+            .name(messages.get("gui-browser-bulk-operations"))
+            .lore(messages.lines("gui-browser-bulk-operations-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 BulkOperationsGUI(plugin).open(player)
@@ -108,9 +107,8 @@ class GroupBrowserGUI(
         // Search button
         setItem(47, GUIItemBuilder()
             .material(Material.COMPASS)
-            .name("Search Inventories", NamedTextColor.AQUA)
-            .lore("Search for items across")
-            .lore("player inventories")
+            .name(messages.get("gui-browser-search-inventories"))
+            .lore(messages.lines("gui-browser-search-inventories-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 InventorySearchGUI(plugin).open(player)
@@ -122,8 +120,8 @@ class GroupBrowserGUI(
         if (page > 0) {
             setItem(48, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Previous Page", NamedTextColor.YELLOW)
-                .lore("Go to page $page")
+                .name(messages.get("gui-browser-previous-page"))
+                .lore(messages.lines("gui-browser-previous-page-lore", "page" to page.toString()))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     GroupBrowserGUI(plugin, page - 1).open(player)
@@ -135,8 +133,8 @@ class GroupBrowserGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Page ${page + 1}/${maxPage + 1}", NamedTextColor.YELLOW)
-            .lore("${groups.size} total groups")
+            .name(messages.get("gui-browser-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
+            .lore(messages.lines("gui-browser-groups-page-lore", "count" to groups.size.toString()))
             .build()
         )
 
@@ -144,8 +142,8 @@ class GroupBrowserGUI(
         if (page < maxPage) {
             setItem(50, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Next Page", NamedTextColor.YELLOW)
-                .lore("Go to page ${page + 2}")
+                .name(messages.get("gui-browser-next-page"))
+                .lore(messages.lines("gui-browser-previous-page-lore", "page" to (page + 2).toString()))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     GroupBrowserGUI(plugin, page + 1).open(player)
@@ -157,7 +155,7 @@ class GroupBrowserGUI(
         // Close button
         setItem(53, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-browser-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -185,26 +183,20 @@ class GroupBrowserGUI(
         return GUIItemBuilder()
             .material(material)
             .name(group.name, color)
-            .lore("Players: $playerCount (${onlinePlayers} online)")
-            .lore("Worlds: ${group.worlds.size}")
-            .lore("Patterns: ${group.patterns.size}")
-            .lore("Priority: ${group.priority}")
-            .lore("")
+            .lore(messages.lines("gui-browser-group-lore", "players" to playerCount.toString(), "online" to onlinePlayers.toString(), "worlds" to group.worlds.size.toString(), "patterns" to group.patterns.size.toString(), "priority" to group.priority.toString()))
             .apply {
                 if (group.worlds.isNotEmpty()) {
-                    lore("Worlds:")
+                    lore(messages.lines("gui-browser-worlds-header"))
                     group.worlds.take(5).forEach { world ->
-                        lore("  - $world")
+                        lore(messages.lines("gui-browser-world-entry", "world" to world))
                     }
                     if (group.worlds.size > 5) {
-                        lore("  ... and ${group.worlds.size - 5} more")
+                        lore(messages.lines("gui-browser-worlds-more", "count" to (group.worlds.size - 5).toString()))
                     }
                 }
             }
-            .lore("")
-            .lore(if (group.isDefault) "Default group" else "")
-            .lore("Left-click: View details")
-            .lore("Right-click: Quick actions")
+            .lore(messages.lines(if (group.isDefault) "gui-browser-default-group" else "gui-browser-not-default"))
+            .lore(messages.lines("gui-browser-group-actions"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 if (event.isRightClick) {
@@ -256,7 +248,7 @@ class GroupQuickActionsGUI(
     private val group: Group
 ) : AbstractGUI(
     plugin,
-    Component.text("Group: ${group.name}", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-browser-group-title", "group" to group.name),
     27
 ) {
 
@@ -271,16 +263,15 @@ class GroupQuickActionsGUI(
         setItem(1, 1, GUIItemBuilder()
             .material(if (group.isDefault) Material.ENDER_CHEST else Material.CHEST)
             .name(group.name, NamedTextColor.GOLD)
-            .lore("Worlds: ${group.worlds.size}")
-            .lore("Priority: ${group.priority}")
+            .lore(messages.lines("gui-browser-actions-header-lore", "worlds" to group.worlds.size.toString(), "priority" to group.priority.toString()))
             .build()
         )
 
         // View details button
         setItem(1, 3, GUIItemBuilder()
             .material(Material.BOOK)
-            .name("View Details", NamedTextColor.AQUA)
-            .lore("View full group details")
+            .name(messages.get("gui-browser-view-details"))
+            .lore(messages.lines("gui-browser-view-details-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupDetailGUI(plugin, group.name).open(player)
@@ -291,11 +282,8 @@ class GroupQuickActionsGUI(
         // Clear all inventories button
         setItem(1, 5, GUIItemBuilder()
             .material(Material.TNT)
-            .name("Clear All Inventories", NamedTextColor.RED)
-            .lore("Clear inventories for all")
-            .lore("players in this group")
-            .lore("")
-            .lore("WARNING: This cannot be undone!")
+            .name(messages.get("gui-browser-clear-all-inventories"))
+            .lore(messages.lines("gui-browser-clear-all-inventories-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupClearConfirmGUI(plugin, group).open(player)
@@ -306,9 +294,8 @@ class GroupQuickActionsGUI(
         // Apply template button
         setItem(1, 7, GUIItemBuilder()
             .material(Material.CHEST)
-            .name("Apply Template", NamedTextColor.GREEN)
-            .lore("Apply a template to all")
-            .lore("players in this group")
+            .name(messages.get("gui-browser-apply-template"))
+            .lore(messages.lines("gui-browser-apply-template-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupTemplateSelectGUI(plugin, group).open(player)
@@ -319,8 +306,8 @@ class GroupQuickActionsGUI(
         // Back button
         setItem(2, 0, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to group browser")
+            .name(messages.get("gui-browser-back"))
+            .lore(messages.lines("gui-browser-back-to-browser-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupBrowserGUI(plugin).open(player)
@@ -331,7 +318,7 @@ class GroupQuickActionsGUI(
         // Close button
         setItem(2, 8, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-browser-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -358,7 +345,7 @@ class GroupClearConfirmGUI(
     private val group: Group
 ) : AbstractGUI(
     plugin,
-    Component.text("Clear Group Inventories?", NamedTextColor.DARK_RED),
+    plugin.serviceManager.messageService.get("gui-browser-clear-title"),
     27
 ) {
 
@@ -372,33 +359,26 @@ class GroupClearConfirmGUI(
         // Warning info
         setItem(1, 4, GUIItemBuilder()
             .material(Material.TNT)
-            .name("Clear All Inventories?", NamedTextColor.RED)
-            .lore("Group: ${group.name}")
-            .lore("")
-            .lore("This will DELETE all inventory")
-            .lore("data for every player in this group!")
-            .lore("")
-            .lore("This action cannot be undone!")
+            .name(messages.get("gui-browser-clear-confirm"))
+            .lore(messages.lines("gui-browser-clear-confirm-lore", "group" to group.name))
             .build()
         )
 
         // Confirm button
         setItem(1, 2, GUIItemBuilder()
             .material(Material.LIME_WOOL)
-            .name("Confirm Clear", NamedTextColor.GREEN)
-            .lore("Clear all inventories")
+            .name(messages.get("gui-browser-confirm-clear"))
+            .lore(messages.lines("gui-browser-confirm-clear-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
-                player.sendMessage(Component.text("Starting bulk clear operation...", NamedTextColor.YELLOW))
+                messages.sendRaw(player, "gui-browser-clear-starting")
                 player.closeInventory()
 
                 // Execute bulk clear in the background; report on the player's thread
                 plugin.scope.launch(plugin.dispatcherFor(player)) {
                     val result = plugin.serviceManager.bulkOperationService.clearGroup(player, group.name)
-                    player.sendMessage(Component.text(
-                        "Cleared ${result.successCount}/${result.totalPlayers} player inventories in group '${group.name}'",
-                        if (result.failCount > 0) NamedTextColor.YELLOW else NamedTextColor.GREEN
-                    ))
+                    messages.sendRaw(player, if (result.failCount > 0) "gui-browser-cleared-with-failures" else "gui-browser-cleared",
+                        "success" to result.successCount.toString(), "total" to result.totalPlayers.toString(), "group" to group.name)
                 }
             }
             .build()
@@ -407,8 +387,8 @@ class GroupClearConfirmGUI(
         // Cancel button
         setItem(1, 6, GUIItemBuilder()
             .material(Material.RED_WOOL)
-            .name("Cancel", NamedTextColor.RED)
-            .lore("Go back")
+            .name(messages.get("gui-browser-cancel"))
+            .lore(messages.lines("gui-browser-cancel-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupQuickActionsGUI(plugin, group).open(player)
@@ -437,7 +417,7 @@ class GroupTemplateSelectGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    Component.text("Select Template - ${group.name}", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-bulk-select-template-title", "group" to group.name),
     54
 ) {
 
@@ -460,8 +440,8 @@ class GroupTemplateSelectGUI(
         // Back button
         setItem(45, GUIItemBuilder()
             .material(Material.ARROW)
-            .name("Back", NamedTextColor.GRAY)
-            .lore("Return to group actions")
+            .name(messages.get("gui-browser-back"))
+            .lore(messages.lines("gui-browser-back-to-actions-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupQuickActionsGUI(plugin, group).open(player)
@@ -473,11 +453,8 @@ class GroupTemplateSelectGUI(
         if (templates.isEmpty()) {
             setItem(22, GUIItemBuilder()
                 .material(Material.BARRIER)
-                .name("No Templates", NamedTextColor.RED)
-                .lore("No templates are available")
-                .lore("")
-                .lore("Create a template first with:")
-                .lore("/xinv template create <name>")
+                .name(messages.get("gui-browser-no-templates"))
+                .lore(messages.lines("gui-browser-no-templates-lore"))
                 .build()
             )
         }
@@ -486,7 +463,7 @@ class GroupTemplateSelectGUI(
         if (page > 0) {
             setItem(48, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Previous Page", NamedTextColor.YELLOW)
+                .name(messages.get("gui-browser-previous-page"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     GroupTemplateSelectGUI(plugin, group, page - 1).open(player)
@@ -498,8 +475,8 @@ class GroupTemplateSelectGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name("Page ${page + 1}/${maxPage + 1}", NamedTextColor.YELLOW)
-            .lore("${templates.size} total templates")
+            .name(messages.get("gui-browser-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
+            .lore(messages.lines("gui-browser-templates-page-lore", "count" to templates.size.toString()))
             .build()
         )
 
@@ -507,7 +484,7 @@ class GroupTemplateSelectGUI(
         if (page < maxPage) {
             setItem(50, GUIItemBuilder()
                 .material(Material.ARROW)
-                .name("Next Page", NamedTextColor.YELLOW)
+                .name(messages.get("gui-browser-next-page"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     GroupTemplateSelectGUI(plugin, group, page + 1).open(player)
@@ -519,7 +496,7 @@ class GroupTemplateSelectGUI(
         // Close button
         setItem(53, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Close", NamedTextColor.RED)
+            .name(messages.get("gui-browser-close"))
             .onClick { event ->
                 event.whoClicked.closeInventory()
             }
@@ -537,12 +514,11 @@ class GroupTemplateSelectGUI(
             setItem(slot, GUIItemBuilder()
                 .material(Material.CHEST)
                 .name(template.getEffectiveDisplayName(), NamedTextColor.GOLD)
-                .lore("ID: ${template.name}")
+                .lore(messages.lines("gui-browser-template-id", "template" to template.name))
                 .apply {
                     template.description?.let { lore(it) }
                 }
-                .lore("")
-                .lore("Click to apply to group")
+                .lore(messages.lines("gui-browser-template-click"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     GroupTemplateConfirmGUI(plugin, group, template).open(player)
@@ -572,7 +548,7 @@ class GroupTemplateConfirmGUI(
     private val template: sh.pcx.xinventories.internal.model.InventoryTemplate
 ) : AbstractGUI(
     plugin,
-    Component.text("Apply Template to Group?", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-browser-apply-title"),
     27
 ) {
 
@@ -586,23 +562,19 @@ class GroupTemplateConfirmGUI(
         // Info
         setItem(1, 4, GUIItemBuilder()
             .material(Material.NETHER_STAR)
-            .name("Apply Template?", NamedTextColor.GOLD)
-            .lore("Template: ${template.name}")
-            .lore("Group: ${group.name}")
-            .lore("")
-            .lore("This will apply the template")
-            .lore("to ALL players in this group!")
+            .name(messages.get("gui-browser-apply-confirm"))
+            .lore(messages.lines("gui-browser-apply-confirm-lore", "template" to template.name, "group" to group.name))
             .build()
         )
 
         // Confirm button
         setItem(1, 2, GUIItemBuilder()
             .material(Material.LIME_WOOL)
-            .name("Confirm", NamedTextColor.GREEN)
-            .lore("Apply template to all players")
+            .name(messages.get("gui-browser-confirm"))
+            .lore(messages.lines("gui-browser-confirm-apply-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
-                player.sendMessage(Component.text("Starting bulk template apply...", NamedTextColor.YELLOW))
+                messages.sendRaw(player, "gui-browser-apply-starting")
                 player.closeInventory()
 
                 // Execute bulk apply in the background; report on the player's thread
@@ -610,10 +582,9 @@ class GroupTemplateConfirmGUI(
                     val result = plugin.serviceManager.bulkOperationService.applyTemplateToGroup(
                         player, group.name, template.name
                     )
-                    player.sendMessage(Component.text(
-                        "Applied template '${template.name}' to ${result.successCount}/${result.totalPlayers} players in group '${group.name}'",
-                        if (result.failCount > 0) NamedTextColor.YELLOW else NamedTextColor.GREEN
-                    ))
+                    messages.sendRaw(player, if (result.failCount > 0) "gui-browser-applied-with-failures" else "gui-browser-applied",
+                        "template" to template.name, "success" to result.successCount.toString(),
+                        "total" to result.totalPlayers.toString(), "group" to group.name)
                 }
             }
             .build()
@@ -622,8 +593,8 @@ class GroupTemplateConfirmGUI(
         // Cancel button
         setItem(1, 6, GUIItemBuilder()
             .material(Material.RED_WOOL)
-            .name("Cancel", NamedTextColor.RED)
-            .lore("Go back")
+            .name(messages.get("gui-browser-cancel"))
+            .lore(messages.lines("gui-browser-cancel-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupTemplateSelectGUI(plugin, group).open(player)

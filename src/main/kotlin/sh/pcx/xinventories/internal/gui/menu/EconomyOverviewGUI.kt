@@ -33,8 +33,8 @@ class EconomyOverviewGUI(
     private var currentPage: Int = 0
 ) : AbstractGUI(
     plugin,
-    if (selectedGroup != null) Component.text("Economy: $selectedGroup", NamedTextColor.GOLD)
-    else Component.text("Economy Overview", NamedTextColor.GOLD),
+    if (selectedGroup != null) plugin.serviceManager.messageService.get("gui-economy-title-group", "group" to selectedGroup)
+    else plugin.serviceManager.messageService.get("gui-economy-title"),
     54
 ) {
     companion object {
@@ -106,13 +106,8 @@ class EconomyOverviewGUI(
 
         setItem(2, 4, GUIItemBuilder()
             .material(Material.BARRIER)
-            .name("Economy Disabled", NamedTextColor.RED)
-            .lore("Per-group economy is not enabled")
-            .lore("")
-            .lore("Enable in config.yml:")
-            .lore("economy:")
-            .lore("  enabled: true")
-            .lore("  separate-by-group: true")
+            .name(messages.get("gui-economy-economy-disabled"))
+            .lore(messages.lines("gui-economy-economy-disabled-lore"))
             .build()
         )
 
@@ -136,10 +131,9 @@ class EconomyOverviewGUI(
         // Total economy value
         setItem(0, 4, GUIItemBuilder()
             .material(Material.GOLD_BLOCK)
-            .name("Total Economy Value", NamedTextColor.GOLD)
+            .name(messages.get("gui-economy-total-economy-value"))
             .lore(Component.text(formatCurrency(totalEconomyValue), NamedTextColor.YELLOW))
-            .lore(Component.empty())
-            .lore(Component.text("${groupTotals.size} groups", NamedTextColor.GRAY))
+            .lore(messages.lines("gui-economy-group-count", "count" to groupTotals.size.toString()))
             .build()
         )
 
@@ -161,10 +155,8 @@ class EconomyOverviewGUI(
             setItem(slot, GUIItemBuilder()
                 .material(material)
                 .name(Component.text(group, NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false))
-                .lore(Component.text("Total: ", NamedTextColor.GRAY)
-                    .append(Component.text(formatCurrency(total), healthColor)))
-                .lore(Component.empty())
-                .lore(Component.text("Click to view leaderboard", NamedTextColor.YELLOW))
+                .lore(messages.get("gui-economy-total").append(Component.text(formatCurrency(total), healthColor)))
+                .lore(messages.lines("gui-economy-click-leaderboard"))
                 .onClick { event ->
                     val player = event.whoClicked as Player
                     EconomyOverviewGUI(plugin, group, 0).open(player)
@@ -182,17 +174,16 @@ class EconomyOverviewGUI(
             else -> NamedTextColor.RED
         }
         val healthText = when {
-            wealthDistribution < 0.3 -> "Healthy (balanced)"
-            wealthDistribution < 0.6 -> "Moderate concentration"
-            else -> "High concentration"
+            wealthDistribution < 0.3 -> messages.get("gui-economy-health-balanced")
+            wealthDistribution < 0.6 -> messages.get("gui-economy-health-moderate")
+            else -> messages.get("gui-economy-health-high")
         }
 
         setItem(4, 4, GUIItemBuilder()
             .material(Material.HEART_OF_THE_SEA)
-            .name("Economy Health", NamedTextColor.LIGHT_PURPLE)
-            .lore(Component.text(healthText, healthColor))
-            .lore(Component.empty())
-            .lore(Component.text("Gini coefficient: ${String.format("%.2f", wealthDistribution)}", NamedTextColor.DARK_GRAY))
+            .name(messages.get("gui-economy-economy-health"))
+            .lore(healthText.colorIfAbsent(healthColor))
+            .lore(messages.lines("gui-economy-gini", "gini" to String.format("%.2f", wealthDistribution)))
             .build()
         )
     }
@@ -204,9 +195,8 @@ class EconomyOverviewGUI(
         setItem(0, 4, GUIItemBuilder()
             .material(Material.GOLD_INGOT)
             .name(Component.text(selectedGroup!!, NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false))
-            .lore(Component.text("Total: ", NamedTextColor.GRAY)
-                .append(Component.text(formatCurrency(groupTotal), NamedTextColor.YELLOW)))
-            .lore(Component.text("${topPlayers.size} players", NamedTextColor.GRAY))
+            .lore(messages.get("gui-economy-total").append(Component.text(formatCurrency(groupTotal), NamedTextColor.YELLOW)))
+            .lore(messages.lines("gui-economy-player-count", "count" to topPlayers.size.toString()))
             .build()
         )
 
@@ -239,7 +229,7 @@ class EconomyOverviewGUI(
 
             setItem(slot, GUIItemBuilder()
                 .material(rankMaterial)
-                .name(Component.text("#$rank $name", rankColor).decoration(TextDecoration.ITALIC, false))
+                .name(messages.get("gui-economy-rank", "rank" to rank.toString(), "player" to name).colorIfAbsent(rankColor))
                 .lore(Component.text(formatCurrency(balance), NamedTextColor.GREEN))
                 .build()
             )
@@ -264,8 +254,8 @@ class EconomyOverviewGUI(
         // Refresh
         setItem(5, 1, GUIItemBuilder()
             .material(Material.SUNFLOWER)
-            .name("Refresh", NamedTextColor.YELLOW)
-            .lore("Click to refresh data")
+            .name(messages.get("gui-economy-refresh"))
+            .lore(messages.lines("gui-economy-refresh-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 EconomyOverviewGUI(plugin, selectedGroup, currentPage).open(player)
@@ -277,8 +267,8 @@ class EconomyOverviewGUI(
             // Page info
             setItem(5, 4, GUIItemBuilder()
                 .material(Material.BOOK)
-                .name("Page ${currentPage + 1} of $totalPages", NamedTextColor.WHITE)
-                .lore("${topPlayers.size} players")
+                .name(messages.get("gui-economy-page-of", "page" to (currentPage + 1).toString(), "pages" to totalPages.toString()))
+                .lore(messages.lines("gui-economy-page-of-lore", "count" to topPlayers.size.toString()))
                 .build()
             )
 

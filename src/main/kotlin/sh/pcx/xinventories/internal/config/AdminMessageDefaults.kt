@@ -25,6 +25,7 @@ internal object AdminMessageDefaults {
         putAll(xinvWhoami())
         putAll(xinvConditions())
         putAll(xinvConvertReloadUnlockAndVault())
+        putAll(menuMain())
     }
 
     /** Menus: shared buttons. */
@@ -458,5 +459,45 @@ internal object AdminMessageDefaults {
         "unlock-unlocked" to "<green>Unlocked inventory for <white><bold>{player}",
         "unlock-notify" to "<green>Your inventory has been unlocked.",
         "unlock-failed" to "<red>Failed to unlock inventory.",
+    )
+
+    /** Menu: main. */
+    private fun menuMain(): Map<String, String> = mapOf(
+        "gui-main-manage-groups" to "<aqua>Manage Groups",
+        "gui-main-manage-groups-lore" to "View and edit inventory groups\n\nClick to open group management",
+        "gui-main-manage-worlds" to "<green>Manage Worlds",
+        "gui-main-manage-worlds-lore" to "Assign worlds to groups\n\nClick to open world management",
+        "gui-main-player-management" to "<aqua>Player Management",
+        "gui-main-player-management-lore" to "View and manage player inventories\n\nClick to browse players",
+        "gui-main-storage-info" to "<light_purple>Storage Info",
+        "gui-main-storage-info-lore" to "View storage statistics\nand system information",
+        "gui-main-template-manager" to "<gold>Template Manager",
+        "gui-main-template-manager-lore" to "Create and manage inventory templates\n\nTemplates can be applied to\nplayers or entire groups\n\nClick to open",
+        "gui-main-group-browser" to "<yellow>Group Browser",
+        "gui-main-group-browser-lore" to "Browse groups with player counts\n\nQuick actions for groups\nlike clear or apply templates\n\nClick to open",
+        "gui-main-bulk-operations" to "<light_purple>Bulk Operations",
+        "gui-main-bulk-operations-lore" to "Perform operations on all\nplayers in a group\n\nClear, apply templates,\nreset stats, or export\n\nClick to open",
+        "gui-main-inventory-search" to "<aqua>Inventory Search",
+        "gui-main-inventory-search-lore" to "Search for items across\nall player inventories\n\nFind by material, name,\nor enchantment\n\nClick to open",
+        "gui-main-xinventories" to "<gold>xInventories",
+        "gui-main-xinventories-lore" to "Per-world inventory management\n\nUse /xinv help for commands",
+        "gui-main-tool-click" to "\nClick to open",
+        "gui-main-title" to "<dark_aqua>xInventories Admin",
+        "gui-main-lock-manager" to "<red>Lock Manager",
+        "gui-main-lock-manager-lore" to "View, add and remove\ninventory locks",
+        "gui-main-economy-overview" to "<gold>Economy Overview",
+        "gui-main-economy-overview-lore" to "Balances per group\nand player",
+        "gui-main-statistics" to "<yellow>Statistics",
+        "gui-main-statistics-lore" to "Storage, cache and timing\nstatistics, and the audit log",
+        "gui-main-backups" to "<blue>Backups",
+        "gui-main-backups-lore" to "Create, restore and\ndelete backups",
+        "gui-main-import" to "<green>Import",
+        "gui-main-import-lore" to "Import from another\ninventory plugin",
+        "gui-main-export" to "<aqua>Export",
+        "gui-main-export-lore" to "Export player data\nto JSON files",
+        "gui-main-shared-slots" to "<dark_green>Shared Slots",
+        "gui-main-shared-slots-lore" to "Slots kept the same\nin every group",
+        "gui-main-no-permission" to "<red>You don't have permission to open {menu}.",
+        "gui-main-storage-info-chat" to "<gold>=== Storage Info ===\n<gray>Type: {type}\n<gray>Cache: {size}/{max}\n<gray>Hit Rate: {rate}%",
     )
 }

@@ -6,7 +6,7 @@ import sh.pcx.xinventories.internal.gui.GUIComponents
 import sh.pcx.xinventories.internal.gui.GUIItem
 import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
@@ -18,7 +18,7 @@ import sh.pcx.xinventories.internal.platform.sendMessage
  */
 class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
     plugin,
-    Component.text("xInventories Admin", NamedTextColor.DARK_AQUA),
+    plugin.serviceManager.messageService.get("gui-main-title"),
     54
 ) {
 
@@ -35,10 +35,8 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
         // Groups button
         setItem(1, 1, GUIItemBuilder()
             .material(Material.CHEST)
-            .name("Manage Groups", NamedTextColor.AQUA)
-            .lore("View and edit inventory groups")
-            .lore("")
-            .lore("Click to open group management")
+            .name(messages.get("gui-main-manage-groups"))
+            .lore(messages.lines("gui-main-manage-groups-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupListGUI(plugin).open(player)
@@ -49,10 +47,8 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
         // Worlds button
         setItem(1, 3, GUIItemBuilder()
             .material(Material.GRASS_BLOCK)
-            .name("Manage Worlds", NamedTextColor.GREEN)
-            .lore("Assign worlds to groups")
-            .lore("")
-            .lore("Click to open world management")
+            .name(messages.get("gui-main-manage-worlds"))
+            .lore(messages.lines("gui-main-manage-worlds-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 WorldManagerGUI(plugin).open(player)
@@ -63,10 +59,8 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
         // Players button
         setItem(1, 5, GUIItemBuilder()
             .material(Material.PLAYER_HEAD)
-            .name("Player Management", NamedTextColor.AQUA)
-            .lore("View and manage player inventories")
-            .lore("")
-            .lore("Click to browse players")
+            .name(messages.get("gui-main-player-management"))
+            .lore(messages.lines("gui-main-player-management-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 PlayerListGUI(plugin).open(player)
@@ -77,9 +71,8 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
         // Storage info button
         setItem(1, 7, GUIItemBuilder()
             .material(Material.ENDER_CHEST)
-            .name("Storage Info", NamedTextColor.LIGHT_PURPLE)
-            .lore("View storage statistics")
-            .lore("and system information")
+            .name(messages.get("gui-main-storage-info"))
+            .lore(messages.lines("gui-main-storage-info-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 showStorageInfo(player)
@@ -92,13 +85,8 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
         // Template Manager
         setItem(2, 1, GUIItemBuilder()
             .material(Material.BOOKSHELF)
-            .name("Template Manager", NamedTextColor.GOLD)
-            .lore("Create and manage inventory templates")
-            .lore("")
-            .lore("Templates can be applied to")
-            .lore("players or entire groups")
-            .lore("")
-            .lore("Click to open")
+            .name(messages.get("gui-main-template-manager"))
+            .lore(messages.lines("gui-main-template-manager-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 TemplateManagerGUI(plugin).open(player)
@@ -109,13 +97,8 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
         // Group Browser
         setItem(2, 3, GUIItemBuilder()
             .material(Material.COMPASS)
-            .name("Group Browser", NamedTextColor.YELLOW)
-            .lore("Browse groups with player counts")
-            .lore("")
-            .lore("Quick actions for groups")
-            .lore("like clear or apply templates")
-            .lore("")
-            .lore("Click to open")
+            .name(messages.get("gui-main-group-browser"))
+            .lore(messages.lines("gui-main-group-browser-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 GroupBrowserGUI(plugin).open(player)
@@ -126,14 +109,8 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
         // Bulk Operations
         setItem(2, 5, GUIItemBuilder()
             .material(Material.COMMAND_BLOCK)
-            .name("Bulk Operations", NamedTextColor.LIGHT_PURPLE)
-            .lore("Perform operations on all")
-            .lore("players in a group")
-            .lore("")
-            .lore("Clear, apply templates,")
-            .lore("reset stats, or export")
-            .lore("")
-            .lore("Click to open")
+            .name(messages.get("gui-main-bulk-operations"))
+            .lore(messages.lines("gui-main-bulk-operations-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 BulkOperationsGUI(plugin).open(player)
@@ -144,14 +121,8 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
         // Inventory Search
         setItem(2, 7, GUIItemBuilder()
             .material(Material.SPYGLASS)
-            .name("Inventory Search", NamedTextColor.AQUA)
-            .lore("Search for items across")
-            .lore("all player inventories")
-            .lore("")
-            .lore("Find by material, name,")
-            .lore("or enchantment")
-            .lore("")
-            .lore("Click to open")
+            .name(messages.get("gui-main-inventory-search"))
+            .lore(messages.lines("gui-main-inventory-search-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 InventorySearchGUI(plugin).open(player)
@@ -161,36 +132,34 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
 
         // === Row 3: Monitoring, data and configuration tools ===
 
-        setItem(3, 1, toolButton(Material.IRON_BARS, "Lock Manager", NamedTextColor.RED,
-            listOf("View, add and remove", "inventory locks"), "xinventories.command.lock") { LockManagerGUI(plugin) })
+        setItem(3, 1, toolButton(Material.IRON_BARS, messages.get("gui-main-lock-manager"),
+            messages.lines("gui-main-lock-manager-lore"), "xinventories.command.lock") { LockManagerGUI(plugin) })
 
-        setItem(3, 2, toolButton(Material.GOLD_INGOT, "Economy Overview", NamedTextColor.GOLD,
-            listOf("Balances per group", "and player"), "xinventories.command.balance.set") { EconomyOverviewGUI(plugin) })
+        setItem(3, 2, toolButton(Material.GOLD_INGOT, messages.get("gui-main-economy-overview"),
+            messages.lines("gui-main-economy-overview-lore"), "xinventories.command.balance.set") { EconomyOverviewGUI(plugin) })
 
-        setItem(3, 3, toolButton(Material.CLOCK, "Statistics", NamedTextColor.YELLOW,
-            listOf("Storage, cache and timing", "statistics, and the audit log"), "xinventories.admin.stats") { StatisticsDashboardGUI(plugin) })
+        setItem(3, 3, toolButton(Material.CLOCK, messages.get("gui-main-statistics"),
+            messages.lines("gui-main-statistics-lore"), "xinventories.admin.stats") { StatisticsDashboardGUI(plugin) })
 
-        setItem(3, 4, toolButton(Material.CHEST_MINECART, "Backups", NamedTextColor.BLUE,
-            listOf("Create, restore and", "delete backups"), "xinventories.command.backup") { BackupManagerGUI(plugin) })
+        setItem(3, 4, toolButton(Material.CHEST_MINECART, messages.get("gui-main-backups"),
+            messages.lines("gui-main-backups-lore"), "xinventories.command.backup") { BackupManagerGUI(plugin) })
 
-        setItem(3, 5, toolButton(Material.HOPPER, "Import", NamedTextColor.GREEN,
-            listOf("Import from another", "inventory plugin"), "xinventories.command.import") { ImportWizardGUI(plugin) })
+        setItem(3, 5, toolButton(Material.HOPPER, messages.get("gui-main-import"),
+            messages.lines("gui-main-import-lore"), "xinventories.command.import") { ImportWizardGUI(plugin) })
 
-        setItem(3, 6, toolButton(Material.DROPPER, "Export", NamedTextColor.AQUA,
-            listOf("Export player data", "to JSON files"), "xinventories.admin.export") { ExportToolGUI(plugin) })
+        setItem(3, 6, toolButton(Material.DROPPER, messages.get("gui-main-export"),
+            messages.lines("gui-main-export-lore"), "xinventories.admin.export") { ExportToolGUI(plugin) })
 
-        setItem(3, 7, toolButton(Material.TRIPWIRE_HOOK, "Shared Slots", NamedTextColor.DARK_GREEN,
-            listOf("Slots kept the same", "in every group"), "xinventories.admin") { SharedSlotsEditorGUI(plugin) })
+        setItem(3, 7, toolButton(Material.TRIPWIRE_HOOK, messages.get("gui-main-shared-slots"),
+            messages.lines("gui-main-shared-slots-lore"), "xinventories.admin") { SharedSlotsEditorGUI(plugin) })
 
         // === Row 4: Info section ===
 
         // Info item
         setItem(4, 4, GUIItemBuilder()
             .material(Material.BOOK)
-            .name("xInventories", NamedTextColor.GOLD)
-            .lore("Per-world inventory management")
-            .lore("")
-            .lore("Use /xinv help for commands")
+            .name(messages.get("gui-main-xinventories"))
+            .lore(messages.lines("gui-main-xinventories-lore"))
             .build()
         )
 
@@ -201,23 +170,20 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
     /** A button that opens the menu [open] builds for a viewer with [permission]. */
     private fun toolButton(
         material: Material,
-        name: String,
-        color: NamedTextColor,
-        description: List<String>,
+        name: Component,
+        description: List<Component>,
         permission: String,
         open: () -> AbstractGUI
     ): GUIItem {
-        val builder = GUIItemBuilder().material(material).name(name, color)
-        description.forEach { builder.lore(it) }
-        return builder
-            .lore("")
-            .lore("Click to open")
+        return GUIItemBuilder().material(material).name(name)
+            .lore(description)
+            .lore(messages.lines("gui-main-tool-click"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 if (player.hasPermission(permission)) {
                     open().open(player)
                 } else {
-                    player.sendMessage(Component.text("You don't have permission to open $name.", NamedTextColor.RED))
+                    messages.sendRaw(player, "gui-main-no-permission", "menu" to PlainTextComponentSerializer.plainText().serialize(name))
                 }
             }
             .build()
@@ -228,10 +194,10 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
         val config = plugin.configManager.mainConfig
         val cacheStats = storageService.getCacheStats()
 
-        player.sendMessage(Component.text("=== Storage Info ===", NamedTextColor.GOLD))
-        player.sendMessage(Component.text("Type: ${config.storage.type}", NamedTextColor.GRAY))
-        player.sendMessage(Component.text("Cache: ${cacheStats.size}/${cacheStats.maxSize}", NamedTextColor.GRAY))
-        player.sendMessage(Component.text("Hit Rate: ${String.format("%.1f", cacheStats.hitRate * 100)}%", NamedTextColor.GRAY))
+        messages.sendRaw(player, "gui-main-storage-info-chat",
+            "type" to config.storage.type.toString(),
+            "size" to cacheStats.size.toString(), "max" to cacheStats.maxSize.toString(),
+            "rate" to String.format("%.1f", cacheStats.hitRate * 100))
     }
 
     override fun fillEmptySlots(inventory: Inventory) {

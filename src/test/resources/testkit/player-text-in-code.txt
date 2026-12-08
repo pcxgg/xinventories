@@ -270,12 +270,6 @@ src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/LockManagerGUI.kt	player.s
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/LockManagerGUI.kt	player.sendMessage(Component.text("Locked $targetName's inventory!", NamedTextColor.GREEN))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/LockManagerGUI.kt	player.sendMessage(Component.text("Player not found: $playerName", NamedTextColor.RED))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/LockManagerGUI.kt	player.sendMessage(Component.text("Unlocked $playerName!", NamedTextColor.GREEN))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/MainMenuGUI.kt	Component.text("xInventories Admin", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/MainMenuGUI.kt	player.sendMessage(Component.text("=== Storage Info ===", NamedTextColor.GOLD))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/MainMenuGUI.kt	player.sendMessage(Component.text("Cache: ${cacheStats.size}/${cacheStats.maxSize}", NamedTextColor.GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/MainMenuGUI.kt	player.sendMessage(Component.text("Hit Rate: ${String.format("%.1f", cacheStats.hitRate * 100)}%", NamedTextColor.GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/MainMenuGUI.kt	player.sendMessage(Component.text("Type: ${config.storage.type}", NamedTextColor.GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/MainMenuGUI.kt	player.sendMessage(Component.text("You don't have permission to open $name.", NamedTextColor.RED))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/MergePreviewGUI.kt	.append(Component.text("Merge: ", NamedTextColor.GOLD))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/MergePreviewGUI.kt	existingLore.add(Component.text("CONFLICT - Slot $slot", NamedTextColor.RED).decoration(TextDecoration.ITALIC, false))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/MergePreviewGUI.kt	existingLore.add(Component.text("CONFLICT - Slot $slot", NamedTextColor.RED).decoration(TextDecoration.ITALIC, false))

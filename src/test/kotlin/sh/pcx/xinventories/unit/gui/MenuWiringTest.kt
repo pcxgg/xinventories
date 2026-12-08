@@ -37,6 +37,7 @@ import sh.pcx.xinventories.internal.gui.menu.MainMenuGUI
 import sh.pcx.xinventories.internal.gui.menu.SharedSlotsEditorGUI
 import sh.pcx.xinventories.internal.gui.menu.StatisticsDashboardGUI
 import sh.pcx.xinventories.internal.model.Group
+import sh.pcx.xinventories.testsupport.useRealMessages
 
 /** The admin tool menus are reachable: a button in the main menu or the group editor opens each. */
 @DisplayName("Menus opened from the main menu and the group editor")
@@ -76,6 +77,7 @@ class MenuWiringTest {
         every { plugin.scope } returns CoroutineScope(Dispatchers.Unconfined)
         every { plugin.dispatcherFor(any()) } returns Dispatchers.Unconfined
         every { plugin.guiManager } returns guiManager
+        plugin.useRealMessages()
         val group = Group(name = "survival", worlds = setOf("world"))
         every { plugin.serviceManager.groupService.getGroup("survival") } returns group
         stub<LockManagerGUI>()

@@ -160,7 +160,8 @@ class ServiceManager(
         // ones after storage.item-format changed (before any player is loaded).
         itemFormatService = ItemFormatService(plugin, storageService)
         itemFormatService.applyConfig()
-        itemFormatService.migrateOnStartup()
+        // Without storage it runs once storage connects (onStorageRecovered).
+        if (storageService.isAvailable) itemFormatService.migrateOnStartup()
 
         // Inventory service (depends on storage, group, message)
         inventoryService = InventoryService(
@@ -291,8 +292,36 @@ class ServiceManager(
         // Sync service (optional - depends on config)
         initializeSyncService()
 
+        // Protected mode: what to do when storage is lost and when it is back.
+        storageService.addAvailabilityListener(object : StorageService.AvailabilityListener {
+            override fun onLost(reason: String) = tellAdmins { admin ->
+                messageService.send(admin, "storage-unavailable-admin", "reason" to reason)
+            }
+
+            override suspend fun onRecovered(firstConnect: Boolean) = onStorageRecovered(firstConnect)
+        })
+
         initialized = true
         Logging.info("All services initialized")
+    }
+
+    /**
+     * Storage connected after being unavailable: the start-up work that needs it (only when it had
+     * not connected since the start), then every online player is brought up to date.
+     */
+    private suspend fun onStorageRecovered(firstConnect: Boolean) {
+        if (firstConnect) {
+            itemFormatService.migrateOnStartup()
+            temporaryGroupService.reloadAssignments()
+        }
+        tellAdmins { admin -> messageService.send(admin, "storage-restored-admin") }
+        inventoryService.reconcileAfterOutage()
+    }
+
+    /** Runs [send] for every online admin, when admin notifications are on. */
+    private fun tellAdmins(send: (org.bukkit.entity.Player) -> Unit) {
+        if (!plugin.configManager.mainConfig.features.adminNotifications) return
+        plugin.plugin.server.onlinePlayers.filter { it.hasPermission("xinventories.admin") }.forEach(send)
     }
 
     /**

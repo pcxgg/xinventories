@@ -40,6 +40,12 @@ messages:
   reset-wrong-group: "<red>You can only reset the inventory of the group you are in (<aqua>{current}</aqua>), not <aqua>{group}</aqua>."
   inventory-unreadable: "<red>Your <aqua>{group}</aqua> inventory could not be read, so it was not loaded and nothing will be saved over it. Staff have been notified."
   inventory-items-unreadable: "<yellow>{count} item(s) in your <aqua>{group}</aqua> inventory could not be read and were left out. Staff have been notified; a copy was kept."
+  # Storage cannot be reached (protected mode). {reason}: why, from the last connection attempt.
+  storage-unavailable-join: "<yellow>Inventory storage cannot be reached right now. You keep what you carry, and your inventories are not switched until it is back."
+  storage-unavailable-switch: "<yellow>Inventory storage cannot be reached right now, so your inventory was not switched. It is switched as soon as storage is back."
+  storage-restored: "<green>Inventory storage is back; your inventory is up to date."
+  storage-unavailable-admin: "<red>xInventories cannot reach its storage (<white>{reason}</white>). Inventories are not switched, loaded or saved over until it is back; it is retried in the background. See <aqua>/xinv status</aqua>."
+  storage-restored-admin: "<green>xInventories reached its storage again; waiting saves are written and online players are brought up to date."
 
   # Inventory switch notifications
   inventory-switched: "<gray>Inventory switched: <aqua>{from_group}</aqua> → <green>{to_group}</green>"

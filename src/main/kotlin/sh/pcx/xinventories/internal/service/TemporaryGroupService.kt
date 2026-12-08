@@ -58,6 +58,14 @@ class TemporaryGroupService(
     }
 
     /**
+     * Reads the stored assignments again: storage could not be reached when the service started,
+     * and has connected since. Assignments made meanwhile are kept.
+     */
+    suspend fun reloadAssignments() {
+        loadAssignments()
+    }
+
+    /**
      * Shuts down the temporary group service.
      */
     suspend fun shutdown() {

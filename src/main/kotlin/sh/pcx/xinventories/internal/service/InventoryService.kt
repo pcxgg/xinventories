@@ -15,8 +15,10 @@ import sh.pcx.xinventories.internal.model.RestrictionAction
 import sh.pcx.xinventories.internal.model.RestrictionConfig
 import sh.pcx.xinventories.internal.model.VersionTrigger
 import sh.pcx.xinventories.internal.storage.LoadResult
+import sh.pcx.xinventories.internal.storage.StorageUnavailableException
 import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -32,6 +34,7 @@ import kotlinx.coroutines.future.await
 import sh.pcx.xinventories.internal.compat.ApiShapeCompat
 import org.bukkit.entity.Player
 import java.util.Collections
+import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
@@ -86,6 +89,25 @@ class InventoryService(
 
         /** Another server holds their network lock; they are being disconnected. */
         data object LockedElsewhere : NotLoaded
+
+        /**
+         * They joined while storage could not be reached (see [arrivals]); unlike the others, they
+         * are brought up to date as soon as storage is back, without rejoining.
+         */
+        data class AwaitingStorage(val group: String) : NotLoaded
+    }
+
+    /**
+     * What players who joined while storage could not be reached arrived with; see
+     * [OutageArrivals]. Kept in the plugin folder until each of them was checked.
+     */
+    internal val arrivals = OutageArrivals(
+        runCatching { File(plugin.plugin.dataFolder, OutageArrivals.FILE_NAME) }.getOrNull()
+    ).also { it.load() }
+
+    /** Writes [arrivals] to disk off the server thread. */
+    private fun persistArrivals() {
+        scope.launch(Dispatchers.IO) { arrivals.persist() }
     }
 
     // Players whose network lock (sync enabled) this server took on join and still holds.
@@ -114,6 +136,9 @@ class InventoryService(
 
         /** Players with it keep their gamemode when they enter a group that enforces one. */
         const val GAMEMODE_BYPASS_PERMISSION = "xinventories.gamemode.bypass"
+
+        /** Told why inventories are held while storage cannot be reached. */
+        const val ADMIN_PERMISSION = "xinventories.admin"
     }
 
     // Every public entry point runs on the player's thread (their region on Folia, the main thread
@@ -160,8 +185,26 @@ class InventoryService(
         // Conditional groups (permission, schedule, placeholder) take precedence over world groups.
         val group = groupService.getGroupForPlayer(player)
 
+        // Storage cannot be reached: nothing is loaded over what they carry (protected mode).
+        if (!storageService.isAvailable) {
+            holdForStorage(player, group)
+            return
+        }
+
+        // They joined during an earlier outage: what they carry may be newer than their record.
+        arrivals[player.uniqueId]?.let { arrival ->
+            when (resumeArrival(player, arrival)) {
+                ArrivalOutcome.KEPT, ArrivalOutcome.STOPPED -> return
+                ArrivalOutcome.LOAD_STORED -> Unit
+            }
+        }
+
         // Load inventory
         val outcome = load(player, group.toApiModel(), InventoryLoadEvent.LoadReason.JOIN)
+        if (outcome == LoadOutcome.UNAVAILABLE) {
+            holdForStorage(player, group)
+            return
+        }
         if (outcome == LoadOutcome.FAILED) {
             // Leave the player as they are and save nothing: see notLoadedOnJoin.
             notLoadedOnJoin[player.uniqueId] = NotLoaded.Unreadable(group.name)
@@ -176,6 +219,168 @@ class InventoryService(
 
         // Apply shared slot enforced items
         onPlayerThread(player) { p -> plugin.serviceManager.sharedSlotService.applyEnforcedItems(p) }
+    }
+
+    /**
+     * Protected mode: [player] joined (or their load found storage gone) while storage cannot be
+     * reached. They keep what they carry, nothing is saved for them, and what they arrived with
+     * is remembered so it can be checked against their record once storage is back.
+     */
+    private suspend fun holdForStorage(player: Player, group: Group) {
+        val arrival = onPlayerThread(player) { p ->
+            val carried = PlayerData.fromPlayer(p, group.name)
+            plugin.serviceManager.sharedSlotService.excludeSharedSlotsFromData(carried)
+            OutageArrivals.Arrival(
+                group = group.name,
+                gameMode = storageService.storageGameMode(group.name, p.gameMode),
+                fingerprint = OutageArrivals.fingerprint(carried),
+                since = System.currentTimeMillis()
+            )
+        } ?: return
+        if (arrivals.recordIfAbsent(player.uniqueId, arrival)) persistArrivals()
+        val heldGroup = arrivals[player.uniqueId]?.group ?: group.name
+        notLoadedOnJoin[player.uniqueId] = NotLoaded.AwaitingStorage(heldGroup)
+        Logging.warning(
+            "${player.name} joined while storage cannot be reached: they keep what they carry, and nothing is " +
+                "loaded or saved for them until storage is back"
+        )
+        messageService.send(player, "storage-unavailable-join")
+        if (player.hasPermission(ADMIN_PERMISSION)) {
+            messageService.send(player, "storage-unavailable-admin", "reason" to storageReason())
+        }
+    }
+
+    /** Why storage cannot be used, for messages. */
+    private fun storageReason(): String =
+        storageService.connectionStatus().lastError ?: "no connection"
+
+    /** What [resumeArrival] did. */
+    private enum class ArrivalOutcome {
+        /** What the player carries was kept as their inventory, and they were brought up to date. */
+        KEPT,
+
+        /** Their record changed meanwhile (or there is none): load it as on any join. */
+        LOAD_STORED,
+
+        /** Nothing more to do now: storage is gone again, the record is unreadable or they left. */
+        STOPPED
+    }
+
+    /**
+     * [player] joined during an outage (now or earlier) carrying an inventory with [arrival]'s
+     * fingerprint, and storage is back. If their record of that group is still what they arrived
+     * with, what they carry is that inventory with what they did since: it is kept, saved, and
+     * they are switched to where they are now. Otherwise their record wins, as on a normal join.
+     */
+    private suspend fun resumeArrival(player: Player, arrival: OutageArrivals.Arrival): ArrivalOutcome {
+        val uuid = player.uniqueId
+        val result = storageService.loadPlayerDataResult(uuid, arrival.group, arrival.gameMode)
+        if (result is LoadResult.Failed) {
+            if (result.error is StorageUnavailableException) {
+                holdForStorage(player, groupService.getGroup(arrival.group) ?: groupService.getGroupForPlayer(player))
+                return ArrivalOutcome.STOPPED
+            }
+            reportLoadFailure(player, arrival.group, result)
+            notLoadedOnJoin[uuid] = NotLoaded.Unreadable(arrival.group)
+            return ArrivalOutcome.STOPPED
+        }
+        val stored = result.dataOrNull
+        val group = groupService.getGroup(arrival.group)
+        if (stored == null || group == null || OutageArrivals.fingerprint(stored) != arrival.fingerprint) {
+            if (arrivals.remove(uuid)) persistArrivals()
+            if (stored != null) {
+                Logging.warning(
+                    "${player.name}'s stored '${arrival.group}' inventory changed while storage could not be reached " +
+                        "(another server or an admin saved it): it is loaded, and what they carried since joining " +
+                        "during the outage is replaced"
+                )
+            }
+            return ArrivalOutcome.LOAD_STORED
+        }
+
+        // Unchanged: what they carry is their inventory of that group.
+        onPlayerThread(player) { p ->
+            playerGroups[uuid] = arrival.group
+            heldGameModes[uuid] = arrival.gameMode ?: p.gameMode
+            heldExtra[uuid] = stored.extra.toMap()
+            activeSnapshots[uuid] = PlayerInventorySnapshot.fromPlayer(p, arrival.group)
+        } ?: return ArrivalOutcome.STOPPED
+        notLoadedOnJoin.remove(uuid)
+        if (arrivals.remove(uuid)) persistArrivals()
+        saveLocked(player, arrival.group)
+        Logging.info(
+            "${player.name} kept what they carried since joining during the storage outage as their " +
+                "'${arrival.group}' inventory (their stored one had not changed)"
+        )
+        bringUpToDate(player)
+        onPlayerThread(player) { p -> plugin.serviceManager.sharedSlotService.applyEnforcedItems(p) }
+        return ArrivalOutcome.KEPT
+    }
+
+    /**
+     * Switches a loaded [player] to the group and gamemode slot they should be in now, after
+     * storage was unavailable while they changed world or gamemode. True when a switch happened.
+     */
+    private suspend fun bringUpToDate(player: Player): Boolean {
+        if (!player.isOnline || hasBypass(player)) return false
+        val uuid = player.uniqueId
+        val current = playerGroups[uuid] ?: return false
+        val target = groupService.getGroupForPlayer(player)
+        if (target.name != current) {
+            val from = groupService.getGroup(current) ?: groupService.getGroupForWorld(player.world.name)
+            Logging.debug { "Switching ${player.name} after the storage outage: $current -> ${target.name}" }
+            return switchLocked(player, from.toApiModel(), target.toApiModel(), InventorySwitchEvent.SwitchReason.PLUGIN)
+        }
+        val held = heldGameModes[uuid]
+        if (held != null && held != player.gameMode && storageService.isGameModeSeparated(current) == true) {
+            gameModeChangeLocked(player, held, player.gameMode)
+            return heldGameModes[uuid] == player.gameMode
+        }
+        return false
+    }
+
+    /**
+     * Storage is back: brings every online player to the state they should be in, once each.
+     * Players who joined meanwhile are loaded (or keep what they carry, see [resumeArrival]);
+     * players whose world or gamemode change was held are switched now. Each runs on the player's
+     * own thread under their switch guard, so it never overlaps a join, switch or quit of theirs.
+     */
+    fun reconcileAfterOutage() {
+        val players = plugin.plugin.server.onlinePlayers.toList()
+        if (players.isEmpty()) return
+        Logging.info("Storage is back: bringing ${players.size} online player(s) up to date")
+        players.forEach { player ->
+            scope.launch {
+                try {
+                    onPlayer(player) { switchGuard.withLock(player.uniqueId) { reconcileLocked(player) } }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logging.error("Could not bring ${player.name} up to date after the storage outage", e)
+                }
+            }
+        }
+    }
+
+    private suspend fun reconcileLocked(player: Player) {
+        if (!player.isOnline || !storageService.isAvailable) return
+        when (notLoadedOnJoin[player.uniqueId]) {
+            is NotLoaded.AwaitingStorage -> {
+                notLoadedOnJoin.remove(player.uniqueId)
+                joinLocked(player)
+                if (playerGroups.containsKey(player.uniqueId)) messageService.send(player, "storage-restored")
+            }
+            null -> if (bringUpToDate(player)) messageService.send(player, "storage-restored")
+            // Unreadable or locked elsewhere: not an outage matter; they rejoin as before.
+            else -> Unit
+        }
+    }
+
+    /** True (after telling the player) while storage cannot be used, so a switch is held. */
+    private fun holdSwitch(player: Player, notify: Boolean = true): Boolean {
+        if (storageService.isAvailable) return false
+        if (notify) messageService.send(player, "storage-unavailable-switch")
+        return true
     }
 
     /**
@@ -298,6 +503,8 @@ class InventoryService(
     private suspend fun reevaluateLocked(player: Player, reason: InventorySwitchEvent.SwitchReason): Boolean {
         if (!player.isOnline || hasBypass(player)) return false
         if (notLoadedOnJoin.containsKey(player.uniqueId)) return false
+        // Storage is unavailable: checked again once it is back (reconcileAfterOutage).
+        if (holdSwitch(player, notify = false)) return false
         val current = playerGroups[player.uniqueId] ?: return false
         val target = groupService.getGroupForPlayer(player)
         if (target.name == current) return false
@@ -328,6 +535,13 @@ class InventoryService(
         val held = heldGameModes[player.uniqueId] ?: oldGameMode
         if (held == newGameMode) return
 
+        // Storage is unavailable: they keep the inventory (and slot) they hold; the slot is switched
+        // once storage is back (reconcileAfterOutage).
+        if (holdSwitch(player)) {
+            heldGameModes.putIfAbsent(player.uniqueId, held)
+            return
+        }
+
         val sharedSlots = plugin.serviceManager.sharedSlotService
         sharedSlots.preserveSharedSlots(player)
         if (config.features.saveOnGamemodeChange) {
@@ -341,7 +555,7 @@ class InventoryService(
         val result = storageService.loadPlayerDataResult(player.uniqueId, groupName, newGameMode)
         if (result is LoadResult.Failed) {
             // Keep what the player has; it was saved above under the old gamemode.
-            reportLoadFailure(player, groupName, result)
+            if (result.error is StorageUnavailableException) holdSwitch(player) else reportLoadFailure(player, groupName, result)
             return
         }
         reportUnreadableItems(player, groupName, result)
@@ -460,8 +674,11 @@ class InventoryService(
         switchGuard.withLock(player.uniqueId) { load(player, group, reason) == LoadOutcome.APPLIED }
     }
 
-    /** APPLIED; CANCELLED by an event listener; FAILED to read; GONE: the player left meanwhile. */
-    private enum class LoadOutcome { APPLIED, CANCELLED, FAILED, GONE }
+    /**
+     * APPLIED; CANCELLED by an event listener; FAILED to read; UNAVAILABLE: storage cannot be
+     * reached (nothing was read); GONE: the player left meanwhile.
+     */
+    private enum class LoadOutcome { APPLIED, CANCELLED, FAILED, UNAVAILABLE, GONE }
 
     private suspend fun load(
         player: Player,
@@ -475,7 +692,8 @@ class InventoryService(
         val gameMode = enforced ?: player.gameMode
         val result = storageService.loadPlayerDataResult(player.uniqueId, group.name, gameMode)
         if (result is LoadResult.Failed) {
-            // Unreadable is not empty: leave the player exactly as they are.
+            // Unreadable (or unreachable) is not empty: leave the player exactly as they are.
+            if (result.error is StorageUnavailableException) return LoadOutcome.UNAVAILABLE
             reportLoadFailure(player, group.name, result)
             return LoadOutcome.FAILED
         }
@@ -541,6 +759,9 @@ class InventoryService(
         reason: InventorySwitchEvent.SwitchReason
     ): Boolean {
         if (!player.isOnline) return false
+        // Storage is unavailable: they keep this group's inventory and stay assigned to it; the
+        // switch happens once storage is back (reconcileAfterOutage).
+        if (holdSwitch(player)) return false
         val antiDupe = plugin.serviceManager.antiDupeService
         // Only switches the player's own movement causes count: a command, API call or plugin
         // (staff moving them, a temporary group) may switch them right after one.
@@ -634,7 +855,7 @@ class InventoryService(
         } else {
             val result = storageService.loadPlayerDataResult(player.uniqueId, toGroup.name, targetGameMode)
             if (result is LoadResult.Failed) {
-                reportLoadFailure(player, toGroup.name, result)
+                if (result.error is StorageUnavailableException) holdSwitch(player) else reportLoadFailure(player, toGroup.name, result)
                 return false
             }
             reportUnreadableItems(player, toGroup.name, result)
@@ -1134,6 +1355,7 @@ class InventoryService(
         when (val reason = notLoadedOnJoin[player.uniqueId] ?: return false) {
             is NotLoaded.Unreadable -> messageService.send(player, "inventory-unreadable", "group" to reason.group)
             NotLoaded.LockedElsewhere -> messageService.send(player, "inventory-locked-elsewhere")
+            is NotLoaded.AwaitingStorage -> messageService.send(player, "storage-unavailable-switch")
         }
         return true
     }
@@ -1144,7 +1366,12 @@ class InventoryService(
                 "replace it. Fix the record (see the console) and have them rejoin."
         NotLoaded.LockedElsewhere ->
             "another server held their network lock when they joined, so their inventory was not loaded here"
+        is NotLoaded.AwaitingStorage ->
+            "they joined while storage could not be reached, so what they carry is kept as it is until it is back"
     }
+
+    /** How many online players wait for storage to be loaded (for /xinv status). */
+    fun awaitingStorageCount(): Int = notLoadedOnJoin.values.count { it is NotLoaded.AwaitingStorage }
 
     /**
      * Another server still holds [player]'s network lock (it has not finished saving them, or it

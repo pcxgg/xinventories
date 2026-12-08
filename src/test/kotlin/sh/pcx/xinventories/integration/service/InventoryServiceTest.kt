@@ -129,6 +129,8 @@ class InventoryServiceTest {
         // Create mocks
         plugin = mockk(relaxed = true)
         storageService = mockk(relaxed = true)
+        // Storage is reachable unless a test says otherwise (protected mode is tested elsewhere).
+        every { storageService.isAvailable } returns true
         groupService = mockk(relaxed = true)
         messageService = mockk(relaxed = true)
         configManager = mockk(relaxed = true)

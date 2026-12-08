@@ -74,7 +74,7 @@ classes are Java 17 at most.
 
 `src/test/e2e` holds a [plugwright](https://github.com/Drownek/plugwright) suite that starts real Paper 26.3 servers (newest build) with the plugin, connects mineflayer bots and checks per-world inventory separation, commands, permissions, the admin GUI, storage conversion and the importers. Needs JDK 25 and Node 22 + npm on `PATH` (the convert spec reads the SQLite file with Node's built-in `node:sqlite`).
 
-`build.gradle` declares five LocalMode environments. `./gradlew plugwrightTest` runs the first three one after the other; the Folia and Spigot smoke environments run only on request. Each has its own run directory (`src/test/e2e/generated/<env>/run`, wiped on every run):
+`build.gradle` declares six LocalMode environments. `./gradlew plugwrightTest` runs the first three one after the other; the `outage` environment and the Folia and Spigot smoke environments run only on request. Each has its own run directory (`src/test/e2e/generated/<env>/run`, wiped on every run):
 
 | Environment | Ports (game / RCON) | Server | Specs |
 |---|---|---|---|

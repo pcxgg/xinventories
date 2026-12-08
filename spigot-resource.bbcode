@@ -22,6 +22,7 @@ It is built for servers with more than one kind of world: survival next to creat
 [*][B]Staff tools[/B] - menus to view and edit any player's inventory in any group, templates, item restrictions, locks
 [*][B]Storage that fits your server[/B] - YAML, SQLite, MySQL, MariaDB or PostgreSQL, with one command to move between them
 [*][B]Networks[/B] - carries inventories safely between servers that share a database
+[*][B]Keeps running when the database is down[/B] - the server starts and players play on: everyone keeps what they carry, nothing is switched or saved over, saves wait on disk, and once the database answers again everything is caught up on its own. /xinv status shows what is going on
 [*][B]Importers[/B] - move over from Multiverse-Inventories, PerWorldInventory, MyWorlds, HuskSync or MysqlPlayerDataBridge
 [*][B]Integrations[/B] - PlaceholderAPI, Vault economy per group, LuckPerms, Discord alerts
 [*][B]Plugin API[/B] - events and an API for other plugins
@@ -68,6 +69,7 @@ Tested by hand and by an automated end-to-end suite that boots real Paper, Folia
 /xinv return [group]                   Go back to where you were in a group
 /xinv import detect|<plugin>           Import from another plugin
 /xinv convert <from> <to>              Move to another storage type
+/xinv status                           Whether storage can be reached, and what waits for it
 /xinv backup create|restore|list       Backups
 /xinv changelog                        Recent releases
 /xinv language download <code>         Download a translation

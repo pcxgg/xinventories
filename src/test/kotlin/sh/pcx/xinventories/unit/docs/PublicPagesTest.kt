@@ -1,0 +1,36 @@
+package sh.pcx.xinventories.unit.docs
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import java.io.File
+
+/** The public pages and the testing guide against what the code and the build have. */
+@DisplayName("Public pages")
+class PublicPagesTest {
+
+    private fun read(path: String) = File(path).readText()
+
+    @Test
+    fun `the SpigotMC page has the status command and the protected mode the README describes`() {
+        val page = read("spigot-resource.bbcode")
+        assertTrue(page.contains("/xinv status"), "spigot-resource.bbcode lists /xinv status")
+        assertTrue(page.contains("database is down"), "spigot-resource.bbcode describes running while storage is down")
+        assertTrue(read("README.md").contains("### When storage cannot be reached"))
+    }
+
+    @Test
+    fun `docs TESTING_md counts the LocalMode environments build_gradle declares`() {
+        val build = read("build.gradle")
+        val named = Regex("""envs\.create\('([a-z]+)'""").findAll(build).count()
+        val looped = Regex("""\[(\w+): \[e2e\w+Port, e2e\w+RconPort], (\w+): \[e2e\w+Port, e2e\w+RconPort]]\.each""")
+            .find(build)?.let { 2 } ?: 0
+        val words = listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight")
+        assertTrue(
+            read("docs/TESTING.md").contains("`build.gradle` declares ${words[named + looped]} LocalMode environments"),
+            "docs/TESTING.md should say ${words[named + looped]} environments"
+        )
+        assertEquals(6, named + looped)
+    }
+}

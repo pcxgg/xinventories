@@ -342,3 +342,68 @@ messages:
   # Other
   # ═══════════════════════════════════════
   feature-not-implemented: "<red>Feature <aqua>{feature}</aqua> is not yet implemented."
+
+  # ═══════════════════════════════════════
+  # Data Expiration
+  # ═══════════════════════════════════════
+  expiration-status-header: "<gold><bold>Data Expiration</bold></gold>"
+  expiration-status-enabled: "<gray>Status: <white>{enabled}</white>"
+  expiration-status-days: "<gray>Inactive for: <white>{days}</white> days"
+  expiration-status-permission: "<gray>Exempt permission: <white>{permission}</white>"
+  expiration-status-backup: "<gray>Backup before deleting: <white>{backup}</white>"
+  expiration-status-schedule: "<gray>Schedule: <white>{schedule}</white>"
+  expiration-status-excluded: "<gray>Excluded players: <white>{count}</white>"
+  expiration-status-next-run: "<gray>Next run: <white>{time}</white>"
+  expiration-preview-scanning: "<gray>Looking for inactive players..."
+  expiration-preview-none: "<green>No player data has expired."
+  expiration-preview-header: "<gold><bold>{count} player(s) inactive for {days}+ days</bold></gold>"
+  expiration-preview-entry: "<gray>• <aqua>{name}</aqua> <dark_gray>({uuid})</dark_gray> <gray>- {days} days, {groups} group(s)"
+  expiration-preview-more: "<gray>... and {count} more"
+  expiration-preview-summary: "<yellow>{players} player(s), {entries} group record(s) would be deleted."
+  expiration-run-confirm: "<yellow>This deletes {players} player(s), {entries} group record(s). Run <aqua>/xinv expiration run --confirm</aqua> to delete, or <aqua>--dry-run</aqua> to test."
+  expiration-run-start: "<yellow>Deleting expired player data..."
+  expiration-run-dryrun-start: "<gray>Dry run: nothing will be deleted..."
+  expiration-run-complete: "<green>Deleted the data of {players} player(s), {entries} group record(s) in {duration}."
+  expiration-run-dryrun-complete: "<green>Dry run finished: {players} player(s), {entries} group record(s) would be deleted ({duration})."
+  expiration-run-backup: "<gray>Backup made first: <aqua>{name}</aqua>"
+  expiration-run-errors: "<red>The cleanup failed with {count} error(s):"
+  expiration-run-error-entry: "<red>  • {error}"
+  expiration-excluded: "<green><aqua>{player}</aqua>'s data will never expire."
+  expiration-already-excluded: "<yellow><aqua>{player}</aqua> is already excluded from expiration."
+  expiration-unexcluded: "<green><aqua>{player}</aqua>'s data can expire again."
+  expiration-not-excluded: "<yellow><aqua>{player}</aqua> is not excluded from expiration."
+  expiration-excluded-none: "<gray>No players are excluded from expiration."
+  expiration-excluded-header: "<gold><bold>Excluded from expiration ({count})</bold></gold>"
+  expiration-excluded-entry: "<gray>• <aqua>{name}</aqua> <dark_gray>({uuid})</dark_gray>"
+
+  # ═══════════════════════════════════════
+  # Temporary Groups
+  # ═══════════════════════════════════════
+  tempgroup-assigned: "<yellow>You are in the temporary group <aqua>{group}</aqua> for <aqua>{duration}</aqua>."
+  tempgroup-extended: "<yellow>Your time in <aqua>{group}</aqua> was extended: <aqua>{duration}</aqua> left."
+  tempgroup-removed: "<yellow>Your time in the temporary group <aqua>{group}</aqua> has ended."
+  tempgroup-active: "<yellow>You are still in the temporary group <aqua>{group}</aqua> (<aqua>{remaining}</aqua> left)."
+  tempgroup-invalid-duration: "<red>Invalid duration <aqua>{input}</aqua>. Use for example 30m, 2h or 1d."
+  tempgroup-assign-success: "<green>Put <aqua>{player}</aqua> in <aqua>{group}</aqua> for <aqua>{duration}</aqua>."
+  tempgroup-assign-failed: "<red>Could not assign the temporary group: {error}"
+  tempgroup-not-assigned: "<red><aqua>{player}</aqua> is not in a temporary group."
+  tempgroup-remove-success: "<green>Took <aqua>{player}</aqua> out of the temporary group <aqua>{group}</aqua>."
+  tempgroup-remove-failed: "<red>Could not take <aqua>{player}</aqua> out of their temporary group."
+  tempgroup-list-empty: "<gray>No players are in a temporary group."
+  tempgroup-list-header: "<gold><bold>Temporary groups ({count})</bold></gold>"
+  tempgroup-list-entry: "<gray>• <aqua>{player}</aqua> <gray>in <aqua>{group}</aqua> <gray>- {remaining} left"
+  tempgroup-extend-success: "<green>Extended <aqua>{player}</aqua>'s temporary group by <aqua>{extension}</aqua>: <aqua>{remaining}</aqua> left."
+  tempgroup-extend-failed: "<red>Could not extend the temporary group: {error}"
+  tempgroup-info-header: "<gold><bold>Temporary group of {player}</bold></gold>"
+  tempgroup-info-group: "<gray>Group: <aqua>{group}</aqua>"
+  tempgroup-info-original: "<gray>Returns to: <aqua>{group}</aqua>"
+  tempgroup-info-remaining: "<gray>Time left: <white>{time}</white>"
+  tempgroup-info-assigned-by: "<gray>Assigned by: <white>{by}</white>"
+  tempgroup-info-assigned-at: "<gray>Assigned at: <white>{time}</white>"
+  tempgroup-info-expires-at: "<gray>Ends at: <white>{time}</white>"
+  tempgroup-info-reason: "<gray>Reason: <white>{reason}</white>"
+
+  # ═══════════════════════════════════════
+  # Item Filter
+  # ═══════════════════════════════════════
+  nbt-filter-removed: "<yellow>The item filter of group <aqua>{group}</aqua> took <aqua>{count}</aqua> item(s) out of your inventory."

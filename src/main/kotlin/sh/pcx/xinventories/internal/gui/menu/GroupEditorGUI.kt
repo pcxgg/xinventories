@@ -127,6 +127,38 @@ class GroupEditorGUI(
             .build()
         )
 
+        // === CONDITIONS SECTION ===
+        setItem(30, GUIItemBuilder()
+            .material(Material.NAME_TAG)
+            .name("Conditions", NamedTextColor.DARK_PURPLE)
+            .lore(if (group.conditions?.hasConditions() == true) "Conditions set" else "No conditions")
+            .lore("")
+            .lore("Click to edit who qualifies")
+            .lore("for this group")
+            .onClick { event ->
+                val player = event.whoClicked as Player
+                ConditionalGroupsGUI(plugin, groupName).open(player)
+            }
+            .build()
+        )
+
+        // === ITEM RESTRICTIONS SECTION ===
+        setItem(32, GUIItemBuilder()
+            .material(Material.BARRIER)
+            .name("Item Restrictions", NamedTextColor.RED)
+            .lore("Click to edit the items")
+            .lore("allowed in this group")
+            .onClick { event ->
+                val player = event.whoClicked as Player
+                if (player.hasPermission("xinventories.command.restrict")) {
+                    ItemRestrictionsGUI(plugin, groupName).open(player)
+                } else {
+                    player.sendMessage(Component.text("You don't have permission to edit item restrictions.", NamedTextColor.RED))
+                }
+            }
+            .build()
+        )
+
         // === DELETE BUTTON ===
         if (!group.isDefault) {
             setItem(40, GUIItemBuilder()

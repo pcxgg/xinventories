@@ -19,7 +19,7 @@ import sh.pcx.xinventories.internal.platform.sendMessage
 class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
     plugin,
     Component.text("xInventories Admin", NamedTextColor.DARK_AQUA),
-    45
+    54
 ) {
 
     init {
@@ -159,10 +159,33 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
             .build()
         )
 
-        // === Row 3: Info section ===
+        // === Row 3: Monitoring, data and configuration tools ===
+
+        setItem(3, 1, toolButton(Material.IRON_BARS, "Lock Manager", NamedTextColor.RED,
+            listOf("View, add and remove", "inventory locks"), "xinventories.command.lock") { LockManagerGUI(plugin) })
+
+        setItem(3, 2, toolButton(Material.GOLD_INGOT, "Economy Overview", NamedTextColor.GOLD,
+            listOf("Balances per group", "and player"), "xinventories.command.balance.set") { EconomyOverviewGUI(plugin) })
+
+        setItem(3, 3, toolButton(Material.CLOCK, "Statistics", NamedTextColor.YELLOW,
+            listOf("Storage, cache and timing", "statistics, and the audit log"), "xinventories.admin.stats") { StatisticsDashboardGUI(plugin) })
+
+        setItem(3, 4, toolButton(Material.CHEST_MINECART, "Backups", NamedTextColor.BLUE,
+            listOf("Create, restore and", "delete backups"), "xinventories.command.backup") { BackupManagerGUI(plugin) })
+
+        setItem(3, 5, toolButton(Material.HOPPER, "Import", NamedTextColor.GREEN,
+            listOf("Import from another", "inventory plugin"), "xinventories.command.import") { ImportWizardGUI(plugin) })
+
+        setItem(3, 6, toolButton(Material.DROPPER, "Export", NamedTextColor.AQUA,
+            listOf("Export player data", "to JSON files"), "xinventories.admin.export") { ExportToolGUI(plugin) })
+
+        setItem(3, 7, toolButton(Material.TRIPWIRE_HOOK, "Shared Slots", NamedTextColor.DARK_GREEN,
+            listOf("Slots kept the same", "in every group"), "xinventories.admin") { SharedSlotsEditorGUI(plugin) })
+
+        // === Row 4: Info section ===
 
         // Info item
-        setItem(3, 4, GUIItemBuilder()
+        setItem(4, 4, GUIItemBuilder()
             .material(Material.BOOK)
             .name("xInventories", NamedTextColor.GOLD)
             .lore("Per-world inventory management")
@@ -172,7 +195,32 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
         )
 
         // Close button
-        setItem(4, 4, GUIComponents.closeButton())
+        setItem(5, 4, GUIComponents.closeButton())
+    }
+
+    /** A button that opens the menu [open] builds for a viewer with [permission]. */
+    private fun toolButton(
+        material: Material,
+        name: String,
+        color: NamedTextColor,
+        description: List<String>,
+        permission: String,
+        open: () -> AbstractGUI
+    ): GUIItem {
+        val builder = GUIItemBuilder().material(material).name(name, color)
+        description.forEach { builder.lore(it) }
+        return builder
+            .lore("")
+            .lore("Click to open")
+            .onClick { event ->
+                val player = event.whoClicked as Player
+                if (player.hasPermission(permission)) {
+                    open().open(player)
+                } else {
+                    player.sendMessage(Component.text("You don't have permission to open $name.", NamedTextColor.RED))
+                }
+            }
+            .build()
     }
 
     private fun showStorageInfo(player: Player) {

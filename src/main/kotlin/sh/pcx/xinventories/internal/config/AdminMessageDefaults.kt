@@ -35,6 +35,7 @@ internal object AdminMessageDefaults {
         putAll(menuConditionalGroups())
         putAll(menuImportWizard())
         putAll(menuAuditLog())
+        putAll(menuInventorySearch())
     }
 
     /** Menus: shared buttons. */
@@ -988,5 +989,69 @@ internal object AdminMessageDefaults {
         "gui-audit-details-details" to "<gray>Details: <white>{details}",
         "gui-audit-details-server" to "<gray>Server: <dark_gray>{server}",
         "gui-audit-exported" to "<green>Exported {count} entries to: <yellow>{file}",
+    )
+
+    /** Menu: inventory search. */
+    private fun menuInventorySearch(): Map<String, String> = mapOf(
+        "gui-search-search-by-material" to "<aqua>Search by Material",
+        "gui-search-search-by-material-lore" to "Find items of a specific type\nacross player inventories\n\nClick to select material",
+        "gui-search-search-by-enchantment" to "<light_purple>Search by Enchantment",
+        "gui-search-search-by-enchantment-lore" to "Find items with a specific\nenchantment\n\nClick to select enchantment",
+        "gui-search-search-by-name" to "<yellow>Search by Name",
+        "gui-search-search-by-name-lore" to "Find items containing a\nspecific text in their name\n\nUse command:\n/xinv gui search name <text>",
+        "gui-search-back" to "<gray>Back",
+        "gui-search-back-lore" to "Return to main menu",
+        "gui-search-close" to "<red>Close",
+        "gui-search-back-to-search-lore" to "Return to search menu",
+        "gui-search-previous-page" to "<yellow>Previous Page",
+        "gui-search-page" to "<yellow>Page {page}/{pages}",
+        "gui-search-materials-page-lore" to "Category: {category}\n{count} materials",
+        "gui-search-next-page" to "<yellow>Next Page",
+        "gui-search-material-click" to "Click to search for this item",
+        "gui-search-enchantments-page-lore" to "{count} enchantments",
+        "gui-search-enchantment-lore" to "Max Level: {level}\n\nClick to search",
+        "gui-search-search" to "<gold>Search",
+        "gui-search-all-players" to "<aqua>All Players",
+        "gui-search-all-players-lore" to "Search across all players\nwith stored inventory data",
+        "gui-search-online-players-only" to "<green>Online Players Only",
+        "gui-search-online-players-only-lore" to "Search only online players",
+        "gui-search-specific-group" to "<yellow>Specific Group",
+        "gui-search-specific-group-lore" to "Search players in a\nspecific group",
+        "gui-search-groups-page-lore" to "{count} groups",
+        "gui-search-group-click" to "Click to search in this group",
+        "gui-search-back-to-results-lore" to "Return to search",
+        "gui-search-export-results" to "<aqua>Export Results",
+        "gui-search-export-results-lore" to "Export search results to file",
+        "gui-search-statistics" to "<gold>Statistics",
+        "gui-search-statistics-lore" to "Results: {count}\nTotal items: {items}\nUnique players: {players}",
+        "gui-search-results-page-lore" to "{count} total results",
+        "gui-search-searching" to "<yellow>Searching inventories...",
+        "gui-search-no-results" to "<red>No results found.",
+        "gui-search-searching-group" to "<yellow>Searching inventories in '{group}'...",
+        "gui-search-exported" to "<green>Results exported to {file}",
+        "gui-search-title" to "<dark_aqua>Inventory Search",
+        "gui-search-select-material-title" to "<dark_aqua>Select Material",
+        "gui-search-select-enchantment-title" to "<dark_aqua>Select Enchantment",
+        "gui-search-select-scope-title" to "<dark_aqua>Select Search Scope",
+        "gui-search-select-group-title" to "<dark_aqua>Select Group",
+        "gui-search-results-title" to "<dark_aqua>Search Results ({count})",
+        "gui-search-category-valuable" to "Valuable",
+        "gui-search-category-weapons" to "Weapons",
+        "gui-search-category-armor" to "Armor",
+        "gui-search-category-tools" to "Tools",
+        "gui-search-category-selected" to "Selected",
+        "gui-search-category-click" to "Click to filter",
+        "gui-search-describe-material" to "Material: {material}",
+        "gui-search-describe-enchantment" to "Enchantment: {enchantment}",
+        "gui-search-describe-name" to "Name contains: {text}",
+        "gui-search-location-inventory" to "Inventory slot {slot}",
+        "gui-search-location-ender-chest" to "Ender chest slot {slot}",
+        "gui-search-location-offhand" to "Offhand",
+        "gui-search-location-boots" to "Boots",
+        "gui-search-location-leggings" to "Leggings",
+        "gui-search-location-chestplate" to "Chestplate",
+        "gui-search-location-helmet" to "Helmet",
+        "gui-search-location-armor" to "Armor",
+        "gui-search-result-lore" to "\n<dark_gray>------- Search Result -------\n<yellow>Player: {player}\n<aqua>Group: {group}\nLocation: {location}\n<white>Quantity: {quantity}\n\n<green>Click to view player inventory",
     )
 }

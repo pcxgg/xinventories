@@ -69,23 +69,6 @@ src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupSettingsGUI.kt	player
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupWorldsGUI.kt	Component.text("Worlds: $groupName", NamedTextColor.DARK_AQUA),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupWorldsGUI.kt	player.sendMessage(Component.text("Added '${world.name}' to group '$groupName'", NamedTextColor.GREEN))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/GroupWorldsGUI.kt	player.sendMessage(Component.text("Removed '${world.name}' from group '$groupName'", NamedTextColor.AQUA))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	Component.text("Inventory Search", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	Component.text("Search Results (${results.size})", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	Component.text("Select Enchantment", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	Component.text("Select Group", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	Component.text("Select Material", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	Component.text("Select Search Scope", NamedTextColor.DARK_AQUA),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	lore.add(Component.text("------- Search Result -------")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	lore.add(Component.text("Click to view player inventory")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	lore.add(Component.text("Group: ${result.group}")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	lore.add(Component.text("Location: ${result.location}")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	lore.add(Component.text("Player: ${result.playerName}")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	lore.add(Component.text("Quantity: ${result.quantity}")
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	player.sendMessage(Component.text("No results found.", NamedTextColor.RED))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	player.sendMessage(Component.text("No results found.", NamedTextColor.RED))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	player.sendMessage(Component.text("Results exported to ${exportFile.name}", NamedTextColor.GREEN))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	player.sendMessage(Component.text("Searching inventories in '$groupName'...", NamedTextColor.YELLOW))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventorySearchGUI.kt	player.sendMessage(Component.text("Searching inventories...", NamedTextColor.YELLOW))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryViewGUI.kt	Component.text("$targetName - $groupName", NamedTextColor.DARK_AQUA),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/InventoryViewGUI.kt	Component.text("Empty $name Slot")
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/ItemRestrictionsGUI.kt	Component.text("Item Restrictions: $groupName", NamedTextColor.DARK_RED),

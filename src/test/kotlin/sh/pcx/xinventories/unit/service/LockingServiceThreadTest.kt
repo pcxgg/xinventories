@@ -4,6 +4,9 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import org.bukkit.event.EventHandler
@@ -44,6 +47,10 @@ class LockingServiceThreadTest {
     private var cancel = false
     private lateinit var service: LockingService
 
+    // LockingService writes data/locks.yml in the background; tearDown waits for those writes, so
+    // the temporary folder is not deleted while one is under way.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     @BeforeEach
     fun setUp() {
         server = MockBukkit.mock()
@@ -63,11 +70,12 @@ class LockingServiceThreadTest {
             every { dispatcherFor(target) } returns playerThread.asCoroutineDispatcher()
             every { scheduler.isOwnedByCurrentThread(target) } answers { Thread.currentThread().name.startsWith("player-region") }
         }
-        service = LockingService(plugin, CoroutineScope(Dispatchers.Default))
+        service = LockingService(plugin, scope)
     }
 
     @AfterEach
     fun tearDown() {
+        runBlocking { scope.coroutineContext.job.children.toList().joinAll() }
         playerThread.shutdownNow()
         MockBukkit.unmock()
     }

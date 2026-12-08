@@ -88,6 +88,7 @@ class ImportService(
         mapping: ImportMapping? = null
     ): ImportPreview? = withContext(Dispatchers.IO) {
         val source = sources[sourceId] ?: return@withContext null
+        storageService.requireAvailable()
 
         if (!source.isAvailable) {
             Logging.warning("Import source $sourceId is not available")
@@ -161,6 +162,8 @@ class ImportService(
         sourceId: String,
         mapping: ImportMapping
     ): ImportResult = withContext(Dispatchers.IO) {
+        // Not while storage cannot be reached: every player would look new, or fail one by one.
+        storageService.requireAvailable()
         val startTime = System.currentTimeMillis()
         val errors = mutableListOf<ImportError>()
         val warnings = mutableListOf<String>()

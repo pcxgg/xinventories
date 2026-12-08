@@ -525,13 +525,13 @@ class SearchScopeSelectGUI(
         player.closeInventory()
 
         // Reads every matching player's data: suspend on storage instead of blocking the server.
-        plugin.scope.launch(plugin.dispatcherFor(player)) {
+        launchFor(player) {
             val results = performSearch(scope, null)
-            if (!player.isOnline) return@launch
+            if (!player.isOnline) return@launchFor
 
             if (results.isEmpty()) {
                 messages.sendRaw(player, "gui-search-no-results")
-                return@launch
+                return@launchFor
             }
 
             SearchResultsGUI(plugin, results, searchType, material, enchantment, nameQuery).open(player)
@@ -779,13 +779,13 @@ class SearchGroupSelectGUI(
         player.closeInventory()
 
         // Reads every matching player's data: suspend on storage instead of blocking the server.
-        plugin.scope.launch(plugin.dispatcherFor(player)) {
+        launchFor(player) {
             val results = performSearch(groupName)
-            if (!player.isOnline) return@launch
+            if (!player.isOnline) return@launchFor
 
             if (results.isEmpty()) {
                 messages.sendRaw(player, "gui-search-no-results")
-                return@launch
+                return@launchFor
             }
 
             SearchResultsGUI(plugin, results, searchType, material, enchantment, nameQuery).open(player)

@@ -20,6 +20,7 @@ import sh.pcx.xinventories.testsupport.useRealMessages
 import sh.pcx.xinventories.internal.command.subcommand.Subcommand
 import sh.pcx.xinventories.internal.service.MessageService
 import sh.pcx.xinventories.internal.service.ServiceManager
+import sh.pcx.xinventories.internal.storage.StorageUnavailableException
 import sh.pcx.xinventories.internal.util.Logging
 import java.util.UUID
 import java.util.logging.Logger
@@ -494,6 +495,22 @@ class XInventoriesCommandTest {
 
             assertTrue(thread.get(5, java.util.concurrent.TimeUnit.SECONDS).startsWith("sender-thread"))
             senderThread.shutdown()
+        }
+
+        @Test
+        @DisplayName("Storage that cannot be reached is reported as such, not as a command error")
+        fun storageUnavailableDuringSubcommand() = runTest {
+            val sender = createMockCommandSender()
+            val subcommand = createMockSubcommand("bulk", permission = "xinventories.admin.bulk")
+            every { commandManager.getSubcommand("bulk") } returns subcommand
+            every { serviceManager.storageService.unavailableReason() } returns "Connection refused"
+            coEvery { subcommand.execute(any(), any(), any()) } throws
+                StorageUnavailableException("MYSQL storage cannot be reached right now")
+
+            xInventoriesCommand.onCommand(sender, command, "xinv", arrayOf("bulk"))
+
+            verify(timeout = 5_000) { messageService.send(sender, "storage-unavailable-command", "reason" to "Connection refused") }
+            verify(exactly = 0) { messageService.send(sender, "command-error") }
         }
 
         @Test

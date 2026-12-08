@@ -193,7 +193,7 @@ class ImportWizardGUI(
     private fun loadPreview(player: Player) {
         val sourceId = selectedSourceId ?: return
 
-        plugin.scope.launch(plugin.dispatcherFor(player)) {
+        launchFor(player) {
             val importService = plugin.serviceManager.importService
             val previewResult = importService.previewImport(sourceId)
 
@@ -377,9 +377,9 @@ class ImportWizardGUI(
     private fun startImport(player: Player, importMapping: ImportMapping) {
         ImportWizardGUI(plugin, ImportStep.IMPORTING, selectedSourceId, importMapping, preview).open(player)
 
-        plugin.scope.launch(plugin.dispatcherFor(player)) {
+        launchFor(player) {
             val importService = plugin.serviceManager.importService
-            val sourceId = selectedSourceId ?: return@launch
+            val sourceId = selectedSourceId ?: return@launchFor
 
             val importResult = importService.executeImport(sourceId, importMapping)
             ImportWizardGUI(plugin, ImportStep.RESULTS, selectedSourceId, importMapping, preview, importResult).open(player)

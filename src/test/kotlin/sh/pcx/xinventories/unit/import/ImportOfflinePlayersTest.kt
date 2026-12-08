@@ -1,5 +1,8 @@
 package sh.pcx.xinventories.unit.import
 
+import sh.pcx.xinventories.internal.service.StorageService
+import sh.pcx.xinventories.internal.storage.StorageUnavailableException
+import org.junit.jupiter.api.assertThrows
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -61,6 +64,22 @@ class ImportOfflinePlayersTest {
 
         val preview = runBlocking { service.previewImport("fake", mapping(importOffline = false)) }!!
         assertEquals(1, preview.playersToSkip)
+    }
+
+    @Test
+    fun `while storage cannot be reached an import and its preview refuse to run, nothing is imported`() {
+        val storage = mockk<StorageService>(relaxed = true) {
+            every { requireAvailable() } throws StorageUnavailableException("MYSQL storage cannot be reached right now")
+        }
+        val down = ImportService(
+            mockk<XInventories>(relaxed = true), CoroutineScope(Dispatchers.Unconfined),
+            storage, mockk(relaxed = true), mockk(relaxed = true)
+        ) { true }
+        down.registerSource(source)
+
+        assertThrows<StorageUnavailableException> { runBlocking { down.executeImport("fake", mapping(importOffline = true)) } }
+        assertThrows<StorageUnavailableException> { runBlocking { down.previewImport("fake", mapping(importOffline = true)) } }
+        verify(exactly = 0) { source.getPlayerData(any(), any(), any()) }
     }
 
     @Test

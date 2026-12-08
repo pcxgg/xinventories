@@ -1,6 +1,5 @@
 package sh.pcx.xinventories.internal.api
 
-import kotlinx.coroutines.runBlocking
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.api.ImportAPI
 import sh.pcx.xinventories.internal.model.ImportMapping
@@ -46,7 +45,7 @@ class ImportAPIImpl(private val plugin: PluginContext) : ImportAPI {
         groupMappings: Map<String, String>?
     ): CompletableFuture<ImportAPI.ImportPreviewResult?> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
+            storageCall {
                 val mapping = groupMappings?.let { mappings ->
                     ImportMapping(
                         source = sourceId,
@@ -55,7 +54,7 @@ class ImportAPIImpl(private val plugin: PluginContext) : ImportAPI {
                     )
                 }
 
-                val preview = importService.previewImport(sourceId, mapping) ?: return@runBlocking null
+                val preview = importService.previewImport(sourceId, mapping) ?: return@storageCall null
 
                 ImportAPI.ImportPreviewResult(
                     source = preview.source,
@@ -75,7 +74,7 @@ class ImportAPIImpl(private val plugin: PluginContext) : ImportAPI {
         options: ImportAPI.ImportOptions
     ): CompletableFuture<ImportAPI.ImportOperationResult> {
         return CompletableFuture.supplyAsync {
-            runBlocking {
+            storageCall {
                 val internalOptions = ImportOptions(
                     overwriteExisting = options.overwriteExisting,
                     importBalances = options.importBalances,

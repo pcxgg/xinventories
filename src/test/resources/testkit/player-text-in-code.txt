@@ -1,21 +1,3 @@
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	.lore(Component.text("Actor: ${entry.actorName}", NamedTextColor.WHITE))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	.lore(Component.text("Click for details", NamedTextColor.YELLOW))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	.lore(Component.text("Target: ${entry.targetName}", NamedTextColor.WHITE))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Action: ", NamedTextColor.GRAY)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Actor UUID: ", NamedTextColor.GRAY)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Actor: ", NamedTextColor.GRAY)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Audit Entry #${entry.id}", NamedTextColor.LIGHT_PURPLE))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Audit service not available.", NamedTextColor.RED))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Details: ", NamedTextColor.GRAY)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Enter a player name to filter by (or 'cancel'):", NamedTextColor.YELLOW))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Exported ${entries.size} entries to: ", NamedTextColor.GREEN)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Failed to export audit log.", NamedTextColor.RED))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Group: ", NamedTextColor.GRAY)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Player not found: $input", NamedTextColor.RED))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Server: ", NamedTextColor.GRAY)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Target UUID: ", NamedTextColor.GRAY)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Target: ", NamedTextColor.GRAY)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Timestamp: ", NamedTextColor.GRAY)
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BulkOperationsGUI.kt	Component.text("Bulk Operations", NamedTextColor.DARK_AQUA),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BulkOperationsGUI.kt	Component.text("Confirm ${operationType.name}", NamedTextColor.DARK_AQUA),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BulkOperationsGUI.kt	Component.text("Operation Status", NamedTextColor.DARK_AQUA),

@@ -34,6 +34,7 @@ internal object AdminMessageDefaults {
         putAll(menuBackups())
         putAll(menuConditionalGroups())
         putAll(menuImportWizard())
+        putAll(menuAuditLog())
     }
 
     /** Menus: shared buttons. */
@@ -951,5 +952,41 @@ internal object AdminMessageDefaults {
         "gui-import-result-players" to "<white>{count} players",
         "gui-import-error-entry" to "<red>- {error}",
         "gui-import-errors-more" to "<dark_red>... and {count} more",
+    )
+
+    /** Menu: audit log. */
+    private fun menuAuditLog(): Map<String, String> = mapOf(
+        "gui-audit-filter-by-action" to "<yellow>Filter by Action",
+        "gui-audit-filter-by-action-lore" to "Current: {filter}\n\nClick to cycle through actions",
+        "gui-audit-filter-by-player" to "<aqua>Filter by Player",
+        "gui-audit-filter-by-player-lore" to "Current: {filter}\n\nClick to enter player name\nShift+Click to clear",
+        "gui-audit-filter-by-date" to "<gold>Filter by Date",
+        "gui-audit-filter-by-date-lore" to "\nLeft-click: Last 24 hours\nRight-click: Last 7 days\nShift-click: All time",
+        "gui-audit-export-to-file" to "<green>Export to File",
+        "gui-audit-export-to-file-lore" to "Export {count} entries to CSV\n\nClick to export",
+        "gui-audit-page-of" to "<white>Page {page} of {pages}",
+        "gui-audit-page-of-lore" to "{count} total entries",
+        "gui-audit-enter-player" to "<yellow>Enter a player name to filter by (or 'cancel'):",
+        "gui-audit-player-not-found" to "<red>Player not found: {player}",
+        "gui-audit-unavailable" to "<red>Audit service not available.",
+        "gui-audit-export-failed" to "<red>Failed to export audit log.",
+        "gui-audit-all" to "All",
+        "gui-audit-title" to "<dark_purple>Audit Log",
+        "gui-audit-title-action" to "<dark_purple> [{action}]",
+        "gui-audit-title-player" to "<dark_purple> - {player}",
+        "gui-audit-date-all" to "Current: All time",
+        "gui-audit-date-range" to "Current: {from} to {to}",
+        "gui-audit-date-custom" to "Current: Custom",
+        "gui-audit-entry-lore" to "<white>Actor: {actor}\n<white>Target: {target}\n\n<yellow>Click for details",
+        "gui-audit-details-header" to "<light_purple>Audit Entry #{id}",
+        "gui-audit-details-timestamp" to "<gray>Timestamp: <white>{time}",
+        "gui-audit-details-action" to "<gray>Action: ",
+        "gui-audit-details-actor" to "<gray>Actor: <white>{actor}",
+        "gui-audit-details-actor-uuid" to "<gray>Actor UUID: <dark_gray>{uuid}",
+        "gui-audit-details-target" to "<gray>Target: <white>{target}\n<gray>Target UUID: <dark_gray>{uuid}",
+        "gui-audit-details-group" to "<gray>Group: <aqua>{group}",
+        "gui-audit-details-details" to "<gray>Details: <white>{details}",
+        "gui-audit-details-server" to "<gray>Server: <dark_gray>{server}",
+        "gui-audit-exported" to "<green>Exported {count} entries to: <yellow>{file}",
     )
 }

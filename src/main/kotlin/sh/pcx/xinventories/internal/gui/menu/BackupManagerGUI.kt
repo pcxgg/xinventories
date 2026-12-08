@@ -37,7 +37,7 @@ class BackupManagerGUI(
     private val confirmingDelete: String? = null
 ) : AbstractGUI(
     plugin,
-    Component.text("Backup Manager", NamedTextColor.BLUE),
+    plugin.serviceManager.messageService.get("gui-backups-title"),
     54
 ) {
     companion object {
@@ -86,11 +86,8 @@ class BackupManagerGUI(
         // Create backup button
         setItem(0, 2, GUIItemBuilder()
             .material(Material.EMERALD)
-            .name("Create New Backup", NamedTextColor.GREEN)
-            .lore("Click to create a backup now")
-            .lore("")
-            .lore("This will save all player data")
-            .lore("to a compressed file.")
+            .name(messages.get("gui-backups-create-new-backup"))
+            .lore(messages.lines("gui-backups-create-new-backup-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 createBackup(player)
@@ -102,25 +99,21 @@ class BackupManagerGUI(
         val totalSize = backups.sumOf { it.sizeBytes }
         setItem(0, 4, GUIItemBuilder()
             .material(Material.CHEST)
-            .name("Backup Statistics", NamedTextColor.AQUA)
-            .lore(Component.text("Total Backups: ${backups.size}", NamedTextColor.GRAY))
-            .lore(Component.text("Total Size: ${totalSize.toReadableSize()}", NamedTextColor.GRAY))
-            .lore(Component.empty())
-            .lore(Component.text("Auto-backup: ${if (plugin.configManager.mainConfig.backup.autoBackup) "Enabled" else "Disabled"}",
-                if (plugin.configManager.mainConfig.backup.autoBackup) NamedTextColor.GREEN else NamedTextColor.GRAY))
+            .name(messages.get("gui-backups-backup-statistics"))
+            .lore(messages.lines(
+                if (plugin.configManager.mainConfig.backup.autoBackup) "gui-backups-statistics-auto" else "gui-backups-statistics-manual",
+                "count" to backups.size.toString(), "size" to totalSize.toReadableSize()))
             .build()
         )
 
         // Cleanup button
         setItem(0, 6, GUIItemBuilder()
             .material(Material.LAVA_BUCKET)
-            .name("Cleanup Old Backups", NamedTextColor.RED)
-            .lore("Remove backups exceeding limit")
-            .lore("")
-            .lore("Max backups: ${plugin.configManager.mainConfig.backup.maxBackups}")
+            .name(messages.get("gui-backups-cleanup-old-backups"))
+            .lore(messages.lines("gui-backups-cleanup-old-backups-lore", "max" to plugin.configManager.mainConfig.backup.maxBackups.toString()))
             .onClick { event ->
                 val player = event.whoClicked as Player
-                player.sendMessage(Component.text("Backup cleanup is handled automatically.", NamedTextColor.YELLOW))
+                messages.sendRaw(player, "gui-backups-cleanup-automatic")
             }
             .build()
         )
@@ -146,8 +139,8 @@ class BackupManagerGUI(
         if (backups.isEmpty()) {
             setItem(22, GUIItemBuilder()
                 .material(Material.GRAY_STAINED_GLASS_PANE)
-                .name("No Backups Found", NamedTextColor.GRAY)
-                .lore("Click 'Create New Backup' to get started")
+                .name(messages.get("gui-backups-no-backups-found"))
+                .lore(messages.lines("gui-backups-no-backups-found-lore"))
                 .build()
             )
         }
@@ -160,13 +153,10 @@ class BackupManagerGUI(
         return GUIItemBuilder()
             .material(material)
             .name(Component.text(backup.name, NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false))
-            .lore(Component.text("Date: $dateStr", NamedTextColor.GRAY))
-            .lore(Component.text("Size: ${backup.sizeBytes.toReadableSize()}", NamedTextColor.GRAY))
-            .lore(Component.text("Players: ${if (backup.playerCount >= 0) backup.playerCount else "Unknown"}", NamedTextColor.GRAY))
-            .lore(Component.text("Compressed: ${if (backup.compressed) "Yes" else "No"}", NamedTextColor.GRAY))
-            .lore(Component.empty())
-            .lore(Component.text("Left-click: Restore", NamedTextColor.GREEN))
-            .lore(Component.text("Right-click: Delete", NamedTextColor.RED))
+            .lore(messages.lines("gui-backups-entry-lore",
+                "date" to dateStr, "size" to backup.sizeBytes.toReadableSize(),
+                "players" to if (backup.playerCount >= 0) backup.playerCount.toString() else messages.getRaw("gui-backups-unknown"),
+                "compressed" to messages.getRaw(if (backup.compressed) "gui-yes" else "gui-no")))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 if (event.isRightClick) {
@@ -188,12 +178,9 @@ class BackupManagerGUI(
         // Warning message
         setItem(2, 4, GUIItemBuilder()
             .material(Material.NETHER_STAR)
-            .name("Restore Backup?", NamedTextColor.GOLD)
-            .lore(Component.text("Backup: ${backup.name}", NamedTextColor.WHITE))
-            .lore(Component.text("Date: ${DATE_FORMATTER.format(backup.timestamp)}", NamedTextColor.GRAY))
-            .lore(Component.empty())
-            .lore(Component.text("WARNING: This will overwrite", NamedTextColor.RED))
-            .lore(Component.text("current player data!", NamedTextColor.RED))
+            .name(messages.get("gui-backups-restore-backup"))
+            .lore(messages.lines("gui-backups-restore-lore",
+                "backup" to backup.name, "date" to DATE_FORMATTER.format(backup.timestamp)))
             .build()
         )
 
@@ -228,19 +215,17 @@ class BackupManagerGUI(
         // Warning message
         setItem(2, 4, GUIItemBuilder()
             .material(Material.TNT)
-            .name("Delete Backup?", NamedTextColor.RED)
-            .lore(Component.text("Backup: ${backup.name}", NamedTextColor.WHITE))
-            .lore(Component.text("Date: ${DATE_FORMATTER.format(backup.timestamp)}", NamedTextColor.GRAY))
-            .lore(Component.empty())
-            .lore(Component.text("This action cannot be undone!", NamedTextColor.RED))
+            .name(messages.get("gui-backups-delete-backup"))
+            .lore(messages.lines("gui-backups-delete-confirm-lore",
+                "backup" to backup.name, "date" to DATE_FORMATTER.format(backup.timestamp)))
             .build()
         )
 
         // Confirm button
         setItem(3, 2, GUIItemBuilder()
             .material(Material.RED_WOOL)
-            .name("Delete", NamedTextColor.RED)
-            .lore("Click to permanently delete")
+            .name(messages.get("gui-backups-delete"))
+            .lore(messages.lines("gui-backups-delete-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 confirmingDelete?.let { backupId -> deleteBackup(player, backupId) }
@@ -263,8 +248,8 @@ class BackupManagerGUI(
         // Page info
         setItem(5, 4, GUIItemBuilder()
             .material(Material.BOOK)
-            .name("Page ${currentPage + 1} of $totalPages", NamedTextColor.WHITE)
-            .lore("${backups.size} total backups")
+            .name(messages.get("gui-backups-page-of", "page" to (currentPage + 1).toString(), "pages" to totalPages.toString()))
+            .lore(messages.lines("gui-backups-page-of-lore", "count" to backups.size.toString()))
             .build()
         )
 
@@ -297,38 +282,37 @@ class BackupManagerGUI(
     }
 
     private fun createBackup(player: Player) {
-        player.sendMessage(Component.text("Creating backup...", NamedTextColor.YELLOW))
+        messages.sendRaw(player, "gui-backups-creating")
 
         plugin.scope.launch(plugin.dispatcherFor(player)) {
             val backupService = plugin.serviceManager.backupService
             val result = backupService.createBackup()
 
             result.onSuccess { metadata ->
-                player.sendMessage(Component.text("Backup created: ", NamedTextColor.GREEN)
-                    .append(Component.text(metadata.name, NamedTextColor.YELLOW)))
+                messages.sendRaw(player, "gui-backups-created", "backup" to metadata.name)
                 BackupManagerGUI(plugin, 0).open(player)
             }
 
             result.onFailure { error ->
-                player.sendMessage(Component.text("Failed to create backup: ${error.message}", NamedTextColor.RED))
+                messages.sendRaw(player, "gui-backups-create-failed", "error" to error.message.toString())
             }
         }
     }
 
     private fun restoreBackup(player: Player, backupId: String) {
-        player.sendMessage(Component.text("Restoring backup...", NamedTextColor.YELLOW))
+        messages.sendRaw(player, "gui-backups-restoring")
 
         plugin.scope.launch(plugin.dispatcherFor(player)) {
             val backupService = plugin.serviceManager.backupService
             val result = backupService.restoreBackup(backupId)
 
             result.onSuccess {
-                player.sendMessage(Component.text("Backup restored successfully!", NamedTextColor.GREEN))
+                messages.sendRaw(player, "gui-backups-restored")
                 BackupManagerGUI(plugin, currentPage).open(player)
             }
 
             result.onFailure { error ->
-                player.sendMessage(Component.text("Failed to restore backup: ${error.message}", NamedTextColor.RED))
+                messages.sendRaw(player, "gui-backups-restore-failed", "error" to error.message.toString())
             }
         }
     }
@@ -339,12 +323,12 @@ class BackupManagerGUI(
             val result = backupService.deleteBackup(backupId)
 
             result.onSuccess {
-                player.sendMessage(Component.text("Backup deleted.", NamedTextColor.GREEN))
+                messages.sendRaw(player, "gui-backups-deleted")
                 BackupManagerGUI(plugin, currentPage).open(player)
             }
 
             result.onFailure { error ->
-                player.sendMessage(Component.text("Failed to delete backup: ${error.message}", NamedTextColor.RED))
+                messages.sendRaw(player, "gui-backups-delete-failed", "error" to error.message.toString())
             }
         }
     }

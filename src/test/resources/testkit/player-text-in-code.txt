@@ -16,32 +16,6 @@ src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.send
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Target UUID: ", NamedTextColor.GRAY)
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Target: ", NamedTextColor.GRAY)
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/AuditLogGUI.kt	player.sendMessage(Component.text("Timestamp: ", NamedTextColor.GRAY)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	.lore(Component.text("Auto-backup: ${if (plugin.configManager.mainConfig.backup.autoBackup) "Enabled" else "Disabled"}",
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	.lore(Component.text("Backup: ${backup.name}", NamedTextColor.WHITE))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	.lore(Component.text("Backup: ${backup.name}", NamedTextColor.WHITE))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	.lore(Component.text("Compressed: ${if (backup.compressed) "Yes" else "No"}", NamedTextColor.GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	.lore(Component.text("Date: $dateStr", NamedTextColor.GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	.lore(Component.text("Date: ${DATE_FORMATTER.format(backup.timestamp)}", NamedTextColor.GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	.lore(Component.text("Date: ${DATE_FORMATTER.format(backup.timestamp)}", NamedTextColor.GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	.lore(Component.text("Left-click: Restore", NamedTextColor.GREEN))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	.lore(Component.text("Players: ${if (backup.playerCount >= 0) backup.playerCount else "Unknown"}", NamedTextColor.GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	.lore(Component.text("Right-click: Delete", NamedTextColor.RED))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	.lore(Component.text("Size: ${backup.sizeBytes.toReadableSize()}", NamedTextColor.GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	.lore(Component.text("This action cannot be undone!", NamedTextColor.RED))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	.lore(Component.text("Total Backups: ${backups.size}", NamedTextColor.GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	.lore(Component.text("Total Size: ${totalSize.toReadableSize()}", NamedTextColor.GRAY))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	.lore(Component.text("WARNING: This will overwrite", NamedTextColor.RED))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	.lore(Component.text("current player data!", NamedTextColor.RED))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	Component.text("Backup Manager", NamedTextColor.BLUE),
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	player.sendMessage(Component.text("Backup cleanup is handled automatically.", NamedTextColor.YELLOW))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	player.sendMessage(Component.text("Backup created: ", NamedTextColor.GREEN)
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	player.sendMessage(Component.text("Backup deleted.", NamedTextColor.GREEN))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	player.sendMessage(Component.text("Backup restored successfully!", NamedTextColor.GREEN))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	player.sendMessage(Component.text("Creating backup...", NamedTextColor.YELLOW))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	player.sendMessage(Component.text("Failed to create backup: ${error.message}", NamedTextColor.RED))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	player.sendMessage(Component.text("Failed to delete backup: ${error.message}", NamedTextColor.RED))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	player.sendMessage(Component.text("Failed to restore backup: ${error.message}", NamedTextColor.RED))
-src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BackupManagerGUI.kt	player.sendMessage(Component.text("Restoring backup...", NamedTextColor.YELLOW))
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BulkOperationsGUI.kt	Component.text("Bulk Operations", NamedTextColor.DARK_AQUA),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BulkOperationsGUI.kt	Component.text("Confirm ${operationType.name}", NamedTextColor.DARK_AQUA),
 src/main/kotlin/sh/pcx/xinventories/internal/gui/menu/BulkOperationsGUI.kt	Component.text("Operation Status", NamedTextColor.DARK_AQUA),

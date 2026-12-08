@@ -31,6 +31,7 @@ internal object AdminMessageDefaults {
         putAll(menuInventoryEditor())
         putAll(menuInventoryComparison())
         putAll(menuStatistics())
+        putAll(menuBackups())
     }
 
     /** Menus: shared buttons. */
@@ -765,5 +766,38 @@ internal object AdminMessageDefaults {
         "gui-stats-sync-enabled" to "<green>Status: Enabled\nServer ID: {server}",
         "gui-stats-sync-disabled" to "Status: Disabled",
         "gui-stats-players-lore" to "<white>{online} online\n{total} total with data",
+    )
+
+    /** Menu: backups. */
+    private fun menuBackups(): Map<String, String> = mapOf(
+        "gui-backups-create-new-backup" to "<green>Create New Backup",
+        "gui-backups-create-new-backup-lore" to "Click to create a backup now\n\nThis will save all player data\nto a compressed file.",
+        "gui-backups-backup-statistics" to "<aqua>Backup Statistics",
+        "gui-backups-cleanup-old-backups" to "<red>Cleanup Old Backups",
+        "gui-backups-cleanup-old-backups-lore" to "Remove backups exceeding limit\n\nMax backups: {max}",
+        "gui-backups-no-backups-found" to "<gray>No Backups Found",
+        "gui-backups-no-backups-found-lore" to "Click 'Create New Backup' to get started",
+        "gui-backups-restore-backup" to "<gold>Restore Backup?",
+        "gui-backups-delete-backup" to "<red>Delete Backup?",
+        "gui-backups-delete" to "<red>Delete",
+        "gui-backups-delete-lore" to "Click to permanently delete",
+        "gui-backups-page-of" to "<white>Page {page} of {pages}",
+        "gui-backups-page-of-lore" to "{count} total backups",
+        "gui-backups-creating" to "<yellow>Creating backup...",
+        "gui-backups-create-failed" to "<red>Failed to create backup: {error}",
+        "gui-backups-restoring" to "<yellow>Restoring backup...",
+        "gui-backups-restored" to "<green>Backup restored successfully!",
+        "gui-backups-restore-failed" to "<red>Failed to restore backup: {error}",
+        "gui-backups-deleted" to "<green>Backup deleted.",
+        "gui-backups-delete-failed" to "<red>Failed to delete backup: {error}",
+        "gui-backups-title" to "<blue>Backup Manager",
+        "gui-backups-statistics-auto" to "Total Backups: {count}\nTotal Size: {size}\n\n<green>Auto-backup: Enabled",
+        "gui-backups-statistics-manual" to "Total Backups: {count}\nTotal Size: {size}\n\nAuto-backup: Disabled",
+        "gui-backups-cleanup-automatic" to "<yellow>Backup cleanup is handled automatically.",
+        "gui-backups-unknown" to "Unknown",
+        "gui-backups-entry-lore" to "Date: {date}\nSize: {size}\nPlayers: {players}\nCompressed: {compressed}\n\n<green>Left-click: Restore\n<red>Right-click: Delete",
+        "gui-backups-restore-lore" to "<white>Backup: {backup}\nDate: {date}\n\n<red>WARNING: This will overwrite\n<red>current player data!",
+        "gui-backups-delete-confirm-lore" to "<white>Backup: {backup}\nDate: {date}\n\n<red>This action cannot be undone!",
+        "gui-backups-created" to "<green>Backup created: <yellow>{backup}",
     )
 }

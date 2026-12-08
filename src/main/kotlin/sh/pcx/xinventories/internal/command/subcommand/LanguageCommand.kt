@@ -13,8 +13,8 @@ import java.util.Locale
 
 /**
  * `/xinv language download <code>`: fetches a translation of the messages from the PCX service,
- * checks it against its SHA-256 and saves it as `messages_<code>.yml` (an edited copy is backed
- * up first). Nothing changes until the admin sets `language` or reloads. Behind
+ * checks it against its SHA-256 and saves it as `messages_<code>.yml`, the code in lower case with
+ * an underscore (`pt-BR` -> `messages_pt_br.yml`; an edited copy is backed up first). Nothing changes until the admin sets `language` or reloads. Behind
  * `service.languages`.
  */
 class LanguageCommand : Subcommand {
@@ -32,7 +32,7 @@ class LanguageCommand : Subcommand {
             messages.send(sender, "invalid-syntax", "usage" to usage)
             return true
         }
-        val code = args[1].lowercase(Locale.ROOT)
+        val code = MessagesConfig.normalize(args[1])
         if (code == MessagesConfig.ENGLISH) {
             messages.send(sender, "language-english")
             return true
@@ -55,13 +55,13 @@ class LanguageCommand : Subcommand {
             messages.send(sender, "language-unchanged", "file" to saved.file)
             return true
         }
-        val current = plugin.configManager.mainConfig.language == MessagesConfig.normalize(code)
+        val current = plugin.configManager.mainConfig.language == code
         if (current) {
             messages.send(sender, "language-saved-current", "file" to saved.file, "code" to code)
         } else {
             messages.send(sender, "language-saved", "file" to saved.file, "code" to code)
         }
-        saved.backup?.let { messages.send(sender, "language-backup", "backup" to it) }
+        saved.backups.forEach { messages.send(sender, "language-backup", "backup" to it) }
         return true
     }
 

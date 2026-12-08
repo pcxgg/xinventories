@@ -2,8 +2,6 @@ package sh.pcx.xinventories.unit.pcxapi
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -29,7 +27,7 @@ class LanguageFilesTest {
     fun `a new file is written with its header`() {
         val saved = LanguageFiles.save(folder, "de", v1)
         assertEquals("messages_de.yml", saved.file)
-        assertNull(saved.backup)
+        assertTrue(saved.backups.isEmpty())
         assertTrue(file().startsWith(LanguageFiles.HEADER))
         assertTrue(file().endsWith(v1))
         assertFalse(LanguageFiles.edited(file()))
@@ -39,7 +37,7 @@ class LanguageFilesTest {
     fun `an unedited download is replaced without a backup`() {
         LanguageFiles.save(folder, "de", v1)
         val saved = LanguageFiles.save(folder, "de", v2)
-        assertNull(saved.backup)
+        assertTrue(saved.backups.isEmpty())
         assertTrue(file().endsWith(v2))
         assertEquals(1, folder.listFiles()!!.size, "no backup and no temporary file left")
     }
@@ -51,15 +49,16 @@ class LanguageFilesTest {
 
         val saved = LanguageFiles.save(folder, "de", v2)
 
-        assertTrue(saved.backup!!.startsWith("messages_de.yml.backup-"), saved.backup)
-        assertTrue(File(folder, saved.backup!!).readText().contains("Mein Text"))
+        val backup = saved.backups.single()
+        assertTrue(backup.startsWith("messages_de.yml.backup-"), backup)
+        assertTrue(File(folder, backup).readText().contains("Mein Text"))
         assertTrue(file().endsWith(v2))
     }
 
     @Test
     fun `a file the admin wrote themselves, or the bundled one, is kept as a backup`() {
         File(folder, "messages_de.yml").writeText("messages:\n  no-permission: \"selbst geschrieben\"\n")
-        assertNotNull(LanguageFiles.save(folder, "de", v1).backup)
+        assertEquals(1, LanguageFiles.save(folder, "de", v1).backups.size)
     }
 
     @Test
@@ -72,5 +71,37 @@ class LanguageFilesTest {
     fun `text that is not YAML is never written`() {
         assertThrows<IOException> { LanguageFiles.save(folder, "de", "a: [unclosed\n") }
         assertFalse(File(folder, "messages_de.yml").exists())
+    }
+
+    @Test
+    fun `a code typed with a hyphen or capitals is saved under one name`() {
+        assertEquals("messages_pt_br.yml", LanguageFiles.save(folder, "pt-BR", v1).file)
+        assertEquals("messages_pt_br.yml", LanguageFiles.save(folder, "pt_br", v2).file)
+        assertEquals(listOf("messages_pt_br.yml"), folder.list()!!.toList())
+    }
+
+    @Test
+    fun `another file for the same language is moved aside, an edited one kept as a backup`() {
+        File(folder, "messages_pt-br.yml").writeText("messages:\n  no-permission: \"escrito a mao\"\n")
+
+        val saved = LanguageFiles.save(folder, "pt_br", v1)
+
+        assertFalse(File(folder, "messages_pt-br.yml").exists(), "only one file names the language")
+        assertTrue(File(folder, "messages_pt_br.yml").readText().endsWith(v1))
+        val backup = saved.backups.single()
+        assertTrue(backup.startsWith("messages_pt-br.yml.backup-"), backup)
+        assertTrue(File(folder, backup).readText().contains("escrito a mao"))
+    }
+
+    @Test
+    fun `an unedited download under the other spelling is replaced without a backup`() {
+        LanguageFiles.save(folder, "de", v1)
+        File(folder, "messages_de.yml").renameTo(File(folder, "messages_DE.yml"))
+
+        val saved = LanguageFiles.save(folder, "de", v1)
+
+        assertFalse(saved.unchanged, "the other file had to go")
+        assertTrue(saved.backups.isEmpty())
+        assertEquals(listOf("messages_de.yml"), folder.list()!!.toList())
     }
 }

@@ -22,9 +22,6 @@ class ConfigManager(private val plugin: PluginContext) {
     private companion object {
         /** Translations that ship in the jar (see README for which are machine-drafted). */
         val BUNDLED_LANGUAGES = listOf("de", "es", "fr")
-
-        /** messages_<code>.yml */
-        val LANGUAGE_FILE = Regex("messages_([A-Za-z]{2,3}(?:[_-][A-Za-z0-9]{2,8})?)\\.yml")
     }
 
     var mainConfig: MainConfig = MainConfig()
@@ -909,10 +906,19 @@ class ConfigManager(private val plugin: PluginContext) {
                 }
             }
         }
-        val files = folder.listFiles { file -> file.isFile && LANGUAGE_FILE.matches(file.name) } ?: return emptyMap()
+        val names = folder.listFiles { file -> file.isFile && MessagesConfig.codeOf(file.name) != null }
+            ?.map { it.name } ?: return emptyMap()
+        val choice = MessagesConfig.chooseLanguageFiles(names)
+        for (ignored in choice.ignored) {
+            val code = MessagesConfig.codeOf(ignored)!!
+            Logging.warning(
+                "$ignored is not read: ${choice.files[code]} already holds the '$code' messages. " +
+                    "Keep one file per language (${MessagesConfig.fileName(code)})."
+            )
+        }
         val languages = linkedMapOf<String, MessagesConfig.Language>()
-        for (file in files.sortedBy { it.name }) {
-            val code = MessagesConfig.normalize(LANGUAGE_FILE.matchEntire(file.name)!!.groupValues[1])
+        for ((code, name) in choice.files) {
+            val file = File(folder, name)
             when (val read = readStrict(file)) {
                 is FileRead.Ok -> languages[code] = MessagesConfig.Language(read.yaml.getString("prefix"), readMessages(read.yaml))
                 is FileRead.Broken -> {

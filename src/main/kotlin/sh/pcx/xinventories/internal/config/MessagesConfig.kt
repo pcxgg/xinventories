@@ -18,6 +18,9 @@ data class MessagesConfig(
     /** One messages_<code>.yml: its prefix (null = English's) and messages. */
     data class Language(val prefix: String?, val messages: Map<String, String>)
 
+    /** The file read for each language code ([files]) and the files that name a language already read ([ignored]). */
+    data class LanguageFileChoice(val files: Map<String, String>, val ignored: List<String>)
+
     /**
      * The languages to try for a recipient whose client is set to [locale] ("de_de"), most
      * specific first: "de_de", "de", then the default language. English is always last and not listed.
@@ -43,6 +46,35 @@ data class MessagesConfig(
 
         /** "de_DE", "de-DE" -> "de_de". */
         fun normalize(code: String): String = code.trim().replace('-', '_').lowercase(java.util.Locale.ROOT)
+
+        /** A translation's file name: `messages_<code>.yml`, any spelling of [code] read as `de_de`. */
+        val LANGUAGE_FILE = Regex("messages_([A-Za-z]{2,3}(?:[_-][A-Za-z0-9]{2,8})?)\\.yml")
+
+        /** The one file name a language is saved under: "pt-BR" -> "messages_pt_br.yml". */
+        fun fileName(code: String): String = "messages_${normalize(code)}.yml"
+
+        /** The language a file name holds ("messages_pt-BR.yml" -> "pt_br"), null when it is not a translation. */
+        fun codeOf(fileName: String): String? = LANGUAGE_FILE.matchEntire(fileName)?.let { normalize(it.groupValues[1]) }
+
+        /**
+         * Which file to read for each language among [fileNames]. When more than one file claims a
+         * language (messages_pt-br.yml and messages_pt_br.yml), the one named by [fileName] wins,
+         * else the first by name; the others are returned in [LanguageFileChoice.ignored].
+         */
+        fun chooseLanguageFiles(fileNames: Collection<String>): LanguageFileChoice {
+            val chosen = linkedMapOf<String, String>()
+            val ignored = mutableListOf<String>()
+            fileNames.mapNotNull { name -> codeOf(name)?.let { it to name } }
+                .groupBy({ it.first }, { it.second })
+                .toSortedMap()
+                .forEach { (code, names) ->
+                    val sorted = names.sorted()
+                    val winner = sorted.firstOrNull { it == fileName(code) } ?: sorted.first()
+                    chosen[code] = winner
+                    sorted.filter { it != winner }.forEach { ignored += it }
+                }
+            return LanguageFileChoice(chosen, ignored)
+        }
 
         fun defaultMessages(): Map<String, String> = mapOf(
             // General

@@ -616,7 +616,10 @@ a `messages_<code>.yml` in the plugin folder. With `per-player-language: true` e
 file for their own client language (`de_de`, then `de`) when there is one, otherwise `language`.
 A key a translation lacks is taken from messages.yml, and console messages stay in English. Add a
 language by copying messages.yml to `messages_<code>.yml` and translating the values, or download
-one with `/xinv language download <code>` when the PCX service has it (see below).
+one with `/xinv language download <code>` when the PCX service has it (see below). Codes are read
+without regard to case or hyphens (`pt-BR` is `pt_br`), and each language is one file, named in
+lower case with an underscore (`messages_pt_br.yml`); when two files name the same language, the
+one named that way is read and the console names the other.
 
 | File | Language | Status |
 |------|----------|--------|
@@ -818,8 +821,10 @@ with `xinventories.notify` are told when they join:
 Three commands use the service only when an admin runs them:
 
 - `/xinv changelog` lists the recent releases.
-- `/xinv language download <code>` saves a translation as `messages_<code>.yml` after checking it
-  against its checksum. A file you edited is kept as a backup first. To use it, set `language` to
+- `/xinv language download <code>` saves a translation as `messages_<code>.yml` (the code in lower
+  case with an underscore: `pt-BR` gives `messages_pt_br.yml`) after checking it against its
+  checksum. A file you edited, including one under another spelling of the code, is kept as a
+  backup first. To use it, set `language` to
   that code (or turn on `per-player-language`) and run `/xinv reload`.
 - `/xinv report [notes]` prepares an error report: the plugin's last error, config.yml with
   passwords, addresses and links stripped, and your notes. It shows a summary and writes every line

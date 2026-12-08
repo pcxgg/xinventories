@@ -12,9 +12,9 @@ plugins {
     // dev.detekt), the first line that runs on JDK 25, has only alpha builds so far (2.0.0-alpha.7
     // on 2026-12-07). See the Detekt task below for running it on JDK 21.
     id 'io.gitlab.arturbosch.detekt' version '1.23.8'
-    // End-to-end tests against a real Paper server (src/test/e2e). 3.1.0-pcx.1 is the pcxgg
+    // End-to-end tests against a real Paper server (src/test/e2e). 3.2.0-pcx.1 is the pcxgg
     // fork that runs the bots on Minecraft 26.2/26.3; it comes from mavenLocal (see settings.gradle).
-    id 'io.github.drownek.plugwright' version '3.1.0-pcx.1'
+    id 'io.github.drownek.plugwright' version '3.2.0-pcx.1'
 }
 
 group = 'sh.pcx'

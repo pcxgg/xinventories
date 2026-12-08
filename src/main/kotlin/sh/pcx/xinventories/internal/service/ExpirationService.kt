@@ -10,9 +10,11 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bukkit.Bukkit
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -27,7 +29,9 @@ class ExpirationService(
     private val plugin: PluginContext,
     private val scope: CoroutineScope,
     private val storageService: StorageService,
-    private val backupService: BackupService
+    private val backupService: BackupService,
+    /** The time the cleanup schedule is computed from. */
+    private val clock: Clock = Clock.systemDefaultZone()
 ) {
     private var config: ExpirationConfig = ExpirationConfig()
     private var scheduledJob: Job? = null
@@ -330,14 +334,7 @@ class ExpirationService(
         }
 
         return try {
-            val cron = CronExpression.parse(config.schedule)
-            if (cron != null) {
-                // Calculate next run based on schedule
-                // For now, return a placeholder - the cron expression is used for matching
-                Instant.now().plus(Duration.ofHours(1))
-            } else {
-                null
-            }
+            CronExpression.parse(config.schedule)?.nextMatch(ZonedDateTime.now(clock))?.toInstant()
         } catch (e: Exception) {
             null
         }
@@ -361,7 +358,7 @@ class ExpirationService(
                         break
                     }
 
-                    val delayMs = Duration.between(Instant.now(), nextRun).toMillis()
+                    val delayMs = Duration.between(clock.instant(), nextRun).toMillis()
                     if (delayMs > 0) {
                         Logging.debug { "Next expiration cleanup scheduled for ${dateFormatter.format(nextRun)}" }
                         delay(delayMs)

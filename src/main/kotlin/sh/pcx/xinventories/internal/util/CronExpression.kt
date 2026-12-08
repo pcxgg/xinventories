@@ -3,6 +3,7 @@ package sh.pcx.xinventories.internal.util
 import java.time.DayOfWeek
 import java.time.ZonedDateTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /**
  * Simple cron expression parser for schedule-based conditions.
@@ -48,22 +49,43 @@ class CronExpression private constructor(
         val month = dateTime.monthValue
         val dayOfWeek = dateTime.dayOfWeek.value % 7 // Convert Monday=1..Sunday=7 to Sunday=0..Saturday=6
 
-        // Standard cron behavior for day matching:
-        // - If both day-of-month and day-of-week are wildcards: any day matches
-        // - If only day-of-month is specific: check only day-of-month
-        // - If only day-of-week is specific: check only day-of-week
-        // - If both are specific: OR them (either can match)
-        val dayMatches = when {
-            dayOfMonthWildcard && dayOfWeekWildcard -> true
-            dayOfMonthWildcard -> daysOfWeek.contains(dayOfWeek)
-            dayOfWeekWildcard -> daysOfMonth.contains(dayOfMonth)
-            else -> daysOfMonth.contains(dayOfMonth) || daysOfWeek.contains(dayOfWeek)
-        }
-
         return minutes.contains(minute) &&
             hours.contains(hour) &&
             months.contains(month) &&
-            dayMatches
+            dayMatches(dayOfMonth, dayOfWeek)
+    }
+
+    /**
+     * Standard cron behavior for day matching:
+     * - If both day-of-month and day-of-week are wildcards: any day matches
+     * - If only day-of-month is specific: check only day-of-month
+     * - If only day-of-week is specific: check only day-of-week
+     * - If both are specific: OR them (either can match)
+     */
+    private fun dayMatches(dayOfMonth: Int, dayOfWeek: Int): Boolean = when {
+        dayOfMonthWildcard && dayOfWeekWildcard -> true
+        dayOfMonthWildcard -> daysOfWeek.contains(dayOfWeek)
+        dayOfWeekWildcard -> daysOfMonth.contains(dayOfMonth)
+        else -> daysOfMonth.contains(dayOfMonth) || daysOfWeek.contains(dayOfWeek)
+    }
+
+    /**
+     * The first whole minute after [after] that the expression matches, in [after]'s time zone, or
+     * null when none comes within five years (a date that never occurs, such as 31 February).
+     */
+    fun nextMatch(after: ZonedDateTime): ZonedDateTime? {
+        var t = after.truncatedTo(ChronoUnit.MINUTES).plusMinutes(1)
+        val limit = after.plusYears(5)
+        while (t.isBefore(limit)) {
+            when {
+                !months.contains(t.monthValue) -> t = t.withDayOfMonth(1).truncatedTo(ChronoUnit.DAYS).plusMonths(1)
+                !dayMatches(t.dayOfMonth, t.dayOfWeek.value % 7) -> t = t.truncatedTo(ChronoUnit.DAYS).plusDays(1)
+                !hours.contains(t.hour) -> t = t.truncatedTo(ChronoUnit.HOURS).plusHours(1)
+                !minutes.contains(t.minute) -> t = t.plusMinutes(1)
+                else -> return t
+            }
+        }
+        return null
     }
 
     /**

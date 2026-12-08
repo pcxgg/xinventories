@@ -21,7 +21,6 @@ messages:
   player-not-found: "<red>Player <aqua>{player}</aqua> not found."
   player-not-online: "<red>Player <aqua>{player}</aqua> is not online."
   invalid-syntax: "<red>Invalid syntax. Usage: <aqua>{usage}</aqua>"
-  console-only: "<red>This command can only be run from console."
   player-only: "<red>This command can only be run by players."
   world-not-found: "<red>World <aqua>{world}</aqua> not found."
   reloaded: "<green>Configuration reloaded successfully!"
@@ -30,30 +29,20 @@ messages:
   command-error: "<red>An error occurred while executing the command."
 
   # ═══════════════════════════════════════
-  # Help
-  # ═══════════════════════════════════════
-  help-header: "<gold><bold>xInventories Commands</bold></gold>"
-  help-entry: "<gray>• <aqua>{command}</aqua> <gray>- {description}</gray>"
-  help-footer: "<gray>Use <aqua>/xinv <command></aqua> for more info."
-
-  # ═══════════════════════════════════════
   # Inventory Operations
   # ═══════════════════════════════════════
   inventory-saved: "<green>Inventory saved for <aqua>{player}</aqua>."
   inventory-saved-self: "<green>Your inventory has been saved."
   inventory-loaded: "<green>Inventory loaded for <aqua>{player}</aqua>."
-  inventory-loaded-self: "<green>Your inventory has been loaded."
   inventory-save-failed: "<red>Failed to save inventory for <aqua>{player}</aqua>."
   inventory-load-failed: "<red>Failed to load inventory for <aqua>{player}</aqua>."
   inventory-locked-elsewhere: "<red>Your inventory is still being saved by another server. Please rejoin in a few seconds."
   reset-wrong-group: "<red>You can only reset the inventory of the group you are in (<aqua>{current}</aqua>), not <aqua>{group}</aqua>."
   inventory-unreadable: "<red>Your <aqua>{group}</aqua> inventory could not be read, so it was not loaded and nothing will be saved over it. Staff have been notified."
   inventory-items-unreadable: "<yellow>{count} item(s) in your <aqua>{group}</aqua> inventory could not be read and were left out. Staff have been notified; a copy was kept."
-  inventory-cleared: "<gray>Your inventory has been cleared for this group."
 
   # Inventory switch notifications
   inventory-switched: "<gray>Inventory switched: <aqua>{from_group}</aqua> → <green>{to_group}</green>"
-  inventory-switch-same: "<gray>Staying in group <aqua>{group}</aqua>."
   location-unsafe: "<yellow>Your last location in <aqua>{group}</aqua> is not safe, so you stay where you arrived."
 
   # /xinv return
@@ -100,15 +89,12 @@ messages:
   group-info-patterns: "<gray>Patterns: <white>{patterns}</white>"
   group-info-priority: "<gray>Priority: <white>{priority}</white>"
   group-info-parent: "<gray>Parent: <white>{parent}</white>"
-  group-modified: "<green>Group <aqua>{group}</aqua> updated."
 
   # ═══════════════════════════════════════
   # World Management
   # ═══════════════════════════════════════
   world-assigned: "<green>World <aqua>{world}</aqua> assigned to group <aqua>{group}</aqua>."
   world-unassigned: "<green>World <aqua>{world}</aqua> unassigned from group <aqua>{group}</aqua>."
-  world-not-assigned: "<gray>World <aqua>{world}</aqua> is not assigned to any group."
-  world-already-assigned: "<gray>World <aqua>{world}</aqua> is already assigned to <aqua>{group}</aqua>."
   world-list-header: "<gold><bold>World Assignments</bold></gold>"
   world-list-entry: "<gray>• <aqua>{world}</aqua> → <green>{group}</green>"
   world-list-pattern: "<gray>• <aqua>{world}</aqua> → <green>{group}</green> <gray>(pattern)</gray>"
@@ -158,41 +144,11 @@ messages:
   convert-started: "<gray>Starting conversion from <white>{source}</white>..."
   convert-complete: "<green>Conversion complete! <aqua>{count}</aqua> players migrated."
   convert-failed: "<red>Conversion failed. Check console for errors."
-  convert-not-found: "<red>No data found for <aqua>{source}</aqua>."
   convert-in-progress: "<gray>Conversion already in progress."
-
-  # ═══════════════════════════════════════
-  # GUI
-  # ═══════════════════════════════════════
-  gui-title-main: "<gradient:#5e4fa2:#9e7bb5>xInventories Admin</gradient>"
-  gui-title-groups: "<gold>Group Management</gold>"
-  gui-title-group-editor: "<gold>Edit: {group}</gold>"
-  gui-title-worlds: "<gold>World Assignments</gold>"
-  gui-title-patterns: "<gold>Pattern Editor</gold>"
-  gui-title-player-select: "<gold>Select Player</gold>"
-  gui-title-player-view: "<gold>{player}'s Inventory</gold>"
-  gui-title-player-edit: "<red>Editing: {player}</red>"
-  gui-title-cache: "<gold>Cache Statistics</gold>"
-  gui-title-backups: "<gold>Backup Management</gold>"
-  gui-title-confirm: "<red>Confirm Action</red>"
-
-  gui-item-back: "<gray>← Back"
-  gui-item-close: "<red>Close"
-  gui-item-next-page: "<aqua>Next Page →"
-  gui-item-prev-page: "<aqua>← Previous Page"
-  gui-item-confirm: "<green>Confirm"
-  gui-item-cancel: "<red>Cancel"
-  gui-item-refresh: "<aqua>Refresh"
 
   # ═══════════════════════════════════════
   # Error Messages
   # ═══════════════════════════════════════
-  error-generic: "<red>An error occurred. Please check console for details."
-  error-storage: "<red>Storage error. Data may not have been saved."
-  error-storage-connect: "<red>Failed to connect to database."
-  error-migration: "<red>Migration failed. Original data preserved."
-  error-serialization: "<red>Failed to serialize inventory data."
-  error-deserialization: "<red>Failed to load inventory data. It may be corrupted."
 
   # Admin notifications
   admin-error: "<dark_red>[xInventories Error]</dark_red> <red>{message}</red>"
@@ -332,16 +288,6 @@ messages:
   # Economy
   # ═══════════════════════════════════════
   economy-disabled: "<red>Economy integration is not enabled."
-  economy-balance: "<gray>Balance in <aqua>{group}</aqua>: <green>{balance}</green>"
-  economy-balance-set: "<green>Set balance for <aqua>{player}</aqua> in <aqua>{group}</aqua> to <green>{balance}</green>."
-  economy-transfer-success: "<green>Transferred <aqua>{amount}</aqua> from <aqua>{from}</aqua> to <aqua>{to}</aqua>."
-  economy-transfer-failed: "<red>Failed to transfer. Insufficient funds or invalid groups."
-  economy-insufficient-funds: "<red>Insufficient funds in group <aqua>{group}</aqua>."
-
-  # ═══════════════════════════════════════
-  # Other
-  # ═══════════════════════════════════════
-  feature-not-implemented: "<red>Feature <aqua>{feature}</aqua> is not yet implemented."
 
   # ═══════════════════════════════════════
   # Data Expiration

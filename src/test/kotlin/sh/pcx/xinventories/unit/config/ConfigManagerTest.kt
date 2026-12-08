@@ -1256,7 +1256,6 @@ class MessagesConfigTest {
             assertTrue(defaults.containsKey("player-not-found"))
             assertTrue(defaults.containsKey("player-not-online"))
             assertTrue(defaults.containsKey("invalid-syntax"))
-            assertTrue(defaults.containsKey("console-only"))
             assertTrue(defaults.containsKey("player-only"))
             assertTrue(defaults.containsKey("world-not-found"))
             assertTrue(defaults.containsKey("reloaded"))
@@ -1265,15 +1264,6 @@ class MessagesConfigTest {
             assertTrue(defaults.containsKey("command-error"))
         }
 
-        @Test
-        @DisplayName("Should have all help messages")
-        fun hasHelpMessages() {
-            val defaults = MessagesConfig.defaultMessages()
-
-            assertTrue(defaults.containsKey("help-header"))
-            assertTrue(defaults.containsKey("help-entry"))
-            assertTrue(defaults.containsKey("help-footer"))
-        }
 
         @Test
         @DisplayName("Should have all inventory messages")
@@ -1283,12 +1273,9 @@ class MessagesConfigTest {
             assertTrue(defaults.containsKey("inventory-saved"))
             assertTrue(defaults.containsKey("inventory-saved-self"))
             assertTrue(defaults.containsKey("inventory-loaded"))
-            assertTrue(defaults.containsKey("inventory-loaded-self"))
             assertTrue(defaults.containsKey("inventory-save-failed"))
             assertTrue(defaults.containsKey("inventory-load-failed"))
-            assertTrue(defaults.containsKey("inventory-cleared"))
             assertTrue(defaults.containsKey("inventory-switched"))
-            assertTrue(defaults.containsKey("inventory-switch-same"))
         }
 
         @Test
@@ -1305,7 +1292,6 @@ class MessagesConfigTest {
             assertTrue(defaults.containsKey("group-list-entry"))
             assertTrue(defaults.containsKey("group-list-empty"))
             assertTrue(defaults.containsKey("group-info-header"))
-            assertTrue(defaults.containsKey("group-modified"))
         }
 
         @Test
@@ -1315,8 +1301,6 @@ class MessagesConfigTest {
 
             assertTrue(defaults.containsKey("world-assigned"))
             assertTrue(defaults.containsKey("world-unassigned"))
-            assertTrue(defaults.containsKey("world-not-assigned"))
-            assertTrue(defaults.containsKey("world-already-assigned"))
             assertTrue(defaults.containsKey("world-list-header"))
             assertTrue(defaults.containsKey("world-list-entry"))
         }
@@ -1359,30 +1343,12 @@ class MessagesConfigTest {
             assertTrue(defaults.containsKey("backup-list-header"))
         }
 
-        @Test
-        @DisplayName("Should have all GUI messages")
-        fun hasGuiMessages() {
-            val defaults = MessagesConfig.defaultMessages()
-
-            assertTrue(defaults.containsKey("gui-title-main"))
-            assertTrue(defaults.containsKey("gui-title-groups"))
-            assertTrue(defaults.containsKey("gui-item-back"))
-            assertTrue(defaults.containsKey("gui-item-close"))
-            assertTrue(defaults.containsKey("gui-item-confirm"))
-            assertTrue(defaults.containsKey("gui-item-cancel"))
-        }
 
         @Test
-        @DisplayName("Should have all error messages")
+        @DisplayName("Should have the admin notification messages")
         fun hasErrorMessages() {
             val defaults = MessagesConfig.defaultMessages()
 
-            assertTrue(defaults.containsKey("error-generic"))
-            assertTrue(defaults.containsKey("error-storage"))
-            assertTrue(defaults.containsKey("error-storage-connect"))
-            assertTrue(defaults.containsKey("error-migration"))
-            assertTrue(defaults.containsKey("error-serialization"))
-            assertTrue(defaults.containsKey("error-deserialization"))
             assertTrue(defaults.containsKey("admin-error"))
             assertTrue(defaults.containsKey("admin-warning"))
         }

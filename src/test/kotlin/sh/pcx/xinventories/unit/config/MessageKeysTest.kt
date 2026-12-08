@@ -8,8 +8,9 @@ import java.io.File
 
 /**
  * The message keys main code sends (through MessageService) against messages.yml: a key the code
- * sends but the file lacks shows players "Missing message: <key>". The translations and the
- * built-in defaults are held to messages.yml's keys by [TranslationFilesTest].
+ * sends but the file lacks shows players "Missing message: <key>", and a key nothing sends is
+ * text a server owner edits for nothing. The translations and the built-in defaults are held to
+ * messages.yml's keys by [TranslationFilesTest].
  */
 @DisplayName("Message keys sent by the code")
 class MessageKeysTest {
@@ -82,5 +83,11 @@ class MessageKeysTest {
     fun `every key the code sends is in messages_yml`() {
         val missing = sentKeys().filterKeys { it !in fileKeys }
         assertTrue(missing.isEmpty(), "sent but not in messages.yml: $missing")
+    }
+
+    @Test
+    fun `every key in messages_yml is sent by the code`() {
+        val unused = fileKeys - sentKeys().keys
+        assertTrue(unused.isEmpty(), "in messages.yml but sent by nothing: $unused")
     }
 }

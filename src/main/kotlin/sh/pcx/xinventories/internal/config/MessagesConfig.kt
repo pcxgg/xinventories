@@ -50,7 +50,6 @@ data class MessagesConfig(
             "player-not-found" to "<red>Player <aqua>{player}</aqua> not found.",
             "player-not-online" to "<red>Player <aqua>{player}</aqua> is not online.",
             "invalid-syntax" to "<red>Invalid syntax. Usage: <aqua>{usage}</aqua>",
-            "console-only" to "<red>This command can only be run from console.",
             "player-only" to "<red>This command can only be run by players.",
             "world-not-found" to "<red>World <aqua>{world}</aqua> not found.",
             "reloaded" to "<green>Configuration reloaded successfully!",
@@ -58,25 +57,17 @@ data class MessagesConfig(
             "unknown-command" to "<red>Unknown command: <aqua>{command}</aqua>. Use <aqua>/xinv</aqua> for help.",
             "command-error" to "<red>An error occurred while executing the command.",
 
-            // Help
-            "help-header" to "<gold><bold>xInventories Commands</bold></gold>",
-            "help-entry" to "<gray>\u2022 <aqua>{command}</aqua> <gray>- {description}</gray>",
-            "help-footer" to "<gray>Use <aqua>/xinv <command></aqua> for more info.",
-
             // Inventory Operations
             "inventory-saved" to "<green>Inventory saved for <aqua>{player}</aqua>.",
             "inventory-saved-self" to "<green>Your inventory has been saved.",
             "inventory-loaded" to "<green>Inventory loaded for <aqua>{player}</aqua>.",
-            "inventory-loaded-self" to "<green>Your inventory has been loaded.",
             "inventory-save-failed" to "<red>Failed to save inventory for <aqua>{player}</aqua>.",
             "inventory-load-failed" to "<red>Failed to load inventory for <aqua>{player}</aqua>.",
             "inventory-locked-elsewhere" to "<red>Your inventory is still being saved by another server. Please rejoin in a few seconds.",
             "reset-wrong-group" to "<red>You can only reset the inventory of the group you are in (<aqua>{current}</aqua>), not <aqua>{group}</aqua>.",
             "inventory-unreadable" to "<red>Your <aqua>{group}</aqua> inventory could not be read, so it was not loaded and nothing will be saved over it. Staff have been notified.",
             "inventory-items-unreadable" to "<yellow>{count} item(s) in your <aqua>{group}</aqua> inventory could not be read and were left out. Staff have been notified; a copy was kept.",
-            "inventory-cleared" to "<gray>Your inventory has been cleared for this group.",
             "inventory-switched" to "<gray>Inventory switched: <aqua>{from_group}</aqua> \u2192 <green>{to_group}</green>",
-            "inventory-switch-same" to "<gray>Staying in group <aqua>{group}</aqua>.",
             "location-unsafe" to "<yellow>Your last location in <aqua>{group}</aqua> is not safe, so you stay where you arrived.",
             "return-success" to "<green>Back at your last location in <aqua>{group}</aqua>.",
             "return-no-location" to "<red>There is no saved location for you in <aqua>{group}</aqua>.",
@@ -119,13 +110,10 @@ data class MessagesConfig(
             "group-info-patterns" to "<gray>Patterns: <white>{patterns}</white>",
             "group-info-priority" to "<gray>Priority: <white>{priority}</white>",
             "group-info-parent" to "<gray>Parent: <white>{parent}</white>",
-            "group-modified" to "<green>Group <aqua>{group}</aqua> updated.",
 
             // World Management
             "world-assigned" to "<green>World <aqua>{world}</aqua> assigned to group <aqua>{group}</aqua>.",
             "world-unassigned" to "<green>World <aqua>{world}</aqua> unassigned from group <aqua>{group}</aqua>.",
-            "world-not-assigned" to "<gray>World <aqua>{world}</aqua> is not assigned to any group.",
-            "world-already-assigned" to "<gray>World <aqua>{world}</aqua> is already assigned to <aqua>{group}</aqua>.",
             "world-list-header" to "<gold><bold>World Assignments</bold></gold>",
             "world-list-entry" to "<gray>\u2022 <aqua>{world}</aqua> \u2192 <green>{group}</green>",
             "world-list-pattern" to "<gray>\u2022 <aqua>{world}</aqua> \u2192 <green>{group}</green> <gray>(pattern)</gray>",
@@ -167,7 +155,6 @@ data class MessagesConfig(
             "convert-started" to "<gray>Starting conversion from <white>{source}</white>...",
             "convert-complete" to "<green>Conversion complete! <aqua>{count}</aqua> players migrated.",
             "convert-failed" to "<red>Conversion failed. Check console for errors.",
-            "convert-not-found" to "<red>No data found for <aqua>{source}</aqua>.",
             "convert-in-progress" to "<gray>Conversion already in progress.",
 
             // Templates
@@ -197,7 +184,6 @@ data class MessagesConfig(
             "reset-not-allowed" to "<red>Reset is not allowed for group <aqua>{group}</aqua>.",
             "inventory-reset" to "<green>Your inventory has been reset to the <aqua>{template}</aqua> template.",
             "reset-failed" to "<red>Failed to reset inventory.",
-            "feature-not-implemented" to "<red>Feature <aqua>{feature}</aqua> is not yet implemented.",
 
             // Item Restrictions
             "restriction-list-header" to "<gold><bold>Restrictions for {group}</bold></gold>",
@@ -225,39 +211,8 @@ data class MessagesConfig(
 
             // Economy
             "economy-disabled" to "<red>Economy integration is not enabled.",
-            "economy-balance" to "<gray>Balance in <aqua>{group}</aqua>: <green>{balance}</green>",
-            "economy-balance-set" to "<green>Set balance for <aqua>{player}</aqua> in <aqua>{group}</aqua> to <green>{balance}</green>.",
-            "economy-transfer-success" to "<green>Transferred <aqua>{amount}</aqua> from <aqua>{from}</aqua> to <aqua>{to}</aqua>.",
-            "economy-transfer-failed" to "<red>Failed to transfer. Insufficient funds or invalid groups.",
-            "economy-insufficient-funds" to "<red>Insufficient funds in group <aqua>{group}</aqua>.",
-
-            // GUI
-            "gui-title-main" to "<gradient:#5e4fa2:#9e7bb5>xInventories Admin</gradient>",
-            "gui-title-groups" to "<gold>Group Management</gold>",
-            "gui-title-group-editor" to "<gold>Edit: {group}</gold>",
-            "gui-title-worlds" to "<gold>World Assignments</gold>",
-            "gui-title-patterns" to "<gold>Pattern Editor</gold>",
-            "gui-title-player-select" to "<gold>Select Player</gold>",
-            "gui-title-player-view" to "<gold>{player}'s Inventory</gold>",
-            "gui-title-player-edit" to "<red>Editing: {player}</red>",
-            "gui-title-cache" to "<gold>Cache Statistics</gold>",
-            "gui-title-backups" to "<gold>Backup Management</gold>",
-            "gui-title-confirm" to "<red>Confirm Action</red>",
-            "gui-item-back" to "<gray>\u2190 Back",
-            "gui-item-close" to "<red>Close",
-            "gui-item-next-page" to "<aqua>Next Page \u2192",
-            "gui-item-prev-page" to "<aqua>\u2190 Previous Page",
-            "gui-item-confirm" to "<green>Confirm",
-            "gui-item-cancel" to "<red>Cancel",
-            "gui-item-refresh" to "<aqua>Refresh",
 
             // Error Messages
-            "error-generic" to "<red>An error occurred. Please check console for details.",
-            "error-storage" to "<red>Storage error. Data may not have been saved.",
-            "error-storage-connect" to "<red>Failed to connect to database.",
-            "error-migration" to "<red>Migration failed. Original data preserved.",
-            "error-serialization" to "<red>Failed to serialize inventory data.",
-            "error-deserialization" to "<red>Failed to load inventory data. It may be corrupted.",
             "admin-error" to "<dark_red>[xInventories Error]</dark_red> <red>{message}</red>",
             "admin-warning" to "<gold>[xInventories Warning]</gold> <gray>{message}</gray>",
 

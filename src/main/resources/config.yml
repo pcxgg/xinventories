@@ -444,6 +444,25 @@ self-service:
     cost: 0.0
 
 # ============================================================
+# Data Expiration
+# ============================================================
+# Delete the stored data of players who have not played for a while. /xinv expiration
+# status|preview|run shows what would be deleted and runs it by hand.
+expiration:
+  enabled: false
+  # Days without playing after which a player's data is deleted
+  inactivity-days: 90
+  # Players with this permission are never deleted
+  exclude-permission: "xinventories.expiration.exempt"
+  # Make a backup before deleting
+  backup-before-delete: true
+  # When the automatic cleanup runs (cron: minute hour day-of-month month day-of-week);
+  # this is Sundays at 04:00
+  schedule: "0 4 * * 0"
+  # UUIDs of players whose data never expires; /xinv expiration exclude|unexclude edits this list
+  excluded-players: []
+
+# ============================================================
 # Group Checks While Players Stay In One World
 # ============================================================
 group-checks:

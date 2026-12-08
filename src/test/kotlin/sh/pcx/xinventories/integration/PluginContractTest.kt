@@ -56,4 +56,12 @@ class PluginContractTest : PluginContract() {
         server.pluginManager.disablePlugin(plugin)
         assertThrows(IllegalStateException::class.java) { XInventoriesBootstrap.getInstance() }
     }
+
+    @Test
+    fun commandsStillRunAfterThePluginIsDisabledAndEnabledAgain() {
+        restartWithConfig { it }
+        consoleLines()
+        console("xinv status")
+        awaitConsole("connected")
+    }
 }

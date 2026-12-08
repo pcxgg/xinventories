@@ -78,8 +78,10 @@ class XInventoriesBootstrap : LoaderBootstrap, PluginContext {
     lateinit var api: XInventoriesAPIImpl
         private set
 
-    // Coroutine scope job
-    private val job = SupervisorJob()
+    // Coroutine scope job: cancelled on disable, a new one on the next enable (the loader keeps
+    // this object, so a disable and enable of the plugin reuses it).
+    @Volatile
+    private var job = SupervisorJob()
     override val coroutineContext
         get() = job + globalDispatcher
 
@@ -97,6 +99,7 @@ class XInventoriesBootstrap : LoaderBootstrap, PluginContext {
     @Suppress("DEPRECATION")
     override fun onEnable(loader: JavaPlugin) {
         this.loader = loader
+        if (!job.isActive) job = SupervisorJob()
 
         // Initialize logging
         Logging.init(loader.logger, false)

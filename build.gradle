@@ -429,6 +429,11 @@ def e2eFoliaRconPort = e2ePort('e2eFoliaRconPort', 25581)
 def e2eSpigotPort = e2ePort('e2eSpigotPort', 25572)
 def e2eSpigotRconPort = e2ePort('e2eSpigotRconPort', 25582)
 def e2eSmokeVersion = '26.3'
+// The PCX service client: the local server asks a stand-in on this port (service.spec.ts starts it
+// while a test runs; set XINV_E2E_SERVICE_PORT to move both). Every other server asks port 1, where
+// nothing listens, so no e2e server reaches api.pcx.sh.
+def e2eServicePort = (findProperty('e2eServicePort') ?: System.getenv('XINV_E2E_SERVICE_PORT') ?: '25590') as int
+def e2eJvmArgs = ['-Xmx2G', '-Dxinventories.service.url=http://127.0.0.1:1']
 
 plugwright {
     testsDir.set(file('src/test/e2e'))
@@ -441,7 +446,7 @@ plugwright {
             spec.acceptEula.set(true)
             spec.port.set(e2eLocalPort)
             spec.rconPort.set(e2eLocalRconPort)
-            spec.jvmArgs.set(['-Xmx2G'])
+            spec.jvmArgs.set(['-Xmx2G', "-Dxinventories.service.url=http://127.0.0.1:${e2eServicePort}".toString()])
             // Put world_nether in its own group so world changes swap inventories.
             spec.writeFiles { files ->
                 files.file('plugins/xInventories/groups.yml', file('src/test/e2e/server-files/groups.yml'))
@@ -456,7 +461,7 @@ plugwright {
             spec.acceptEula.set(true)
             spec.port.set(e2eImportsPort)
             spec.rconPort.set(e2eImportsRconPort)
-            spec.jvmArgs.set(['-Xmx2G'])
+            spec.jvmArgs.set(e2eJvmArgs)
             spec.downloadPlugins { dl ->
                 dl.url('https://github.com/Multiverse/Multiverse-Core/releases/download/5.8.2/multiverse-core-5.8.2.jar')
                 dl.url('https://github.com/Multiverse/Multiverse-Inventories/releases/download/5.3.6/multiverse-inventories-5.3.6.jar')
@@ -482,7 +487,7 @@ plugwright {
             spec.acceptEula.set(true)
             spec.port.set(e2eMyWorldsPort)
             spec.rconPort.set(e2eMyWorldsRconPort)
-            spec.jvmArgs.set(['-Xmx2G'])
+            spec.jvmArgs.set(e2eJvmArgs)
             spec.downloadPlugins { dl ->
                 // The BKCommonLib 2.0.6 release from mg-dev's Maven repository. It must be the shaded
                 // '-all' jar: the plain BKCommonLib-2.0.6.jar lacks the bundled softdependency and
@@ -511,7 +516,7 @@ plugwright {
                 spec.includeInMatrix.set(false)
                 spec.port.set(ports[0])
                 spec.rconPort.set(ports[1])
-                spec.jvmArgs.set(['-Xmx2G'])
+                spec.jvmArgs.set(e2eJvmArgs)
                 spec.cleanExcludePatterns.add('.server-software')
                 spec.writeFiles { files ->
                     files.file('plugins/xInventories/groups.yml', file('src/test/e2e/server-files/groups.yml'))

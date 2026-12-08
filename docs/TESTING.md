@@ -27,6 +27,10 @@ Once the fork is pushed and tagged, JitPack serves it as `com.github.pcxgg.MockB
 # build/reports/tests/test/index.html
 ```
 
+The test JVM sets `-Dxinventories.service.url=http://127.0.0.1:1`, where nothing listens, so no unit
+test reaches the PCX service (api.pcx.sh). The tests that need its answers (`unit/pcxapi`,
+`ServiceCommandsTest`) run a local `HttpServer` standing in for it.
+
 ## End-to-end tests
 
 `src/test/e2e` holds a [plugwright](https://github.com/Drownek/plugwright) suite that starts real Paper 26.3 servers (newest build) with the plugin, connects mineflayer bots and checks per-world inventory separation, commands, permissions, the admin GUI, storage conversion and the importers. Needs JDK 25 and Node 22 + npm on `PATH` (the convert spec reads the SQLite file with Node's built-in `node:sqlite`).
@@ -40,6 +44,8 @@ Once the fork is pushed and tagged, JitPack serves it as `com.github.pcxgg.MockB
 | `myworlds` | 25601 / 25611 | + BKCommonLib 2.0.6 (the shaded `-all` jar of the mg-dev Maven release) and MyWorlds 2.0.1 build 370 from ci.mg-dev.eu (`useWorldInventories: true`), and a Multiverse-Inventories data folder without the plugin (`server-files/myworlds`, files written by MVI 5.3.6) | `import-myworlds.spec.ts`, `import-mvi-files.spec.ts` |
 | `folia` | 25571 / 25581 | The `local` setup on Folia 26.3 (newest build from the PaperMC downloads API, staged by `e2eServerJarFolia`) | the `SMOKE` specs: plugin enables (`lifecycle.spec.ts`), per-world separation (`separation.spec.ts`), group inventories survive a reconnect (`persistence.spec.ts`) |
 | `spigot` | 25572 / 25582 | The `local` setup on Spigot 26.3 built by BuildTools (`e2eServerJarSpigot`; the first run takes a few minutes, the jar is cached in `~/.gradle/caches/xinventories-e2e-servers`; `-Pe2eSpigotJar=<path>` uses a jar you built) | the `SMOKE` specs |
+
+Every e2e server sets `-Dxinventories.service.url=http://127.0.0.1:1`, so none reaches api.pcx.sh, except `local`, which asks `http://127.0.0.1:25590` (`XINV_E2E_SERVICE_PORT`, or `-Pe2eServicePort` for the server alone). `service.spec.ts` listens there only while each of its tests runs: `/xinv changelog`, `/xinv language download` and `/xinv report` against a stand-in. Nothing listens at start-up, so the plugin starts without an answer, as it does when the service is down.
 
 Specs pin themselves to their environment (`LOCAL_ONLY` or `SMOKE` from `tests/support/environments.ts`, or `{ environments: [...] }` on the `describe.serial` block); everything else shows up as skipped in the other environments' reports. In the import environments xInventories starts with a single group (`server-files/imports/xinv-groups-single.yml`) so it never swaps inventories while the source plugin does; each import spec switches to the survival + nether groups before importing and checks the result by loading the imported inventories into the players (`/xinv load <player> <group>`, or by joining). Spec files run in no fixed order within an environment, so every spec sets up the group layout it needs.
 

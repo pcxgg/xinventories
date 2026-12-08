@@ -648,6 +648,9 @@ test {
     // crashes the test JVM (SIGSEGV in VM_RedefineClasses -> nmethod::metadata_do) once C2 has
     // compiled the affected methods. Stopping at C1 avoids the crash and runs the suite faster.
     jvmArgs '-XX:TieredStopAtLevel=1'
+    // The PCX service client: nothing listens on port 1, so no test reaches api.pcx.sh. A test
+    // that needs answers points the client at a local stand-in of its own.
+    systemProperty 'xinventories.service.url', 'http://127.0.0.1:1'
     testLogging {
         events "passed", "skipped", "failed"
         showExceptions true

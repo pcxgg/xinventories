@@ -191,6 +191,8 @@ dependencies {
 
     // Database - downloaded by Paper's library loader at runtime
     compileOnly "com.zaxxer:HikariCP:${hikariVersion}"
+    // SLF4J, which HikariCP and Jedis log through; internal/util/Slf4jBridge is its provider.
+    compileOnly "org.slf4j:slf4j-api:${slf4jVersion}"
 
     // Redis client for cross-server sync - downloaded by Paper's library loader at runtime
     compileOnly "redis.clients:jedis:${jedisVersion}"

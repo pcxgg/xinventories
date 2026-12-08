@@ -24,12 +24,15 @@ object Logging {
         this.debug = enabled
     }
 
+    /** Whether `debug: true` is set: the debug lines are written. */
+    val isDebug: Boolean get() = debug
+
     fun info(message: String) {
         logger.info(message)
     }
 
     fun warning(message: String) {
-        logger.warning(message)
+        if (::logger.isInitialized) logger.warning(message)
     }
 
     fun severe(message: String) {

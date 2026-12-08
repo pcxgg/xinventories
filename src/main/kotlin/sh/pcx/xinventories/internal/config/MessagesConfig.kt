@@ -374,6 +374,7 @@ data class MessagesConfig(
             "service-unsafe" to "<red>xInventories {version} has a known problem: {reason}. Update to {fixed}. <gray>{url}",
             "service-unsafe-unfixed" to "<red>xInventories {version} has a known problem: {reason}. There is no fix yet. <gray>{url}",
             "service-unreachable" to "<red>The PCX service could not be reached ({error}); try again later.",
+            "service-off" to "<red>This needs the PCX service, which is switched off in config.yml ({setting}).",
             "changelog-header" to "<gold><bold>xInventories</bold> releases</gold> <gray>(this server runs {version})",
             "changelog-release" to "<yellow>{version}</yellow> <gray>{date}",
             "changelog-note" to "<gray> - {note}",

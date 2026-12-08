@@ -32,6 +32,16 @@ data class ServiceConfig(
     val languagesOn: Boolean get() = enabled && languages
     val reportsOn: Boolean get() = enabled && reports
 
+    /**
+     * The switch to turn on for a part that is off: `service.enabled` first, then `service.<part>`
+     * when [partSwitch] (that part's own switch) is off; null while both are on.
+     */
+    fun offSwitch(part: String, partSwitch: Boolean): String? = when {
+        !enabled -> "service.enabled"
+        !partSwitch -> "service.$part"
+        else -> null
+    }
+
     /** Whether the start-up check runs at all: something it fetches is wanted. */
     val checks: Boolean get() = updatesOn || announcementsOn || compatibilityOn
 

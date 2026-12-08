@@ -834,7 +834,10 @@ Three commands use the service only when an admin runs them:
 Each part has its own switch under `service:` in config.yml (`updates`, `announcements`,
 `compatibility`, `changelog`, `languages`, `reports`), and `service.enabled: false` stops every
 request to the service. `/xinv reload` applies the switches at once; switching `updates`,
-`announcements` or `compatibility` on asks the service right away. Announcements already shown are listed in `announcements-shown.txt`.
+`announcements` or `compatibility` on asks the service right away. A command whose part is
+switched off is left out of help and tab completion, and when typed it names the setting to turn
+on (`service.enabled` or its own switch); a player without its permission is refused as usual.
+Announcements already shown are listed in `announcements-shown.txt`.
 
 ## Metrics
 

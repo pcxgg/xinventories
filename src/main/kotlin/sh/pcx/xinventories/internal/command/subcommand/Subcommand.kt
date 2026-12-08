@@ -60,9 +60,17 @@ interface Subcommand {
 
     /**
      * Whether the feature behind this subcommand is switched on. A subcommand whose feature is
-     * switched off in config.yml counts as missing: it is not run, listed or completed.
+     * switched off in config.yml is not run, listed or completed; typed, it counts as missing
+     * unless [offSwitch] names the switch.
      */
     fun isEnabled(plugin: PluginContext): Boolean = true
+
+    /**
+     * While [isEnabled] is false because of a switch the admin should be told about: that switch
+     * (for example `service.changelog`), so the command can name it instead of counting as
+     * missing. Null for a command that is simply not there.
+     */
+    fun offSwitch(plugin: PluginContext): String? = null
 
     /**
      * Checks if the sender has permission to use this subcommand.

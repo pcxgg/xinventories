@@ -56,10 +56,17 @@ class XInventoriesCommand(
             return true
         }
 
-        val subcommand = commandManager.getSubcommand(subcommandName)?.takeIf { it.isEnabled(plugin) }
+        val found = commandManager.getSubcommand(subcommandName)
+        val subcommand = found?.takeIf { it.isEnabled(plugin) }
 
         if (subcommand == null) {
-            messages.send(sender, "unknown-command", "command" to subcommandName)
+            // A PCX service command whose switch is off names the switch to an admin who may run it.
+            val off = found?.offSwitch(plugin)
+            when {
+                off == null -> messages.send(sender, "unknown-command", "command" to subcommandName)
+                sender.hasPermission(found.permission) -> messages.send(sender, "service-off", "setting" to off)
+                else -> messages.send(sender, "no-permission")
+            }
             return true
         }
 

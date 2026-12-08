@@ -262,6 +262,19 @@ class ServiceCommandsTest {
     }
 
     @Test
+    fun `a switched-off command names the switch to turn on, the master switch first`() {
+        val commands = listOf(ChangelogCommand(), LanguageCommand(), ReportCommand())
+        assertEquals(listOf(null, null, null), commands.map { it.offSwitch(plugin) })
+        config = MainConfig(service = ServiceConfig(changelog = false, languages = false, reports = false))
+        assertEquals(
+            listOf("service.changelog", "service.languages", "service.reports"),
+            commands.map { it.offSwitch(plugin) }
+        )
+        config = MainConfig(service = ServiceConfig(enabled = false, reports = false))
+        assertEquals(List(3) { "service.enabled" }, commands.map { it.offSwitch(plugin) })
+    }
+
+    @Test
     fun `a report names the Minecraft version, not Bukkit's version string`() {
         // No platform bridge answers in a unit test, so Bukkit's "26.3-R0.1-SNAPSHOT" is cut.
         assertEquals("26.3", pcx.minecraftVersion)

@@ -26,6 +26,9 @@ class ReportCommand : Subcommand {
 
     override fun isEnabled(plugin: PluginContext): Boolean = plugin.configManager.mainConfig.service.reportsOn
 
+    override fun offSwitch(plugin: PluginContext): String? =
+        plugin.configManager.mainConfig.service.let { it.offSwitch("reports", it.reports) }
+
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val messages = plugin.serviceManager.messageService
         val pcx = plugin.serviceManager.pcxService

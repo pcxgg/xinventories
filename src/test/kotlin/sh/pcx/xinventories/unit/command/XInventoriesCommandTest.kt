@@ -137,6 +137,7 @@ class XInventoriesCommandTest {
             coEvery { execute(any(), any(), any()) } returns true
             every { tabComplete(any(), any(), any()) } returns emptyList()
             every { isEnabled(any()) } returns true
+            every { offSwitch(any()) } returns null
         }
     }
 
@@ -341,6 +342,29 @@ class XInventoriesCommandTest {
             coVerify(exactly = 0) { report.execute(any(), any(), any()) }
             assertEquals(listOf("help"), xInventoriesCommand.onTabComplete(sender, command, "xinv", arrayOf("")))
             assertTrue(xInventoriesCommand.onTabComplete(sender, command, "xinv", arrayOf("report", "")).isEmpty())
+        }
+
+        @Test
+        @DisplayName("A switched-off service command names its switch, stays out of completion, and still refuses without the permission")
+        fun switchedOffServiceCommandNamesItsSwitch() {
+            val sender = createMockCommandSender()
+            val report = createMockSubcommand("report", permission = "xinventories.report")
+            every { report.isEnabled(plugin) } returns false
+            every { report.offSwitch(plugin) } returns "service.reports"
+            every { commandManager.getSubcommand("report") } returns report
+            every { commandManager.getAllSubcommands() } returns listOf(report)
+
+            xInventoriesCommand.onCommand(sender, command, "xinv", arrayOf("report"))
+
+            verify { messageService.send(sender, "service-off", "setting" to "service.reports") }
+            verify(exactly = 0) { messageService.send(sender, "unknown-command", *anyVararg()) }
+            coVerify(exactly = 0) { report.execute(any(), any(), any()) }
+            assertEquals(listOf("help"), xInventoriesCommand.onTabComplete(sender, command, "xinv", arrayOf("")))
+
+            val player = createMockPlayer()
+            xInventoriesCommand.onCommand(player, command, "xinv", arrayOf("report"))
+            verify { messageService.send(player, "no-permission") }
+            verify(exactly = 0) { messageService.send(player, "service-off", *anyVararg()) }
         }
     }
 

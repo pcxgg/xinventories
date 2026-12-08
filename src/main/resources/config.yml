@@ -497,7 +497,7 @@ startup:
 # switches at once: a check switched on asks right away.
 # More: https://docs.pcx.sh/xinventories/
 service:
-  # Off: xInventories never contacts the service (the commands below are then unavailable).
+  # Off: xInventories never contacts the service, and the commands below say they are switched off.
   enabled: true
   # Tell admins about a newer release.
   updates: true

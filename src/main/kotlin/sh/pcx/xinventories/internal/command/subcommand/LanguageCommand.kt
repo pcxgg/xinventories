@@ -26,6 +26,9 @@ class LanguageCommand : Subcommand {
 
     override fun isEnabled(plugin: PluginContext): Boolean = plugin.configManager.mainConfig.service.languagesOn
 
+    override fun offSwitch(plugin: PluginContext): String? =
+        plugin.configManager.mainConfig.service.let { it.offSwitch("languages", it.languages) }
+
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val messages = plugin.serviceManager.messageService
         if (args.size != 2 || !args[0].equals("download", ignoreCase = true)) {

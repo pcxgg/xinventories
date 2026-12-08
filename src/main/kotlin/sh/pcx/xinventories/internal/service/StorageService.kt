@@ -948,7 +948,7 @@ class StorageService(
             // No single slot to cache under: compare what is cached (possibly not yet flushed)
             // with what storage reports and take the newest.
             val cached = cache.getAllForPlayer(uuid).values.filter { it.group == group }
-            val stored = storage.loadPlayerDataResult(uuid, group, null)
+            val stored = storage.loadNewestInGroupResult(uuid, group)
             if (stored is LoadResult.Failed) return stored
             val newest = (cached + listOfNotNull(stored.dataOrNull)).maxByOrNull { it.timestamp }
                 ?: return LoadResult.Missing

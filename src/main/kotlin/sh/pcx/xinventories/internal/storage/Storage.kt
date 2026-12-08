@@ -80,6 +80,16 @@ interface Storage {
         loadPlayerData(uuid, group, gameMode)?.let { LoadResult.Found(it) } ?: LoadResult.Missing
 
     /**
+     * The record of [uuid] in [group] saved most recently, whichever slot holds it (the combined
+     * slot or a gamemode's): what "the player's last inventory in the group" means for a group
+     * that separates gamemodes, or whose settings are not known. Unlike asking for the combined
+     * slot ([loadPlayerDataResult] with no gamemode), it is not the old per-gamemode fallback of a
+     * group that keeps one inventory, and the record keeps the slot it was saved in.
+     */
+    suspend fun loadNewestInGroupResult(uuid: UUID, group: String): LoadResult =
+        loadPlayerDataResult(uuid, group, null)
+
+    /**
      * Loads all player data for a specific player across all groups.
      *
      * @param uuid Player UUID

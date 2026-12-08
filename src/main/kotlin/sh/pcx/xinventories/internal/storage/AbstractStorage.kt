@@ -76,8 +76,20 @@ abstract class AbstractStorage(
     override suspend fun loadPlayerData(uuid: UUID, group: String, gameMode: GameMode?): PlayerData? =
         loadPlayerDataResult(uuid, group, gameMode).dataOrNull
 
-    override suspend fun loadPlayerDataResult(uuid: UUID, group: String, gameMode: GameMode?): LoadResult {
-        val slot = gameMode?.name ?: "combined slot"
+    override suspend fun loadPlayerDataResult(uuid: UUID, group: String, gameMode: GameMode?): LoadResult =
+        loadResult(uuid, group, gameMode, newestInGroup = false)
+
+    override suspend fun loadNewestInGroupResult(uuid: UUID, group: String): LoadResult =
+        loadResult(uuid, group, null, newestInGroup = true)
+
+    /**
+     * Loads (uuid, group, gameMode); with no gamemode, the combined slot, or when that is empty
+     * the newest per-gamemode entry: the old data of a group that keeps one inventory
+     * ([newestInGroup] false, see [loadLegacyCombined]), or simply the newest record of a group
+     * that separates gamemodes ([newestInGroup] true, see [loadNewestInGroupResult]).
+     */
+    private suspend fun loadResult(uuid: UUID, group: String, gameMode: GameMode?, newestInGroup: Boolean): LoadResult {
+        val slot = gameMode?.name ?: if (newestInGroup) "newest slot" else "combined slot"
         if (!initialized) {
             Logging.warning("Cannot load: storage not initialized")
             return LoadResult.Failed(IllegalStateException("$name storage is not initialized"))
@@ -86,8 +98,12 @@ abstract class AbstractStorage(
         // The slot the data was actually read from (a legacy per-gamemode entry for the fallback).
         var sourceSlot = gameMode
         val data = try {
-            doLoadPlayerData(uuid, group, gameMode)
-                ?: if (gameMode == null) loadLegacyCombined(uuid, group)?.also { sourceSlot = it.gameMode } else null
+            if (newestInGroup) {
+                doLoadGroupEntries(uuid, group).maxByOrNull { it.timestamp }?.also { if (!it.combined) sourceSlot = it.gameMode }
+            } else {
+                doLoadPlayerData(uuid, group, gameMode)
+                    ?: if (gameMode == null) loadLegacyCombined(uuid, group)?.also { sourceSlot = it.gameMode } else null
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -189,6 +205,10 @@ abstract class AbstractStorage(
      * group); on equal timestamps SURVIVAL, CREATIVE, ADVENTURE, SPECTATOR in that order. The entry
      * is returned as a combined entry, so the next save writes the combined slot, which from then
      * on takes precedence. The per-gamemode entries are left in place untouched.
+     *
+     * Only for a group that keeps one inventory: a group that separates gamemodes has no combined
+     * slot by design, and asks [loadNewestInGroupResult] instead (whose log line would otherwise
+     * claim the group keeps one inventory for all gamemodes).
      */
     private suspend fun loadLegacyCombined(uuid: UUID, group: String): PlayerData? {
         val legacy = doLoadGroupEntries(uuid, group).filter { !it.combined }

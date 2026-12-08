@@ -222,6 +222,58 @@ class CombinedSlotStorageTest {
         assertEquals(4, again.storage.getEntryCount(), "the per-gamemode entries are left in place")
     }
 
+    /** Log lines [block] wrote through [Logging], at any level. */
+    private suspend fun logged(block: suspend () -> Unit): List<String> {
+        val lines = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val handler = object : java.util.logging.Handler() {
+            override fun publish(record: java.util.logging.LogRecord) { lines += record.message }
+            override fun flush() {}
+            override fun close() {}
+        }
+        val logger = Logger.getLogger("CombinedSlotStorageTest")
+        logger.addHandler(handler)
+        try {
+            block()
+        } finally {
+            logger.removeHandler(handler)
+        }
+        return lines.toList()
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
+    @DisplayName("the newest record of a gamemode-separated group is found without claiming the group keeps one inventory")
+    fun newestOfSeparatedGroupIsNotTheLegacyFallback(type: StorageType) = runBlocking {
+        val folder = dataFolder("newest-$type")
+        val service = service(folder, type)
+        service.savePlayerData(data("survival", GameMode.SURVIVAL, Material.DIRT, savedAt = 1_000))
+        service.savePlayerData(data("survival", GameMode.CREATIVE, Material.DIAMOND, savedAt = 3_000))
+        services.removeAt(0).shutdown()
+        val restarted = service(folder, type)
+
+        var newest: PlayerData? = null
+        val lines = logged { newest = restarted.loadPlayerData(uuid, "survival", null) }
+
+        assertEquals(Material.DIAMOND, newest?.mainInventory?.get(0)?.type, "the record saved last")
+        assertEquals(GameMode.CREATIVE, newest!!.gameMode)
+        assertFalse(newest!!.combined, "it stays the CREATIVE slot's record; it is not to be saved as a combined one")
+        assertTrue(lines.none { "keeps one inventory for all gamemodes" in it }, lines.toString())
+        assertEquals(2, restarted.storage.getEntryCount())
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
+    @DisplayName("the old per-gamemode data of a group that keeps one inventory is still reported as such")
+    fun legacyFallbackStillLogged(type: StorageType) = runBlocking {
+        val folder = dataFolder("legacy-log-$type")
+        rawStorage(folder, type).apply {
+            savePlayerData(data("creative", GameMode.SURVIVAL, Material.DIRT, savedAt = 1_000))
+            shutdown()
+        }
+        val lines = logged { service(folder, type).loadPlayerData(uuid, "creative", GameMode.CREATIVE) }
+        assertTrue(lines.any { "Group 'creative' keeps one inventory for all gamemodes" in it }, lines.toString())
+    }
+
     @ParameterizedTest
     @EnumSource(StorageType::class, names = ["YAML", "SQLITE"])
     @DisplayName("legacy entries saved at the same instant resolve to SURVIVAL first")

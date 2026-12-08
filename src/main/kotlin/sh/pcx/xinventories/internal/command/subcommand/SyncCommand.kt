@@ -10,6 +10,9 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import sh.pcx.xinventories.internal.platform.sendMessage
+import net.kyori.adventure.text.Component
+import sh.pcx.xinventories.internal.service.MessageService
+import sh.pcx.xinventories.internal.service.SyncService
 
 /**
  * Command for viewing sync status and managing network synchronization.
@@ -36,123 +39,124 @@ class SyncCommand : Subcommand {
 
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val syncService = plugin.serviceManager.syncService
+        val messages = plugin.serviceManager.messageService
 
         if (syncService == null || !syncService.isEnabled) {
-            sender.sendMessage("§cNetwork sync is not enabled or not connected.")
-            sender.sendMessage("§7Enable sync in config.yml under the 'sync' section.")
+            messages.sendRaw(sender, "sync-not-enabled")
             return true
         }
 
         val action = args.getOrNull(0)?.lowercase() ?: "status"
 
         when (action) {
-            "status" -> showStatus(plugin, sender, syncService)
-            "servers" -> showServers(sender, syncService)
-            "locks" -> showLocks(sender, syncService)
-            "lock" -> checkLock(sender, plugin, syncService, args.getOrNull(1))
-            "unlock" -> forceUnlock(sender, plugin, args.getOrNull(1))
-            "invalidate" -> invalidateCache(sender, plugin, args.getOrNull(1))
-            "stats" -> showStats(sender, syncService)
-            else -> {
-                sender.sendMessage("§cUnknown action: $action")
-                sender.sendMessage("§7Usage: $usage")
-            }
+            "status" -> showStatus(plugin, messages, sender, syncService)
+            "servers" -> showServers(messages, sender, syncService)
+            "locks" -> showLocks(messages, sender, syncService)
+            "lock" -> checkLock(messages, sender, plugin, syncService, args.getOrNull(1))
+            "unlock" -> forceUnlock(messages, sender, plugin, args.getOrNull(1))
+            "invalidate" -> invalidateCache(messages, sender, plugin, args.getOrNull(1))
+            "stats" -> showStats(messages, sender, syncService)
+            else -> messages.sendRaw(sender, "sync-unknown-action", "action" to action, "usage" to usage)
         }
 
         return true
     }
 
-    private fun showStatus(plugin: PluginContext, sender: CommandSender, syncService: sh.pcx.xinventories.internal.service.SyncService) {
-        sender.sendMessage("§6§l=== xInventories Sync Status ===")
-        sender.sendMessage("")
-        sender.sendMessage("§7Server ID: §f${syncService.serverId}")
-        sender.sendMessage("§7Status: ${if (syncService.isEnabled) "§aConnected" else "§cDisconnected"}")
+    /** [holder] with "(this server)" when it is this server. */
+    private fun holderText(messages: MessageService, sender: CommandSender, holder: String, syncService: SyncService): Component =
+        if (holder == syncService.serverId) {
+            messages.getFor(sender, "sync-holder-this-server", "server" to holder)
+        } else {
+            messages.getFor(sender, "sync-holder-other", "server" to holder)
+        }
 
-        val connectedServers = syncService.getConnectedServers()
-        sender.sendMessage("§7Connected Servers: §f${connectedServers.size}")
-
+    private fun showStatus(plugin: PluginContext, messages: MessageService, sender: CommandSender, syncService: SyncService) {
         val stats = syncService.getStats()
-        sender.sendMessage("§7Messages Sent: §f${stats.messagesPublished}")
-        sender.sendMessage("§7Messages Received: §f${stats.messagesReceived}")
-        sender.sendMessage("§7Lock Conflicts: §f${stats.lockConflicts}")
+        // Only reached while sync is enabled (execute checks), so the status is always "connected".
+        messages.sendRaw(sender, "sync-status",
+            "server" to syncService.serverId,
+            "servers" to syncService.getConnectedServers().size.toString(),
+            "sent" to stats.messagesPublished.toString(),
+            "received" to stats.messagesReceived.toString(),
+            "conflicts" to stats.lockConflicts.toString())
 
         if (stats.lastHeartbeat > 0) {
             val lastHeartbeat = Instant.ofEpochMilli(stats.lastHeartbeat)
-            sender.sendMessage("§7Last Heartbeat: §f${timeFormatter.format(lastHeartbeat)}")
+            messages.sendRaw(sender, "sync-last-heartbeat", "time" to timeFormatter.format(lastHeartbeat))
         }
 
         // Show config summary
-        val config = plugin.configManager.mainConfig
         val syncConfig = plugin.serviceManager.syncConfig
         if (syncConfig != null) {
-            sender.sendMessage("")
-            sender.sendMessage("§7Redis: §f${syncConfig.redis.host}:${syncConfig.redis.port}")
-            sender.sendMessage("§7Channel: §f${syncConfig.redis.channel}")
-            sender.sendMessage("§7Heartbeat Interval: §f${syncConfig.heartbeat.intervalSeconds}s")
+            messages.sendRaw(sender, "sync-status-config",
+                "host" to syncConfig.redis.host, "port" to syncConfig.redis.port.toString(),
+                "channel" to syncConfig.redis.channel,
+                "interval" to syncConfig.heartbeat.intervalSeconds.toString())
         }
     }
 
-    private fun showServers(sender: CommandSender, syncService: sh.pcx.xinventories.internal.service.SyncService) {
+    private fun showServers(messages: MessageService, sender: CommandSender, syncService: SyncService) {
         val servers = syncService.getConnectedServers()
 
-        sender.sendMessage("§6§l=== Connected Servers (${servers.size}) ===")
-        sender.sendMessage("")
+        messages.sendRaw(sender, "sync-servers-header", "count" to servers.size.toString())
 
         if (servers.isEmpty()) {
-            sender.sendMessage("§7No other servers detected.")
-            sender.sendMessage("§7(This server: ${syncService.serverId})")
+            messages.sendRaw(sender, "sync-servers-none", "server" to syncService.serverId)
             return
         }
 
         // Add this server first
-        sender.sendMessage("§a• ${syncService.serverId} §7(this server)")
+        messages.sendRaw(sender, "sync-servers-this", "server" to syncService.serverId)
 
         servers.sortedBy { it.serverId }.forEach { server ->
-            val healthColor = if (server.isHealthy) "§a" else "§c"
-            val healthIcon = if (server.isHealthy) "•" else "✗"
-            val lastSeen = formatTimeSince(server.lastHeartbeat.toEpochMilli())
-
-            sender.sendMessage("$healthColor$healthIcon ${server.serverId} §7- ${server.playerCount} players, last seen $lastSeen")
+            val lastSeen = formatTimeSince(messages, sender, server.lastHeartbeat.toEpochMilli())
+            messages.sendRaw(sender, if (server.isHealthy) "sync-servers-healthy" else "sync-servers-unhealthy",
+                "server" to server.serverId, "players" to server.playerCount.toString(), "seen" to lastSeen)
         }
     }
 
     // Lock lookups are Redis round trips; commands run on the main thread, so they go to IO.
 
-    private suspend fun showLocks(sender: CommandSender, syncService: sh.pcx.xinventories.internal.service.SyncService) {
+    private suspend fun showLocks(messages: MessageService, sender: CommandSender, syncService: SyncService) {
         // Get locks from distributed lock manager if available
-        sender.sendMessage("§6§l=== Active Player Locks ===")
-        sender.sendMessage("")
+        messages.sendRaw(sender, "sync-locks-header")
 
         // Check online players for locks
         val online = Bukkit.getOnlinePlayers().map { it.uniqueId to it.name }
+        val unknown = messages.getRawFor(sender, "sync-holder-unknown")
         val lockedPlayers = withContext(Dispatchers.IO) {
             online.mapNotNull { (uuid, name) ->
-                if (syncService.isPlayerLocked(uuid)) name to (syncService.getLockHolder(uuid) ?: "unknown") else null
+                if (syncService.isPlayerLocked(uuid)) name to (syncService.getLockHolder(uuid) ?: unknown) else null
             }
         }
 
         if (lockedPlayers.isEmpty()) {
-            sender.sendMessage("§7No players are currently locked.")
+            messages.sendRaw(sender, "sync-locks-none")
             return
         }
 
         lockedPlayers.forEach { (name, holder) ->
-            val isOurs = holder == syncService.serverId
-            val holderDisplay = if (isOurs) "§a$holder (this server)" else "§e$holder"
-            sender.sendMessage("§7• $name §7- locked by $holderDisplay")
+            sender.sendMessage(messages.getFor(sender, "sync-locks-entry", "player" to name)
+                .append(holderText(messages, sender, holder, syncService)))
         }
     }
 
-    private suspend fun checkLock(sender: CommandSender, plugin: PluginContext, syncService: sh.pcx.xinventories.internal.service.SyncService, playerName: String?) {
+    private suspend fun checkLock(
+        messages: MessageService,
+        sender: CommandSender,
+        plugin: PluginContext,
+        syncService: SyncService,
+        playerName: String?
+    ) {
         if (playerName == null) {
-            sender.sendMessage("§cUsage: /xinv sync lock <player>")
+            messages.sendRaw(sender, "sync-lock-usage")
             return
         }
 
         // Try to find player by name or UUID
         val uuid = PlayerLookup.findUuid(plugin, playerName)
         if (uuid == null) {
-            sender.sendMessage("§cPlayer '$playerName' not found.")
+            messages.sendRaw(sender, "sync-player-not-found", "player" to playerName)
             return
         }
 
@@ -160,64 +164,61 @@ class SyncCommand : Subcommand {
             syncService.isPlayerLocked(uuid) to syncService.getLockHolder(uuid)
         }
 
-        sender.sendMessage("§6§l=== Lock Status: $playerName ===")
-        sender.sendMessage("")
-        sender.sendMessage("§7UUID: §f$uuid")
-        sender.sendMessage("§7Locked: ${if (isLocked) "§aYes" else "§cNo"}")
+        messages.sendRaw(sender, if (isLocked) "sync-lock-status-locked" else "sync-lock-status-unlocked",
+            "player" to playerName, "uuid" to uuid.toString())
 
         if (holder != null) {
-            val isOurs = holder == syncService.serverId
-            sender.sendMessage("§7Held by: ${if (isOurs) "§a$holder (this server)" else "§e$holder"}")
+            sender.sendMessage(messages.getFor(sender, "sync-lock-held-by").append(holderText(messages, sender, holder, syncService)))
         }
     }
 
-    private suspend fun forceUnlock(sender: CommandSender, plugin: PluginContext, playerName: String?) {
+    private suspend fun forceUnlock(messages: MessageService, sender: CommandSender, plugin: PluginContext, playerName: String?) {
         if (!sender.hasPermission("xinventories.command.sync.unlock")) {
-            sender.sendMessage("§cYou don't have permission to force unlock players.")
+            messages.sendRaw(sender, "sync-unlock-no-permission")
             return
         }
 
         if (playerName == null) {
-            sender.sendMessage("§cUsage: /xinv sync unlock <player>")
+            messages.sendRaw(sender, "sync-unlock-usage")
             return
         }
 
         val syncService = plugin.serviceManager.syncService
         if (syncService == null || !syncService.isEnabled) {
-            sender.sendMessage("§cSync service is not available.")
+            messages.sendRaw(sender, "sync-unavailable")
             return
         }
 
         val uuid = PlayerLookup.findUuid(plugin, playerName)
         if (uuid == null) {
-            sender.sendMessage("§cPlayer '$playerName' not found.")
+            messages.sendRaw(sender, "sync-player-not-found", "player" to playerName)
             return
         }
 
         if (!withContext(Dispatchers.IO) { syncService.isPlayerLocked(uuid) }) {
-            sender.sendMessage("§7Player $playerName is not locked.")
+            messages.sendRaw(sender, "sync-unlock-not-locked", "player" to playerName)
             return
         }
 
         syncService.releaseLock(uuid)
-        sender.sendMessage("§aForce released lock for $playerName ($uuid)")
+        messages.sendRaw(sender, "sync-unlocked", "player" to playerName, "uuid" to uuid.toString())
     }
 
-    private suspend fun invalidateCache(sender: CommandSender, plugin: PluginContext, playerName: String?) {
+    private suspend fun invalidateCache(messages: MessageService, sender: CommandSender, plugin: PluginContext, playerName: String?) {
         if (playerName == null) {
-            sender.sendMessage("§cUsage: /xinv sync invalidate <player>")
+            messages.sendRaw(sender, "sync-invalidate-usage")
             return
         }
 
         val syncService = plugin.serviceManager.syncService
         if (syncService == null || !syncService.isEnabled) {
-            sender.sendMessage("§cSync service is not available.")
+            messages.sendRaw(sender, "sync-unavailable")
             return
         }
 
         val uuid = PlayerLookup.findUuid(plugin, playerName)
         if (uuid == null) {
-            sender.sendMessage("§cPlayer '$playerName' not found.")
+            messages.sendRaw(sender, "sync-player-not-found", "player" to playerName)
             return
         }
 
@@ -227,33 +228,32 @@ class SyncCommand : Subcommand {
         // Broadcast to other servers
         syncService.broadcastInvalidation(uuid)
 
-        sender.sendMessage("§aInvalidated cache for $playerName ($uuid) across all servers")
+        messages.sendRaw(sender, "sync-invalidated", "player" to playerName, "uuid" to uuid.toString())
     }
 
-    private fun showStats(sender: CommandSender, syncService: sh.pcx.xinventories.internal.service.SyncService) {
+    private fun showStats(messages: MessageService, sender: CommandSender, syncService: SyncService) {
         val stats = syncService.getStats()
 
-        sender.sendMessage("§6§l=== Sync Statistics ===")
-        sender.sendMessage("")
-        sender.sendMessage("§7Messages Published: §f${stats.messagesPublished}")
-        sender.sendMessage("§7Messages Received: §f${stats.messagesReceived}")
-        sender.sendMessage("§7Locks Acquired: §f${stats.locksAcquired}")
-        sender.sendMessage("§7Locks Released: §f${stats.locksReleased}")
-        sender.sendMessage("§7Lock Conflicts: §f${stats.lockConflicts}")
-        sender.sendMessage("§7Connected Servers: §f${stats.connectedServers}")
+        messages.sendRaw(sender, "sync-stats",
+            "published" to stats.messagesPublished.toString(),
+            "received" to stats.messagesReceived.toString(),
+            "acquired" to stats.locksAcquired.toString(),
+            "released" to stats.locksReleased.toString(),
+            "conflicts" to stats.lockConflicts.toString(),
+            "servers" to stats.connectedServers.toString())
 
         if (stats.lastHeartbeat > 0) {
             val lastHeartbeat = Instant.ofEpochMilli(stats.lastHeartbeat)
-            sender.sendMessage("§7Last Heartbeat: §f${timeFormatter.format(lastHeartbeat)}")
+            messages.sendRaw(sender, "sync-last-heartbeat", "time" to timeFormatter.format(lastHeartbeat))
         }
     }
 
-    private fun formatTimeSince(timestamp: Long): String {
+    private fun formatTimeSince(messages: MessageService, sender: CommandSender, timestamp: Long): String {
         val seconds = (System.currentTimeMillis() - timestamp) / 1000
         return when {
-            seconds < 60 -> "${seconds}s ago"
-            seconds < 3600 -> "${seconds / 60}m ago"
-            else -> "${seconds / 3600}h ago"
+            seconds < 60 -> messages.getRawFor(sender, "sync-seconds-ago").replace("{count}", seconds.toString())
+            seconds < 3600 -> messages.getRawFor(sender, "sync-minutes-ago").replace("{count}", (seconds / 60).toString())
+            else -> messages.getRawFor(sender, "sync-hours-ago").replace("{count}", (seconds / 3600).toString())
         }
     }
 

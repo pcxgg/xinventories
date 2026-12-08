@@ -12,6 +12,7 @@ internal object AdminMessageDefaults {
         putAll(commandHelpXinvHelp())
         putAll(xinvImport())
         putAll(xinvBulk())
+        putAll(xinvSync())
     }
 
     /** Menus: shared buttons. */
@@ -124,5 +125,41 @@ internal object AdminMessageDefaults {
         "bulk-cancel-usage" to "<red>Usage: /xinv bulk cancel <operation-id>",
         "bulk-cancelled" to "<green>Operation '{id}' cancelled.",
         "bulk-cancel-not-found" to "<red>Operation '{id}' not found or already completed.",
+    )
+
+    /** /xinv sync. */
+    private fun xinvSync(): Map<String, String> = mapOf(
+        "sync-not-enabled" to "<red>Network sync is not enabled or not connected.\n<gray>Enable sync in config.yml under the 'sync' section.",
+        "sync-unknown-action" to "<red>Unknown action: {action}\n<gray>Usage: {usage}",
+        "sync-holder-this-server" to "<green>{server} (this server)",
+        "sync-holder-other" to "<yellow>{server}",
+        "sync-holder-unknown" to "unknown",
+        "sync-status" to "<gold><bold>=== xInventories Sync Status ===</bold></gold>\n\n<gray>Server ID: <white>{server}\n<gray>Status: <green>Connected\n<gray>Connected Servers: <white>{servers}\n<gray>Messages Sent: <white>{sent}\n<gray>Messages Received: <white>{received}\n<gray>Lock Conflicts: <white>{conflicts}",
+        "sync-last-heartbeat" to "<gray>Last Heartbeat: <white>{time}",
+        "sync-status-config" to "\n<gray>Redis: <white>{host}:{port}\n<gray>Channel: <white>{channel}\n<gray>Heartbeat Interval: <white>{interval}s",
+        "sync-servers-header" to "<gold><bold>=== Connected Servers ({count}) ===</bold></gold>\n",
+        "sync-servers-none" to "<gray>No other servers detected.\n<gray>(This server: {server})",
+        "sync-servers-this" to "<green>• {server} <gray>(this server)",
+        "sync-servers-healthy" to "<green>• {server} <gray>- {players} players, last seen {seen}",
+        "sync-servers-unhealthy" to "<red>✗ {server} <gray>- {players} players, last seen {seen}",
+        "sync-seconds-ago" to "{count}s ago",
+        "sync-minutes-ago" to "{count}m ago",
+        "sync-hours-ago" to "{count}h ago",
+        "sync-locks-header" to "<gold><bold>=== Active Player Locks ===</bold></gold>\n",
+        "sync-locks-none" to "<gray>No players are currently locked.",
+        "sync-locks-entry" to "<gray>• {player} - locked by ",
+        "sync-lock-usage" to "<red>Usage: /xinv sync lock <player>",
+        "sync-player-not-found" to "<red>Player '{player}' not found.",
+        "sync-lock-status-locked" to "<gold><bold>=== Lock Status: {player} ===</bold></gold>\n\n<gray>UUID: <white>{uuid}\n<gray>Locked: <green>Yes",
+        "sync-lock-status-unlocked" to "<gold><bold>=== Lock Status: {player} ===</bold></gold>\n\n<gray>UUID: <white>{uuid}\n<gray>Locked: <red>No",
+        "sync-lock-held-by" to "<gray>Held by: ",
+        "sync-unlock-no-permission" to "<red>You don't have permission to force unlock players.",
+        "sync-unlock-usage" to "<red>Usage: /xinv sync unlock <player>",
+        "sync-unavailable" to "<red>Sync service is not available.",
+        "sync-unlock-not-locked" to "<gray>Player {player} is not locked.",
+        "sync-unlocked" to "<green>Force released lock for {player} ({uuid})",
+        "sync-invalidate-usage" to "<red>Usage: /xinv sync invalidate <player>",
+        "sync-invalidated" to "<green>Invalidated cache for {player} ({uuid}) across all servers",
+        "sync-stats" to "<gold><bold>=== Sync Statistics ===</bold></gold>\n\n<gray>Messages Published: <white>{published}\n<gray>Messages Received: <white>{received}\n<gray>Locks Acquired: <white>{acquired}\n<gray>Locks Released: <white>{released}\n<gray>Lock Conflicts: <white>{conflicts}\n<gray>Connected Servers: <white>{servers}",
     )
 }

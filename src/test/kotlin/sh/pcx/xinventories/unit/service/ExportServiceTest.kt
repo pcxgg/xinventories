@@ -1,5 +1,7 @@
 package sh.pcx.xinventories.unit.service
 
+import sh.pcx.xinventories.testsupport.useRealMessages
+import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.internal.storage.UnreadableRecordException
 import io.mockk.*
 import kotlinx.coroutines.CoroutineScope
@@ -85,10 +87,14 @@ class ExportServiceTest {
         coEvery { storageService.loadPlayerDataForUpdate(any(), any(), any()) } coAnswers {
             storageService.loadPlayerData(firstArg(), secondArg(), thirdArg())
         }
+        coEvery { storageService.loadPlayerDataResult(any(), any(), any()) } coAnswers {
+            storageService.loadPlayerData(firstArg(), secondArg(), thirdArg())?.let { LoadResult.Found(it) } ?: LoadResult.Missing
+        }
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
         every { plugin.plugin } returns plugin
         every { plugin.dataFolder } returns dataFolder
+        plugin.useRealMessages()
 
         exportService = ExportService(plugin, scope, storageService)
         exportService.initialize()
@@ -471,6 +477,46 @@ class ExportServiceTest {
             val importResult = exportService.importFromFile("error_test.json")
 
             assertFalse(importResult.success)
+        }
+    }
+
+    @Nested
+    @DisplayName("Result text and outages")
+    inner class ResultTextTests {
+
+        @Test
+        @DisplayName("Result text comes from the message files, in the recipient's language")
+        fun resultTextFromMessageFiles() = runTest {
+            coEvery { storageService.loadPlayerData(playerUUID, "survival", null) } returns null
+            assertEquals(
+                "No data found for the player in group 'survival'",
+                exportService.exportPlayer(playerUUID, "survival").message
+            )
+
+            val german = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(java.io.File("src/main/resources/messages_de.yml"))
+            val messages = mockk<sh.pcx.xinventories.internal.service.MessageService>(relaxed = true) {
+                every { getRawFor(any(), any()) } answers { german.getString("messages.${secondArg<String>()}")!! }
+            }
+            every { plugin.serviceManager.messageService } returns messages
+            assertEquals(
+                "Keine Daten für den Spieler in der Gruppe 'survival' gefunden",
+                exportService.exportPlayer(playerUUID, "survival").message
+            )
+            assertEquals("Datei nicht gefunden: nope.json", exportService.validateImport("nope.json").errors.single())
+        }
+
+        @Test
+        @DisplayName("While storage cannot be reached an export reports that, not \"no data\", and an import does not start")
+        fun outage() = runTest {
+            coEvery { storageService.loadPlayerDataResult(playerUUID, "survival", null) } returns
+                LoadResult.Failed(sh.pcx.xinventories.internal.storage.StorageUnavailableException("down"))
+            org.junit.jupiter.api.assertThrows<sh.pcx.xinventories.internal.storage.StorageUnavailableException> {
+                exportService.exportPlayer(playerUUID, "survival")
+            }
+            every { storageService.requireAvailable() } throws sh.pcx.xinventories.internal.storage.StorageUnavailableException("down")
+            org.junit.jupiter.api.assertThrows<sh.pcx.xinventories.internal.storage.StorageUnavailableException> {
+                exportService.importFromFile("any.json")
+            }
         }
     }
 }

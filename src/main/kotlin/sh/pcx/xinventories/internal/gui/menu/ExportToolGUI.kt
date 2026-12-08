@@ -372,19 +372,19 @@ class ExportToolGUI(
                         // Need to get all groups for this player
                         val groupService = plugin.serviceManager.groupService
                         val groups = groupService.getAllGroups()
-                        var lastResult = exportService.exportPlayer(selectedPlayer!!, groups.first().name)
+                        var lastResult = exportService.exportPlayer(selectedPlayer!!, groups.first().name, recipient = player)
 
                         for (group in groups.drop(1)) {
-                            lastResult = exportService.exportPlayer(selectedPlayer, group.name)
+                            lastResult = exportService.exportPlayer(selectedPlayer, group.name, recipient = player)
                         }
                         lastResult
                     } else {
-                        exportService.exportPlayer(selectedPlayer, selectedGroup)
+                        exportService.exportPlayer(selectedPlayer, selectedGroup, recipient = player)
                     }
                 }
                 ExportScope.GROUP -> {
                     if (selectedGroup != null) {
-                        exportService.exportGroup(selectedGroup)
+                        exportService.exportGroup(selectedGroup, recipient = player)
                     } else {
                         sh.pcx.xinventories.internal.service.ExportResult(
                             success = false,
@@ -402,7 +402,7 @@ class ExportToolGUI(
                     var lastPath: String? = null
 
                     for (group in groups) {
-                        val groupResult = exportService.exportGroup(group.name)
+                        val groupResult = exportService.exportGroup(group.name, recipient = player)
                         if (groupResult.success) {
                             totalPlayers += groupResult.playerCount
                             lastPath = groupResult.filePath

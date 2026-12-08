@@ -90,7 +90,7 @@ class ExportCommand : Subcommand {
 
                 messages.sendRaw(sender, "export-in-progress", "target" to "group $groupName")
 
-                val result = exportService.exportGroup(groupName, fileName)
+                val result = exportService.exportGroup(groupName, fileName, recipient = sender)
 
                 if (result.success) {
                     messages.sendRaw(sender, "export-success",
@@ -142,7 +142,8 @@ class ExportCommand : Subcommand {
                 val result = exportService.exportPlayer(
                     playerUUID = targetPlayer.uniqueId,
                     group = group,
-                    fileName = fileName
+                    fileName = fileName,
+                    recipient = sender
                 )
 
                 if (result.success) {

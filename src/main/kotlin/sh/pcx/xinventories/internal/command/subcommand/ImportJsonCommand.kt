@@ -47,7 +47,7 @@ class ImportJsonCommand : Subcommand {
 
                 messages.sendRaw(sender, "import-validating", "file" to filePath)
 
-                val result = exportService.validateImport(filePath)
+                val result = exportService.validateImport(filePath, recipient = sender)
 
                 if (result.valid) {
                     messages.sendRaw(sender, "import-validation-success")
@@ -109,7 +109,8 @@ class ImportJsonCommand : Subcommand {
                 val result = exportService.importFromFile(
                     filePath = filePath,
                     targetGroup = targetGroup,
-                    overwrite = overwrite
+                    overwrite = overwrite,
+                    recipient = sender
                 )
 
                 if (result.success) {
@@ -179,7 +180,8 @@ class ImportJsonCommand : Subcommand {
                     filePath = filePath,
                     targetPlayerUUID = targetPlayer.uniqueId,
                     targetGroup = targetGroup,
-                    overwrite = overwrite
+                    overwrite = overwrite,
+                    recipient = sender
                 )
 
                 if (result.success) {

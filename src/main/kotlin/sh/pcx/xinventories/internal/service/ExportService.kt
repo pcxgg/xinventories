@@ -1,5 +1,8 @@
 package sh.pcx.xinventories.internal.service
 
+import sh.pcx.xinventories.internal.storage.StorageUnavailableException
+import org.bukkit.command.CommandSender
+import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.internal.storage.UnreadableRecordException
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.model.PlayerData
@@ -132,6 +135,13 @@ class ExportService(
     private val scope: CoroutineScope,
     private val storageService: StorageService
 ) {
+    // Results carry text for the admin who asked, in their language (plain text from the message files).
+    private val messages get() = plugin.serviceManager.messageService
+
+    /** This plain text with its `{name}` placeholders filled in. */
+    private fun String.fill(vararg values: Pair<String, String>): String =
+        values.fold(this) { text, (name, value) -> text.replace("{$name}", value) }
+
     private val exportDir: File by lazy {
         File(plugin.plugin.dataFolder, "exports").also { it.mkdirs() }
     }
@@ -172,18 +182,20 @@ class ExportService(
         playerUUID: UUID,
         group: String,
         fileName: String? = null,
-        gameMode: GameMode? = null
+        gameMode: GameMode? = null,
+        recipient: CommandSender? = null
     ): ExportResult {
         return withContext(Dispatchers.IO) {
             try {
-                val playerData = storageService.loadPlayerData(playerUUID, group, gameMode)
-
-                if (playerData == null) {
-                    return@withContext ExportResult(
+                // Unreadable or unreachable is not "no data".
+                val playerData = when (val loaded = storageService.loadPlayerDataResult(playerUUID, group, gameMode)) {
+                    is LoadResult.Found -> loaded.data
+                    is LoadResult.Failed -> throw loaded.error
+                    LoadResult.Missing -> return@withContext ExportResult(
                         success = false,
                         filePath = null,
                         playerCount = 0,
-                        message = "No data found for player in group '$group'"
+                        message = messages.getRawFor(recipient, "export-text-no-data").fill("group" to group)
                     )
                 }
 
@@ -202,15 +214,17 @@ class ExportService(
                     success = true,
                     filePath = outputFile.absolutePath,
                     playerCount = 1,
-                    message = "Exported to ${outputFile.name}"
+                    message = messages.getRawFor(recipient, "export-text-exported").fill("file" to outputFile.name)
                 )
+            } catch (e: StorageUnavailableException) {
+                throw e
             } catch (e: Exception) {
                 Logging.error("Failed to export player $playerUUID", e)
                 ExportResult(
                     success = false,
                     filePath = null,
                     playerCount = 0,
-                    message = "Export failed: ${e.message}"
+                    message = messages.getRawFor(recipient, "export-text-failed").fill("error" to e.message.orEmpty())
                 )
             }
         }
@@ -225,7 +239,8 @@ class ExportService(
      */
     suspend fun exportGroup(
         group: String,
-        fileName: String? = null
+        fileName: String? = null,
+        recipient: CommandSender? = null
     ): ExportResult {
         return withContext(Dispatchers.IO) {
             try {
@@ -246,7 +261,7 @@ class ExportService(
                         success = false,
                         filePath = null,
                         playerCount = 0,
-                        message = "No players found in group '$group'"
+                        message = messages.getRawFor(recipient, "export-text-no-players").fill("group" to group)
                     )
                 }
 
@@ -272,15 +287,17 @@ class ExportService(
                     success = true,
                     filePath = outputFile.absolutePath,
                     playerCount = exportedPlayers.size,
-                    message = "Exported ${exportedPlayers.size} players to ${outputFile.name}"
+                    message = messages.getRawFor(recipient, "export-text-exported-players").fill("count" to exportedPlayers.size.toString(), "file" to outputFile.name)
                 )
+            } catch (e: StorageUnavailableException) {
+                throw e
             } catch (e: Exception) {
                 Logging.error("Failed to export group $group", e)
                 ExportResult(
                     success = false,
                     filePath = null,
                     playerCount = 0,
-                    message = "Export failed: ${e.message}"
+                    message = messages.getRawFor(recipient, "export-text-failed").fill("error" to e.message.orEmpty())
                 )
             }
         }
@@ -292,7 +309,7 @@ class ExportService(
      * @param filePath Path to the JSON file
      * @return ValidationResult with details about the file
      */
-    suspend fun validateImport(filePath: String): ValidationResult {
+    suspend fun validateImport(filePath: String, recipient: CommandSender? = null): ValidationResult {
         return withContext(Dispatchers.IO) {
             try {
                 val file = resolveFile(filePath)
@@ -301,7 +318,7 @@ class ExportService(
                         version = null,
                         playerCount = 0,
                         groupName = null,
-                        errors = listOf("File not found: $filePath"),
+                        errors = listOf(messages.getRawFor(recipient, "export-text-file-not-found").fill("file" to filePath)),
                         warnings = emptyList()
                     )
 
@@ -312,19 +329,19 @@ class ExportService(
                 // Try parsing as single player export first
                 try {
                     val singleExport = json.decodeFromString<PlayerExportData>(content)
-                    return@withContext validateSingleExport(singleExport, errors, warnings)
+                    return@withContext validateSingleExport(singleExport, errors, warnings, recipient)
                 } catch (e: Exception) {
                     // Try as bulk export
                     try {
                         val bulkExport = json.decodeFromString<BulkExportData>(content)
-                        return@withContext validateBulkExport(bulkExport, errors, warnings)
+                        return@withContext validateBulkExport(bulkExport, errors, warnings, recipient)
                     } catch (e2: Exception) {
                         return@withContext ValidationResult(
                             valid = false,
                             version = null,
                             playerCount = 0,
                             groupName = null,
-                            errors = listOf("Invalid JSON format: ${e2.message}"),
+                            errors = listOf(messages.getRawFor(recipient, "export-text-invalid-json").fill("error" to e2.message.orEmpty())),
                             warnings = emptyList()
                         )
                     }
@@ -335,7 +352,7 @@ class ExportService(
                     version = null,
                     playerCount = 0,
                     groupName = null,
-                    errors = listOf("Validation failed: ${e.message}"),
+                    errors = listOf(messages.getRawFor(recipient, "export-text-validation-failed").fill("error" to e.message.orEmpty())),
                     warnings = emptyList()
                 )
             }
@@ -355,8 +372,11 @@ class ExportService(
         filePath: String,
         targetPlayerUUID: UUID? = null,
         targetGroup: String? = null,
-        overwrite: Boolean = false
+        overwrite: Boolean = false,
+        recipient: CommandSender? = null
     ): ImportResult {
+        // Not while storage cannot be reached: nothing could be checked or saved.
+        storageService.requireAvailable()
         return withContext(Dispatchers.IO) {
             try {
                 val file = resolveFile(filePath)
@@ -365,8 +385,8 @@ class ExportService(
                         playersImported = 0,
                         playersSkipped = 0,
                         playersFailed = 0,
-                        errors = listOf("File not found: $filePath"),
-                        message = "Import failed: File not found"
+                        errors = listOf(messages.getRawFor(recipient, "export-text-file-not-found").fill("file" to filePath)),
+                        message = messages.getRawFor(recipient, "export-text-import-file-not-found")
                     )
 
                 val content = file.readText()
@@ -374,20 +394,20 @@ class ExportService(
                 // Try parsing as single player export first
                 try {
                     val singleExport = json.decodeFromString<PlayerExportData>(content)
-                    return@withContext importSinglePlayer(singleExport, targetPlayerUUID, targetGroup, overwrite)
+                    return@withContext importSinglePlayer(singleExport, targetPlayerUUID, targetGroup, overwrite, recipient)
                 } catch (e: Exception) {
                     // Try as bulk export
                     try {
                         val bulkExport = json.decodeFromString<BulkExportData>(content)
-                        return@withContext importBulkExport(bulkExport, targetGroup, overwrite)
+                        return@withContext importBulkExport(bulkExport, targetGroup, overwrite, recipient)
                     } catch (e2: Exception) {
                         return@withContext ImportResult(
                             success = false,
                             playersImported = 0,
                             playersSkipped = 0,
                             playersFailed = 0,
-                            errors = listOf("Invalid JSON format: ${e2.message}"),
-                            message = "Import failed: Invalid JSON format"
+                            errors = listOf(messages.getRawFor(recipient, "export-text-invalid-json").fill("error" to e2.message.orEmpty())),
+                            message = messages.getRawFor(recipient, "export-text-import-invalid-json")
                         )
                     }
                 }
@@ -398,8 +418,8 @@ class ExportService(
                     playersImported = 0,
                     playersSkipped = 0,
                     playersFailed = 0,
-                    errors = listOf("Import failed: ${e.message}"),
-                    message = "Import failed: ${e.message}"
+                    errors = listOf(messages.getRawFor(recipient, "export-text-import-failed").fill("error" to e.message.orEmpty())),
+                    message = messages.getRawFor(recipient, "export-text-import-failed").fill("error" to e.message.orEmpty())
                 )
             }
         }
@@ -539,24 +559,25 @@ class ExportService(
     private fun validateSingleExport(
         export: PlayerExportData,
         errors: MutableList<String>,
-        warnings: MutableList<String>
+        warnings: MutableList<String>,
+        recipient: CommandSender?
     ): ValidationResult {
         // Validate UUID
         try {
             UUID.fromString(export.player.uuid)
         } catch (e: Exception) {
-            errors.add("Invalid player UUID: ${export.player.uuid}")
+            errors.add(messages.getRawFor(recipient, "export-text-invalid-uuid").fill("uuid" to export.player.uuid))
         }
 
         // Check version
         if (export.version != "1.1.0") {
-            warnings.add("Export version ${export.version} may not be fully compatible")
+            warnings.add(messages.getRawFor(recipient, "export-text-version-warning").fill("version" to export.version))
         }
 
         // Validate inventory data exists
         val itemCount = export.data.inventory.size + export.data.armor.size + export.data.enderChest.size
         if (itemCount == 0 && export.data.offhand == null) {
-            warnings.add("Export contains no items")
+            warnings.add(messages.getRawFor(recipient, "export-text-no-items"))
         }
 
         return ValidationResult(
@@ -572,15 +593,16 @@ class ExportService(
     private fun validateBulkExport(
         export: BulkExportData,
         errors: MutableList<String>,
-        warnings: MutableList<String>
+        warnings: MutableList<String>,
+        recipient: CommandSender?
     ): ValidationResult {
         if (export.players.isEmpty()) {
-            errors.add("Export contains no players")
+            errors.add(messages.getRawFor(recipient, "export-text-no-players-in-file"))
         }
 
         // Check version
         if (export.version != "1.1.0") {
-            warnings.add("Export version ${export.version} may not be fully compatible")
+            warnings.add(messages.getRawFor(recipient, "export-text-version-warning").fill("version" to export.version))
         }
 
         // Validate each player
@@ -594,7 +616,7 @@ class ExportService(
         }
 
         if (invalidPlayers > 0) {
-            warnings.add("$invalidPlayers player(s) have invalid UUIDs")
+            warnings.add(messages.getRawFor(recipient, "export-text-invalid-uuids").fill("count" to invalidPlayers.toString()))
         }
 
         return ValidationResult(
@@ -611,7 +633,8 @@ class ExportService(
         export: PlayerExportData,
         targetPlayerUUID: UUID?,
         targetGroup: String?,
-        overwrite: Boolean
+        overwrite: Boolean,
+        recipient: CommandSender?
     ): ImportResult {
         val uuid = targetPlayerUUID ?: try {
             UUID.fromString(export.player.uuid)
@@ -621,8 +644,8 @@ class ExportService(
                 playersImported = 0,
                 playersSkipped = 0,
                 playersFailed = 1,
-                errors = listOf("Invalid player UUID: ${export.player.uuid}"),
-                message = "Import failed: Invalid player UUID"
+                errors = listOf(messages.getRawFor(recipient, "export-text-invalid-uuid").fill("uuid" to export.player.uuid)),
+                message = messages.getRawFor(recipient, "export-text-import-invalid-uuid")
             )
         }
 
@@ -638,8 +661,8 @@ class ExportService(
                 playersImported = 0,
                 playersSkipped = 0,
                 playersFailed = 1,
-                errors = listOf("Not imported: ${e.message}"),
-                message = "Import failed: the stored data of ${export.player.name} could not be read and was left as it is"
+                errors = listOf(messages.getRawFor(recipient, "export-text-not-imported").fill("error" to e.message.orEmpty())),
+                message = messages.getRawFor(recipient, "export-text-import-unreadable").fill("player" to export.player.name)
             )
         }
         if (existingData != null && !overwrite) {
@@ -649,7 +672,7 @@ class ExportService(
                 playersSkipped = 1,
                 playersFailed = 0,
                 errors = emptyList(),
-                message = "Skipped: Data already exists for player (use --overwrite to replace)"
+                message = messages.getRawFor(recipient, "export-text-skipped-exists")
             )
         }
 
@@ -665,7 +688,7 @@ class ExportService(
                 playersSkipped = 0,
                 playersFailed = 0,
                 errors = emptyList(),
-                message = "Successfully imported player ${export.player.name}"
+                message = messages.getRawFor(recipient, "export-text-imported-player").fill("player" to export.player.name)
             )
         } else {
             return ImportResult(
@@ -673,8 +696,8 @@ class ExportService(
                 playersImported = 0,
                 playersSkipped = 0,
                 playersFailed = 1,
-                errors = listOf("Failed to save player data"),
-                message = "Import failed: Could not save player data"
+                errors = listOf(messages.getRawFor(recipient, "export-text-save-failed")),
+                message = messages.getRawFor(recipient, "export-text-import-save-failed")
             )
         }
     }
@@ -682,7 +705,8 @@ class ExportService(
     private suspend fun importBulkExport(
         export: BulkExportData,
         targetGroup: String?,
-        overwrite: Boolean
+        overwrite: Boolean,
+        recipient: CommandSender?
     ): ImportResult {
         val group = targetGroup ?: export.group
         var imported = 0
@@ -710,18 +734,17 @@ class ExportService(
                     imported++
                 } else {
                     failed++
-                    errors.add("Failed to save: ${playerExport.player.name}")
+                    errors.add(messages.getRawFor(recipient, "export-text-save-failed-player").fill("player" to playerExport.player.name))
                 }
             } catch (e: Exception) {
                 failed++
-                errors.add("Error importing ${playerExport.player.name}: ${e.message}")
+                errors.add(messages.getRawFor(recipient, "export-text-import-error-player").fill("player" to playerExport.player.name, "error" to e.message.orEmpty()))
             }
         }
 
-        val message = StringBuilder()
-        message.append("Imported $imported player(s)")
-        if (skipped > 0) message.append(", skipped $skipped")
-        if (failed > 0) message.append(", failed $failed")
+        val message = messages.getRawFor(recipient, "export-text-bulk-summary").fill(
+            "imported" to imported.toString(), "skipped" to skipped.toString(), "failed" to failed.toString()
+        )
 
         Logging.info("Bulk import to group $group: imported=$imported, skipped=$skipped, failed=$failed")
 
@@ -731,7 +754,7 @@ class ExportService(
             playersSkipped = skipped,
             playersFailed = failed,
             errors = errors,
-            message = message.toString()
+            message = message
         )
     }
 

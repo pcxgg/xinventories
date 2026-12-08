@@ -38,22 +38,22 @@ enum class Dependency(
     KOTLINX_SERIALIZATION_CORE(
         "org.jetbrains.kotlinx",
         "kotlinx-serialization-core-jvm",
-        "1.11.0",
-        "9KgBxkfUNRMnzZ4axBE+K+nqN6ZKsKuuJpwlpS4o810="
+        "1.13.0",
+        "2y65j1haQIlwznJq+d+6zL3+XfSYzNnbqZGNIIl0MC0="
     ),
 
     KOTLINX_SERIALIZATION_JSON(
         "org.jetbrains.kotlinx",
         "kotlinx-serialization-json-jvm",
-        "1.11.0",
-        "VjoltOtckSiunCR589GlxE3NF2ESuRzwNoLpBuulyTU="
+        "1.13.0",
+        "OJsN2bS5UtuInBYKJHixy+VGgIBPUxV1YQg4nb6d8lE="
     ),
 
     CAFFEINE(
         "com.github.ben-manes.caffeine",
         "caffeine",
-        "3.2.4",
-        "nZ0s/Wgf2Sct7T0nyZMNsS+J9zI0WXWqET68Iju/EiQ="
+        "3.3.1",
+        "H5FtBSo/jAwQlR80PwQ/F2/y08L544DhXwvmc8XmfEg="
     ),
 
     HIKARICP(
@@ -66,29 +66,29 @@ enum class Dependency(
     SLF4J_API(
         "org.slf4j",
         "slf4j-api",
-        "2.0.16",
-        "oSV43eG6AL2bgW04iguHmSjQC6s8g8JA9wE79BlsV5o="
+        "2.0.20",
+        "fhRGSZs1lnXYqr5q8t6GuF5yrooqkywLQNDlulcJdDk="
     ),
 
     JEDIS(
         "redis.clients",
         "jedis",
-        "7.5.2",
-        "/FoLQ33g4g9JTHfDaBFECZ8hsRq+jX6HNhx26DTwbyQ="
+        "8.1.0",
+        "HTS2lKJIHK+Rh8sJY1tcY58COJPuZvyoY4FVo3MgUZY="
     ),
 
     COMMONS_POOL2(
         "org.apache.commons",
         "commons-pool2",
-        "2.12.0",
-        "bTvRjfhBDz4xsDGspYLMEJNCNYpionWevQxM3zDQb4s="
+        "2.13.1",
+        "93pQYNaTapFEAjWEIy+d4/Ikjxq/4Vbp0xeV8YdwZ08="
     ),
 
     GSON(
         "com.google.code.gson",
         "gson",
-        "2.12.1",
-        "6+4T1ft0d81/HMAQ4MNW34yoBwlxUkjal/eeNcy0++w="
+        "2.15.0",
+        "ltPdhD3CkR3gHNq81QBky56GA1MQKgp4yW/YM9OW/H0="
     ),
 
     // JDBC drivers the server does not ship (it ships MySQL's and SQLite's). Downloaded by
@@ -97,15 +97,15 @@ enum class Dependency(
     MARIADB_JDBC(
         "org.mariadb.jdbc",
         "mariadb-java-client",
-        "3.5.11",
-        "QmBBeLnlfsCO4ANQeZYVFvCG5FXQFB8LIsbv8p+y//Q="
+        "4.0.0",
+        "uxIR2sWe9MVLeorUdVqRPTbS6Bs0yh1Muf+p1WM98B8="
     ),
 
     POSTGRESQL_JDBC(
         "org.postgresql",
         "postgresql",
-        "42.7.14",
-        "c5FFJzBaQMzlBLDT2QsjyvVlE2kS1geuiufFiVUSMyw="
+        "42.7.15",
+        "l3b8pi38hPMS1cGv+Xkfbzz1bVGKjspKOo3KepXviIE="
     );
 
     val mavenPath: String

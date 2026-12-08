@@ -24,15 +24,20 @@ version = '1.3.0'
 ext {
     kotlinVersion = '2.5.0'
     coroutinesVersion = '1.11.0'
-    serializationVersion = '1.11.0'
-    caffeineVersion = '3.2.4'
+    serializationVersion = '1.13.0'
+    caffeineVersion = '3.3.1'
     hikariVersion = '7.1.0'
-    jedisVersion = '7.5.2'
-    slf4jVersion = '2.0.16'
-    commonsPool2Version = '2.12.0'
-    gsonVersion = '2.12.1'
-    // Adventure as Paper 1.20.5 ships it; see the main compileOnly dependencies.
+    jedisVersion = '8.1.0'
+    slf4jVersion = '2.0.20'
+    commonsPool2Version = '2.13.1'
+    gsonVersion = '2.15.0'
+    // Adventure as Paper 1.20.5 ships it; see the main compileOnly dependencies. Held back on
+    // purpose: the main source set compiles against the oldest Adventure a supported Paper has.
     adventureVersion = '4.17.0'
+    // Adventure the loader downloads on Spigot, which ships none: the newest 4.x. Code compiled
+    // against 4.17.0 runs on it, and ApiCompatibilityTest checks the main classes against it with
+    // the Spigot 1.20.6 API. It stays on 4.x: 5.x is a different API generation.
+    adventureSpigotVersion = '4.26.1'
 
     // Runtime dependencies with SHA-256 checksums (Base64 encoded)
     // These are downloaded by XInventoriesLoader on servers without Paper's library loader
@@ -42,41 +47,41 @@ ext {
         [group: 'org.jetbrains.kotlinx', artifact: 'kotlinx-coroutines-core-jvm', version: coroutinesVersion,
          sha256: '0ddaoB3/u00cUg5n5MTn9fYXRxjny0YyQSUD8vDmBPo='],
         [group: 'org.jetbrains.kotlinx', artifact: 'kotlinx-serialization-core-jvm', version: serializationVersion,
-         sha256: '9KgBxkfUNRMnzZ4axBE+K+nqN6ZKsKuuJpwlpS4o810='],
+         sha256: '2y65j1haQIlwznJq+d+6zL3+XfSYzNnbqZGNIIl0MC0='],
         [group: 'org.jetbrains.kotlinx', artifact: 'kotlinx-serialization-json-jvm', version: serializationVersion,
-         sha256: 'VjoltOtckSiunCR589GlxE3NF2ESuRzwNoLpBuulyTU='],
+         sha256: 'OJsN2bS5UtuInBYKJHixy+VGgIBPUxV1YQg4nb6d8lE='],
         [group: 'com.github.ben-manes.caffeine', artifact: 'caffeine', version: caffeineVersion,
-         sha256: 'nZ0s/Wgf2Sct7T0nyZMNsS+J9zI0WXWqET68Iju/EiQ='],
+         sha256: 'H5FtBSo/jAwQlR80PwQ/F2/y08L544DhXwvmc8XmfEg='],
         [group: 'com.zaxxer', artifact: 'HikariCP', version: hikariVersion,
          sha256: 'K+RcZBuEHoHfhykuGB8sIDUAxfDpoWdvE1knOH889As='],
         [group: 'org.slf4j', artifact: 'slf4j-api', version: slf4jVersion,
-         sha256: 'oSV43eG6AL2bgW04iguHmSjQC6s8g8JA9wE79BlsV5o='],
+         sha256: 'fhRGSZs1lnXYqr5q8t6GuF5yrooqkywLQNDlulcJdDk='],
         [group: 'redis.clients', artifact: 'jedis', version: jedisVersion,
-         sha256: '/FoLQ33g4g9JTHfDaBFECZ8hsRq+jX6HNhx26DTwbyQ='],
+         sha256: 'HTS2lKJIHK+Rh8sJY1tcY58COJPuZvyoY4FVo3MgUZY='],
         [group: 'org.apache.commons', artifact: 'commons-pool2', version: commonsPool2Version,
-         sha256: 'bTvRjfhBDz4xsDGspYLMEJNCNYpionWevQxM3zDQb4s='],
+         sha256: '93pQYNaTapFEAjWEIy+d4/Ikjxq/4Vbp0xeV8YdwZ08='],
         [group: 'com.google.code.gson', artifact: 'gson', version: gsonVersion,
-         sha256: '6+4T1ft0d81/HMAQ4MNW34yoBwlxUkjal/eeNcy0++w=']
+         sha256: 'ltPdhD3CkR3gHNq81QBky56GA1MQKgp4yW/YM9OW/H0=']
     ]
 
     // Adventure for servers that do not ship it (Spigot). Downloaded by XInventoriesLoader only when
-    // the server has no net.kyori.adventure classes; Paper always has them. Same version as the
-    // main source set compiles against.
+    // the server has no net.kyori.adventure classes; Paper always has them. The newest 4.x
+    // (adventureSpigotVersion), not the 4.17.0 the main source set compiles against.
     adventureRuntimeDeps = [
-        [group: 'net.kyori', artifact: 'adventure-api', version: adventureVersion,
-         sha256: 'FcjC6xpp2LG8kU9VQ1PajufPB0wFyAdNqYmK7lxw0Ng='],
-        [group: 'net.kyori', artifact: 'adventure-key', version: adventureVersion,
-         sha256: 'jlz1cGEtbM7flDrBcWpEneLdWpAge33m9zwCNpNbdm4='],
+        [group: 'net.kyori', artifact: 'adventure-api', version: adventureSpigotVersion,
+         sha256: 'VR5Ta56oaPMOcseQCjCbNRJO59SIn6OzrtCRApl1GiY='],
+        [group: 'net.kyori', artifact: 'adventure-key', version: adventureSpigotVersion,
+         sha256: '7sFy1j23e0Drer7rJfZe7eqJvTAmTQV7aLEv7Lcxvl4='],
         [group: 'net.kyori', artifact: 'examination-api', version: '1.3.0',
          sha256: 'ySN//ssFQo9u/4YhYkascM4LR7BMCOp8o1Ag/eV/hJI='],
         [group: 'net.kyori', artifact: 'examination-string', version: '1.3.0',
          sha256: 'fQH8JaS7OvDhZiaFRV9FQfv0YmIW6lhG5FXBSR4Va4w='],
-        [group: 'net.kyori', artifact: 'adventure-text-minimessage', version: adventureVersion,
-         sha256: 'g3Kp6bwMCuIdYObObihKgcbJbR7DmPgIglAVxvYCUvU='],
-        [group: 'net.kyori', artifact: 'adventure-text-serializer-legacy', version: adventureVersion,
-         sha256: 'nUlVVC5A61tB2+0XKygmrPHL40BeAC8zYOsupXjVNro='],
-        [group: 'net.kyori', artifact: 'adventure-text-serializer-plain', version: adventureVersion,
-         sha256: 'Im1KPSxCt3J98RoCppjGxkR1OEcF3RK/Asf2l0R5nC4=']
+        [group: 'net.kyori', artifact: 'adventure-text-minimessage', version: adventureSpigotVersion,
+         sha256: 'HUNFHpr0cyUtyK8+gIQjjVzmitQ68OO3OD6z1LY//58='],
+        [group: 'net.kyori', artifact: 'adventure-text-serializer-legacy', version: adventureSpigotVersion,
+         sha256: 'chEHvCE1ckVN8b++Q426Yw4wRXVQx1C3oVSzXcMmSqg='],
+        [group: 'net.kyori', artifact: 'adventure-text-serializer-plain', version: adventureSpigotVersion,
+         sha256: 'Obm/5XkPZFYF/1RkOCwOBiR29I+b+yVIgB8nXxL69AU=']
     ]
 }
 
@@ -599,21 +604,22 @@ tasks.register('e2eServerJarSpigot') {
 }
 
 dependencies {
-    def adventureCheck = ['adventure-api', 'adventure-key', 'adventure-text-minimessage',
-                          'adventure-text-serializer-legacy', 'adventure-text-serializer-plain'].collect {
-        "net.kyori:${it}:${adventureVersion}"
-    } + ['net.kyori:examination-api:1.3.0', 'net.kyori:examination-string:1.3.0']
+    // Paper 1.20.6 ships Adventure 4.17.0; on Spigot the loader downloads adventureSpigotVersion.
+    def adventureCheck = { String version ->
+        ['adventure-api', 'adventure-key', 'adventure-text-minimessage',
+         'adventure-text-serializer-legacy', 'adventure-text-serializer-plain'].collect {
+            "net.kyori:${it}:${version}"
+        } + ['net.kyori:examination-api:1.3.0', 'net.kyori:examination-string:1.3.0']
+    }
     apiCheckPaperOldest 'io.papermc.paper:paper-api:1.20.6-R0.1-SNAPSHOT'
     apiCheckSpigotOldest 'org.spigotmc:spigot-api:1.20.6-R0.1-20240613.150924-57'
     apiCheckSpigotOldest 'net.md-5:bungeecord-chat:1.20-R0.2'
-    adventureCheck.each {
-        apiCheckPaperOldest it
-        apiCheckSpigotOldest it
-    }
+    adventureCheck(adventureVersion).each { apiCheckPaperOldest it }
+    adventureCheck(adventureSpigotVersion).each { apiCheckSpigotOldest it }
     apiCheckPaperNewest 'io.papermc.paper:paper-api:26.3.build.181-stable'
     // Keep in sync with loader/Dependency.kt (JdbcDriversTest fails otherwise).
-    jdbcDriverJars 'org.mariadb.jdbc:mariadb-java-client:3.5.11'
-    jdbcDriverJars 'org.postgresql:postgresql:42.7.14'
+    jdbcDriverJars 'org.mariadb.jdbc:mariadb-java-client:4.0.0'
+    jdbcDriverJars 'org.postgresql:postgresql:42.7.15'
 }
 
 test {

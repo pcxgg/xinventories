@@ -43,6 +43,28 @@ class ApiCompatibilityTest {
         assertEquals(downloaded.sorted(), checked.sorted())
     }
 
+    @Test
+    fun `the Adventure the loader downloads on Spigot has the checksums of the jars checked against`() {
+        val apiPath = System.getProperty("apiCheck.spigotOldest")
+        assumeTrue(apiPath != null, "run through Gradle's test task")
+        val jars = apiPath!!.split(File.pathSeparator).map(::File).associateBy { it.name }
+        sh.pcx.xinventories.loader.RuntimeDependencies.ADVENTURE.forEach { (_, artifact, version, sha256) ->
+            val jar = jars["$artifact-$version.jar"]
+            assertTrue(jar != null, "$artifact-$version.jar is not in apiCheck.spigotOldest")
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(jar!!.readBytes())
+            assertEquals(java.util.Base64.getEncoder().encodeToString(digest), sha256, "checksum of $artifact $version")
+        }
+    }
+
+    @Test
+    fun `the oldest Paper is checked against the Adventure 4_17_0 it ships`() {
+        val apiPath = System.getProperty("apiCheck.paperOldest")
+        assumeTrue(apiPath != null, "run through Gradle's test task")
+        val adventure = apiPath!!.split(File.pathSeparator).map { File(it).name }.filter { it.startsWith("adventure") }
+        assertTrue(adventure.isNotEmpty(), "no Adventure jars in apiCheck.paperOldest")
+        adventure.forEach { assertTrue(it.endsWith("-4.17.0.jar"), "$it is not Adventure 4.17.0") }
+    }
+
     private fun check(property: String, owners: List<String>) {
         val apiPath = System.getProperty(property)
         val mainPath = System.getProperty("apiCheck.mainClasses")

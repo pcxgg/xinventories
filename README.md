@@ -462,7 +462,7 @@ loads is copied to `<name>.last-good.yml` (`config.last-good.yml`, `groups.last-
 - Required for multi-server setups (BungeeCord/Velocity networks)
 - `type: mysql` uses the MySQL driver the server ships. `type: mariadb` uses the `mysql` settings
   with MariaDB's own driver; `type: postgresql` has a `postgresql` section of its own. The MariaDB
-  (3.5.11) and PostgreSQL (42.7.14) drivers are downloaded from Maven Central into
+  (4.0.0) and PostgreSQL (42.7.15) drivers are downloaded from Maven Central into
   `plugins/xInventories/libraries/` the first time they are needed and checked against a SHA-256
   checksum before use, so the server needs internet access once.
 - `use-ssl` encrypts the connection without checking the certificate (MySQL `sslMode=REQUIRED`,

@@ -79,6 +79,8 @@ object Versions {
     /** [bukkitVersion] without the `-R0.1-SNAPSHOT` style suffix Bukkit adds: `26.3`. */
     fun minecraftOf(bukkitVersion: String?): String {
         if (bukkitVersion == null) return ""
+        // The leading run of numbers: Paper 26.x answers "26.3.build.273-stable".
+        Regex("^\\d+(?:\\.\\d+)*").find(bukkitVersion)?.let { return it.value }
         val dash = bukkitVersion.indexOf('-')
         return if (dash < 0) bukkitVersion else bukkitVersion.substring(0, dash)
     }

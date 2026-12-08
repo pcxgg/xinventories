@@ -5,7 +5,7 @@
 #  /_/\_\_|_| |_|\_/ \___|_| |_|\__\___/|_|  |_|\___||___/
 #
 # xInventories Configuration
-# Documentation: https://docs.pcx.gg/xinventories
+# Documentation: https://docs.pcx.sh/xinventories
 
 # Storage backend configuration
 storage:

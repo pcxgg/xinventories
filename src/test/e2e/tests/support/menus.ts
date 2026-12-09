@@ -34,6 +34,13 @@ export function playerMenuEntries(): string[] {
     return ['xinv vault', `xinv mine view ${NETHER_GROUP}`];
 }
 
+/**
+ * The entries of the version and death lists. Never clicked by the fuzzer (a right click restores,
+ * shift-right deletes); the crawler, whose clicks are left clicks, opens the first one, which
+ * previews it (Preview: and Death Preview:, fuzzed with the menus that show stored items).
+ */
+const HISTORY_ENTRIES: NeverClick = { menu: /^(Versions|Deaths): /, item: /^(Version|Death) #/ };
+
 /** The menus that edit group configuration: a click there changes groups.yml or config.yml. */
 const CONFIG_MENUS = /^(Worlds|Patterns|Settings|Conditions|Item Restrictions): |^Shared Slots Editor$|^World Management$/;
 
@@ -59,7 +66,8 @@ export const NEVER_CLICK: NeverClick[] = [
     { menu: /^Import Wizard/, item: /Start Import/ },
     // Version and death entries: a right click restores over the bot's inventory, shift-right
     // deletes; the preview menus restore with their own button. Covered by their own specs.
-    { menu: /^(Versions|Deaths): /, item: /^(Version|Death) #|Create Snapshot/ },
+    HISTORY_ENTRIES,
+    { menu: /^(Versions|Deaths): /, item: /^Create Snapshot$/ },
     { menu: /^(Preview|Death Preview): /, item: /^Restore This (Version|Death)$/ },
     // The group editor's delete, the template manager's create (from the bot's inventory), apply and delete.
     { item: /^Delete Group$|^Delete Template$|^Apply to Player$|^Create New Template$|^Create Template$/ },
@@ -121,8 +129,11 @@ export function neverClickOn(platform: string | null | undefined): NeverClick[] 
 export function crawlSkip(botName: string, platform?: string | null): NeverClick[] {
     const listed: NeverClick[] = [];
     for (let slot = 1; slot < 54; slot++) listed.push({ menu: /^Select (Material|Enchantment)$/, slot });
+    // Of the version and death entries (from slot 10 on) only the first: the others lead to the
+    // same preview menu.
+    for (let slot = 11; slot < 45; slot++) listed.push({ menu: /^(Versions|Deaths): /, slot });
     return [
-        ...neverClickOn(platform),
+        ...neverClickOn(platform).filter(rule => rule !== HISTORY_ENTRIES),
         { item: /^(minecraft:)?(gray|black|light_gray)_stained_glass_pane$/ },
         { menu: /^Editing: / },
         { menu: /^Compare: / },
@@ -144,8 +155,10 @@ export function crawlSkip(botName: string, platform?: string | null): NeverClick
 export const EXPECTED_GAINS: ExpectedGain[] = [];
 
 /**
- * Gives the bot what the entry commands need: op, and a stored nether inventory (for `/xinv mine
- * view nether`), by walking it into the nether with an item and back.
+ * Gives the bot what the entry commands need: op, a stored nether inventory (for `/xinv mine
+ * view nether`), by walking it into the nether with an item and back, and a death on record (so
+ * the death list has an entry whose preview the crawler opens), with nothing in the inventory, so
+ * nothing drops that the bot could pick up again later.
  */
 export async function prepareMenuPlayer(ctx: { player: PlayerWrapper; server: ServerWrapper }): Promise<void> {
     const { player, server } = ctx;
@@ -158,6 +171,26 @@ export async function prepareMenuPlayer(ctx: { player: PlayerWrapper; server: Se
     await sleep(700);
     await toOverworld({ player, server }, home);
     await expect(player).toHaveReceivedMessage('→ survival', { timeout: 10000 });
+    await recordDeath({ player, server });
+}
+
+/** Kills the bot with nothing in its inventory and waits until it has respawned. */
+async function recordDeath(ctx: { player: PlayerWrapper; server: ServerWrapper }): Promise<void> {
+    const { player, server } = ctx;
+    // Not while the switch back to the overworld may still hold the player (a death then is not
+    // recorded: it drops nothing).
+    await sleep(2000);
+    await server.execute(`clear ${player.username}`);
+    await server.execute(`kill ${player.username}`);
+    await server.execute('kill @e[type=item]');
+    // Respawned: @e (unlike @a) selects only living players.
+    const respawnBy = Date.now() + 15000;
+    await sleep(500);
+    while (!/passed/i.test(await server.execute(`execute if entity @e[type=player,name=${player.username}]`))) {
+        if (Date.now() > respawnBy) throw new Error('bot did not respawn');
+        await sleep(200);
+    }
+    await sleep(1000);
 }
 
 /** The menus whose slots list what other tests left behind (players, audit entries, backups). */
@@ -173,8 +206,8 @@ interface MapLike { menus: Array<{ title: string; slots: Array<{ slot: number; n
  * A menu map with what changes from run to run taken out, so it can be compared with the
  * committed snapshot: each name in `names` (this bot's) becomes PLAYER (and its id form `player`); a list slot about any
  * other bot (pw_xxxx), and the audit log's entries, are left out, since they depend on which tests
- * ran before on the same server; UUIDs become UUID, durations ("3s", "1m 20s") T, and every other
- * number N (counts, sizes, times and dates).
+ * ran before on the same server; UUIDs become UUID, durations ("3s", "1m 20s") T, every other
+ * number N (counts, sizes, times and dates), a location's signs go, and a preview's age is AGE.
  */
 export function stableMenuMap<T>(map: T, names: string[]): T {
     let text = JSON.stringify(map);
@@ -206,11 +239,15 @@ export function stableMenuMap<T>(map: T, names: string[]): T {
     const normalise = (value: unknown): unknown => {
         if (typeof value === 'string') {
             return value
+                // A preview's title says how old the version or death is ("just now", "2 minutes ago").
+                .replace(/^(Preview|Death Preview): .+$/, '$1: AGE')
                 .replace(/\bpw_[0-9a-f]{4}\b/g, 'OTHER')
                 .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, 'UUID')
                 .replace(/\b\d+[smhd](?: \d+[smhd])*\b/g, 'T')
                 .replace(/\d+(?:[.,]\d+)? ?(?:B|KB|MB|GB)\b/g, 'N SIZE')
-                .replace(/\d+(?:[.,]\d+)?/g, 'N');
+                .replace(/\d+(?:[.,]\d+)?/g, 'N')
+                // A death's location: the bot respawns at a random point near spawn.
+                .replace(/\(-?N, -?N, -?N\)/g, '(N, N, N)');
         }
         if (Array.isArray(value)) return value.map(normalise);
         if (value && typeof value === 'object') {

@@ -2229,8 +2229,8 @@
             "Shift-right: Delete"
           ],
           "leadsTo": {
-            "kind": "skipped",
-            "reason": "neverClick"
+            "kind": "menu",
+            "menu": "preview-just-now"
           }
         },
         {
@@ -2845,13 +2845,26 @@
         },
         {
           "slot": 10,
-          "type": "gray_stained_glass_pane",
+          "type": "bone",
           "count": 1,
-          "name": "",
-          "lore": [],
+          "name": "Death #N",
+          "lore": [
+            "Time: N-N-N N:N:N",
+            "(just now)",
+            "",
+            "Cause: Kill",
+            "Location: world (N, N, N)",
+            "Group: survival",
+            "",
+            "Contents: empty",
+            "",
+            "Left-click: Preview inventory",
+            "Right-click: Restore to player",
+            "Shift-right: Delete record"
+          ],
           "leadsTo": {
-            "kind": "skipped",
-            "reason": "neverClick"
+            "kind": "menu",
+            "menu": "death-preview-just-now"
           }
         },
         {
@@ -2977,18 +2990,13 @@
         },
         {
           "slot": 22,
-          "type": "totem_of_undying",
+          "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "No Deaths Recorded",
-          "lore": [
-            "This player has no recorded deaths",
-            "",
-            "Deaths are recorded when:",
-            "- Death recovery is enabled",
-            "- Player dies in a tracked world"
-          ],
+          "name": "",
+          "lore": [],
           "leadsTo": {
-            "kind": "nothing"
+            "kind": "skipped",
+            "reason": "neverClick"
           }
         },
         {
@@ -3254,7 +3262,7 @@
           "lore": [
             "Total deaths: N",
             "",
-            "No deaths recorded"
+            "Most recent: just now"
           ],
           "leadsTo": {
             "kind": "nothing"
@@ -3284,13 +3292,14 @@
         },
         {
           "slot": 49,
-          "type": "gray_stained_glass_pane",
+          "type": "paper",
           "count": 1,
-          "name": "",
-          "lore": [],
+          "name": "Page N/N",
+          "lore": [
+            "N total deaths"
+          ],
           "leadsTo": {
-            "kind": "skipped",
-            "reason": "neverClick"
+            "kind": "nothing"
           }
         },
         {
@@ -3317,13 +3326,20 @@
         },
         {
           "slot": 52,
-          "type": "gray_stained_glass_pane",
+          "type": "ender_pearl",
           "count": 1,
-          "name": "",
-          "lore": [],
+          "name": "Teleport to Death Location",
+          "lore": [
+            "Most recent death location:",
+            "world (N, N, N)",
+            "",
+            "Click to teleport"
+          ],
           "leadsTo": {
-            "kind": "skipped",
-            "reason": "neverClick"
+            "kind": "nothing",
+            "messages": [
+              "Teleported to death location: world (N, N, N)"
+            ]
           }
         },
         {
@@ -11825,6 +11841,1245 @@
           "count": 1,
           "name": "",
           "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 53,
+          "type": "barrier",
+          "count": 1,
+          "name": "Close",
+          "lore": [],
+          "leadsTo": {
+            "kind": "close"
+          }
+        }
+      ]
+    },
+    {
+      "id": "preview-just-now",
+      "title": "Preview: AGE",
+      "size": 54,
+      "windowType": "minecraft:generic_NxN",
+      "depth": 1,
+      "path": {
+        "entry": "xinv gui versions PLAYER",
+        "clicks": [
+          10
+        ]
+      },
+      "slots": [
+        {
+          "slot": 0,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 1,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 2,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 3,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 4,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 5,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 6,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 7,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 8,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 9,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 10,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 11,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 12,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 13,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 14,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 15,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 16,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 17,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 18,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 19,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 20,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 21,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 22,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 23,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 24,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 25,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 26,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 27,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 28,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 29,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 30,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 31,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 32,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 33,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 34,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 35,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 36,
+          "type": "leather_boots",
+          "count": 1,
+          "name": "Empty Boots Slot",
+          "lore": [],
+          "leadsTo": {
+            "kind": "nothing"
+          }
+        },
+        {
+          "slot": 37,
+          "type": "leather_leggings",
+          "count": 1,
+          "name": "Empty Leggings Slot",
+          "lore": [],
+          "leadsTo": {
+            "kind": "nothing"
+          }
+        },
+        {
+          "slot": 38,
+          "type": "leather_chestplate",
+          "count": 1,
+          "name": "Empty Chestplate Slot",
+          "lore": [],
+          "leadsTo": {
+            "kind": "nothing"
+          }
+        },
+        {
+          "slot": 39,
+          "type": "leather_helmet",
+          "count": 1,
+          "name": "Empty Helmet Slot",
+          "lore": [],
+          "leadsTo": {
+            "kind": "nothing"
+          }
+        },
+        {
+          "slot": 40,
+          "type": "shield",
+          "count": 1,
+          "name": "Empty Offhand Slot",
+          "lore": [],
+          "leadsTo": {
+            "kind": "nothing"
+          }
+        },
+        {
+          "slot": 41,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 42,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 43,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 44,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 45,
+          "type": "clock",
+          "count": 1,
+          "name": "Version Info",
+          "lore": [
+            "Created: N-N-N N:N:N",
+            "Trigger: WORLD_CHANGE",
+            "Group: survival"
+          ],
+          "leadsTo": {
+            "kind": "nothing"
+          }
+        },
+        {
+          "slot": 46,
+          "type": "experience_bottle",
+          "count": 1,
+          "name": "Player Stats",
+          "lore": [
+            "Level: N",
+            "Health: N/N",
+            "Food: N"
+          ],
+          "leadsTo": {
+            "kind": "nothing"
+          }
+        },
+        {
+          "slot": 47,
+          "type": "black_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 48,
+          "type": "yellow_wool",
+          "count": 1,
+          "name": "Changed Items",
+          "lore": [
+            "Items marked with * CHANGED *",
+            "are different from current inventory"
+          ],
+          "leadsTo": {
+            "kind": "nothing"
+          }
+        },
+        {
+          "slot": 49,
+          "type": "arrow",
+          "count": 1,
+          "name": "Back to Versions",
+          "lore": [
+            "Return to version list"
+          ],
+          "leadsTo": {
+            "kind": "menu",
+            "menu": "versions-player"
+          }
+        },
+        {
+          "slot": 50,
+          "type": "black_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 51,
+          "type": "black_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 52,
+          "type": "lime_wool",
+          "count": 1,
+          "name": "Restore This Version",
+          "lore": [
+            "Click to restore this version",
+            "to the player's inventory"
+          ],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 53,
+          "type": "barrier",
+          "count": 1,
+          "name": "Close",
+          "lore": [],
+          "leadsTo": {
+            "kind": "close"
+          }
+        }
+      ]
+    },
+    {
+      "id": "death-preview-just-now",
+      "title": "Death Preview: AGE",
+      "size": 54,
+      "windowType": "minecraft:generic_NxN",
+      "depth": 1,
+      "path": {
+        "entry": "xinv gui deaths PLAYER",
+        "clicks": [
+          10
+        ]
+      },
+      "slots": [
+        {
+          "slot": 0,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 1,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 2,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 3,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 4,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 5,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 6,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 7,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 8,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 9,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 10,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 11,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 12,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 13,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 14,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 15,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 16,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 17,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 18,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 19,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 20,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 21,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 22,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 23,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 24,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 25,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 26,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 27,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 28,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 29,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 30,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 31,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 32,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 33,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 34,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 35,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 36,
+          "type": "leather_boots",
+          "count": 1,
+          "name": "Empty Boots Slot",
+          "lore": [],
+          "leadsTo": {
+            "kind": "nothing"
+          }
+        },
+        {
+          "slot": 37,
+          "type": "leather_leggings",
+          "count": 1,
+          "name": "Empty Leggings Slot",
+          "lore": [],
+          "leadsTo": {
+            "kind": "nothing"
+          }
+        },
+        {
+          "slot": 38,
+          "type": "leather_chestplate",
+          "count": 1,
+          "name": "Empty Chestplate Slot",
+          "lore": [],
+          "leadsTo": {
+            "kind": "nothing"
+          }
+        },
+        {
+          "slot": 39,
+          "type": "leather_helmet",
+          "count": 1,
+          "name": "Empty Helmet Slot",
+          "lore": [],
+          "leadsTo": {
+            "kind": "nothing"
+          }
+        },
+        {
+          "slot": 40,
+          "type": "shield",
+          "count": 1,
+          "name": "Empty Offhand Slot",
+          "lore": [],
+          "leadsTo": {
+            "kind": "nothing"
+          }
+        },
+        {
+          "slot": 41,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 42,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 43,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 44,
+          "type": "light_gray_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 45,
+          "type": "skeleton_skull",
+          "count": 1,
+          "name": "Death Info",
+          "lore": [
+            "Time: N-N-N N:N:N",
+            "Cause: Kill",
+            "Location: world (N, N, N)"
+          ],
+          "leadsTo": {
+            "kind": "nothing"
+          }
+        },
+        {
+          "slot": 46,
+          "type": "experience_bottle",
+          "count": 1,
+          "name": "Player Stats at Death",
+          "lore": [
+            "Level: N",
+            "XP Progress: N%",
+            "Health: N",
+            "Food: N"
+          ],
+          "leadsTo": {
+            "kind": "nothing"
+          }
+        },
+        {
+          "slot": 47,
+          "type": "chest",
+          "count": 1,
+          "name": "Inventory Contents",
+          "lore": [
+            "Main inventory: N items",
+            "Armor: N pieces",
+            "Offhand: No",
+            "",
+            "Total: N items"
+          ],
+          "leadsTo": {
+            "kind": "nothing"
+          }
+        },
+        {
+          "slot": 48,
+          "type": "black_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 49,
+          "type": "arrow",
+          "count": 1,
+          "name": "Back to Deaths",
+          "lore": [
+            "Return to death list"
+          ],
+          "leadsTo": {
+            "kind": "menu",
+            "menu": "deaths-player"
+          }
+        },
+        {
+          "slot": 50,
+          "type": "black_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 51,
+          "type": "black_stained_glass_pane",
+          "count": 1,
+          "name": "",
+          "lore": [],
+          "leadsTo": {
+            "kind": "skipped",
+            "reason": "neverClick"
+          }
+        },
+        {
+          "slot": 52,
+          "type": "lime_wool",
+          "count": 1,
+          "name": "Restore This Death",
+          "lore": [
+            "Click to restore this death",
+            "inventory to the player",
+            "",
+            "Warning: This will overwrite",
+            "their current inventory!"
+          ],
           "leadsTo": {
             "kind": "skipped",
             "reason": "neverClick"

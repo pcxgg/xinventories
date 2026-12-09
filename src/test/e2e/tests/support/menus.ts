@@ -207,7 +207,7 @@ interface MapLike { menus: Array<{ title: string; slots: Array<{ slot: number; n
  * committed snapshot: each name in `names` (this bot's) becomes PLAYER (and its id form `player`); a list slot about any
  * other bot (pw_xxxx), and the audit log's entries, are left out, since they depend on which tests
  * ran before on the same server; UUIDs become UUID, durations ("3s", "1m 20s") T, every other
- * number N (counts, sizes, times and dates), a location's signs go, and a preview's age is AGE.
+ * number N (counts, sizes, times and dates), a location's signs go, and a preview's time is AGE.
  */
 export function stableMenuMap<T>(map: T, names: string[]): T {
     let text = JSON.stringify(map);
@@ -239,7 +239,7 @@ export function stableMenuMap<T>(map: T, names: string[]): T {
     const normalise = (value: unknown): unknown => {
         if (typeof value === 'string') {
             return value
-                // A preview's title says how old the version or death is ("just now", "2 minutes ago").
+                // A preview's title says when the version or death was taken.
                 .replace(/^(Preview|Death Preview): .+$/, '$1: AGE')
                 .replace(/\bpw_[0-9a-f]{4}\b/g, 'OTHER')
                 .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, 'UUID')

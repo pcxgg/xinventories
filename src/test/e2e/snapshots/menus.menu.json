@@ -2230,7 +2230,7 @@
           ],
           "leadsTo": {
             "kind": "menu",
-            "menu": "preview-just-now"
+            "menu": "preview-N-N-N-N-N-N"
           }
         },
         {
@@ -2864,7 +2864,7 @@
           ],
           "leadsTo": {
             "kind": "menu",
-            "menu": "death-preview-just-now"
+            "menu": "death-preview-N-N-N-N-N-N"
           }
         },
         {
@@ -11859,7 +11859,7 @@
       ]
     },
     {
-      "id": "preview-just-now",
+      "id": "preview-N-N-N-N-N-N",
       "title": "Preview: AGE",
       "size": 54,
       "windowType": "minecraft:generic_NxN",
@@ -12475,7 +12475,7 @@
       ]
     },
     {
-      "id": "death-preview-just-now",
+      "id": "death-preview-N-N-N-N-N-N",
       "title": "Death Preview: AGE",
       "size": 54,
       "windowType": "minecraft:generic_NxN",

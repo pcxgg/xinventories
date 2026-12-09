@@ -74,14 +74,34 @@ export const NEVER_CLICK: NeverClick[] = [
 ];
 
 /**
- * {@link NEVER_CLICK}, and on Spigot the inventory search's material button: the bots cannot read
- * the menu it opens there (on Spigot 26.3 the bot's protocol library fails on one of its item
- * packets, "Parse error for play.toClient: ... Invalid tag: 117 > 20", and the bot is dropped).
- * The same menu is crawled and fuzzed on Paper and Folia.
+ * {@link NEVER_CLICK}, and on Spigot the two buttons that open a menu holding a sign item: the
+ * inventory search's material button (every sign in the material list) and the group editor's
+ * Conditions button (its Placeholder Conditions button is an oak sign). The bots cannot read
+ * those menus on Spigot, a limit of their protocol library, not of the plugin or the server:
+ *
+ * - Spigot (not Paper or Folia) gives a sign item the components sign_text_front and
+ *   sign_text_back (ids 118 and 119), empty. Captured from Spigot 26.3 build 4665, the window
+ *   items packet of the Conditions menu (11634 bytes) carries for the oak sign
+ *   `76 080000 080000 080000 080000 00 0f 00  77 ...`: four messages (empty text), the absent
+ *   filtered messages (00), the colour (15) and no glow (00), the vanilla encoding.
+ * - The bots' minecraft-data for 26.3 reads the filtered messages as four more messages, not as
+ *   an optional, so it loses its place in the packet ("array size is abnormally large", "Invalid
+ *   tag: 117 > 20", "Unexpected buffer end while reading VarInt": where it stops depends on what
+ *   follows) and drops the whole packet. The server logs nothing; a vanilla client reads the
+ *   same encoding.
+ * - The dropped packet leaves the bot's window state behind: the next menu it opens can fail to
+ *   arrive. That was the "could not reopen Compare ... after left click slot 2" of the Spigot
+ *   fuzz: the admin crawl had opened Conditions just before, and the first reopen of the
+ *   comparison after it failed (reproduced on seed 1; without the Conditions menu opened first,
+ *   or on Paper and Folia, the comparison reopens every time).
+ *
+ * Both menus are crawled and fuzzed on Paper and Folia.
  */
 export function neverClickOn(platform: string | null | undefined): NeverClick[] {
     return platform === 'spigot'
-        ? [...NEVER_CLICK, { menu: /^Inventory Search$/, item: /^Search by Material$/ }]
+        ? [...NEVER_CLICK,
+            { menu: /^Inventory Search$/, item: /^Search by Material$/ },
+            { menu: /^Edit Group: /, item: /^Conditions$/ }]
         : NEVER_CLICK;
 }
 

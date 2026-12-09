@@ -36,13 +36,14 @@ test('no click sequence takes an item out of a player\'s own menu or puts one in
         await expect(report.menus.every(menu => menu.complete)).toBe(true);
     });
 
-// The admin menus that hold real items run to the end (an hour at most; on Spigot 26.3 forty
-// minutes were not enough for the comparison and one inventory view), with four empty slots tried
-// per menu instead of all of them. On Spigot the crawl leaves out the menus the bots cannot read
+// The admin menus that hold real items run to the end (an hour at most, 100 minutes on Folia,
+// which takes about one and a half times as long: with the two previews added, the hour ran out
+// there in the last inventory view; on Spigot 26.3 forty minutes were not enough for the
+// comparison and one inventory view), with four empty slots tried per menu instead of all of them. On Spigot the crawl leaves out the menus the bots cannot read
 // (support/menus.ts, neverClickOn): opening one of them made the next reopen of the comparison
 // fail there.
 test('no click sequence takes an item out of an admin menu that shows stored items',
-    { environments: PLATFORMS_26_3, timeoutMs: 90 * 60_000 }, async ({ player, server }) => {
+    { environments: PLATFORMS_26_3, timeoutMs: 120 * 60_000 }, async ({ player, server }) => {
         await prepareMenuPlayer({ player, server });
         const { map, menus } = await adminMap({ player, server });
         const views = menus.filter(menu => ITEM_VIEWS.test(menu.title)).map(menu => menu.id);
@@ -53,7 +54,7 @@ test('no click sequence takes an item out of an admin menu that shows stored ite
             neverClick: neverClickOn(server.platform),
             expectedGains: EXPECTED_GAINS,
             emptySlots: 4,
-            budgetMs: 60 * 60_000,
+            budgetMs: (server.platform === 'folia' ? 100 : 60) * 60_000,
         });
         expectNoFuzzFindings(report);
         await expect(report.menus.every(menu => menu.complete)).toBe(true);

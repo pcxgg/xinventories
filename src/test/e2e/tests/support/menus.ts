@@ -190,6 +190,11 @@ async function recordDeath(ctx: { player: PlayerWrapper; server: ServerWrapper }
         if (Date.now() > respawnBy) throw new Error('bot did not respawn');
         await sleep(200);
     }
+    // No second death while the menus are crawled: it would become the first entry of the death
+    // list, and the preview the crawl mapped could no longer be reopened by its title (a zombie
+    // killed the bot on Folia, where it respawned at night away from the spawn). Taken after the
+    // death, so the recorded death and the version carry no effect.
+    await server.execute(`effect give ${player.username} minecraft:resistance infinite 255 true`);
     await sleep(1000);
 }
 

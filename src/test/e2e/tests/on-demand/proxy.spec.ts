@@ -1,6 +1,7 @@
 import { expect, joinViaProxy, poll, proxyOf, sleep, test } from '@plugwright/runner';
 import type { TestContext } from '@plugwright/runner';
 import * as fs from 'node:fs';
+import { redisUp, startRedis, stopRedis } from '../support/redis.js';
 import { countItem, runFile, waitFor } from '../support/run-dir.js';
 
 // Proxy specs (plugwright test kit), run by ./gradlew plugwrightTestProxy: a real Velocity with the
@@ -57,4 +58,136 @@ test('a player who switches servers through the proxy takes their inventory alon
         await sleep(1000);
         expect(countItem(player, 'diamond')).toBe(5);
         expect(countItem(player, 'emerald')).toBe(2);
+    });
+
+// The paths where network sync could lose or double an inventory, each on the real network: two
+// servers saving and loading one player at the same moment, Redis going away and coming back, and
+// a server stopping while a player switches away from it. Each checks the exact item counts after
+// the player has crossed over, and again after a further switch, so nothing is lost or doubled.
+
+/** Waits until the bot holds exactly [counts] (item to amount), then checks they stay so for a second. */
+async function holdsExactly(player: TestContext['player'], counts: Record<string, number>, what: string, timeoutMs = 20_000): Promise<void> {
+    const matches = () => Object.entries(counts).every(([item, n]) => countItem(player, item) === n);
+    await waitFor(matches, `${what}: ${JSON.stringify(counts)}`, timeoutMs);
+    await sleep(1000);
+    for (const [item, n] of Object.entries(counts)) expect(countItem(player, item)).toBe(n);
+}
+
+test('switching back and forth at once, so that both servers save and load the player together, loses and doubles nothing',
+    { ...PROXY, timeoutMs: 240_000 }, async ctx => {
+        const proxy = proxyOf(ctx);
+        const [lobby, survival] = proxy.backends;
+        const { player } = await joinViaProxy(ctx);
+        await sleep(1500);
+        // Each crossing starts right after an item was given on the server left, so its save on
+        // the way out runs while the other server loads and saves the player on the way in.
+        for (let round = 1; round <= 6; round++) {
+            const from = round % 2 === 1 ? lobby : survival;
+            const to = from === lobby ? survival : lobby;
+            await proxy.backend(from).execute(`give ${player.username} gold_nugget 3`);
+            await waitFor(() => countItem(player, 'gold_nugget') === 3 * round, `${3 * round} gold nuggets on ${from}`);
+            await proxy.switchServer(player, to);
+            await holdsExactly(player, { gold_nugget: 3 * round }, `round ${round}, on ${to}`);
+        }
+    });
+
+/** Waits until [backend] has had a heartbeat from [other] within the last few seconds. */
+async function hearsFrom(ctx: TestContext, backend: string, other: string): Promise<void> {
+    let last = '';
+    await poll(async () => {
+        last = plain(await proxyOf(ctx).backend(backend).execute('xinv sync servers'));
+        const seen = new RegExp(`${other} - \\d+ players, last seen (\\d+)s ago`).exec(last);
+        return seen && Number(seen[1]) <= 8 ? true : undefined;
+    }, { timeout: 60_000, interval: 1_000, message: () => `${backend} never heard from ${other} again; last: ${last}` });
+}
+
+// Redis away means no server can take a player's network lock, so none can tell whether the
+// server they left has finished saving them: a switch is refused (the player is kicked from the
+// server they tried, and Velocity puts them back where they were, whose lock they still hold),
+// rather than loading an inventory that may be older. Players stay where they are and keep
+// playing. Once Redis is back, sync resumes by itself and switches work again. Each server says
+// once, at WARNING, that it lost Redis and once that it is back; nothing from xInventories may be
+// logged at ERROR meanwhile (no allowErrors).
+test('Redis goes away and comes back: nothing is lost or doubled, a switch meanwhile is refused, and sync resumes by itself',
+    { ...PROXY, timeoutMs: 300_000 }, async ctx => {
+        const proxy = proxyOf(ctx);
+        const [lobby, survival] = proxy.backends;
+        let { player } = await joinViaProxy(ctx);
+        await sleep(1500);
+        // On both servers once before the outage, so each has the player's records cached.
+        await proxy.backend(lobby).execute(`give ${player.username} diamond 4`);
+        await waitFor(() => countItem(player, 'diamond') === 4, 'four diamonds on the lobby');
+        await proxy.switchServer(player, survival);
+        await holdsExactly(player, { diamond: 4 }, 'on survival before the outage');
+        await proxy.backend(survival).execute(`give ${player.username} iron_ingot 5`);
+        await waitFor(() => countItem(player, 'iron_ingot') === 5, 'five iron ingots on survival');
+        await proxy.switchServer(player, lobby);
+        await holdsExactly(player, { diamond: 4, iron_ingot: 5 }, 'on the lobby before the outage');
+
+        await stopRedis();
+        await proxy.backend(lobby).execute(`give ${player.username} emerald 2`);
+        await waitFor(() => countItem(player, 'emerald') === 2, 'two emeralds on the lobby, Redis down');
+        // The switch is refused: survival cannot take the lock (it waits its 10 s for it).
+        const name = player.username;
+        player.bot.chat(`/server ${survival}`);
+        await sleep(15_000);
+        // Back on the lobby (Velocity's fallback) or disconnected: either way, on the lobby again
+        // with exactly what they had.
+        if (!player.bot.entity || (await proxy.whereIs(name)) !== lobby) {
+            if ((await proxy.whereIs(name)) === null) {
+                player = await ctx.createPlayer({ username: name });
+            }
+            await proxy.expectOn(name, lobby, 30_000);
+        }
+        await holdsExactly(player, { diamond: 4, iron_ingot: 5, emerald: 2 }, 'on the lobby after the refused switch', 40_000);
+
+        await startRedis();
+        expect(await redisUp()).toBe(true);
+        // Sync resumes by itself: each server hears the other's heartbeat again, which only
+        // arrives through a working subscription.
+        await hearsFrom(ctx, lobby, survival);
+        await hearsFrom(ctx, survival, lobby);
+        await proxy.backend(lobby).execute(`give ${name} coal 7`);
+        await waitFor(() => countItem(player, 'coal') === 7, 'seven coal on the lobby, Redis back');
+        await proxy.switchServer(player, survival);
+        await holdsExactly(player, { diamond: 4, iron_ingot: 5, emerald: 2, coal: 7 }, 'on survival after the outage');
+        await proxy.backend(survival).execute(`give ${name} quartz 1`);
+        await waitFor(() => countItem(player, 'quartz') === 1, 'a quartz on survival');
+        await proxy.switchServer(player, lobby);
+        await holdsExactly(player, { diamond: 4, iron_ingot: 5, emerald: 2, coal: 7, quartz: 1 }, 'on the lobby after the outage');
+    });
+
+// Last in the file: the lobby does not come back. The lobby stops while the player is switching
+// away from it to survival: its save on the way out races its own shutdown.
+test('a server that stops while the player switches away from it loses and doubles nothing',
+    { ...PROXY, timeoutMs: 180_000 }, async ctx => {
+        const proxy = proxyOf(ctx);
+        const [lobby, survival] = proxy.backends;
+        const { player } = await joinViaProxy(ctx);
+        await sleep(1500);
+        await proxy.backend(lobby).execute(`give ${player.username} lapis_lazuli 9`);
+        await waitFor(() => countItem(player, 'lapis_lazuli') === 9, 'nine lapis on the lobby');
+        await proxy.switchServer(player, survival);
+        await holdsExactly(player, { lapis_lazuli: 9 }, 'on survival');
+        await proxy.switchServer(player, lobby);
+        await holdsExactly(player, { lapis_lazuli: 9 }, 'back on the lobby');
+        await proxy.backend(lobby).execute(`give ${player.username} redstone 6`);
+        await waitFor(() => countItem(player, 'redstone') === 6, 'six redstone on the lobby');
+
+        // The lobby's console is gone once it stops, so where the player is, is asked of survival.
+        const onSurvival = (name: string) => poll(async () =>
+            plain(await proxy.backend(survival).execute('list')).includes(name) ? true : undefined,
+        { timeout: 40_000, interval: 250, message: `${name} never reached survival` });
+        player.bot.chat(`/server ${survival}`);
+        await sleep(50);
+        await proxy.backend(lobby).execute('stop').catch(() => '');
+        await onSurvival(player.username);
+        await holdsExactly(player, { lapis_lazuli: 9, redstone: 6 }, 'on survival after the lobby stopped', 40_000);
+        // And from the database, not only from what survival had cached on the way in.
+        await proxy.backend(survival).execute('xinv cache clear');
+        player.bot.quit();
+        await sleep(2000);
+        const again = await ctx.createPlayer({ username: player.username });
+        await onSurvival(again.username);
+        await holdsExactly(again, { lapis_lazuli: 9, redstone: 6 }, 'after a relog onto survival', 40_000);
     });

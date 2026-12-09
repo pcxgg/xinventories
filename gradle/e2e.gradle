@@ -602,6 +602,10 @@ sync:
   redis:
     host: "127.0.0.1"
     port: ${e2eRedisPort}
+  # Heartbeats every 5 s, so the network specs see within seconds that sync is back after Redis.
+  heartbeat:
+    interval-seconds: 5
+    timeout-seconds: 15
   proxy-companion: true
 """)
 }
@@ -633,6 +637,15 @@ tasks.register('e2eRedisStart') {
             '--save', '', '--appendonly', 'no', '--protected-mode', 'no')
             .redirectErrorStream(true).redirectOutput(new File(dir, 'redis.log')).start()
         e2eRedisHolder.process = process
+        // What the network specs need to restart this Redis after stopping it (an outage they
+        // provoke): the binary and its arguments. A Redis they start writes its pid to
+        // redis-restarted.pid, and e2eRedisStop stops that one too.
+        new File(dir, 'redis-restarted.pid').delete()
+        new File(dir, 'redis.json').text = groovy.json.JsonOutput.toJson([
+            binary: binary.absolutePath, port: e2eRedisPort,
+            args: ['--port', "${e2eRedisPort}".toString(), '--bind', '127.0.0.1', '--save', '', '--appendonly', 'no', '--protected-mode', 'no'],
+            log: new File(dir, 'redis-restarted.log').absolutePath, pidFile: new File(dir, 'redis-restarted.pid').absolutePath,
+        ])
         def deadline = System.currentTimeMillis() + 10_000
         while (true) {
             try {
@@ -658,6 +671,20 @@ tasks.register('e2eRedisStop') {
             process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)
             logger.lifecycle("Redis (pid ${process.pid()}) stopped")
             e2eRedisHolder.process = null
+        }
+        // The Redis a network spec restarted after its outage: stopped by its pid, and only when
+        // that pid still runs this build's redis-server binary.
+        def dir = e2eRedisDir.get().asFile
+        def pidFile = new File(dir, 'redis-restarted.pid')
+        if (pidFile.isFile()) {
+            def pid = pidFile.text.trim() as long
+            def binary = new File(dir, 'redis-server').absolutePath
+            ProcessHandle.of(pid).filter { it.isAlive() && it.info().command().orElse('') == binary }.ifPresent { handle ->
+                handle.destroy()
+                handle.onExit().get(10, java.util.concurrent.TimeUnit.SECONDS)
+                logger.lifecycle("Redis restarted by the network specs (pid ${pid}) stopped")
+            }
+            pidFile.delete()
         }
     }
 }

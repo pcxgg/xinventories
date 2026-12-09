@@ -261,6 +261,32 @@ class StorageOutageTest {
     }
 
     @Test
+    fun `a read still waiting when the loss is noticed elsewhere is reported as unavailable, not unreadable`() {
+        // Seen on a real server (e2e mysql environment, Paper 26.3): a world change's load waited
+        // 30 s for a pool connection after the database went away; the health check found the
+        // loss first, and the load's failure then read as an unreadable record ("could not be
+        // read ... Staff have been notified") instead of holding the switch until storage is back.
+        lateinit var service: StorageService
+        val waiting = object : Storage by outage.storage() {
+            override suspend fun loadPlayerDataResult(uuid: UUID, group: String, gameMode: GameMode?): LoadResult {
+                outage.down = true
+                advance(service.healthCheckMillis)
+                return LoadResult.Failed(java.sql.SQLTransientConnectionException("Connection is not available, request timed out after 30000ms"))
+            }
+        }
+        service = StorageService(plugin(), scope)
+        service.retryIntervalMillis = 1_000_000L
+        runBlocking { service.initialize(waiting, folder.resolve(PendingJournal.FILE_NAME).toFile()) }
+        services += service
+        round()
+
+        val result = runBlocking { service.loadPlayerDataResult(uuid(7), GROUP, GameMode.SURVIVAL) }
+
+        assertEquals(Availability.LOST, service.availability)
+        assertInstanceOf(StorageUnavailableException::class.java, (result as LoadResult.Failed).error)
+    }
+
+    @Test
     fun `the pauses between attempts double from 5 s up to a minute`() {
         val service = StorageService(plugin(), scope)
         assertEquals(

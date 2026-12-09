@@ -915,10 +915,12 @@ class StorageService(
             is LoadResult.Found -> noteLoaded(result.data)
             is LoadResult.Failed -> {
                 // A read that failed for another reason than the record itself: if storage no longer
-                // answers, say so (the caller holds the player) rather than "unreadable".
+                // answers, say so (the caller holds the player) rather than "unreadable". That is also
+                // the case when the loss was noticed elsewhere while this read waited for a
+                // connection (the pool waits up to its connection-timeout).
                 val error = result.error
-                if (error !is StorageUnavailableException && error !is CorruptRecordException &&
-                    isAvailable && running && !probe()
+                if (error !is StorageUnavailableException && error !is CorruptRecordException && running &&
+                    (!isAvailable || !probe())
                 ) {
                     markLost("a read failed (${error.message})")
                     return LoadResult.Failed(StorageUnavailableException("$activeType storage stopped answering: ${error.message}"))

@@ -35,6 +35,9 @@ class PlayerSwitchGuard {
     /** Number of operations for [uuid] running or waiting (for tests and diagnostics). */
     fun inFlight(uuid: UUID): Int = lanes[uuid]?.inFlight ?: 0
 
+    /** The players with an operation running or waiting (the plugin's disable waits for them). */
+    fun busyPlayers(): Set<UUID> = lanes.keys.toSet()
+
     /** Runs [block] after every earlier operation for [uuid] has finished. */
     suspend fun <T> withLock(uuid: UUID, block: suspend () -> T): T {
         val lane = lanes.compute(uuid) { _, existing -> (existing ?: Lane()).also { it.inFlight++ } }!!

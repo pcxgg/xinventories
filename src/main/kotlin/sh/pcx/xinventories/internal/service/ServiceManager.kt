@@ -4,6 +4,8 @@ import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.config.*
 import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+import org.bukkit.entity.Player
 
 /**
  * Dependency injection container for all services.
@@ -116,6 +118,11 @@ class ServiceManager(
         private set
 
     private var initialized = false
+
+    private companion object {
+        /** The longest the disable waits for one step (work in flight, a player's save, the hand-overs). */
+        const val SHUTDOWN_WAIT_MILLIS = 10_000L
+    }
 
     /**
      * Initializes all services.
@@ -414,11 +421,41 @@ class ServiceManager(
     /**
      * Shuts down all services.
      */
+    /**
+     * The plugin's disable, in this order: what is in flight for players finishes (a quit's save
+     * and handoff among them), the players still online are saved, then [shutdown] hands every
+     * network lock over and only after that closes Redis and storage. Each wait is bounded, and
+     * nothing here needs the main thread to tick (see [InventoryService.awaitIdle]).
+     */
+    suspend fun stop(onlinePlayers: Collection<Player>) {
+        if (initialized && ::inventoryService.isInitialized) {
+            inventoryService.awaitIdle(SHUTDOWN_WAIT_MILLIS)
+            onlinePlayers.forEach { player ->
+                try {
+                    withTimeoutOrNull(SHUTDOWN_WAIT_MILLIS) { inventoryService.saveInventory(player) }
+                        ?: Logging.warning("Gave up saving ${player.name}'s inventory while the server stops: it took over ${SHUTDOWN_WAIT_MILLIS}ms")
+                } catch (e: Exception) {
+                    Logging.error("Failed to save inventory for ${player.name}", e)
+                }
+            }
+        }
+        shutdown()
+    }
+
     suspend fun shutdown() {
         if (::pcxService.isInitialized) pcxService.stop()
         if (!initialized) return
 
         Logging.debug { "Shutting down services..." }
+
+        // Every network lock is handed over (saves written, handoff record left, lock released)
+        // while Redis and storage are still open: closing Redis first left a quit's handoff in
+        // flight unable to finish and its lock held until it expired.
+        try {
+            if (::inventoryService.isInitialized) inventoryService.finishForShutdown(SHUTDOWN_WAIT_MILLIS)
+        } catch (e: Exception) {
+            Logging.error("Error handing over the network locks before the services stop", e)
+        }
 
         // Shutdown in reverse order
 

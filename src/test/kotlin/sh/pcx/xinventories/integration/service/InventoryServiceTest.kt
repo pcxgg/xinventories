@@ -587,6 +587,36 @@ class InventoryServiceTest {
         }
 
         @Test
+        @DisplayName("while the server stops, a handoff record that cannot be stored though Redis answers does not keep the lock")
+        fun shutdownReleasesWithoutHandoffRecord() = testScope.runTest {
+            enableSync(acquire = true)
+            every { syncService.isReachable } returns true
+            coEvery { storageService.savePlayerData(any()) } returns true
+            coEvery { storageService.flushPlayer(any()) } returns true
+            val player = server.addPlayer()
+            inventoryService.handlePlayerJoin(player)
+            coEvery { syncService.publishHandoff(any(), any()) } throws IllegalStateException("no space")
+
+            assertEquals(emptyList<UUID>(), inventoryService.finishForShutdown(1_000))
+            coVerify(exactly = 1) { syncService.releaseLock(player.uniqueId) }
+        }
+
+        @Test
+        @DisplayName("while the server stops with Redis away, the lock is left to expire and said so, not retried")
+        fun shutdownWithRedisAwayLeavesLock() = testScope.runTest {
+            enableSync(acquire = true)
+            coEvery { storageService.savePlayerData(any()) } returns true
+            coEvery { storageService.flushPlayer(any()) } returns true
+            val player = server.addPlayer()
+            inventoryService.handlePlayerJoin(player)
+            every { syncService.isReachable } returns false
+
+            assertEquals(listOf(player.uniqueId), inventoryService.finishForShutdown(1_000))
+            coVerify(exactly = 0) { syncService.releaseLock(any()) }
+            verify { Logging.warning(match { "expires on its own" in it }) }
+        }
+
+        @Test
         @DisplayName("a join whose lock another server holds loads nothing, saves nothing and disconnects the player")
         fun refusesJoinWithoutLock() = testScope.runTest {
             enableSync(acquire = false)

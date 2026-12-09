@@ -165,6 +165,27 @@ class DistributedLockManager(
     }
 
     /**
+     * Takes [playerUuid]'s lock from a server that stopped while holding it: the lock is still
+     * [held] (as read from Redis), and that server announced its stop after taking it (see
+     * [RedisSyncService.shutdown]), so nothing will release or refresh it. Deletes it only if it is
+     * unchanged, then takes it as [acquireLock] does; false when another server was faster.
+     */
+    fun takeOverFromStopped(playerUuid: UUID, held: String): Boolean {
+        if (!redisClient.deleteIfEquals(lockKey(playerUuid), held)) return false
+        return acquireLock(playerUuid)
+    }
+
+    /** The raw value of [playerUuid]'s lock in Redis, or null. */
+    fun rawLock(playerUuid: UUID): String? = redisClient.get(lockKey(playerUuid))
+
+    /** Decodes a lock value read with [rawLock]; null when it cannot be read. */
+    fun decode(value: String): LockInfo? = try {
+        json.decodeFromString<LockInfo>(value)
+    } catch (e: Exception) {
+        null
+    }
+
+    /**
      * Cleans up locks held by a specific server (for shutdown handling).
      */
     fun cleanupLocksForServer(deadServerId: String) {
@@ -176,7 +197,8 @@ class DistributedLockManager(
             try {
                 val lockInfo = json.decodeFromString<LockInfo>(value)
                 if (lockInfo.serverId == deadServerId) {
-                    redisClient.delete(key)
+                    // Only if unchanged: another server may have taken it meanwhile.
+                    redisClient.deleteIfEquals(key, value)
                     Logging.debug { "Cleaned up orphaned lock from $deadServerId: $key" }
                 }
             } catch (e: Exception) {

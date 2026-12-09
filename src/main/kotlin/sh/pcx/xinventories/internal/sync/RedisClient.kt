@@ -289,6 +289,23 @@ class RedisClient(
     }
 
     /**
+     * Deletes [key] only while it still holds [expected], in one step on the Redis server; true
+     * when it was deleted. For taking over a lock: a plain read and delete could delete a lock
+     * another server took in between.
+     */
+    fun deleteIfEquals(key: String, expected: String): Boolean {
+        return try {
+            getJedis()?.use { jedis ->
+                val deleted = jedis.eval(DELETE_IF_EQUALS_SCRIPT, listOf(key), listOf(expected))
+                (deleted as? Long ?: 0L) > 0L
+            } ?: false
+        } catch (e: Exception) {
+            unreachable("Failed to delete key: $key", e)
+            false
+        }
+    }
+
+    /**
      * Checks if a key exists.
      */
     fun exists(key: String): Boolean {
@@ -402,5 +419,8 @@ class RedisClient(
 
     private companion object {
         const val RESUBSCRIBE_MAX_MILLIS = 10_000L
+
+        const val DELETE_IF_EQUALS_SCRIPT =
+            "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end"
     }
 }

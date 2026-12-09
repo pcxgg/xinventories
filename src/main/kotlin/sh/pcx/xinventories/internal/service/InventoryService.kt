@@ -18,6 +18,7 @@ import sh.pcx.xinventories.internal.model.VersionTrigger
 import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.internal.storage.StorageUnavailableException
 import sh.pcx.xinventories.internal.util.Logging
+import sh.pcx.xinventories.internal.util.ThreadReport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,6 +26,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.bukkit.GameMode
 import org.bukkit.Location
 import sh.pcx.xinventories.internal.platform.ServerPlatform
@@ -118,6 +120,11 @@ class InventoryService(
     // writes it and then releases the lock. A rejoin here cancels it (the lock is theirs again).
     private val pendingLockReleases = ConcurrentHashMap<UUID, Job>()
 
+    // Set when the plugin's disable starts (see finishForShutdown): a lock that cannot be released
+    // then is not left to a retry that the disable would cancel; the disable releases it itself.
+    @Volatile
+    private var stopping = false
+
     /**
      * Runs each player's join load, switches and quit save one at a time, in the order they were
      * started. Public entry points take it; the *Locked functions assume it is held.
@@ -131,6 +138,9 @@ class InventoryService(
 
     private companion object {
         const val LOCK_RELEASE_RETRY_MILLIS = 5_000L
+
+        /** How often the disable checks whether the players' operations in flight have finished. */
+        const val SHUTDOWN_POLL_MILLIS = 20L
 
         /** How far (blocks, across) from a world's spawn an arrival still counts as "at spawn". */
         const val SPAWN_RADIUS = 3.0
@@ -171,7 +181,7 @@ class InventoryService(
             if (heldSyncLocks.contains(player.uniqueId)) {
                 // Still held from their last visit (its save was being retried): it is ours.
             } else {
-                val lockTimeout = plugin.configManager.mainConfig.sync.transferLock.timeoutSeconds * 1000L
+                val lockTimeout = lockWaitMillis(plugin.configManager.mainConfig.sync.transferLock.timeoutSeconds)
                 if (!syncService.acquireLock(player.uniqueId, lockTimeout)) {
                     refuseLockedElsewhere(player, lockTimeout)
                     return
@@ -1457,6 +1467,8 @@ class InventoryService(
             return
         }
         if (flushAndRelease(uuid, syncService)) return
+        // The plugin is being disabled: finishForShutdown releases it before Redis is closed.
+        if (stopping) return
 
         if (syncService.isReachable) {
             Logging.severe(
@@ -1510,6 +1522,122 @@ class InventoryService(
         } catch (e: Exception) {
             Logging.error("Failed to release the network lock for $uuid; it expires on its own", e)
         }
+        return true
+    }
+
+    /**
+     * The first step of the plugin's disable, before the players still online are saved: waits up
+     * to [timeoutMillis] for every join, switch and quit already in flight (a quit's save and its
+     * handoff among them), running [whileWaiting] between checks (by default the tasks still queued
+     * for the main thread, which a stopping server would never run). Returns the players whose
+     * operation was still running when the time was up; for those it logs where every thread of
+     * the plugin stands, so a hang shows its cause.
+     */
+    suspend fun awaitIdle(
+        timeoutMillis: Long,
+        whileWaiting: () -> Unit = { plugin.scheduler.runPendingNow() }
+    ): Set<UUID> {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (true) {
+            runCatching(whileWaiting).onFailure { Logging.debug { "While waiting for the players' saves: $it" } }
+            val busy = switchGuard.busyPlayers()
+            if (busy.isEmpty()) return busy
+            if (System.currentTimeMillis() >= deadline) {
+                Logging.warning(
+                    "Still saving or switching ${busy.size} player(s) after ${timeoutMillis}ms of the disable: " +
+                        busy.joinToString { plugin.plugin.server.getPlayer(it)?.name ?: it.toString() } +
+                        ". Going on without them; where the plugin's threads stand:\n" + ThreadReport.ofPlugin()
+                )
+                return busy
+            }
+            delay(SHUTDOWN_POLL_MILLIS)
+        }
+    }
+
+    /**
+     * The plugin's disable, after the players still online were saved and before Redis and
+     * storage are closed: for every player whose network lock this server holds, writes their
+     * pending saves, leaves the handoff record for the next server and releases the lock. First
+     * waits (see [awaitIdle], up to [timeoutMillis]) for what is in flight, and stops the release
+     * retries of players who left earlier: their lock is released here, once.
+     *
+     * A lock is released even when the saves could not be written (storage is away: they stay
+     * pending for this server's next start, and the next server could only wait for the lock to
+     * expire and then read the same records) or the handoff record could not be stored while
+     * Redis answers (the saves are in storage; the record only makes the next server wait for
+     * them). Only while Redis cannot be reached is a lock left: no server can be told anything
+     * then, and it expires on its own within the lock timeout, as this server no longer refreshes
+     * it. Returns the players whose lock was left.
+     */
+    suspend fun finishForShutdown(timeoutMillis: Long): List<UUID> {
+        stopping = true
+        val stuck = awaitIdle(timeoutMillis)
+        pendingLockReleases.values.forEach { it.cancel() }
+        pendingLockReleases.clear()
+        val syncService = plugin.serviceManager.syncService
+        if (syncService == null || !syncService.isEnabled) {
+            heldSyncLocks.clear()
+            return emptyList()
+        }
+        val left = mutableListOf<UUID>()
+        for (uuid in heldSyncLocks.toList()) {
+            val released = try {
+                // A player whose operation never finished: its guard is never given back.
+                if (uuid in stuck) {
+                    releaseForShutdown(uuid, syncService)
+                } else {
+                    withTimeoutOrNull(timeoutMillis) {
+                        switchGuard.withLock(uuid) { releaseForShutdown(uuid, syncService) }
+                    } ?: releaseForShutdown(uuid, syncService)
+                }
+            } catch (e: Exception) {
+                Logging.error("Failed to release the network lock of $uuid while the server stops", e)
+                false
+            }
+            if (!released) left += uuid
+        }
+        if (left.isNotEmpty()) {
+            val seconds = plugin.configManager.mainConfig.sync.transferLock.timeoutSeconds
+            Logging.warning(
+                "Redis cannot be reached while the server stops: the network lock of ${left.size} player(s) " +
+                    "expires on its own within ${seconds}s, then another server loads them"
+            )
+        }
+        return left
+    }
+
+    /** One lock of [finishForShutdown]; false when it is left (Redis cannot be reached). */
+    private suspend fun releaseForShutdown(uuid: UUID, syncService: SyncService): Boolean {
+        if (!heldSyncLocks.contains(uuid)) return true
+        val flushed = try {
+            storageService.flushPlayer(uuid)
+        } catch (e: Exception) {
+            Logging.error("Failed to write pending saves for $uuid", e)
+            false
+        }
+        if (!flushed) {
+            Logging.warning(
+                "The pending saves of $uuid could not be written before the server stops; they are kept " +
+                    "for its next start"
+            )
+        }
+        if (!syncService.isReachable) return false
+        if (flushed) {
+            try {
+                syncService.publishHandoff(uuid, storageService.savedVersions(uuid))
+            } catch (e: Exception) {
+                if (!syncService.isReachable) return false
+                Logging.warning("Releasing $uuid's network lock without a handoff record: ${e.message}")
+            }
+        }
+        try {
+            syncService.releaseLock(uuid)
+        } catch (e: Exception) {
+            if (!syncService.isReachable) return false
+            Logging.warning("Could not release $uuid's network lock while the server stops (${e.message}); it expires on its own")
+        }
+        heldSyncLocks.remove(uuid)
+        storageService.forgetPlayer(uuid)
         return true
     }
 

@@ -113,6 +113,9 @@ class RedisSyncService(
             playerCountProvider = { plugin.plugin.server.onlinePlayers.size }
         )
 
+        // A stop announced by an earlier run under this server id no longer holds.
+        withContext(io) { redisClient!!.delete(stoppedKey(config.serverId)) }
+
         // Back after an outage: the invalidations sent meanwhile were missed.
         redisClient!!.onRecovered { recoveryHandlers.forEach { it() } }
 
@@ -138,21 +141,25 @@ class RedisSyncService(
         lockRefreshJob = null
 
         withContext(io) {
-            // Send shutdown notification
-            redisClient?.publish(
-                config.redis.channel,
-                SyncMessage.serverShutdown(config.serverId)
-            )
-
             // Stop heartbeat
             if (::heartbeatService.isInitialized) {
                 heartbeatService.stop()
             }
 
-            // Release all locks held by this server
+            // Release the locks still held. The plugin's disable has handed its players over
+            // already (InventoryService.finishForShutdown); these are what it could not.
             if (::lockManager.isInitialized) {
                 lockManager.releaseAllLocks()
             }
+
+            // Announced last, once nothing is in flight any more: the other servers delete what
+            // this server still holds when they hear it, and a server waiting for one of its
+            // locks takes it over (see acquireLockBlocking), including one that missed the message.
+            redisClient?.set(stoppedKey(config.serverId), System.currentTimeMillis().toString(), stoppedMarkerTtlSeconds())
+            redisClient?.publish(
+                config.redis.channel,
+                SyncMessage.serverShutdown(config.serverId)
+            )
 
             // Disconnect from Redis
             redisClient?.disconnect()
@@ -197,8 +204,18 @@ class RedisSyncService(
                 return true
             }
 
-            val holder = lockManager.getLockHolder(uuid)
-            Logging.debug { "Lock for $uuid held by $holder, waiting..." }
+            val held = lockManager.rawLock(uuid)
+            val holder = held?.let { lockManager.decode(it) }
+            if (held != null && holder != null && holder.serverId != serverId && holderStopped(holder)) {
+                if (lockManager.takeOverFromStopped(uuid, held)) {
+                    Logging.info("Took over the network lock of $uuid from ${holder.serverId}, which stopped while holding it")
+                    locksAcquired.incrementAndGet()
+                    redisClient?.publish(config.redis.channel, SyncMessage.acquireLock(uuid, serverId))
+                    messagesPublished.incrementAndGet()
+                    return true
+                }
+            }
+            Logging.debug { "Lock for $uuid held by ${holder?.serverId}, waiting..." }
             lockConflicts.incrementAndGet()
 
             delay(pollInterval)
@@ -207,6 +224,20 @@ class RedisSyncService(
         Logging.warning("Failed to acquire lock for $uuid within ${timeoutMillis}ms")
         return false
     }
+
+    /**
+     * True when [holder]'s server announced its stop after it took that lock: it will never release
+     * or refresh it. A stop announced before the lock was taken belongs to an earlier run.
+     */
+    private fun holderStopped(holder: LockInfo): Boolean {
+        val stoppedAt = redisClient?.get(stoppedKey(holder.serverId))?.toLongOrNull() ?: return false
+        return stoppedAt >= holder.timestamp
+    }
+
+    private fun stoppedKey(server: String) = "$STOPPED_KEY_PREFIX$server"
+
+    /** Kept for longer than any lock of the stopped server can live. */
+    private fun stoppedMarkerTtlSeconds() = maxOf(60, config.transferLock.timeoutSeconds * 3)
 
     override suspend fun releaseLock(uuid: UUID): Unit = withContext(io) {
         lockManager.releaseLock(uuid)
@@ -478,6 +509,22 @@ data class ConflictConfig(
     val mergeRules: sh.pcx.xinventories.internal.model.MergeRules =
         sh.pcx.xinventories.internal.model.MergeRules()
 )
+
+/**
+ * Redis key a server writes when it stops (followed by its id), holding the time it stopped: a
+ * lock it still holds was given up and may be taken over at once (see RedisSyncService).
+ */
+const val STOPPED_KEY_PREFIX = "xinventories:stopped:"
+
+/**
+ * How long a join waits for a player's network lock: the lock's timeout and a margin. A server that
+ * vanished without releasing it (it crashed, or lost Redis while stopping) refreshes it no more, so
+ * it is gone within its timeout, and the join takes it instead of turning the player away.
+ */
+fun lockWaitMillis(lockTimeoutSeconds: Int): Long = lockTimeoutSeconds * 1000L + LOCK_WAIT_MARGIN_MILLIS
+
+/** See [lockWaitMillis]. */
+const val LOCK_WAIT_MARGIN_MILLIS = 2_000L
 
 /** Redis key of a player's handoff record (see [HandoffRecord]). */
 const val HANDOFF_KEY_PREFIX = "xinventories:handoff:"

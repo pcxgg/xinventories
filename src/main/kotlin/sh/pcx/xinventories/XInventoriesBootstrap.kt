@@ -211,17 +211,9 @@ class XInventoriesBootstrap : LoaderBootstrap, PluginContext {
             }
             runBlocking {
                 try {
-                    // Save online players
-                    loader.server.onlinePlayers.forEach { player ->
-                        try {
-                            serviceManager.inventoryService.saveInventory(player)
-                        } catch (e: Exception) {
-                            Logging.error("Failed to save inventory for ${player.name}", e)
-                        }
-                    }
-
-                    // Shutdown services
-                    serviceManager.shutdown()
+                    // What is in flight finishes, the online players are saved, every network lock
+                    // is handed over, and only then are Redis and storage closed.
+                    serviceManager.stop(loader.server.onlinePlayers)
                 } catch (e: Exception) {
                     Logging.error("Error during shutdown", e)
                 }

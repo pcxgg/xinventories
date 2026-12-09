@@ -449,47 +449,58 @@ runServer {
 //   ./gradlew e2eFuzz / e2eLoad / e2eSoak / e2eMatrix / plugwrightTestProxy   (on demand, below)
 //
 // Each environment boots its own server. Other plugin checkouts on the same machine run their own
-// suites at the same time, so every server has its own ports. The first six environments predate
-// the test kit and keep their ports (25568, 25571, 25572, 25600, 25601, 25603; RCON +10); the kit's
-// environments (matrix, proxy, mysql) use this plugin's block 25610-25629, avoiding the RCON ports
-// 25610, 25611 and 25613 of the older ones:
-//   25614 / 25624   e2eMatrix, one server at a time
-//   25615           proxyVelocity: Velocity
-//   25616 / 25626   proxyVelocity backend lobby (Paper)
-//   25617 / 25627   proxyVelocity backend survival (Folia)
-//   25625           proxyVelocity: its throwaway MariaDB (when plugwright starts one)
-//   25618 / 25628   mysql (Paper on MySQL storage)
-//   25629           mysql: its throwaway MariaDB (when plugwright starts one)
-//   25612           proxyVelocity: its throwaway Redis (network sync)
-//   25619           mysql: the relay to its database mysql-outage.spec.ts cuts and restores (set in
-//                   the spec, XINV_E2E_RELAY_PORT)
-// Every port can be overridden, e.g.
-//   ./gradlew plugwrightTest -Pe2eImportsPort=25620 -Pe2eImportsRconPort=25630
-def e2ePort = { String name, int fallback -> (findProperty(name) ?: "$fallback") as int }
-def e2eLocalPort = e2ePort('e2eLocalPort', 25568)
-def e2eLocalRconPort = e2ePort('e2eLocalRconPort', 25578)
-def e2eImportsPort = e2ePort('e2eImportsPort', 25600)
-def e2eImportsRconPort = e2ePort('e2eImportsRconPort', 25610)
-def e2eMyWorldsPort = e2ePort('e2eMyWorldsPort', 25601)
-def e2eMyWorldsRconPort = e2ePort('e2eMyWorldsRconPort', 25611)
-def e2eFoliaPort = e2ePort('e2eFoliaPort', 25571)
-def e2eFoliaRconPort = e2ePort('e2eFoliaRconPort', 25581)
-def e2eSpigotPort = e2ePort('e2eSpigotPort', 25572)
-def e2eSpigotRconPort = e2ePort('e2eSpigotRconPort', 25582)
-def e2eOutagePort = e2ePort('e2eOutagePort', 25603)
-def e2eOutageRconPort = e2ePort('e2eOutageRconPort', 25613)
-def e2eMatrixPort = e2ePort('e2eMatrixPort', 25614)
-def e2eMatrixRconPort = e2ePort('e2eMatrixRconPort', 25624)
-def e2eVelocityPort = e2ePort('e2eVelocityPort', 25615)
-def e2eVelocityLobbyPort = e2ePort('e2eVelocityLobbyPort', 25616)
-def e2eVelocityLobbyRconPort = e2ePort('e2eVelocityLobbyRconPort', 25626)
-def e2eVelocitySurvivalPort = e2ePort('e2eVelocitySurvivalPort', 25617)
-def e2eVelocitySurvivalRconPort = e2ePort('e2eVelocitySurvivalRconPort', 25627)
-def e2eVelocityDbPort = e2ePort('e2eVelocityDbPort', 25625)
-def e2eMysqlPort = e2ePort('e2eMysqlPort', 25618)
-def e2eMysqlRconPort = e2ePort('e2eMysqlRconPort', 25628)
-def e2eMysqlDbPort = e2ePort('e2eMysqlDbPort', 25629)
-def e2eRedisPort = e2ePort('e2eRedisPort', 25612)
+// suites at the same time, so every server, database, Redis and stand-in of this plugin sits in its
+// own block of thirty ports (the port registry of the PCX plugins): 25600-25629, moved as a whole
+// with -Pe2eBlock=<first port>. Game ports at +0 to +9, their RCON ports at +10 to +19 (game + 10),
+// the rest above:
+//   +0 / +10    local (Paper; also e2eFuzz, e2eLoad, e2eSoak)
+//   +1 / +11    folia
+//   +2 / +12    spigot
+//   +3 / +13    e2eMatrix, one server at a time
+//   +4          proxyVelocity: Velocity
+//   +14         proxyVelocity: its throwaway MariaDB (when plugwright starts one)
+//   +5 / +15    proxyVelocity backend lobby (Paper)
+//   +6 / +16    proxyVelocity backend survival (Folia)
+//   +7 / +17    imports
+//   +8 / +18    myworlds
+//   +9 / +19    outage
+//   +20 / +21   mysql (Paper on MySQL storage; its RCON cannot be game + 10, which is past the block)
+//   +22         mysql: its throwaway MariaDB (when plugwright starts one)
+//   +23         mysql: the relay to its database that mysql.spec.ts cuts and restores
+//   +24         proxyVelocity: its throwaway Redis (network sync)
+//   +25         local: the PCX service stand-in service.spec.ts starts (api.pcx.sh's place)
+//   +26 to +29  free
+// The specs read the ports that are not the servers' own from xinv-e2e-ports.json, which every
+// environment stages in its run directory. One port can still be moved on its own with its
+// property (-Pe2eLocalPort=..., the names below).
+def e2eBlock = (findProperty('e2eBlock') ?: '25600') as int
+def e2ePort = { String name, int offset -> (findProperty(name) ?: "${e2eBlock + offset}") as int }
+def e2eLocalPort = e2ePort('e2eLocalPort', 0)
+def e2eLocalRconPort = e2ePort('e2eLocalRconPort', 10)
+def e2eFoliaPort = e2ePort('e2eFoliaPort', 1)
+def e2eFoliaRconPort = e2ePort('e2eFoliaRconPort', 11)
+def e2eSpigotPort = e2ePort('e2eSpigotPort', 2)
+def e2eSpigotRconPort = e2ePort('e2eSpigotRconPort', 12)
+def e2eMatrixPort = e2ePort('e2eMatrixPort', 3)
+def e2eMatrixRconPort = e2ePort('e2eMatrixRconPort', 13)
+def e2eVelocityPort = e2ePort('e2eVelocityPort', 4)
+def e2eVelocityDbPort = e2ePort('e2eVelocityDbPort', 14)
+def e2eVelocityLobbyPort = e2ePort('e2eVelocityLobbyPort', 5)
+def e2eVelocityLobbyRconPort = e2ePort('e2eVelocityLobbyRconPort', 15)
+def e2eVelocitySurvivalPort = e2ePort('e2eVelocitySurvivalPort', 6)
+def e2eVelocitySurvivalRconPort = e2ePort('e2eVelocitySurvivalRconPort', 16)
+def e2eImportsPort = e2ePort('e2eImportsPort', 7)
+def e2eImportsRconPort = e2ePort('e2eImportsRconPort', 17)
+def e2eMyWorldsPort = e2ePort('e2eMyWorldsPort', 8)
+def e2eMyWorldsRconPort = e2ePort('e2eMyWorldsRconPort', 18)
+def e2eOutagePort = e2ePort('e2eOutagePort', 9)
+def e2eOutageRconPort = e2ePort('e2eOutageRconPort', 19)
+def e2eMysqlPort = e2ePort('e2eMysqlPort', 20)
+def e2eMysqlRconPort = e2ePort('e2eMysqlRconPort', 21)
+def e2eMysqlDbPort = e2ePort('e2eMysqlDbPort', 22)
+def e2eMysqlRelayPort = e2ePort('e2eMysqlRelayPort', 23)
+def e2eRedisPort = e2ePort('e2eRedisPort', 24)
+def e2eServicePort = e2ePort('e2eServicePort', 25)
 def e2eSmokeVersion = '26.3'
 // Paper and Folia 26.3, pinned by build and SHA-256 (checked on every download).
 def paperBuild = 273
@@ -501,10 +512,9 @@ def foliaSha256 = 'a49e498c4973edbd1aaac2ca72da72e06ad8d423842f6a9595fab60e33f07
 // runs BuildTools itself (see below).
 def spigotJarGiven = (findProperty('spigotJar') ?: findProperty('e2eSpigotJar'))?.toString()
 def spigotJarSha256 = findProperty('spigotJarSha256')?.toString()?.trim()?.toLowerCase(Locale.ROOT)
-// The PCX service client: the local server asks a stand-in on this port (service.spec.ts starts it
-// while a test runs; set XINV_E2E_SERVICE_PORT to move both). Every other server asks port 1, where
-// nothing listens, so no e2e server reaches api.pcx.sh.
-def e2eServicePort = (findProperty('e2eServicePort') ?: System.getenv('XINV_E2E_SERVICE_PORT') ?: '25590') as int
+// The PCX service client: the local server asks a stand-in on e2eServicePort (service.spec.ts
+// starts it while a test runs). Every other server asks port 1, where nothing listens, so no e2e
+// server reaches api.pcx.sh.
 def e2eJvmArgs = ['-Xmx2G', '-Dxinventories.service.url=http://127.0.0.1:1']
 def e2eConfigFile = file('src/test/e2e/server-files/config.yml')
 def e2eGroupsFile = file('src/test/e2e/server-files/groups.yml')
@@ -539,9 +549,15 @@ def e2eConfigOnMysql = { String host, int port, String database, String extra ->
 }
 
 // What every environment stages besides its own config and groups: bStats off, so no throwaway
-// server reports to bstats.org.
+// server reports to bstats.org, and the ports of this block the specs need besides the servers'
+// own (xinv-e2e-ports.json, read by tests/support/ports.ts).
+def e2ePortsJson = groovy.json.JsonOutput.toJson([
+    block: e2eBlock, service: e2eServicePort, mysqlRelay: e2eMysqlRelayPort,
+    redis: e2eRedisPort,
+])
 def stageCommonFiles = { files ->
     files.file('plugins/bStats/config.yml', 'enabled: false\n')
+    files.file('xinv-e2e-ports.json', e2ePortsJson)
 }
 def stageLocalFiles = { files ->
     stageCommonFiles(files)
@@ -704,10 +720,9 @@ plugwright {
             spec.maxPlayers.set(40)
         }
         // Real players on MySQL storage: the 'local' setup with storage.type mysql on a throwaway
-        // MariaDB (see e2eDatabase above). mysql.spec.ts saves and loads inventories through it;
-        // mysql-outage.spec.ts points the plugin at a relay to the database it can cut (port
-        // 25619) and checks the catch-up after the outage. Its own task:
-        // ./gradlew plugwrightTestMysql.
+        // MariaDB (see e2eDatabase above). mysql.spec.ts saves and loads inventories through it,
+        // then points the plugin at a relay to the database it can cut (e2eMysqlRelayPort) and
+        // checks the catch-up after the outage. Its own task: ./gradlew plugwrightTestMysql.
         envs.create('mysql', LocalMode.INSTANCE) { spec ->
             spec.minecraftVersion.set(e2eSmokeVersion)
             spec.serverBuild.set(paperBuild)

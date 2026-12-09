@@ -1,6 +1,7 @@
 import { describe, expect, sleep, test } from '@plugwright/runner';
 import { MYSQL_ONLY } from './support/environments.js';
 import { type Database, DatabaseRelay, databaseOf, query, useDatabasePort } from './support/mysql.js';
+import { e2ePorts } from './support/ports.js';
 import { countItem, offlineUuid, reloadXinv, waitFor } from './support/run-dir.js';
 import { NETHER_GROUP, OVERWORLD_GROUP, spawnPos, toNether, toOverworld } from './support/worlds.js';
 
@@ -14,7 +15,6 @@ import { NETHER_GROUP, OVERWORLD_GROUP, spawnPos, toNether, toOverworld } from '
 // itself (no reload), brings the player up to date and makes the held switch, and nothing carried
 // during the outage is lost or doubled. One file, so the outage runs after the save and load.
 const ENV = 'mysql';
-const RELAY_PORT = Number(process.env.XINV_E2E_RELAY_PORT ?? 25619);
 
 /** Rows of the player in the player data table: `group_name gamemode` per record. */
 function storedRecords(uuid: string): string[] {
@@ -92,9 +92,10 @@ describe.serial('the database goes away while a player is online, and comes back
 
     test('the plugin reconnects through the relay on a reload', async ({ player }) => {
         db = databaseOf(ENV);
-        relay = new DatabaseRelay(RELAY_PORT, db);
+        const relayPort = e2ePorts(ENV).mysqlRelay;
+        relay = new DatabaseRelay(relayPort, db);
         await relay.restore();
-        useDatabasePort(ENV, RELAY_PORT);
+        useDatabasePort(ENV, relayPort);
         await player.makeOp();
         await reloadXinv(player);
         await waitFor(() => relay.connections > 0, 'the plugin connected through the relay', 20000);

@@ -3,15 +3,17 @@ import * as fs from 'node:fs';
 import * as http from 'node:http';
 import { expect, test } from '@plugwright/runner';
 import { LOCAL_ONLY } from './support/environments.js';
+import { e2ePorts } from './support/ports.js';
 import { runFile } from './support/run-dir.js';
 
 /**
  * The PCX service commands against a stand-in for api.pcx.sh. build.gradle starts the local server
- * with -Dxinventories.service.url=http://127.0.0.1:<port> (25590, or XINV_E2E_SERVICE_PORT), and each
+ * with -Dxinventories.service.url=http://127.0.0.1:<port> (e2eServicePort, block + 25), and each
  * test listens there only while it runs. The start-up check found nothing listening, so the plugin
  * started without an answer, which is what the first command here relies on: it asks the stand-in.
  */
-const PORT = Number(process.env.XINV_E2E_SERVICE_PORT ?? 25590);
+// Read when a test runs: the file is loaded in every environment, and only 'local' runs it.
+const port = (): number => e2ePorts('local').service;
 
 const RECORD = JSON.stringify({
     name: 'xInventories',
@@ -31,7 +33,7 @@ interface Seen {
     body: string;
 }
 
-/** Runs [fn] while a stand-in service answers on PORT; returns what it was asked. */
+/** Runs [fn] while a stand-in service answers on its port; returns what it was asked. */
 async function withStandIn(fn: (seen: Seen[]) => Promise<void>): Promise<Seen[]> {
     const seen: Seen[] = [];
     const server = http.createServer((req, res) => {
@@ -53,7 +55,7 @@ async function withStandIn(fn: (seen: Seen[]) => Promise<void>): Promise<Seen[]>
             }
         });
     });
-    await new Promise<void>((resolve) => server.listen(PORT, '127.0.0.1', resolve));
+    await new Promise<void>((resolve) => server.listen(port(), '127.0.0.1', resolve));
     try {
         await fn(seen);
     } finally {

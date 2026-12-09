@@ -209,6 +209,34 @@ End-to-end suites (real servers with mineflayer bots):
 
 Exact runs, newest first. Only what is listed here was run; nothing else is claimed.
 
+- 2026-12-09, after the review of the test kit (plugwright 3.2.0-pcx.1 from the live checkout
+  at 7413f33), on this machine (JDK 25), every port in the block 25600-25629:
+  - `./gradlew build -x detekt --rerun-tasks`: 4641 cases (the companion's included), 0 failed,
+    78 skipped.
+  - `plugwrightTest`: `local` 65 passed (25600/25610), `imports` 18 (25607/25617), `myworlds` 10
+    (25608/25618); `plugwrightTestFolia` 12 (25601/25611); `plugwrightTestSpigot` 12 (25602/25612,
+    `spigot-26.3.jar` SHA-256 f3ed3791...); `plugwrightTestOutage` 4 (25609/25619, the start-up
+    line allowed in that task only); `plugwrightTestMysql` 7 (25620/25621, MariaDB 10.11.14 on
+    25622, relay 25623; the first world change of the outage held after 5.1 and 6.7 s); the matrix
+    row `paper-26_3` 10 passed, 8 skipped (25603/25613). None failed.
+  - The menu maps: Paper and Folia matched the shared `menus.menu.json` unchanged; Spigot's was
+    rewritten after the filler-name fix and the never-clicked conditions button, then matched.
+  - `e2eFuzz` (`fuzz.spec.ts`), no finding: Paper and Folia each 2 passed (the player's menus, the
+    vault 1262 actions and the view 392; the comparison 1262, the two inventory views 1262 each,
+    the ender chest 848, all complete; 47 and 65 minutes); Spigot 2 passed, the comparison now
+    complete (1262), 46 minutes. Before the fix it could not be reopened after the admin crawl
+    had opened the conditions menu (see `neverClickOn`).
+  - `sweep-admin-a`, `-b`, `-c` on Paper, three servers at once (`local`, `paper2`, `paper3`):
+    shard a 14 menus in 58 min, b 9 in 65 min, c 9 in 70 min, every menu complete, no finding. A
+    first run with the scope and group menus in shard b failed on Select Group (1244 of 1262
+    actions when its budget ran out), as it should; they moved to shard a.
+  - `plugwrightTestProxy` on Velocity 4.3.1 (Paper and Folia 26.3 backends, MariaDB on 25614,
+    Redis on 25624): 5 tests, five runs. The first passed; the second failed in "a server that
+    stops while the player switches away from it" (the lobby hung over 40 s in its disable and
+    survival refused the player; fixed, see CHANGELOG.md); the last three passed.
+  - Not run this time: the version matrix's other rows, Velocity 3.4.0, `e2eLoad`, `e2eSoak`, the
+    admin shards on Folia and Spigot.
+
 - 2026-12-08, the PCX test kit (plugwright 3.2.0-pcx.1), all on this machine (JDK 25; JDK 21 for
   the 1.20.x and 1.21.x servers; MariaDB 10.11.14 started by hand for `-Pe2eDatabase`):
   - First, the suites unchanged on the new runner (the error watcher on in its every-ERROR mode,

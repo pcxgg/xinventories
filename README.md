@@ -565,6 +565,8 @@ How a player moves from server A to server B:
 3. B's join waits for the lock, up to `timeout-seconds`, with the player's switch guard held: they cannot move items until it is done. If A still holds it after that, nothing is loaded or saved and the player is disconnected to rejoin.
 4. Once B has the lock it reads the handoff record. Every load of that player's records must then find at least the versions A wrote. A read that comes back older or missing (a stale cached copy on B, a lagging database read) is retried every 250 ms until `timeout-seconds`; if it is still older, the load fails like an unreadable record (nothing applied, nothing saved) rather than applying old data.
 
+When Redis cannot be reached, no server can take a lock, so none can tell whether the server a player left has finished saving them: a switch to another server is refused (the player is disconnected from the server they tried, and Velocity puts them back where they were, with what they had), and players stay where they are and keep playing. Each server says once that Redis is gone and once that it is back. Sync resumes by itself when Redis answers again; each server then forgets the inventories it had cached, since the notices sent meanwhile were missed.
+
 Every save gives a record a version above any this server has seen for it, and at least the clock in milliseconds, so versions count up across servers.
 
 ### Velocity companion (optional)

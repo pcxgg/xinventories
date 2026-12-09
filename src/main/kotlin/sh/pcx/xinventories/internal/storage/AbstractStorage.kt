@@ -8,6 +8,8 @@ import sh.pcx.xinventories.internal.model.TemporaryGroupAssignment
 import sh.pcx.xinventories.internal.util.ItemFormat
 import sh.pcx.xinventories.internal.util.Logging
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.bukkit.GameMode
 import org.bukkit.configuration.file.YamlConfiguration
 import java.io.File
@@ -107,6 +109,9 @@ abstract class AbstractStorage(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            // A read its caller gave up on (StorageService stops waiting once storage is marked
+            // lost) failed after it was cancelled: nobody acts on it, so it is not reported.
+            currentCoroutineContext().ensureActive()
             val quarantined = if (e is CorruptRecordException) quarantine(uuid, group, gameMode) else null
             Logging.severe(
                 "Could not read the inventory of $uuid in group '$group' ($slot) from $name storage: " +

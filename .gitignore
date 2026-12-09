@@ -39,6 +39,7 @@ run/
 bin/
 docs/*
 !docs/TESTING.md
+!docs/RELEASE-CHECKLIST.md
 
 # Test output
 out/

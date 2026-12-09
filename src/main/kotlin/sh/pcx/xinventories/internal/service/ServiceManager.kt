@@ -376,19 +376,27 @@ class ServiceManager(
 
         when (mainConfig.mode) {
             sh.pcx.xinventories.internal.config.SyncMode.REDIS -> {
-                val redisSyncService = RedisSyncService(plugin, scope, internalSyncConfig)
-                if (redisSyncService.initialize()) {
-                    syncService = redisSyncService
-
-                    // Register cache invalidation handler
-                    redisSyncService.onCacheInvalidate { uuid, group ->
-                        storageService.onRemoteUpdate(uuid, group)
-                    }
-
-                    Logging.info("Redis sync service initialized")
-                } else {
-                    Logging.error("Failed to initialize Redis sync service")
-                }
+                // Anything thrown while sync starts (a LinkageError from a broken Redis library
+                // included) turns sync off, not the plugin.
+                var started: RedisSyncService? = null
+                syncService = SyncSupport.startOrNull(
+                    start = {
+                        val redisSyncService = RedisSyncService(plugin, scope, internalSyncConfig)
+                        started = redisSyncService
+                        if (redisSyncService.initialize()) {
+                            // Register cache invalidation handler
+                            redisSyncService.onCacheInvalidate { uuid, group ->
+                                storageService.onRemoteUpdate(uuid, group)
+                            }
+                            Logging.info("Redis sync service initialized")
+                            redisSyncService
+                        } else {
+                            Logging.error("Failed to initialize Redis sync service")
+                            null
+                        }
+                    },
+                    cleanUp = { started?.shutdown() }
+                )
             }
             // Rejected above (SyncSupport.modeError).
             sh.pcx.xinventories.internal.config.SyncMode.PLUGIN_MESSAGING,

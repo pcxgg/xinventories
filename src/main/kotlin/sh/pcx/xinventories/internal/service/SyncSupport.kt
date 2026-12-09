@@ -1,7 +1,9 @@
 package sh.pcx.xinventories.internal.service
 
+import kotlinx.coroutines.CancellationException
 import sh.pcx.xinventories.internal.config.SyncMode as ConfiguredSyncMode
 import sh.pcx.xinventories.internal.model.ConflictStrategy
+import sh.pcx.xinventories.internal.util.Logging
 
 /**
  * What of the `sync` configuration this version implements. Only Redis sync with
@@ -31,4 +33,32 @@ object SyncSupport {
             "sync.conflicts.strategy $strategy is not implemented and merge-rules are ignored: " +
                 "saves are last-write-wins (the server that saves a player last wins)."
         }
+
+    /**
+     * Runs [start] (the sync service's start-up) and returns what it returns, or null when it
+     * throws anything at all: an exception, or a LinkageError such as a missing or mismatched
+     * Redis class (a NoClassDefFoundError from a broken library download). Network sync is then
+     * OFF with a clear console message and [cleanUp] runs, but the throwable does not reach the
+     * plugin's enable, so the rest of xInventories keeps running. Cancellation is passed on.
+     */
+    suspend fun <T : Any> startOrNull(start: suspend () -> T?, cleanUp: suspend () -> Unit = {}): T? =
+        try {
+            start()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+            Logging.error(startFailure(e), e)
+            try {
+                cleanUp()
+            } catch (@Suppress("TooGenericExceptionCaught") cleanUpError: Throwable) {
+                Logging.debug { "Cleaning up after the failed sync start: $cleanUpError" }
+            }
+            null
+        }
+
+    /** The console message for a sync start-up that threw [e]. */
+    fun startFailure(e: Throwable): String =
+        "Network sync could not start (${e.javaClass.name}: ${e.message}); network sync is OFF " +
+            "and this server keeps its inventories to itself. The rest of xInventories runs normally. " +
+            "Fix the cause and restart the server to turn sync back on."
 }

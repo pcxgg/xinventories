@@ -1,0 +1,202 @@
+import type { ExpectedGain, NeverClick, PlayerWrapper, ServerWrapper } from '@plugwright/runner';
+import { expect, sleep } from '@plugwright/runner';
+import { NETHER_GROUP, spawnPos, toNether, toOverworld } from './worlds.js';
+
+// The menus of xInventories for the test kit's menu crawler (menus.spec.ts) and GUI fuzzer
+// (on-demand/fuzz.spec.ts): the commands that open them, the buttons neither may click, and what
+// the crawl leaves alone so that the map is the same from run to run.
+
+/**
+ * The commands that open a menu, for a bot named `name` (op: every admin menu needs a permission
+ * of its own, and op grants them all). `/xinv gui` reaches most menus by clicking; the others
+ * are opened by their own subcommands. `/xinv mine view nether` needs a nether inventory stored
+ * for the bot: run {@link prepareMenuPlayer} first.
+ */
+export function menuEntries(name: string): string[] {
+    return [
+        'xinv gui',
+        'xinv gui templates',
+        'xinv gui groups',
+        'xinv gui bulk',
+        'xinv gui search',
+        'xinv gui lookup',
+        `xinv gui editor ${name} ${NETHER_GROUP}`,
+        `xinv gui versions ${name}`,
+        `xinv gui deaths ${name}`,
+        `xinv gui compare ${name} ${name}`,
+        'xinv vault',
+        `xinv mine view ${NETHER_GROUP}`,
+    ];
+}
+
+/** The player's own menus: what anyone with the permission (not only staff) can open. */
+export function playerMenuEntries(): string[] {
+    return ['xinv vault', `xinv mine view ${NETHER_GROUP}`];
+}
+
+/** The menus that edit group configuration: a click there changes groups.yml or config.yml. */
+const CONFIG_MENUS = /^(Worlds|Patterns|Settings|Conditions|Item Restrictions): |^Shared Slots Editor$|^World Management$/;
+
+/**
+ * Buttons neither the crawler nor the fuzzer may click, each for its reason:
+ * - they delete or overwrite stored data, or act on every player of a group (the crawl must not
+ *   change what the next run sees, and nothing here may touch other tests' players);
+ * - they replace the clicking bot's own inventory on purpose (a restore, Force Load, a template
+ *   applied), which the fuzzer would rightly see as items appearing or vanishing;
+ * - they edit group configuration: assigning the bot's world to another group switches its
+ *   inventory, by design.
+ */
+export const NEVER_CLICK: NeverClick[] = [
+    // Confirmation dialogs: what deletes a group, a template, a backup or a version, applies a
+    // template, or runs a bulk operation on every player of a group.
+    { item: /^Confirm( Delete)?$/ },
+    // Backups: creating one writes a file the next run lists; cleanup, restore and delete replace
+    // data, and a backup entry restores on a left click and is deleted on a right click.
+    { menu: /^Backup Manager$/, item: /Create New Backup|Cleanup Old Backups|Restore|Delete|^(minecraft:)?chest_minecart$/ },
+    // Bulk operations and the group browser's quick actions act on every player of a group.
+    { menu: /^Bulk Operations$|^Group: |^Select Group - |^Select Template - /, item: /Clear Inventories|Apply Template|Reset Stats|Export Data/ },
+    // The import wizard's start button imports into storage.
+    { menu: /^Import Wizard/, item: /Start Import/ },
+    // Version and death entries: a right click restores over the bot's inventory, shift-right
+    // deletes; the preview menus restore with their own button. Covered by their own specs.
+    { menu: /^(Versions|Deaths): /, item: /^(Version|Death) #|Create Snapshot/ },
+    { menu: /^(Preview|Death Preview): /, item: /^Restore This (Version|Death)$/ },
+    // The group editor's delete, the template manager's create (from the bot's inventory), apply and delete.
+    { item: /^Delete Group$|^Delete Template$|^Apply to Player$|^Create New Template$|^Create Template$/ },
+    // Locks hold a player's inventory until an admin unlocks it.
+    { menu: /^Lock Manager$/, item: /Create New Lock|Bulk Unlock/ },
+    // Player details: Force Load puts the stored inventory over the bot's, Force Save writes it.
+    { item: /^Force (Load|Save)$/ },
+    // The inventory editor saves into the edited player's record.
+    { item: /^Save Changes$|^Clear Inventory$/ },
+    // Group configuration menus.
+    { menu: CONFIG_MENUS },
+];
+
+/**
+ * {@link NEVER_CLICK}, and on Spigot the inventory search's material button: the bots cannot read
+ * the menu it opens there (on Spigot 26.3 the bot's protocol library fails on one of its item
+ * packets, "Parse error for play.toClient: ... Invalid tag: 117 > 20", and the bot is dropped).
+ * The same menu is crawled and fuzzed on Paper and Folia.
+ */
+export function neverClickOn(platform: string | null | undefined): NeverClick[] {
+    return platform === 'spigot'
+        ? [...NEVER_CLICK, { menu: /^Inventory Search$/, item: /^Search by Material$/ }]
+        : NEVER_CLICK;
+}
+
+/**
+ * What the crawler leaves alone besides {@link NEVER_CLICK}, so the map is the same from run to
+ * run, takes minutes rather than an hour, and changes no data:
+ * - the filler panes around the buttons (a click on one does nothing; the fuzzer still clicks
+ *   them, as a filler a player can take is a finding);
+ * - the inventory editor, where a click moves a stored item (the crawl emptied the bot's own
+ *   nether record that way before `/xinv mine view nether` was mapped); editor.spec.ts covers it;
+ * - toggles and filters whose every state the crawler would map as a menu of its own (the
+ *   comparison's and the export's options, the audit log's filters and its export to a file);
+ * - all but the first entry of long lists (materials, enchantments: one leads where the others
+ *   do), the second group and the second stored inventory (the same menus again), and every
+ *   other bot a list shows (which ones depends on the tests that ran before).
+ */
+export function crawlSkip(botName: string, platform?: string | null): NeverClick[] {
+    const listed: NeverClick[] = [];
+    for (let slot = 1; slot < 54; slot++) listed.push({ menu: /^Select (Material|Enchantment)$/, slot });
+    return [
+        ...neverClickOn(platform),
+        { item: /^(minecraft:)?(gray|black|light_gray)_stained_glass_pane$/ },
+        { menu: /^Editing: / },
+        { menu: /^Compare: / },
+        { menu: /^Export/ },
+        { menu: /^Audit Log/ },
+        ...listed,
+        { menu: /^(Inventory Groups|Group Browser)$/, item: /^survival$/ },
+        { menu: /^Player: /, item: /^survival$/ },
+        { item: new RegExp(`^pw_(?!${botName.slice(3)}$)[0-9a-f]{4}$`) },
+    ];
+}
+
+/**
+ * Menu slots that legitimately give the player an item. None: the vault's "Claim All Items"
+ * gives back what was confiscated from the player, and the bot has nothing confiscated; the
+ * inventory editor, the one menu that moves real items by design, is fuzzed on its own
+ * (editor.spec.ts).
+ */
+export const EXPECTED_GAINS: ExpectedGain[] = [];
+
+/**
+ * Gives the bot what the entry commands need: op, and a stored nether inventory (for `/xinv mine
+ * view nether`), by walking it into the nether with an item and back.
+ */
+export async function prepareMenuPlayer(ctx: { player: PlayerWrapper; server: ServerWrapper }): Promise<void> {
+    const { player, server } = ctx;
+    await player.makeOp();
+    await sleep(1000);
+    const home = spawnPos({ player });
+    await toNether({ player, server });
+    await expect(player).toHaveReceivedMessage('Inventory switched', { timeout: 10000 });
+    await player.giveItem('netherrack', 3);
+    await sleep(700);
+    await toOverworld({ player, server }, home);
+    await expect(player).toHaveReceivedMessage('→ survival', { timeout: 10000 });
+}
+
+/** The menus whose slots list what other tests left behind (players, audit entries, backups). */
+const LIST_MENUS = /^(Online Players|All Players|Player Lookup|Audit Log.*|Backup Manager|Template Manager|Lock Manager|Group Browser|Inventory Groups)$/;
+/** The search menus: their results depend on what other tests stored. */
+const SEARCH_MENUS = /^Select (Search Scope|Group)$/;
+/** Of the list menus, the ones whose whole list area (slots 9-44) depends on what ran before. */
+const LIST_AREA = /^(Audit Log.*|Backup Manager|Template Manager|Lock Manager)$/;
+
+interface MapLike { menus: Array<{ title: string; slots: Array<{ slot: number; name?: string; lore?: string[] }> }> }
+
+/**
+ * A menu map with what changes from run to run taken out, so it can be compared with the
+ * committed snapshot: each name in `names` (this bot's) becomes PLAYER (and its id form `player`); a list slot about any
+ * other bot (pw_xxxx), and the audit log's entries, are left out, since they depend on which tests
+ * ran before on the same server; UUIDs become UUID, durations ("3s", "1m 20s") T, and every other
+ * number N (counts, sizes, times and dates).
+ */
+export function stableMenuMap<T>(map: T, names: string[]): T {
+    let text = JSON.stringify(map);
+    for (const name of names) {
+        const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        text = text.replace(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), 'PLAYER');
+        if (id) text = text.replace(new RegExp(`\\b${id}\\b`, 'g'), 'player');
+    }
+    const stable = JSON.parse(text) as MapLike;
+    for (const menu of stable.menus) {
+        if (LIST_MENUS.test(menu.title)) {
+            // A list's fillers stand where entries do not: how many depends on the entries.
+            menu.slots = menu.slots.filter(slot => {
+                const words = JSON.stringify(slot);
+                const filler = slot.slot < 45 && /stained_glass_pane/.test((slot as { type?: string }).type ?? '');
+                return !filler && !/\bpw_[0-9a-f]{4}\b/.test(words) && !(LIST_AREA.test(menu.title) && slot.slot >= 9 && slot.slot <= 44);
+            });
+        }
+        if (SEARCH_MENUS.test(menu.title)) {
+            // A search answers in chat when it is done, which can be after the crawler's next click
+            // in the same menu, and what it finds depends on what other tests stored: the chat
+            // of these menus is left out.
+            for (const slot of menu.slots) {
+                const outcome = (slot as { leadsTo?: { messages?: string[] } }).leadsTo;
+                if (outcome?.messages) delete outcome.messages;
+            }
+        }
+    }
+    const normalise = (value: unknown): unknown => {
+        if (typeof value === 'string') {
+            return value
+                .replace(/\bpw_[0-9a-f]{4}\b/g, 'OTHER')
+                .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, 'UUID')
+                .replace(/\b\d+[smhd](?: \d+[smhd])*\b/g, 'T')
+                .replace(/\d+(?:[.,]\d+)? ?(?:B|KB|MB|GB)\b/g, 'N SIZE')
+                .replace(/\d+(?:[.,]\d+)?/g, 'N');
+        }
+        if (Array.isArray(value)) return value.map(normalise);
+        if (value && typeof value === 'object') {
+            return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, k === 'slot' || k === 'size' || k === 'depth' || k === 'count' ? v : normalise(v)]));
+        }
+        return value;
+    };
+    return normalise(stable) as T;
+}

@@ -201,6 +201,14 @@ class XInventoriesBootstrap : LoaderBootstrap, PluginContext {
 
         // Save all online player data
         if (::serviceManager.isInitialized && serviceManager.isInitialized()) {
+            // Work that was waiting for the main thread when the server began to stop (a switch or
+            // a save in flight, holding the player's guard) runs now: the server will not run it
+            // any more, and the saves below would wait for that guard for ever. Scheduling stops
+            // with the plugin, so what it does next runs in place.
+            if (::scheduler.isInitialized) {
+                val ran = scheduler.runPendingNow()
+                if (ran > 0) Logging.info("Ran $ran task(s) that were waiting for the main thread when the server began to stop")
+            }
             runBlocking {
                 try {
                     // Save online players

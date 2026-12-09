@@ -85,6 +85,27 @@ class PlatformSchedulerTest {
         }
 
         @Test
+        fun `tasks still waiting for the main thread can be run at once, and each runs only once`() {
+            // Seen on the e2e network (Paper 26.3 behind Velocity): a server stopped while a
+            // player switched away from it hung in its disable for over 40 s. The save on the way
+            // out waited for a task on the main thread, which was blocked in the disable waiting
+            // for that save; the next server could not take the player's lock and refused them.
+            // The disable now runs such tasks first.
+            val player = server.addPlayer()
+            val ran = mutableListOf<String>()
+            scheduler.runGlobal { ran += "global" }
+            scheduler.runForEntity(player, { ran += "retired" }) { ran += "entity" }
+            scheduler.runGlobalLater(20) { ran += "later" }
+
+            assertEquals(2, scheduler.runPendingNow())
+            assertEquals(listOf("global", "entity"), ran)
+
+            server.scheduler.performTicks(25)
+            assertEquals(listOf("global", "entity", "later"), ran, "the server does not run them again")
+            assertEquals(0, scheduler.runPendingNow())
+        }
+
+        @Test
         fun `Paper and Spigot get the Bukkit scheduler`() {
             assertTrue(PlatformScheduler.create(plugin, PlatformKind.PAPER) is BukkitPlatformScheduler)
             assertTrue(PlatformScheduler.create(plugin, PlatformKind.SPIGOT) is BukkitPlatformScheduler)

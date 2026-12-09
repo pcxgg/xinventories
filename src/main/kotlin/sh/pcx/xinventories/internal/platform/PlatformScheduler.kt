@@ -91,6 +91,15 @@ interface PlatformScheduler {
     /** Cancels every task this plugin scheduled that can be cancelled in bulk (on disable). */
     fun cancelAll()
 
+    /**
+     * Runs now, on the calling thread, the tasks for the main thread that were scheduled to run as
+     * soon as possible and have not run yet (each still runs only once); returns how many. For the
+     * plugin's disable, which waits on the main thread for work that may itself be waiting for a
+     * task queued there (a switch or save in flight when the server stops): the server would never
+     * run that task again. Only on the main thread; Folia's region schedulers keep running theirs.
+     */
+    fun runPendingNow(): Int = 0
+
     companion object {
         const val REGION_SCHEDULER_CLASS = "sh.pcx.xinventories.internal.platform.paper.RegionPlatformScheduler"
 
@@ -136,7 +145,32 @@ class BukkitPlatformScheduler(private val plugin: Plugin) : PlatformScheduler {
         }
     }
 
-    override fun runGlobal(task: Runnable): TaskHandle = schedule { scheduler.runTask(plugin, task) }
+    // The tasks scheduled for the next tick that have not run yet (see runPendingNow).
+    private val pending = java.util.concurrent.ConcurrentLinkedQueue<Once>()
+
+    /** [task], run at most once: by the server's scheduler or by [runPendingNow], whichever comes first. */
+    private inner class Once(private val task: Runnable) : Runnable {
+        private val claimed = java.util.concurrent.atomic.AtomicBoolean(false)
+        override fun run() {
+            pending.remove(this)
+            if (claimed.compareAndSet(false, true)) task.run()
+        }
+        fun runIfNotYet(): Boolean = claimed.compareAndSet(false, true).also { if (it) task.run() }
+    }
+
+    private fun once(task: Runnable): Once = Once(task).also { pending += it }
+
+    override fun runPendingNow(): Int {
+        if (!plugin.server.isPrimaryThread) return 0
+        var ran = 0
+        while (true) {
+            val next = pending.poll() ?: break
+            if (next.runIfNotYet()) ran++
+        }
+        return ran
+    }
+
+    override fun runGlobal(task: Runnable): TaskHandle = schedule { scheduler.runTask(plugin, once(task)) }
 
     override fun runGlobalLater(delayTicks: Long, task: Runnable): TaskHandle =
         schedule { scheduler.runTaskLater(plugin, task, delayTicks) }
@@ -156,7 +190,7 @@ class BukkitPlatformScheduler(private val plugin: Plugin) : PlatformScheduler {
         }
         val body = Runnable { if (isPresent(entity)) task.run() else retired?.run() }
         return try {
-            (if (delayTicks <= 0) scheduler.runTask(plugin, body) else scheduler.runTaskLater(plugin, body, delayTicks))
+            (if (delayTicks <= 0) scheduler.runTask(plugin, once(body)) else scheduler.runTaskLater(plugin, body, delayTicks))
                 .handle()
         } catch (e: Exception) {
             // IllegalPluginAccessException while the plugin is disabling

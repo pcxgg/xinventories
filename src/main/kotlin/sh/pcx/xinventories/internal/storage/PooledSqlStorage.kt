@@ -2,6 +2,7 @@ package sh.pcx.xinventories.internal.storage
 
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import com.zaxxer.hikari.pool.HikariPool
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.config.SqlServerConfig
 import sh.pcx.xinventories.internal.storage.query.SqlDialect
@@ -178,8 +179,16 @@ class PooledSqlStorage(
         }
     }
 
+    // The health check waits for a connection at most HEALTH_CHECK_TIMEOUT_SECONDS, not the pool's
+    // connection-timeout (30 s in the bundled config): a database that went away is noticed in
+    // seconds, and StorageService then stops holding the reads that wait for it.
     override suspend fun doIsHealthy(): Boolean = try {
-        db { conn -> conn.isValid(HEALTH_CHECK_TIMEOUT_SECONDS) }
+        withContext(Dispatchers.IO) {
+            val source = dataSource ?: error("Database not connected")
+            val timeoutMillis = HEALTH_CHECK_TIMEOUT_SECONDS * 1000L
+            val connection = (source.hikariPoolMXBean as? HikariPool)?.getConnection(timeoutMillis) ?: source.connection
+            connection.use { conn -> conn.isValid(HEALTH_CHECK_TIMEOUT_SECONDS) }
+        }
     } catch (e: Exception) {
         Logging.debug { "${server.displayName} health check failed: ${e.message}" }
         false

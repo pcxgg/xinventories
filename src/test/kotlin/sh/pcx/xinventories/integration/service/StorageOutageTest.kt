@@ -4,6 +4,8 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -284,6 +286,52 @@ class StorageOutageTest {
 
         assertEquals(Availability.LOST, service.availability)
         assertInstanceOf(StorageUnavailableException::class.java, (result as LoadResult.Failed).error)
+    }
+
+    @Test
+    fun `a read waiting for a database that went away gives up as soon as the loss is found, not after the pool timeout`() {
+        // Seen on a real server (e2e mysql environment, Paper 26.3): the first world change after
+        // the database went away waited the pool's 30 s connection-timeout before protected mode
+        // held it. The read now has storage checked after a moment and gives up when it is lost.
+        var readCancelled = false
+        val hanging = object : Storage by outage.storage() {
+            override suspend fun loadPlayerDataResult(uuid: UUID, group: String, gameMode: GameMode?): LoadResult {
+                outage.down = true
+                try {
+                    awaitCancellation() // the pool waiting for a connection that never comes
+                } finally {
+                    readCancelled = true
+                }
+            }
+        }
+        val service = StorageService(plugin(), scope)
+        service.retryIntervalMillis = 1_000_000L
+        service.slowReadProbeMillis = 50L
+        runBlocking { service.initialize(hanging, folder.resolve(PendingJournal.FILE_NAME).toFile()) }
+        services += service
+        round()
+
+        val started = System.nanoTime()
+        val result = runBlocking { withTimeout(5_000) { service.loadPlayerDataResult(uuid(8), GROUP, GameMode.SURVIVAL) } }
+        val tookMillis = (System.nanoTime() - started) / 1_000_000
+
+        assertTrue(tookMillis < 2_000, "gave up after $tookMillis ms")
+        assertEquals(Availability.LOST, service.availability)
+        assertInstanceOf(StorageUnavailableException::class.java, (result as LoadResult.Failed).error)
+        assertTrue(readCancelled, "the abandoned read is cancelled")
+    }
+
+    @Test
+    fun `a read that answers is not held by the check for a slow read`() {
+        val service = start()
+        service.slowReadProbeMillis = 0L
+        save(service, 9)
+        round()
+
+        val result = runBlocking { service.loadPlayerDataResult(uuid(9), GROUP, GameMode.SURVIVAL) }
+
+        assertEquals(9, (result as LoadResult.Found).data.level)
+        assertTrue(service.isAvailable)
     }
 
     @Test

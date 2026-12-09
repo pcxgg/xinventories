@@ -20,7 +20,12 @@ import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.internal.util.PlayerDataSerializer
 import sh.pcx.xinventories.internal.util.PlayerNameIndex
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -119,7 +124,27 @@ class StorageService(
     // taken to be connected.
     @Volatile
     var availability: Availability = Availability.CONNECTED
-        private set
+        private set(value) {
+            field = value
+            if (value == Availability.CONNECTED) {
+                if (notAvailable.isCompleted) notAvailable = CompletableDeferred()
+            } else {
+                notAvailable.complete(Unit)
+            }
+        }
+
+    // Completed the moment storage stops being available; replaced when it is back. A read that
+    // is still waiting for the database gives up on it (see readUnlessLost).
+    @Volatile
+    private var notAvailable = CompletableDeferred<Unit>()
+
+    /**
+     * How long a read may wait for storage before storage is asked, in the background, whether it
+     * still answers. A database that went away makes a read wait the pool's connection-timeout
+     * (30 s in the bundled config); the health check finds out within its own 5 s instead, and the
+     * read gives up as soon as storage is marked lost.
+     */
+    internal var slowReadProbeMillis = 1_000L
 
     /** True while storage can be used; false in protected mode. */
     val isAvailable: Boolean
@@ -900,13 +925,15 @@ class StorageService(
 
     private suspend fun loadOnce(uuid: UUID, group: String, slot: GameMode?): LoadResult {
         val result = if (isAvailable) {
-            try {
-                loadFromCacheOrStorage(uuid, group, slot)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // A backend that throws instead of reporting the failure: still a failure, not "missing".
-                LoadResult.Failed(e)
+            readUnlessLost {
+                try {
+                    loadFromCacheOrStorage(uuid, group, slot)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // A backend that throws instead of reporting the failure: still a failure, not "missing".
+                    LoadResult.Failed(e)
+                }
             }
         } else {
             loadFromCache(uuid, group, slot)
@@ -929,6 +956,40 @@ class StorageService(
             LoadResult.Missing -> Unit
         }
         return result
+    }
+
+    /**
+     * Runs the storage read [read], but gives up on it (storage unavailable) the moment storage is
+     * marked lost, instead of waiting for the database to answer or the pool to time out. A read
+     * that has not answered after [slowReadProbeMillis] has storage checked in the background (at
+     * most one check at a time), so the first world change of an outage is held within seconds.
+     * The read runs detached from the caller, so giving up does not wait for it; it is cancelled.
+     */
+    private suspend fun readUnlessLost(read: suspend () -> LoadResult): LoadResult {
+        val lost = notAvailable
+        if (lost.isCompleted) return LoadResult.Failed(StorageUnavailableException("$activeType storage cannot be reached right now"))
+        val detached = CoroutineScope(currentCoroutineContext().minusKey(Job) + SupervisorJob())
+        val reading = detached.async { read() }
+        val checking = detached.launch {
+            delay(slowReadProbeMillis)
+            if (!running || availability != Availability.CONNECTED || !probing.compareAndSet(false, true)) return@launch
+            try {
+                if (!probe()) markLost(lastConnectionError ?: "a read got no answer")
+            } finally {
+                probing.set(false)
+            }
+        }
+        try {
+            return select {
+                reading.onAwait { it }
+                lost.onAwait {
+                    LoadResult.Failed(StorageUnavailableException("$activeType storage stopped answering: ${unavailableReason()}"))
+                }
+            }
+        } finally {
+            checking.cancel()
+            reading.cancel()
+        }
     }
 
     /**

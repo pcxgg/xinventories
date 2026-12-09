@@ -58,10 +58,11 @@ async function adminMap(ctx: { player: Parameters<typeof prepareMenuPlayer>[0]['
     return { map, menus: map.menus.filter(menu => !EDITOR.test(menu.title)) };
 }
 
-// The admin menus that hold real items come first and run to the end (40 minutes at most), with
-// four empty slots tried per menu instead of all of them.
+// The admin menus that hold real items come first and run to the end (an hour at most; on Spigot
+// 26.3 forty minutes were not enough for the comparison and one inventory view), with four empty
+// slots tried per menu instead of all of them.
 test('no click sequence takes an item out of an admin menu that shows stored items',
-    { environments: PLATFORMS_26_3, timeoutMs: 60 * 60_000 }, async ({ player, server }) => {
+    { environments: PLATFORMS_26_3, timeoutMs: 90 * 60_000 }, async ({ player, server }) => {
         await prepareMenuPlayer({ player, server });
         const { map, menus } = await adminMap({ player, server });
         const views = menus.filter(menu => ITEM_VIEWS.test(menu.title)).map(menu => menu.id);
@@ -72,7 +73,7 @@ test('no click sequence takes an item out of an admin menu that shows stored ite
             neverClick: neverClickOn(server.platform),
             expectedGains: EXPECTED_GAINS,
             emptySlots: 4,
-            budgetMs: 40 * 60_000,
+            budgetMs: 60 * 60_000,
         });
         expectNoFuzzFindings(report);
         await expect(report.menus.every(menu => menu.complete)).toBe(true);

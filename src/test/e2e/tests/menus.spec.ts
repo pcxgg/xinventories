@@ -24,5 +24,6 @@ test('the menu map matches the committed snapshot', PLATFORMS_26_3, async ({ pla
     // Opening the menus must not make the server load its legacy material support (the material
     // menu of the inventory search did, before it left the LEGACY_ materials out).
     await expect(server).not.toHaveReceivedMessage('Initializing Legacy Material Support', { since: 0, timeout: 1000 });
-    expectMenuMapToMatchSnapshot(server, `menus-${server.platform}`, stableMenuMap(map, [player.username]));
+    const snapshot = server.platform === 'spigot' ? 'menus-spigot' : 'menus';
+    expectMenuMapToMatchSnapshot(server, snapshot, stableMenuMap(map, [player.username]));
 });

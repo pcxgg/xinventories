@@ -2,10 +2,23 @@ pluginManagement {
     repositories {
         gradlePluginPortal()
         mavenCentral()
-        // plugwright 3.2.0-pcx.1 (pcxgg fork, branch pcx/26.3) is not on the plugin portal:
-        // `cd gradle-plugin && ./gradlew publishToMavenLocal` in the fork installs it.
         mavenLocal()
     }
+}
+
+// The PCX test kit: the pcxgg plugwright fork (Gradle plugin io.github.drownek.plugwright), which
+// runs the end-to-end suites (gradle/e2e.gradle). It is not on a public repository: publish it to
+// mavenLocal from its checkout (`cd gradle-plugin && ./gradlew publishToMavenLocal`), as CI's
+// bootstrap-forks action does when it has the kit's deploy key. Used when it is in mavenLocal;
+// -PpcxTestKit=true insists on it (the build fails without it), -PpcxTestKit=false leaves it out.
+def kitVersion = '3.2.0-pcx.1'
+def mavenLocalDir = new File(System.getProperty('maven.repo.local') ?: "${System.getProperty('user.home')}/.m2/repository")
+def kitMarker = new File(mavenLocalDir, "io/github/drownek/plugwright/io.github.drownek.plugwright.gradle.plugin/${kitVersion}")
+def kitWanted = providers.gradleProperty('pcxTestKit').getOrNull()
+gradle.ext.pcxTestKitVersion = kitVersion
+gradle.ext.pcxTestKit = kitWanted != null ? kitWanted.toBoolean() : kitMarker.isDirectory()
+if (!gradle.ext.pcxTestKit) {
+    logger.lifecycle("PCX test kit (plugwright ${kitVersion}) not in ${mavenLocalDir}: the end-to-end tasks are left out")
 }
 
 rootProject.name = 'xInventories'

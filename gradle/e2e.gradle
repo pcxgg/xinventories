@@ -1,0 +1,734 @@
+// The end-to-end test configuration (src/test/e2e), applied by build.gradle only when the PCX test
+// kit (the pcxgg plugwright fork, io.github.drownek.plugwright 3.2.0-pcx.1) is installed: see
+// settings.gradle (pcxTestKit). Without it the build, the unit tests and the jars work as before
+// and the plugwright* and e2e* tasks do not exist.
+
+// A script plugin does not see the build script's classpath at compile time, so the test kit's
+// classes are looked up from it at run time.
+def kitClass = { String name -> project.buildscript.classLoader.loadClass(name) }
+def LocalMode = [INSTANCE: kitClass('me.drownek.plugwright.local.LocalMode').getField('INSTANCE').get(null)]
+def ProxyMode = [INSTANCE: kitClass('me.drownek.plugwright.local.ProxyMode').getField('INSTANCE').get(null)]
+def ConfigStr = kitClass('me.drownek.plugwright.api.ConfigValue$Str')
+def ConfigArr = kitClass('me.drownek.plugwright.api.ConfigValue$Arr')
+def ConfigObj = kitClass('me.drownek.plugwright.api.ConfigValue$Obj')
+
+// ==================== Plugwright E2E Configuration ====================
+// End-to-end tests (src/test/e2e) run with mineflayer bots against real servers. The plugwright
+// fork 3.2.0-pcx.1 is the PCX test kit: every environment below runs the error watcher (an ERROR
+// line or stack trace naming xInventories fails the test that was running) and the PlugwrightKit
+// helper plugin (menu clicks as the player, inventory snapshots, tick-time samples, parking load
+// bots). See docs/TESTING.md for what each environment and task covers.
+//   ./gradlew plugwrightTest              local, imports and myworlds (Paper 26.3)
+//   ./gradlew plugwrightTestFolia         the SMOKE specs on Folia 26.3
+//   ./gradlew plugwrightTestSpigot        the SMOKE specs on Spigot 26.3 (BuildTools, or -PspigotJar)
+//   ./gradlew plugwrightTestOutage        storage unreachable at start
+//   ./gradlew plugwrightTestMysql         real players on MySQL storage (a throwaway MariaDB)
+//   ./gradlew e2eFuzz / e2eLoad / e2eSoak / e2eMatrix / plugwrightTestProxy   (on demand, below)
+//
+// Each environment boots its own server. Other plugin checkouts on the same machine run their own
+// suites at the same time, so every server, database, Redis and stand-in of this plugin sits in its
+// own block of thirty ports (the port registry of the PCX plugins): 25600-25629, moved as a whole
+// with -Pe2eBlock=<first port>. Game ports at +0 to +9, their RCON ports at +10 to +19 (game + 10),
+// the rest above:
+//   +0 / +10    local (Paper; also e2eFuzz, e2eLoad, e2eSoak)
+//   +1 / +11    folia
+//   +2 / +12    spigot
+//   +3 / +13    e2eMatrix, one server at a time
+//   +4          proxyVelocity: Velocity
+//   +14         proxyVelocity: its throwaway MariaDB (when plugwright starts one)
+//   +5 / +15    proxyVelocity backend lobby (Paper)
+//   +6 / +16    proxyVelocity backend survival (Folia)
+//   +7 / +17    imports
+//   +8 / +18    myworlds
+//   +9 / +19    outage
+//   +20 / +21   mysql (Paper on MySQL storage; its RCON cannot be game + 10, which is past the block)
+//   +22         mysql: its throwaway MariaDB (when plugwright starts one)
+//   +23         mysql: the relay to its database that mysql.spec.ts cuts and restores
+//   +24         proxyVelocity: its throwaway Redis (network sync)
+//   +25         local: the PCX service stand-in service.spec.ts starts (api.pcx.sh's place)
+//   +26 to +29  free
+// The specs read the ports that are not the servers' own from xinv-e2e-ports.json, which every
+// environment stages in its run directory. One port can still be moved on its own with its
+// property (-Pe2eLocalPort=..., the names below).
+def e2eBlock = (findProperty('e2eBlock') ?: '25600') as int
+def e2ePort = { String name, int offset -> (findProperty(name) ?: "${e2eBlock + offset}") as int }
+def e2eLocalPort = e2ePort('e2eLocalPort', 0)
+def e2eLocalRconPort = e2ePort('e2eLocalRconPort', 10)
+def e2eFoliaPort = e2ePort('e2eFoliaPort', 1)
+def e2eFoliaRconPort = e2ePort('e2eFoliaRconPort', 11)
+def e2eSpigotPort = e2ePort('e2eSpigotPort', 2)
+def e2eSpigotRconPort = e2ePort('e2eSpigotRconPort', 12)
+def e2eMatrixPort = e2ePort('e2eMatrixPort', 3)
+def e2eMatrixRconPort = e2ePort('e2eMatrixRconPort', 13)
+def e2eVelocityPort = e2ePort('e2eVelocityPort', 4)
+def e2eVelocityDbPort = e2ePort('e2eVelocityDbPort', 14)
+def e2eVelocityLobbyPort = e2ePort('e2eVelocityLobbyPort', 5)
+def e2eVelocityLobbyRconPort = e2ePort('e2eVelocityLobbyRconPort', 15)
+def e2eVelocitySurvivalPort = e2ePort('e2eVelocitySurvivalPort', 6)
+def e2eVelocitySurvivalRconPort = e2ePort('e2eVelocitySurvivalRconPort', 16)
+def e2eImportsPort = e2ePort('e2eImportsPort', 7)
+def e2eImportsRconPort = e2ePort('e2eImportsRconPort', 17)
+def e2eMyWorldsPort = e2ePort('e2eMyWorldsPort', 8)
+def e2eMyWorldsRconPort = e2ePort('e2eMyWorldsRconPort', 18)
+def e2eOutagePort = e2ePort('e2eOutagePort', 9)
+def e2eOutageRconPort = e2ePort('e2eOutageRconPort', 19)
+def e2eMysqlPort = e2ePort('e2eMysqlPort', 20)
+def e2eMysqlRconPort = e2ePort('e2eMysqlRconPort', 21)
+def e2eMysqlDbPort = e2ePort('e2eMysqlDbPort', 22)
+def e2eMysqlRelayPort = e2ePort('e2eMysqlRelayPort', 23)
+def e2eRedisPort = e2ePort('e2eRedisPort', 24)
+def e2eServicePort = e2ePort('e2eServicePort', 25)
+def e2eSmokeVersion = '26.3'
+// Paper and Folia 26.3, pinned by build and SHA-256 (checked on every download).
+def paperBuild = 273
+def paperSha256 = '2279e4e07120679c8847eee24565b37494b8189b7fd9f33767a3757f2f041364'
+def foliaBuild = 30
+def foliaSha256 = 'a49e498c4973edbd1aaac2ca72da72e06ad8d423842f6a9595fab60e33f07cab'
+// A Spigot jar built with BuildTools, given on the command line (-PspigotJar; -Pe2eSpigotJar is the
+// older name), checked against -PspigotJarSha256 when that is given. Without one, e2eServerJarSpigot
+// runs BuildTools itself (see below).
+def spigotJarGiven = (findProperty('spigotJar') ?: findProperty('e2eSpigotJar'))?.toString()
+def spigotJarSha256 = findProperty('spigotJarSha256')?.toString()?.trim()?.toLowerCase(Locale.ROOT)
+// The PCX service client: the local server asks a stand-in on e2eServicePort (service.spec.ts
+// starts it while a test runs). Every other server asks port 1, where nothing listens, so no e2e
+// server reaches api.pcx.sh.
+def e2eJvmArgs = ['-Xmx2G', '-Dxinventories.service.url=http://127.0.0.1:1']
+def e2eConfigFile = file('src/test/e2e/server-files/config.yml')
+def e2eGroupsFile = file('src/test/e2e/server-files/groups.yml')
+
+// The database of the MySQL environments (mysql, proxyVelocity). By default plugwright starts a
+// throwaway MariaDB for each (database, user and password "plugwright", a fresh data directory
+// under src/test/e2e/generated, on 127.0.0.1 only, never the machine's own database server).
+// -Pe2eDatabase=<host>:<port> uses a MariaDB or MySQL you started instead (it must hold the
+// databases xinv_e2e_mysql and xinv_e2e_proxy, reachable with -Pe2eDatabaseUser and
+// -Pe2eDatabasePassword, both "plugwright" unless given).
+def e2eDatabase = findProperty('e2eDatabase')?.toString()
+def e2eDatabaseUser = (findProperty('e2eDatabaseUser') ?: 'plugwright').toString()
+def e2eDatabasePassword = (findProperty('e2eDatabasePassword') ?: 'plugwright').toString()
+def e2eDbHost = { -> e2eDatabase ? e2eDatabase.substring(0, e2eDatabase.lastIndexOf(':')) : '127.0.0.1' }
+def e2eDbPort = { int managedPort -> e2eDatabase ? (e2eDatabase.substring(e2eDatabase.lastIndexOf(':') + 1) as int) : managedPort }
+def e2eDbName = { String own -> e2eDatabase ? own : 'plugwright' }
+// The e2e config.yml with storage on MySQL; fails when the line it replaces is gone from the file.
+def e2eConfigOnMysql = { String host, int port, String database, String extra ->
+    def text = e2eConfigFile.getText('UTF-8')
+    def from = '  type: yaml\n'
+    if (!text.contains(from)) {
+        throw new GradleException("e2e config: '${from.trim()}' is no longer in ${e2eConfigFile}")
+    }
+    text.replace(from, """  type: mysql
+  mysql:
+    host: "${host}"
+    port: ${port}
+    database: "${database}"
+    username: "${e2eDatabaseUser}"
+    password: "${e2eDatabasePassword}"
+""") + extra
+}
+
+// What every environment stages besides its own config and groups: bStats off, so no throwaway
+// server reports to bstats.org, and the ports of this block the specs need besides the servers'
+// own (xinv-e2e-ports.json, read by tests/support/ports.ts).
+def e2ePortsJson = groovy.json.JsonOutput.toJson([
+    block: e2eBlock, service: e2eServicePort, mysqlRelay: e2eMysqlRelayPort,
+    redis: e2eRedisPort,
+])
+def stageCommonFiles = { files ->
+    files.file('plugins/bStats/config.yml', 'enabled: false\n')
+    files.file('xinv-e2e-ports.json', e2ePortsJson)
+}
+def stageLocalFiles = { files ->
+    stageCommonFiles(files)
+    // Put world_nether in its own group so world changes swap inventories.
+    files.file('plugins/xInventories/groups.yml', e2eGroupsFile)
+    files.file('plugins/xInventories/config.yml', e2eConfigFile)
+}
+
+plugwright {
+    testsDir.set(file('src/test/e2e'))
+    // A line at ERROR (or SEVERE) or a stack trace that names xInventories fails the running test,
+    // naming its step. Other plugins' and the server's own errors do not count. A test that
+    // provokes one on purpose allows exactly that pattern ({ allowErrors: [...] }), with a reason.
+    errorWatcher {
+        packages.add('sh.pcx.xinventories')
+        plugins.add('xInventories')
+        // The outage environment's own allowance is added to its task only (below the
+        // environments: e2eOutageErrorWatcher).
+    }
+    // The GUI fuzzer's time per environment (e2eFuzz); -Pplugwright.fuzzBudget=<seconds> for one run.
+    kit {
+        fuzzBudgetSeconds.set(480)
+    }
+    environments { envs ->
+        envs.create('local', LocalMode.INSTANCE) { spec ->
+            // Newest Paper: the pcxgg plugwright fork's runner (src/test/e2e/package.json) joins
+            // 26.3 servers (protocol 777) through the pcxgg mineflayer/minecraft-protocol/
+            // minecraft-data forks. The plugin itself is compiled against 26.1.2 (see dependencies).
+            spec.minecraftVersion.set(e2eSmokeVersion)
+            spec.serverBuild.set(paperBuild)
+            spec.serverSha256.set(paperSha256)
+            spec.acceptEula.set(true)
+            spec.port.set(e2eLocalPort)
+            spec.rconPort.set(e2eLocalRconPort)
+            spec.jvmArgs.set(['-Xmx2G', "-Dxinventories.service.url=http://127.0.0.1:${e2eServicePort}".toString()])
+            spec.writeFiles { files -> stageLocalFiles(files) }
+            spec.installKitHelper.set(true)
+            // Room for the load run's bots (e2eLoad).
+            spec.maxPlayers.set(40)
+        }
+        // Importers against real source plugins / their real on-disk formats. xInventories starts
+        // with a single group (server-files/imports/xinv-groups-single.yml) so it never swaps
+        // inventories while Multiverse-Inventories does; the specs switch to server-files/groups.yml.
+        envs.create('imports', LocalMode.INSTANCE) { spec ->
+            spec.minecraftVersion.set(e2eSmokeVersion)
+            spec.serverBuild.set(paperBuild)
+            spec.serverSha256.set(paperSha256)
+            spec.acceptEula.set(true)
+            spec.port.set(e2eImportsPort)
+            spec.rconPort.set(e2eImportsRconPort)
+            spec.jvmArgs.set(e2eJvmArgs)
+            spec.installKitHelper.set(true)
+            spec.maxPlayers.set(40)
+            spec.downloadPlugins { dl ->
+                dl.url('https://github.com/Multiverse/Multiverse-Core/releases/download/5.8.2/multiverse-core-5.8.2.jar')
+                dl.url('https://github.com/Multiverse/Multiverse-Inventories/releases/download/5.3.6/multiverse-inventories-5.3.6.jar')
+            }
+            spec.writeFiles { files ->
+                stageCommonFiles(files)
+                files.file('plugins/xInventories/config.yml', e2eConfigFile)
+                files.file('plugins/xInventories/groups.yml', file('src/test/e2e/server-files/imports/xinv-groups-single.yml'))
+                files.file('plugins/Multiverse-Inventories/groups.yml', file('src/test/e2e/server-files/imports/mvi-groups.yml'))
+                // PerWorldInventory cannot run on 26.x: its data folder, hand-written in the exact
+                // format PerWorldInventory-kt 2.3.2 writes, stands in for a server that removed it.
+                def pwi = file('src/test/e2e/server-files/imports/PerWorldInventory')
+                fileTree(pwi).each { f ->
+                    files.file("plugins/PerWorldInventory/${pwi.toPath().relativize(f.toPath()).toString().replace('\\', '/')}", f)
+                }
+            }
+        }
+        // Real MyWorlds 2.0.1 (+ BKCommonLib 2.0.6, both run on Paper 26.3) with per-world inventories, in
+        // its own server so it does not fight Multiverse-Inventories over the inventory. It also
+        // carries a Multiverse-Inventories data folder WITHOUT the plugin (server-files/myworlds,
+        // files written by MVI 5.3.6), the state a server is in after removing MVI.
+        envs.create('myworlds', LocalMode.INSTANCE) { spec ->
+            spec.minecraftVersion.set(e2eSmokeVersion)
+            spec.serverBuild.set(paperBuild)
+            spec.serverSha256.set(paperSha256)
+            spec.acceptEula.set(true)
+            spec.port.set(e2eMyWorldsPort)
+            spec.rconPort.set(e2eMyWorldsRconPort)
+            spec.jvmArgs.set(e2eJvmArgs)
+            spec.installKitHelper.set(true)
+            spec.maxPlayers.set(40)
+            spec.downloadPlugins { dl ->
+                // The BKCommonLib 2.0.6 release from mg-dev's Maven repository. It must be the shaded
+                // '-all' jar: the plain BKCommonLib-2.0.6.jar lacks the bundled softdependency and
+                // Mountiplex classes and fails to enable. MyWorlds build 370 is the 2.0.1 release.
+                dl.url('https://ci.mg-dev.eu/plugin/repository/everything/com/bergerkiller/bukkit/BKCommonLib/2.0.6/BKCommonLib-2.0.6-all.jar')
+                dl.url('https://ci.mg-dev.eu/job/MyWorlds/370/artifact/target/MyWorlds-2.0.1-370.jar')
+            }
+            spec.writeFiles { files ->
+                stageCommonFiles(files)
+                files.file('plugins/xInventories/config.yml', e2eConfigFile)
+                files.file('plugins/xInventories/groups.yml', file('src/test/e2e/server-files/imports/xinv-groups-single.yml'))
+                files.file('plugins/My_Worlds/config.yml', file('src/test/e2e/server-files/myworlds/my-worlds-config.yml'))
+                def mvi = file('src/test/e2e/server-files/myworlds/Multiverse-Inventories')
+                fileTree(mvi).each { f ->
+                    files.file("plugins/Multiverse-Inventories/${mvi.toPath().relativize(f.toPath()).toString().replace('\\', '/')}", f)
+                }
+            }
+        }
+        // Storage unreachable at start: the 'local' setup with MySQL settings pointing at a closed
+        // port, so xInventories starts in protected mode; outage.spec.ts then points it at SQLite
+        // with /xinv reload. Its own task, not part of ./gradlew plugwrightTest: run
+        // ./gradlew plugwrightTestOutage.
+        envs.create('outage', LocalMode.INSTANCE) { spec ->
+            spec.minecraftVersion.set(e2eSmokeVersion)
+            spec.serverBuild.set(paperBuild)
+            spec.serverSha256.set(paperSha256)
+            spec.acceptEula.set(true)
+            spec.includeInMatrix.set(false)
+            spec.port.set(e2eOutagePort)
+            spec.rconPort.set(e2eOutageRconPort)
+            spec.jvmArgs.set(e2eJvmArgs)
+            spec.installKitHelper.set(true)
+            spec.maxPlayers.set(40)
+            spec.writeFiles { files ->
+                stageCommonFiles(files)
+                files.file('plugins/xInventories/groups.yml', e2eGroupsFile)
+                files.file('plugins/xInventories/config.yml', file('src/test/e2e/server-files/config-outage.yml'))
+            }
+        }
+        // Platform smoke runs: the same staged files as 'local', but the server jar is Folia or
+        // Spigot instead of Paper (Folia downloaded by plugwright at the pinned build, Spigot staged
+        // by e2eServerJarSpigot below). Only the specs marked SMOKE in
+        // src/test/e2e/tests/support/environments.ts run here. Not part of ./gradlew plugwrightTest;
+        // run ./gradlew plugwrightTestFolia or plugwrightTestSpigot.
+        envs.create('folia', LocalMode.INSTANCE) { spec ->
+            spec.platform.set('folia')
+            spec.minecraftVersion.set(e2eSmokeVersion)
+            spec.serverBuild.set(foliaBuild)
+            spec.serverSha256.set(foliaSha256)
+            spec.acceptEula.set(true)
+            spec.includeInMatrix.set(false)
+            spec.port.set(e2eFoliaPort)
+            spec.rconPort.set(e2eFoliaRconPort)
+            spec.jvmArgs.set(e2eJvmArgs)
+            spec.writeFiles { files -> stageLocalFiles(files) }
+            spec.installKitHelper.set(true)
+            spec.maxPlayers.set(40)
+        }
+        envs.create('spigot', LocalMode.INSTANCE) { spec ->
+            // The server jar is staged by this build (e2eServerJarSpigot), but the platform still
+            // says what it is: server.platform in the specs, and the matrix summary, read it.
+            spec.platform.set('spigot')
+            spec.minecraftVersion.set(e2eSmokeVersion)
+            spec.acceptEula.set(true)
+            spec.includeInMatrix.set(false)
+            spec.port.set(e2eSpigotPort)
+            spec.rconPort.set(e2eSpigotRconPort)
+            spec.jvmArgs.set(e2eJvmArgs)
+            spec.cleanExcludePatterns.addAll(['.server-software', '.server-build', 'bundler'])
+            spec.writeFiles { files -> stageLocalFiles(files) }
+            spec.installKitHelper.set(true)
+            spec.maxPlayers.set(40)
+        }
+        // Real players on MySQL storage: the 'local' setup with storage.type mysql on a throwaway
+        // MariaDB (see e2eDatabase above). mysql.spec.ts saves and loads inventories through it,
+        // then points the plugin at a relay to the database it can cut (e2eMysqlRelayPort) and
+        // checks the catch-up after the outage. Its own task: ./gradlew plugwrightTestMysql.
+        envs.create('mysql', LocalMode.INSTANCE) { spec ->
+            spec.minecraftVersion.set(e2eSmokeVersion)
+            spec.serverBuild.set(paperBuild)
+            spec.serverSha256.set(paperSha256)
+            spec.acceptEula.set(true)
+            spec.includeInMatrix.set(false)
+            spec.port.set(e2eMysqlPort)
+            spec.rconPort.set(e2eMysqlRconPort)
+            spec.jvmArgs.set(e2eJvmArgs)
+            spec.installKitHelper.set(true)
+            spec.maxPlayers.set(40)
+            if (!e2eDatabase) {
+                spec.database { db -> db.mariadb(); db.port.set(e2eMysqlDbPort) }
+            }
+            spec.writeFiles { files ->
+                stageCommonFiles(files)
+                files.file('plugins/xInventories/groups.yml', e2eGroupsFile)
+                files.file('plugins/xInventories/config.yml',
+                    e2eConfigOnMysql(e2eDbHost(), e2eDbPort(e2eMysqlDbPort), e2eDbName('xinv_e2e_mysql'), ''))
+            }
+        }
+    }
+}
+
+// The outage environment starts with its database unreachable on purpose, and the plugin says so
+// at SEVERE once, before any test runs (where a test's own allowErrors cannot reach). That line,
+// and only that line, is allowed in that environment's task only: every other environment, in
+// the same build or not, still fails on it. The runner config's errorWatcher section is the
+// shared one (plugwright's ErrorWatcherSpec.toConfig, internal in Kotlin, hence the lookup by
+// name) plus this pattern.
+def e2eOutageAllow = '\\[xInventories\\] Could not connect to MYSQL storage: .* xInventories is running in protected mode'
+// After plugwright registered the task (in its own afterEvaluate) and set the shared section.
+afterEvaluate {
+    tasks.named('plugwrightTestOutage') { task ->
+        task.errorWatcherConfig.set(provider {
+            def spec = plugwright.errorWatcher
+            def toConfig = spec.class.methods.find { it.name.startsWith('toConfig') && it.parameterCount == 1 }
+            def shared = toConfig.invoke(spec, project)
+            def entries = new LinkedHashMap(shared.entries)
+            def allowed = (entries['allow']?.values ?: []) + [ConfigStr.newInstance(e2eOutageAllow)]
+            entries['allow'] = ConfigArr.newInstance(allowed)
+            ConfigObj.newInstance(entries)
+        })
+    }
+}
+
+// Spigot cannot be downloaded; BuildTools builds it. -PspigotJar=/path/spigot-26.3.jar uses a jar you
+// built (checked against -PspigotJarSha256 when given), otherwise BuildTools runs once (several
+// minutes) and the jar is cached. The run directory gets the version and build markers the
+// provisioner and the matrix summary read.
+def e2eRunDir = { String env -> file("src/test/e2e/generated/$env/run") }
+def e2eServerCache = file("${gradle.gradleUserHomeDir}/caches/xinventories-e2e-servers")
+def sha256Of = { File f ->
+    def digest = java.security.MessageDigest.getInstance('SHA-256')
+    f.withInputStream { input ->
+        byte[] buffer = new byte[65536]
+        int read
+        while ((read = input.read(buffer)) > 0) {
+            digest.update(buffer, 0, read)
+        }
+    }
+    digest.digest().encodeHex().toString()
+}
+tasks.register('e2eServerJarSpigot') {
+    group = 'verification'
+    description = "Stages a Spigot $e2eSmokeVersion jar (BuildTools, or -PspigotJar) as the spigot e2e server jar"
+    def given = spigotJarGiven
+    def givenSha256 = spigotJarSha256
+    def launcher = javaToolchains.launcherFor(java.toolchain)
+    doLast {
+        File jar
+        if (given) {
+            jar = file(given)
+            if (!jar.exists()) throw new GradleException("-PspigotJar does not exist: $jar")
+        } else {
+            def work = new File(e2eServerCache, 'buildtools')
+            jar = new File(work, "spigot-${e2eSmokeVersion}.jar")
+            if (!jar.exists()) {
+                work.mkdirs()
+                def tools = new File(work, 'BuildTools.jar')
+                if (!tools.exists()) {
+                    def url = 'https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar'
+                    logger.lifecycle("Downloading $url")
+                    new URL(url).withInputStream { input -> tools.withOutputStream { it << input } }
+                }
+                logger.lifecycle("Running BuildTools --rev $e2eSmokeVersion (takes several minutes)")
+                def proc = new ProcessBuilder(launcher.get().executablePath.asFile.absolutePath, '-jar', tools.absolutePath,
+                    '--rev', e2eSmokeVersion, '--output-dir', work.absolutePath)
+                    .directory(work).redirectErrorStream(true)
+                    .redirectOutput(new File(work, 'buildtools.log')).start()
+                if (proc.waitFor() != 0 || !jar.exists()) {
+                    throw new GradleException("BuildTools failed; see ${new File(work, 'buildtools.log')}")
+                }
+            }
+        }
+        def actual = sha256Of(jar)
+        if (given && givenSha256 != null && actual != givenSha256) {
+            throw new GradleException("-PspigotJar: ${jar} has SHA-256 ${actual}, but -PspigotJarSha256 expects ${givenSha256}")
+        }
+        if (given && givenSha256 == null) {
+            logger.warn("-PspigotJar: ${jar.name} is used as given, unchecked (SHA-256 ${actual}); pass -PspigotJarSha256=<hex> to pin it")
+        }
+        def runDir = e2eRunDir('spigot')
+        runDir.mkdirs()
+        def target = new File(runDir, 'server.jar')
+        def stamp = "spigot-${e2eSmokeVersion}-sha256-${actual}"
+        def marker = new File(runDir, '.server-build')
+        if (!(target.isFile() && marker.isFile() && marker.text == stamp)) {
+            java.nio.file.Files.copy(jar.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+        new File(runDir, '.minecraft-version').text = e2eSmokeVersion
+        new File(runDir, '.server-software').text = "spigot ${jar.name}"
+        marker.text = stamp
+        logger.lifecycle("Staged ${jar.name} (SHA-256 ${actual}) for the spigot e2e environment")
+    }
+}
+tasks.matching { it.name == 'plugwrightProvisionSpigot' }.configureEach {
+    dependsOn 'e2eServerJarSpigot'
+}
+tasks.matching { it.name == 'e2eServerJarSpigot' }.configureEach {
+    mustRunAfter 'plugwrightCleanSpigot'
+}
+
+// ------------------------------------------------------------------ on-demand suites
+//
+// The specs in src/test/e2e/tests/on-demand run only when a file filter names them, so the
+// plugwrightTest tasks stay quick. These tasks name them, on the local (Paper), folia and spigot
+// environments above, one after another (Spigot as for plugwrightTestSpigot: -PspigotJar or
+// BuildTools). Narrow one with -Pplugwright.env=local; reports in build/reports/plugwright/
+// (matrix-<name>.md, and the kit's own under kit/<environment>/).
+//   e2eFuzz   tests/on-demand/fuzz.spec.ts: the GUI fuzzer on every menu the crawler reaches
+//             (-Pplugwright.fuzzBudget=<seconds> per run, -Pplugwright.fuzzSeed=<n>)
+//   e2eLoad   tests/on-demand/load.spec.ts: 25 bots on a scripted loop for 2 minutes
+//             (-Pplugwright.loadBots=<n>, -Pplugwright.loadDuration=<seconds>)
+//   e2eSoak   tests/on-demand/soak.spec.ts: the same for 30 minutes (-Pplugwright.soakDuration=
+//             <seconds>); a run of 30 minutes or more judges the heap trend after GC (growing
+//             fails it, flat passes), a shorter run reports it INCONCLUSIVE
+plugwright.matrices { m ->
+    [fuzz: 'GUI fuzzer', load: 'load run', soak: 'soak run'].each { name, what ->
+        m.register(name) { matrix ->
+            matrix.environments.addAll('local', 'folia', 'spigot')
+            matrix.testFiles.set(name)
+        }
+    }
+}
+[e2eFuzz: ['plugwrightMatrixFuzz', 'The GUI fuzzer on every menu, on Paper, Folia and Spigot'],
+ e2eLoad: ['plugwrightMatrixLoad', 'The load run (25 bots, 2 minutes) on Paper, Folia and Spigot'],
+ e2eSoak: ['plugwrightMatrixSoak', 'The soak run (30 minutes, heap trend) on Paper, Folia and Spigot']].each { name, info ->
+    tasks.register(name) {
+        group = 'verification'
+        description = info[1]
+        dependsOn info[0]
+    }
+}
+
+// ------------------------------------------------------------------ version matrix
+//
+// ./gradlew e2eMatrix runs the SMOKE specs (lifecycle, separation, persistence: the plugin enables
+// and names the platform the row runs, a world change separates inventories, a relog restores
+// them) on every server the plugin claims, one at a time on ports e2eMatrixPort/e2eMatrixRconPort,
+// and writes build/reports/plugwright/matrix-versions.md: platform, version, build, Java and result.
+// Paper and Folia are pinned by build and SHA-256 and downloaded by plugwright. 1.20.x and 1.21.x
+// run on Java 21: pass -Pe2eJava21Home=<JDK 21>, or those rows are left out. 26.x runs on the JVM
+// that runs Gradle, or -Pe2eJava25Home. Spigot comes only as a given jar (BuildTools builds it):
+// -Pspigot1206Jar (BuildTools has no Spigot 1.20.5: --rev 1.20.5 builds 1.20.6), -Pspigot1211Jar,
+// -Pspigot1214Jar, -Pspigot12111Jar, -Pspigot2612Jar, -Pspigot262Jar, -PspigotJar (26.3), each with
+// an optional ...Sha256; a Spigot row without its jar is left out. The rows are pinned by the SHA-256 of the jars built for this
+// project (spigotBuiltSha256; BuildTools output is not byte-for-byte reproducible, so a jar built
+// elsewhere needs its own -P<row>Sha256): a mismatch stops the row and names both hashes.
+// The row names are listed in src/test/e2e/tests/support/environments.ts (MATRIX), so the SMOKE
+// specs run on them; keep the two lists in step.
+def java21Home = findProperty('e2eJava21Home')?.toString()
+def java25Home = findProperty('e2eJava25Home')?.toString() ?: System.getProperty('java.home')
+// Minecraft version -> SHA-256 of the Spigot jar BuildTools (build 201) built for it on 2026-12-08.
+def spigotBuiltSha256 = [
+    '1.20.6': '3b8e8afebe9d9aa1bfe921500985dc6b45156f65bdb094d1e9cf710a09847819',
+    '1.21.1': '5593568f405ece6136bb4d3e29fd549e09ed7c09d8af90e726fa262f6dabf404',
+    '1.21.4': '0c28e9c54e4cea11d2ae49afa951b4855652aecd87c13d683465e5f16eebb767',
+    '1.21.11': '6481503fca2838776b3da5a3f1c030e1328abc2fd77d9ea1bb4814889b540dcd',
+    '26.1.2': '95f871fd6d055ba10b5a058768ddad43b0be0286480c8eba435c835c95d5f19c',
+    '26.2': '675c766c5e4d13184a10316fbc89224de975b0c83d404a01462618a0742d406a',
+    '26.3': 'f3ed3791e11b1a2501249df5dd1bb4563cbaab865d15e96f30dfbc83f387aa66',
+]
+def givenSha = { String name, String version ->
+    findProperty(name)?.toString()?.trim()?.toLowerCase(Locale.ROOT) ?: (spigotBuiltSha256[version] ?: null)
+}
+def matrixTargets = [
+    // [platform, version, build or given jar, SHA-256]
+    ['paper', '1.20.5', 22, '3cd7da2f8df92e082a501a39c674aab3c0343edd179b86f5baccaebfc9974132'],
+    ['paper', '1.20.6', 151, '4b011f5adb5f6c72007686a223174fce82f31aeb4b34faf4652abc840b47e640'],
+    ['paper', '1.21.1', 133, '39bd8c00b9e18de91dcabd3cc3dcfa5328685a53b7187a2f63280c22e2d287b9'],
+    ['paper', '1.21.4', 232, '5ee4f542f628a14c644410b08c94ea42e772ef4d29fe92973636b6813d4eaffc'],
+    ['paper', '1.21.11', 132, '5ffef465eeeb5f2a3c23a24419d97c51afd7dbb4923ff42df9a3f58bba1ccfba'],
+    ['paper', '26.1.2', 74, '1d70b1dab9cf4a6de615209a536f3a45a2186240253c428213ce2188ab95e5f7'],
+    ['paper', '26.2', 135, 'ef3dbc68b013deafdbbee3bebf1ba351671ebcda94a8f136809b7532d5ba2fe1'],
+    ['paper', '26.3', paperBuild, paperSha256],
+    // Folia has no 1.20.5 or 1.21.1 build; its oldest build the plugin claims is 1.20.6.
+    ['folia', '1.20.6', 6, 'a30625d8824b03aae64898b001b46bdc4424b0e5caee1a370af7b444d8ec361a'],
+    ['folia', '1.21.4', 6, 'dcf2333211c1468c8eddc482bc8549600818cc661a709124a79c752f8fa2ac3a'],
+    ['folia', '1.21.11', 14, 'f52c408490a0225611e67907a3ca19f7e6da2c6bc899e715d5f46844e7103c39'],
+    ['folia', '26.1.2', 8, '607afd1c3320008e1ffd2eaee6780ace4419d5f8c527b75e79f259be79ebf57b'],
+    ['folia', '26.2', 7, '128a634192261cd38bb4a5dc54075018a0f896fd6c6f529e37dca6e99e32b3b3'],
+    ['folia', '26.3', foliaBuild, foliaSha256],
+    ['spigot', '1.20.6', findProperty('spigot1206Jar'), givenSha('spigot1206Sha256', '1.20.6')],
+    ['spigot', '1.21.1', findProperty('spigot1211Jar'), givenSha('spigot1211Sha256', '1.21.1')],
+    ['spigot', '1.21.4', findProperty('spigot1214Jar'), givenSha('spigot1214Sha256', '1.21.4')],
+    ['spigot', '1.21.11', findProperty('spigot12111Jar'), givenSha('spigot12111Sha256', '1.21.11')],
+    ['spigot', '26.1.2', findProperty('spigot2612Jar'), givenSha('spigot2612Sha256', '26.1.2')],
+    ['spigot', '26.2', findProperty('spigot262Jar'), givenSha('spigot262Sha256', '26.2')],
+    ['spigot', '26.3', spigotJarGiven, givenSha('spigotJarSha256', '26.3')],
+]
+def matrixNames = []
+def leftOut = []
+plugwright.environments { envs ->
+    matrixTargets.each { target ->
+        def (platformName, version, buildOrJar, sha) = target
+        if (platformName == 'spigot' && buildOrJar == null) {
+            return
+        }
+        def home = version.startsWith('1.') ? java21Home : java25Home
+        if (home == null) {
+            leftOut << "${platformName} ${version}"
+            return
+        }
+        def envName = "${platformName}-${version.replace('.', '_')}"
+        matrixNames << envName
+        envs.create(envName, LocalMode.INSTANCE) { spec ->
+            spec.includeInMatrix.set(false)
+            spec.platform.set(platformName)
+            spec.minecraftVersion.set(version)
+            if (platformName == 'spigot') {
+                spec.serverJar.set(new File(buildOrJar.toString()))
+            } else {
+                spec.serverBuild.set(buildOrJar as int)
+            }
+            if (sha != null) {
+                spec.serverSha256.set(sha.toString())
+            }
+            spec.javaHome.set(new File(home))
+            spec.acceptEula.set(true)
+            spec.port.set(e2eMatrixPort)
+            spec.rconPort.set(e2eMatrixRconPort)
+            spec.jvmArgs.set(e2eJvmArgs)
+            spec.writeFiles { files -> stageLocalFiles(files) }
+            spec.installKitHelper.set(true)
+            spec.startTimeoutSeconds.set(300)
+        }
+    }
+}
+plugwright.matrices { m ->
+    m.register('versions') { matrix ->
+        matrix.environments.addAll(matrixNames)
+        matrix.testFiles.set('lifecycle,separation,persistence')
+    }
+}
+tasks.register('e2eMatrix') {
+    group = 'verification'
+    description = 'The SMOKE specs on every supported Paper, Folia and Spigot version'
+    dependsOn 'plugwrightMatrixVersions'
+    def missing = leftOut
+    doFirst {
+        if (!missing.isEmpty()) {
+            logger.warn("e2eMatrix: left out ${missing.join(', ')}: pass -Pe2eJava21Home=<JDK 21> to run 1.20.x and 1.21.x")
+        }
+    }
+}
+
+// ------------------------------------------------------------------ proxy environments
+//
+// ./gradlew plugwrightTestProxy runs tests/on-demand/proxy.spec.ts against a real Velocity with the
+// Velocity companion (velocity-companion's jar) in front of two backends that share one MySQL
+// database (a throwaway MariaDB, see e2eDatabase above) and a throwaway Redis (network sync), and
+// run xInventories with sync and sync.proxy-companion on: lobby (Paper 26.3) and survival
+// (Folia 26.3), modern forwarding.
+// Velocity is pinned by version, build and SHA-256: 4.3.1 build 45 by default, or the oldest the
+// companion supports with -Pe2eVelocity=3.4.0 (build 566), which runs 1.21.4 backends and bots
+// (it does not speak 26.x) on Java 21 (-Pe2eJava21Home). Ports: see the top of this section.
+def velocityPins = [
+    '4.3.1': [45, '0844bcabdcdb4f5b875906fd4c3365bc1bb76918e42bc595ed88ad195258dd75'],
+    '3.4.0': [566, 'fb599cbda6a6d01decce5e281f71f51cae7cacffcfafca32a09601f407b0583e'],
+]
+def velocityVersion = (findProperty('e2eVelocity') ?: '4.3.1').toString()
+if (!velocityPins.containsKey(velocityVersion)) {
+    throw new GradleException("-Pe2eVelocity=${velocityVersion}: pinned versions are ${velocityPins.keySet().join(', ')}")
+}
+// Velocity 3.4.0 does not speak 26.x: with it, the bots and both backends are 1.21.4 (Paper build
+// 232, Folia build 6), on Java 21 (-Pe2eJava21Home).
+def proxyOnOldest = velocityVersion == '3.4.0'
+def proxyMinecraft = proxyOnOldest ? '1.21.4' : e2eSmokeVersion
+def proxyLobby = proxyOnOldest ? [232, '5ee4f542f628a14c644410b08c94ea42e772ef4d29fe92973636b6813d4eaffc'] : [paperBuild, paperSha256]
+def proxySurvival = proxyOnOldest ? [6, 'dcf2333211c1468c8eddc482bc8549600818cc661a709124a79c752f8fa2ac3a'] : [foliaBuild, foliaSha256]
+// The companion's jar, looked up when the proxy is provisioned (the companion's build file is
+// evaluated after this one).
+def companionJarFile = { -> project(':velocity-companion').tasks.named('jar').get().archiveFile.get().asFile }
+// The backends' config: MySQL on the shared database, network sync on the throwaway Redis (each
+// backend with its own server id), and the companion's notices turned on.
+def proxyBackendConfig = { String serverId ->
+    e2eConfigOnMysql(e2eDbHost(), e2eDbPort(e2eVelocityDbPort), e2eDbName('xinv_e2e_proxy'), """
+# A network: Velocity with the companion in front (proxy.spec.ts), sync through the e2e Redis.
+sync:
+  enabled: true
+  mode: REDIS
+  server-id: "${serverId}"
+  redis:
+    host: "127.0.0.1"
+    port: ${e2eRedisPort}
+  proxy-companion: true
+""")
+}
+
+// A throwaway Redis for the proxy environment's network sync: the redis-server 6.2.6 binary that
+// embedded-redis (a test dependency) carries for Linux x86-64, on 127.0.0.1:e2eRedisPort without
+// persistence, started before the proxy environment and stopped after it, by its own process.
+// Elsewhere (another OS or architecture) the proxy environment cannot start.
+def e2eRedisDir = layout.buildDirectory.dir('e2e-redis')
+def e2eRedisClasspath = configurations.named('testRuntimeClasspath')
+def e2eRedisHolder = [process: null]
+tasks.register('e2eRedisStart') {
+    description = "Starts a throwaway Redis on 127.0.0.1:${e2eRedisPort} for the proxy environment"
+    doLast {
+        def dir = e2eRedisDir.get().asFile
+        dir.mkdirs()
+        def binary = new File(dir, 'redis-server')
+        if (!binary.canExecute()) {
+            def jar = e2eRedisClasspath.get().find { it.name.startsWith('embedded-redis-') }
+            if (jar == null) throw new GradleException('embedded-redis is not on the test runtime classpath')
+            new java.util.zip.ZipFile(jar).withCloseable { zip ->
+                def entry = zip.getEntry('redis-server-6.2.6-v5-linux-amd64')
+                if (entry == null) throw new GradleException("${jar.name} has no Linux x86-64 redis-server")
+                binary.bytes = zip.getInputStream(entry).bytes
+            }
+            binary.setExecutable(true)
+        }
+        def process = new ProcessBuilder(binary.absolutePath, '--port', "${e2eRedisPort}".toString(), '--bind', '127.0.0.1',
+            '--save', '', '--appendonly', 'no', '--protected-mode', 'no')
+            .redirectErrorStream(true).redirectOutput(new File(dir, 'redis.log')).start()
+        e2eRedisHolder.process = process
+        def deadline = System.currentTimeMillis() + 10_000
+        while (true) {
+            try {
+                new Socket('127.0.0.1', e2eRedisPort).close()
+                break
+            } catch (IOException ignored) {
+                if (!process.isAlive() || System.currentTimeMillis() > deadline) {
+                    process.destroy()
+                    throw new GradleException("Redis did not start on ${e2eRedisPort}; see ${new File(dir, 'redis.log')}")
+                }
+                Thread.sleep(200)
+            }
+        }
+        logger.lifecycle("Redis ${binary.name} started on 127.0.0.1:${e2eRedisPort} (pid ${process.pid()})")
+    }
+}
+tasks.register('e2eRedisStop') {
+    description = 'Stops the throwaway Redis of the proxy environment'
+    doLast {
+        def process = e2eRedisHolder.process
+        if (process != null) {
+            process.destroy()
+            process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)
+            logger.lifecycle("Redis (pid ${process.pid()}) stopped")
+            e2eRedisHolder.process = null
+        }
+    }
+}
+tasks.matching { it.name in ['plugwrightMatrixProxy', 'plugwrightTestProxyVelocity'] }.configureEach {
+    dependsOn 'e2eRedisStart'
+    finalizedBy 'e2eRedisStop'
+}
+plugwright.environments { envs ->
+    envs.create('proxyVelocity', ProxyMode.INSTANCE) { spec ->
+        spec.includeInMatrix.set(false)
+        spec.proxyType.set('velocity')
+        spec.proxyVersion.set(velocityVersion)
+        spec.proxyBuild.set(velocityPins[velocityVersion][0] as int)
+        spec.proxySha256.set(velocityPins[velocityVersion][1] as String)
+        spec.port.set(e2eVelocityPort)
+        spec.minecraftVersion.set(proxyMinecraft)
+        spec.proxyPlugins.add(providers.provider { companionJarFile() })
+        if (!e2eDatabase) {
+            spec.database { db -> db.mariadb(); db.port.set(e2eVelocityDbPort) }
+        }
+        spec.backend('lobby') { b ->
+            b.minecraftVersion.set(proxyMinecraft)
+            b.serverBuild.set(proxyLobby[0] as int)
+            b.serverSha256.set(proxyLobby[1] as String)
+            if (proxyOnOldest) {
+                if (java21Home == null) throw new GradleException('-Pe2eVelocity=3.4.0 runs 1.21.4 backends: pass -Pe2eJava21Home=<JDK 21>')
+                b.javaHome.set(new File(java21Home))
+            }
+            b.port.set(e2eVelocityLobbyPort)
+            b.rconPort.set(e2eVelocityLobbyRconPort)
+            b.jvmArgs.set(e2eJvmArgs)
+            b.installKitHelper.set(true)
+            b.maxPlayers.set(40)
+            b.writeFiles { files ->
+                stageCommonFiles(files)
+                files.file('plugins/xInventories/groups.yml', e2eGroupsFile)
+                files.file('plugins/xInventories/config.yml', proxyBackendConfig('lobby'))
+            }
+        }
+        spec.backend('survival') { b ->
+            b.platform.set('folia')
+            b.minecraftVersion.set(proxyMinecraft)
+            b.serverBuild.set(proxySurvival[0] as int)
+            b.serverSha256.set(proxySurvival[1] as String)
+            if (proxyOnOldest) {
+                b.javaHome.set(new File(java21Home))
+            }
+            b.port.set(e2eVelocitySurvivalPort)
+            b.rconPort.set(e2eVelocitySurvivalRconPort)
+            b.jvmArgs.set(e2eJvmArgs)
+            b.installKitHelper.set(true)
+            b.maxPlayers.set(40)
+            b.writeFiles { files ->
+                stageCommonFiles(files)
+                files.file('plugins/xInventories/groups.yml', e2eGroupsFile)
+                files.file('plugins/xInventories/config.yml', proxyBackendConfig('survival'))
+            }
+        }
+    }
+}
+tasks.matching { it.name.startsWith('plugwrightProvisionProxy') }.configureEach {
+    dependsOn ':velocity-companion:jar'
+}
+plugwright.matrices { m ->
+    m.register('proxy') { matrix ->
+        matrix.environments.add('proxyVelocity')
+        matrix.testFiles.set('proxy')
+    }
+}
+tasks.register('plugwrightTestProxy') {
+    group = 'verification'
+    description = 'The proxy specs against a real Velocity with the companion in front of two backends'
+    dependsOn 'plugwrightMatrixProxy'
+}

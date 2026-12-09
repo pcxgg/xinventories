@@ -602,6 +602,32 @@ class InventoryServiceTest {
         }
 
         @Test
+        @DisplayName("the disable's wait runs a main-thread task queued after it began, so the switch waiting for it finishes")
+        fun disableRunsTasksQueuedWhileItWaits() = kotlinx.coroutines.runBlocking {
+            // The lobby-stop hang of 2026-12-09: a switch in flight waited for a task on the main
+            // thread, which a stopping server never runs; the disable drained those tasks once,
+            // at its start. One queued after that start must not hang it either.
+            every { plugin.isEnabled } returns true
+            val scheduler = sh.pcx.xinventories.internal.platform.BukkitPlatformScheduler(plugin)
+            every { plugin.scheduler } returns scheduler
+            val player = server.addPlayer()
+            val switch = CoroutineScope(Dispatchers.Default).launch {
+                inventoryService.switchGuard.withLock(player.uniqueId) {
+                    kotlinx.coroutines.delay(200)
+                    kotlinx.coroutines.suspendCancellableCoroutine<Unit> { done ->
+                        scheduler.runGlobal { done.resumeWith(Result.success(Unit)) }
+                    }
+                }
+            }
+            while (!inventoryService.isSwitching(player.uniqueId)) Thread.sleep(5)
+
+            val stuck = inventoryService.awaitIdle(5_000)
+
+            assertEquals(emptySet<UUID>(), stuck)
+            assertTrue(switch.isCompleted)
+        }
+
+        @Test
         @DisplayName("while the server stops with Redis away, the lock is left to expire and said so, not retried")
         fun shutdownWithRedisAwayLeavesLock() = testScope.runTest {
             enableSync(acquire = true)

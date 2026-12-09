@@ -119,6 +119,10 @@ test('the inventory editor moves items between the stored inventory and the admi
         const { player: admin, server } = ctx;
         const helper = new KitHelper(server, 20_000);
         await admin.makeOp();
+        // On the helper's walled floor high above the spawn: an item the admin drops stays within
+        // reach of the snapshot (near the spawn it could fall into water or lava and be lost, which
+        // once made this test fail for a reason that was not the editor's).
+        await helper.park(admin.username, 6);
         const target = await ctx.createPlayer();
         await sleep(1000);
         const home = spawnPos({ player: target });

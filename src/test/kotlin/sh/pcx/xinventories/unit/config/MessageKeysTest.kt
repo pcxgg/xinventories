@@ -71,6 +71,15 @@ class MessageKeysTest {
                     Regex(""""([a-z0-9-]+)"""").findAll(arg).forEach { keys.getOrPut(it.groupValues[1]) { mutableSetOf() } += file.name }
                 }
             }
+        // Why an action failed travels as a key (a LocalizedException, a MergeResult's messageKey,
+        // an ItemPattern.Invalid's key) and MessageService.describe shows it: every failure-* and
+        // merge-msg-* literal in main code is a key sent that way.
+        File("src/main/kotlin").walkTopDown()
+            .filter { it.isFile && it.extension == "kt" && it.name != "AdminMessageDefaults.kt" }
+            .forEach { file ->
+                Regex(""""((?:failure|merge-msg)-[a-z0-9-]+)"""").findAll(file.readText())
+                    .forEach { keys.getOrPut(it.groupValues[1]) { mutableSetOf() } += file.name }
+            }
         return keys
     }
 
@@ -79,7 +88,8 @@ class MessageKeysTest {
         val sent = sentKeys()
         // A plain send, one in a conditional, the admin notification sent from MessageService itself,
         // and a PCX service notice chosen in a conditional.
-        listOf("no-permission", "expiration-run-dryrun-start", "admin-error", "service-unsafe-unfixed").forEach {
+        listOf("no-permission", "expiration-run-dryrun-start", "admin-error", "service-unsafe-unfixed",
+            "failure-group-not-found", "merge-msg-no-pending", "failure-item-pattern-material").forEach {
             assertTrue(it in sent, "the scan missed $it")
         }
     }

@@ -42,12 +42,21 @@ object SpigotBridge : PlatformBridge {
         player.spigot().sendMessage(ChatMessageType.ACTION_BAR, *text)
     }
 
-    override fun displayName(meta: ItemMeta): Component? =
-        if (meta.hasDisplayName()) legacy.deserialize(meta.displayName) else null
-
-    override fun displayName(meta: ItemMeta, name: Component?) {
-        meta.setDisplayName(name?.let { legacy.serialize(it) })
+    override fun displayName(meta: ItemMeta): Component? = when {
+        !meta.hasDisplayName() -> null
+        meta.displayName == EMPTY_NAME -> Component.empty()
+        else -> legacy.deserialize(meta.displayName)
     }
+
+    // An empty name (the menus' filler panes) is written as a lone reset code: Spigot takes ""
+    // for "no name", and the client then shows the item's own name ("Gray Stained Glass Pane")
+    // where Paper shows nothing.
+    override fun displayName(meta: ItemMeta, name: Component?) {
+        meta.setDisplayName(name?.let { legacy.serialize(it).ifEmpty { EMPTY_NAME } })
+    }
+
+    /** The legacy form of an empty, but present, item name. */
+    const val EMPTY_NAME = "\u00a7r"
 
     override fun lore(meta: ItemMeta): List<Component>? =
         if (meta.hasLore()) meta.lore?.map { legacy.deserialize(it) } else null

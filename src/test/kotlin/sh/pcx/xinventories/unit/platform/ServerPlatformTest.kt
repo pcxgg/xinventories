@@ -129,6 +129,20 @@ class ServerPlatformTest {
         }
 
         @Test
+        fun `an empty name stays a name on Spigot instead of showing the item's own name`() {
+            // Found by the menu crawler: on Spigot 26.3 every filler pane of the menus showed
+            // "Gray Stained Glass Pane" where Paper shows an empty name, because Spigot takes ""
+            // as "no name".
+            val meta = mockk<ItemMeta>(relaxed = true)
+            SpigotBridge.displayName(meta, Component.empty())
+            verify { meta.setDisplayName("§r") }
+
+            every { meta.hasDisplayName() } returns true
+            every { meta.displayName } returns "§r"
+            assertEquals(Component.empty(), SpigotBridge.displayName(meta))
+        }
+
+        @Test
         fun `removing a name sets it to null`() {
             val meta = mockk<ItemMeta>(relaxed = true)
             SpigotBridge.displayName(meta, null)

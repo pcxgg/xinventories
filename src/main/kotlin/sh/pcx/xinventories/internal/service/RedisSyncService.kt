@@ -50,6 +50,15 @@ class RedisSyncService(
 
     private val messageHandlers = mutableListOf<(SyncMessage) -> Unit>()
     private val cacheInvalidateHandlers = mutableListOf<(UUID, String?) -> Unit>()
+    private val recoveryHandlers = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+    /**
+     * Registers [handler], called when Redis answers again after an outage: the sync messages sent
+     * meanwhile (cache invalidations among them) never arrived.
+     */
+    fun onRecovered(handler: () -> Unit) {
+        recoveryHandlers += handler
+    }
     private val connectedServers = ConcurrentHashMap<String, ServerInfo>()
 
     // Statistics
@@ -64,6 +73,9 @@ class RedisSyncService(
 
     override val serverId: String
         get() = config.serverId
+
+    override val isReachable: Boolean
+        get() = redisClient?.isReachable != false
 
     override suspend fun initialize(): Boolean {
         if (!config.enabled) {
@@ -100,6 +112,9 @@ class RedisSyncService(
             scope = scope,
             playerCountProvider = { plugin.plugin.server.onlinePlayers.size }
         )
+
+        // Back after an outage: the invalidations sent meanwhile were missed.
+        redisClient!!.onRecovered { recoveryHandlers.forEach { it() } }
 
         // Subscribe to sync channel
         redisClient!!.subscribe(config.redis.channel)

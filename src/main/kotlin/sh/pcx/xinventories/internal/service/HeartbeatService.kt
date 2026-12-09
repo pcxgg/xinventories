@@ -84,8 +84,10 @@ class HeartbeatService(
         if (redisClient.publish(channel, message)) {
             _lastHeartbeatTime.set(System.currentTimeMillis())
             Logging.debug { "Sent heartbeat: $playerCount players online" }
-        } else {
+        } else if (redisClient.isReachable) {
             Logging.warning("Failed to send heartbeat")
+        } else {
+            Logging.debug { "No heartbeat sent: Redis cannot be reached" }
         }
     }
 

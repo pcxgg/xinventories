@@ -18,6 +18,12 @@ interface SyncService {
     val isEnabled: Boolean
 
     /**
+     * Whether the sync backend answered its last call. False during an outage: sync stays
+     * enabled (a player is still only loaded under their network lock), but no lock can be taken.
+     */
+    val isReachable: Boolean get() = true
+
+    /**
      * The unique identifier for this server.
      */
     val serverId: String

@@ -1419,10 +1419,20 @@ class InventoryService(
      */
     private suspend fun refuseLockedElsewhere(player: Player, waitedMillis: Long) {
         notLoadedOnJoin[player.uniqueId] = NotLoaded.LockedElsewhere
-        Logging.severe(
-            "Not loading ${player.name}'s inventory: another server still held their network lock after " +
-                "${waitedMillis}ms. Disconnecting them; nothing was loaded or saved."
-        )
+        if (plugin.serviceManager.syncService?.isReachable == false) {
+            // Redis is away: no server can take a lock, so none can tell whether the last one has
+            // finished saving. Expected until Redis is back; said once per player, not as an error.
+            Logging.warning(
+                "Not loading ${player.name}'s inventory: Redis cannot be reached, so their network lock could " +
+                    "not be taken within ${waitedMillis}ms. Disconnecting them until it is back; nothing was " +
+                    "loaded or saved."
+            )
+        } else {
+            Logging.severe(
+                "Not loading ${player.name}'s inventory: another server still held their network lock after " +
+                    "${waitedMillis}ms. Disconnecting them; nothing was loaded or saved."
+            )
+        }
         if (config.features.adminNotifications) {
             messageService.alertAdmins("admin-locked-elsewhere", "player" to player.name)
         }
@@ -1448,10 +1458,17 @@ class InventoryService(
         }
         if (flushAndRelease(uuid, syncService)) return
 
-        Logging.severe(
-            "Could not write $name's inventory to storage on quit; keeping their network lock and retrying, " +
-                "so another server does not load an older copy"
-        )
+        if (syncService.isReachable) {
+            Logging.severe(
+                "Could not write $name's inventory to storage on quit; keeping their network lock and retrying, " +
+                    "so another server does not load an older copy"
+            )
+        } else {
+            Logging.warning(
+                "$name left while Redis cannot be reached: keeping their network lock until it is back, so " +
+                    "another server does not load them before the hand-over is recorded"
+            )
+        }
         pendingLockReleases[uuid] = scope.launch {
             while (true) {
                 delay(LOCK_RELEASE_RETRY_MILLIS)
@@ -1479,7 +1496,11 @@ class InventoryService(
             // Before the release: the next server reads it as soon as it has the lock.
             syncService.publishHandoff(uuid, storageService.savedVersions(uuid))
         } catch (e: Exception) {
-            Logging.error("Failed to store the handoff record for $uuid; keeping their lock and retrying", e)
+            if (syncService.isReachable) {
+                Logging.error("Failed to store the handoff record for $uuid; keeping their lock and retrying", e)
+            } else {
+                Logging.debug { "Redis is away: keeping $uuid's lock until the handoff record can be stored" }
+            }
             return false
         }
         heldSyncLocks.remove(uuid)

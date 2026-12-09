@@ -23,10 +23,54 @@ class RedisClient(
     private val scope: CoroutineScope
 ) {
     private var pool: JedisPool? = null
+    @Volatile
     private var subscriber: RedisPubSubHandler? = null
     private var subscriberJob: Job? = null
     private val connected = AtomicBoolean(false)
     private val messageHandlers = ConcurrentHashMap<String, MutableList<(SyncMessage) -> Unit>>()
+
+    // False from the first failed call until Redis answers again (the subscription is back):
+    // network sync is paused meanwhile, and the outage is reported once, not for every call.
+    private val reachable = AtomicBoolean(true)
+    private val recoveryListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+    /** How long the subscription waits before trying again after Redis went away (doubling up to 10 s). */
+    internal var resubscribeFirstMillis = 1_000L
+
+    /** Called (on an IO thread) each time Redis answers again after an outage. */
+    fun onRecovered(listener: () -> Unit) {
+        recoveryListeners += listener
+    }
+
+    /** Whether Redis answered the last call (false during an outage). */
+    val isReachable: Boolean get() = reachable.get()
+
+    /** A call failed: Redis is unreachable until the subscription is back. Reported once. */
+    private fun unreachable(what: String, e: Exception) {
+        if (reachable.compareAndSet(true, false)) {
+            Logging.warning(
+                "Lost the connection to Redis at $host:$port ($what: ${e.message ?: e.javaClass.simpleName}). " +
+                    "Network sync is paused: players cannot be handed to another server until Redis is back. " +
+                    "Retrying in the background."
+            )
+        } else {
+            Logging.debug { "Redis still unreachable ($what: ${e.message})" }
+        }
+    }
+
+    /** The subscription is up again: Redis answers. */
+    private fun recovered() {
+        if (reachable.compareAndSet(false, true)) {
+            Logging.info("Redis at $host:$port answers again; network sync resumes.")
+            recoveryListeners.forEach { listener ->
+                try {
+                    listener()
+                } catch (e: Exception) {
+                    Logging.error("A Redis recovery listener failed", e)
+                }
+            }
+        }
+    }
 
     /**
      * Initializes the Redis connection pool.
@@ -69,8 +113,9 @@ class RedisClient(
      */
     fun disconnect() {
         try {
+            connected.set(false)
             subscriberJob?.cancel()
-            subscriber?.unsubscribe()
+            subscriber?.let { if (it.isSubscribed) it.unsubscribe() }
             pool?.close()
             connected.set(false)
             Logging.info("Disconnected from Redis")
@@ -91,7 +136,7 @@ class RedisClient(
         return try {
             pool?.resource
         } catch (e: Exception) {
-            Logging.error("Failed to get Jedis resource", e)
+            unreachable("getting a connection", e)
             null
         }
     }
@@ -108,7 +153,7 @@ class RedisClient(
                 true
             } ?: false
         } catch (e: Exception) {
-            Logging.error("Failed to publish message to $channel", e)
+            unreachable("Failed to publish message to $channel", e)
             false
         }
     }
@@ -117,32 +162,37 @@ class RedisClient(
      * Subscribes to a channel and routes messages to registered handlers.
      */
     fun subscribe(channel: String) {
-        if (subscriber != null) {
+        if (subscriberJob != null) {
             Logging.warning("Already subscribed to Redis channels")
             return
         }
 
-        subscriber = RedisPubSubHandler(channel) { channelName, message ->
-            handleMessage(channelName, message)
-        }
-
+        // A connection of its own (subscribing blocks it), opened again whenever it is lost: when
+        // Redis goes away the subscription ends with an error, and without a new one this server
+        // would never hear from the others again.
         subscriberJob = scope.launch(Dispatchers.IO) {
-            try {
-                // Use a separate connection for subscription (blocking operation)
-                val subscribeJedis = if (password.isNullOrBlank()) {
-                    Jedis(host, port, timeout)
-                } else {
-                    Jedis(host, port, timeout).also { it.auth(password) }
+            var pause = resubscribeFirstMillis
+            while (isActive) {
+                val handler = RedisPubSubHandler(channel, onSubscribed = { recovered() }) { channelName, message ->
+                    handleMessage(channelName, message)
                 }
-
-                subscribeJedis.use { jedis ->
-                    Logging.info("Subscribing to Redis channel: $channel")
-                    jedis.subscribe(subscriber, channel)
+                subscriber = handler
+                try {
+                    val subscribeJedis = Jedis(host, port, timeout)
+                    if (!password.isNullOrBlank()) subscribeJedis.auth(password)
+                    subscribeJedis.use { jedis ->
+                        Logging.debug { "Subscribing to Redis channel: $channel" }
+                        jedis.subscribe(handler, channel)
+                    }
+                    // subscribe() returned: unsubscribed on purpose (disconnect).
+                    if (!connected.get()) break
+                } catch (e: Exception) {
+                    if (!isActive || !connected.get()) break
+                    unreachable("the subscription to $channel", e)
                 }
-            } catch (e: Exception) {
-                if (isActive) {
-                    Logging.error("Redis subscription error", e)
-                }
+                if (reachable.get()) pause = resubscribeFirstMillis
+                delay(pause)
+                pause = minOf(pause * 2, RESUBSCRIBE_MAX_MILLIS)
             }
         }
     }
@@ -198,7 +248,7 @@ class RedisClient(
                 true
             } ?: false
         } catch (e: Exception) {
-            Logging.error("Failed to set key: $key", e)
+            unreachable("Failed to set key: $key", e)
             false
         }
     }
@@ -212,7 +262,7 @@ class RedisClient(
                 jedis.get(key)
             }
         } catch (e: Exception) {
-            Logging.error("Failed to get key: $key", e)
+            unreachable("Failed to get key: $key", e)
             null
         }
     }
@@ -226,7 +276,7 @@ class RedisClient(
                 jedis.del(key) > 0
             } ?: false
         } catch (e: Exception) {
-            Logging.error("Failed to delete key: $key", e)
+            unreachable("Failed to delete key: $key", e)
             false
         }
     }
@@ -240,7 +290,7 @@ class RedisClient(
                 jedis.exists(key)
             } ?: false
         } catch (e: Exception) {
-            Logging.error("Failed to check key existence: $key", e)
+            unreachable("Failed to check key existence: $key", e)
             false
         }
     }
@@ -256,7 +306,7 @@ class RedisClient(
                 result == "OK"
             } ?: false
         } catch (e: Exception) {
-            Logging.error("Failed to setNx key: $key", e)
+            unreachable("Failed to setNx key: $key", e)
             false
         }
     }
@@ -270,7 +320,7 @@ class RedisClient(
                 jedis.keys(pattern)
             } ?: emptySet()
         } catch (e: Exception) {
-            Logging.error("Failed to get keys matching: $pattern", e)
+            unreachable("Failed to get keys matching: $pattern", e)
             emptySet()
         }
     }
@@ -284,7 +334,7 @@ class RedisClient(
                 jedis.expire(key, seconds.toLong()) == 1L
             } ?: false
         } catch (e: Exception) {
-            Logging.error("Failed to set expiration on key: $key", e)
+            unreachable("Failed to set expiration on key: $key", e)
             false
         }
     }
@@ -298,7 +348,7 @@ class RedisClient(
                 jedis.ttl(key)
             } ?: -2
         } catch (e: Exception) {
-            Logging.error("Failed to get TTL for key: $key", e)
+            unreachable("Failed to get TTL for key: $key", e)
             -2
         }
     }
@@ -308,6 +358,7 @@ class RedisClient(
      */
     private class RedisPubSubHandler(
         private val targetChannel: String,
+        private val onSubscribed: () -> Unit,
         // Not called onMessage: inside the override below, that name is the override itself, and
         // the first message on the channel recursed until the stack overflowed, which ended the
         // subscription for good.
@@ -322,6 +373,7 @@ class RedisClient(
 
         override fun onSubscribe(channel: String, subscribedChannels: Int) {
             Logging.debug { "Subscribed to channel: $channel (total: $subscribedChannels)" }
+            onSubscribed()
         }
 
         override fun onUnsubscribe(channel: String, subscribedChannels: Int) {
@@ -339,5 +391,9 @@ class RedisClient(
         override fun onPMessage(pattern: String, channel: String, message: String) {
             onMessage(channel, message)
         }
+    }
+
+    private companion object {
+        const val RESUBSCRIBE_MAX_MILLIS = 10_000L
     }
 }

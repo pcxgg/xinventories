@@ -132,6 +132,10 @@ class DistributedLockManager(
             return true
         }
 
+        // Redis did not answer (an outage): nobody can have taken it meanwhile. Keep it; the
+        // refresh after Redis is back takes it again (a restarted Redis has lost it).
+        if (!redisClient.isReachable) return true
+
         localLocks.remove(playerUuid)
         return false
     }

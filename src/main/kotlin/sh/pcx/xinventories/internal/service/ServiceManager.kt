@@ -388,6 +388,13 @@ class ServiceManager(
                             redisSyncService.onCacheInvalidate { uuid, group ->
                                 storageService.onRemoteUpdate(uuid, group)
                             }
+                            // The invalidations sent during a Redis outage were missed: what this
+                            // server has cached may be older than what another saved since. Its
+                            // written entries are dropped (unwritten saves stay), so loads read storage.
+                            redisSyncService.onRecovered {
+                                val dropped = storageService.clearCache()
+                                Logging.info("Dropped $dropped cached inventories that other servers may have changed while Redis was away")
+                            }
                             Logging.info("Redis sync service initialized")
                             redisSyncService
                         } else {

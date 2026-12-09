@@ -73,7 +73,9 @@ export async function fuzzAdminShard(ctx: Ctx, name: keyof typeof ADMIN_SHARDS):
         neverClick: neverClickOn(server.platform),
         expectedGains: EXPECTED_GAINS,
         emptySlots: 4,
-        budgetMs: 95 * 60_000,
+        // Folia takes about one and a half times as long (shard a: 58 minutes on Paper 26.3; on
+        // Folia 26.3 95 minutes were not enough for its last menu).
+        budgetMs: (server.platform === 'folia' ? 160 : 95) * 60_000,
     });
     console.log(`[sweep-admin-${name}] ${report.menus.map(m => `${m.title}: ${m.actions}${m.complete ? '' : ' (INCOMPLETE)'}`).join('; ')}`);
     expectNoFuzzFindings(report);

@@ -48,7 +48,8 @@ def ConfigObj = kitClass('me.drownek.plugwright.api.ConfigValue$Obj')
 //   +25         local: the PCX service stand-in service.spec.ts starts (api.pcx.sh's place)
 //   +26 / +27   paper2, +28 / +29 paper3: the 'local' setup again, so the admin menu fuzz shards
 //               (sweep-admin-*) can run on three servers at the same time; RCON is past the block
-//               at game + 10
+//               at game + 10. folia2 and folia3 use the same ports for the same on Folia (never
+//               together with paper2 and paper3)
 // The specs read the ports that are not the servers' own from xinv-e2e-ports.json, which every
 // environment stages in its run directory. One port can still be moved on its own with its
 // property (-Pe2eLocalPort=..., the names below).
@@ -306,6 +307,26 @@ plugwright {
                 spec.minecraftVersion.set(e2eSmokeVersion)
                 spec.serverBuild.set(paperBuild)
                 spec.serverSha256.set(paperSha256)
+                spec.acceptEula.set(true)
+                spec.includeInMatrix.set(false)
+                spec.port.set(ports[0])
+                spec.rconPort.set(ports[1])
+                spec.jvmArgs.set(e2eJvmArgs)
+                spec.writeFiles { files -> stageLocalFiles(files) }
+                spec.installKitHelper.set(true)
+                spec.maxPlayers.set(40)
+            }
+        }
+        // The 'folia' setup again on paper2's and paper3's ports (never run at the same time as
+        // those), so the admin menu fuzz shards can run on three Folia servers at once: on Folia
+        // each takes about one and a half times as long as on Paper. Their own tasks only:
+        // ./gradlew plugwrightTestFolia2 -PtestFiles=sweep-admin-b (docs/TESTING.md).
+        [folia2: [e2ePaper2Port, e2ePaper2RconPort], folia3: [e2ePaper3Port, e2ePaper3RconPort]].each { envName, ports ->
+            envs.create(envName, LocalMode.INSTANCE) { spec ->
+                spec.platform.set('folia')
+                spec.minecraftVersion.set(e2eSmokeVersion)
+                spec.serverBuild.set(foliaBuild)
+                spec.serverSha256.set(foliaSha256)
                 spec.acceptEula.set(true)
                 spec.includeInMatrix.set(false)
                 spec.port.set(ports[0])

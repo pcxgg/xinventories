@@ -31,6 +31,8 @@ class PublicPagesTest {
             read("docs/TESTING.md").contains("`build.gradle` declares ${words[named + looped]} LocalMode environments"),
             "docs/TESTING.md should say ${words[named + looped]} environments"
         )
-        assertEquals(6, named + looped)
+        // local, imports, myworlds, outage, folia, spigot, mysql (the matrix rows and the proxy
+        // environment are made in loops and with ProxyMode, and the page lists them apart).
+        assertEquals(7, named + looped)
     }
 }

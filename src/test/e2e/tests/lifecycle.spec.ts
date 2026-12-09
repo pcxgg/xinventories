@@ -1,5 +1,5 @@
 import { expect, test } from '@plugwright/runner';
-import { LOCAL_ONLY, SMOKE } from './support/environments.js';
+import { LOCAL_ONLY, PLATFORMS, SMOKE } from './support/environments.js';
 
 /** RCON responses carry legacy § colour codes; tests assert on the plain text. */
 const plain = (s: string) => s.replace(/§[0-9a-fk-orx]/gi, '');
@@ -14,6 +14,17 @@ test('plugin enables with every service and the staged groups', SMOKE, async ({ 
     await expect(server).toHaveReceivedMessage('[xInventories] YAML storage initialized successfully', fromStart);
     await expect(server).toHaveReceivedMessage('[xInventories] All services initialized', fromStart);
     await expect(server).not.toHaveReceivedMessage(/\[xInventories\].*(Failed to|Exception)/, { since: 0, timeout: 1000 });
+});
+
+// Every server and every row of the version matrix: the platform the plugin detected must be the
+// one the environment runs (server.platform, from the environment's config), whatever the
+// environment is called.
+test('the plugin detects the platform the server runs', SMOKE, async ({ server }) => {
+    const platform = server.platform;
+    if (!platform || !(platform in PLATFORMS)) {
+        throw new Error(`no platform known for this environment: ${platform}`);
+    }
+    await expect(server).toHaveReceivedMessage(`[xInventories] Running on ${PLATFORMS[platform]}`, { since: 0, timeout: 15000 });
 });
 
 test('console world list shows the nether in its own group', LOCAL_ONLY, async ({ server }) => {

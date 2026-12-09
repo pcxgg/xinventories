@@ -58,6 +58,10 @@ ext {
          sha256: 'fhRGSZs1lnXYqr5q8t6GuF5yrooqkywLQNDlulcJdDk='],
         [group: 'redis.clients', artifact: 'jedis', version: jedisVersion,
          sha256: 'HTS2lKJIHK+Rh8sJY1tcY58COJPuZvyoY4FVo3MgUZY='],
+        // Jedis needs it at runtime: JedisPubSub's base class refers to its Token. Keep it at the
+        // version Jedis asks for (LoaderDependenciesTest fails otherwise).
+        [group: 'redis.clients.authentication', artifact: 'redis-authx-core', version: '0.2.0',
+         sha256: 'Z4dc/rn/noMlBFuayB1wnrYme0dcuCc/25E5VjRYBW0='],
         [group: 'org.apache.commons', artifact: 'commons-pool2', version: commonsPool2Version,
          sha256: '93pQYNaTapFEAjWEIy+d4/Ikjxq/4Vbp0xeV8YdwZ08='],
         [group: 'com.google.code.gson', artifact: 'gson', version: gsonVersion,
@@ -119,6 +123,9 @@ configurations {
     apiCheckPaperOldest { transitive = false }
     apiCheckSpigotOldest { transitive = false }
     apiCheckPaperNewest { transitive = false }
+    // The libraries the loader downloads (runtimeDeps), resolved with everything they need at
+    // runtime, for LoaderDependenciesTest: each must be downloaded too.
+    loaderLibraries { transitive = true }
     // The JDBC drivers the plugin downloads at runtime (loader.Dependency.JDBC_DRIVERS), for the
     // tests that check their checksums and load them the way the plugin does. Not on the test
     // classpath, so those tests see them only through the plugin's own class loader.
@@ -306,7 +313,7 @@ tasks.named('compileTestKotlin') {
 // reject paper-api 26.x (published for JVM 25). Override the target-JVM attribute on the compile
 // and test classpaths so the Java-25 paper-api variant resolves while our own bytecode stays at 21.
 ['compileClasspath', 'paperCompileClasspath', 'testCompileClasspath', 'testRuntimeClasspath',
- 'apiCheckPaperOldest', 'apiCheckSpigotOldest', 'apiCheckPaperNewest'].each { cfgName ->
+ 'apiCheckPaperOldest', 'apiCheckSpigotOldest', 'apiCheckPaperNewest', 'loaderLibraries'].each { cfgName ->
     configurations.named(cfgName).configure {
         attributes {
             attribute(org.gradle.api.attributes.java.TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 25)
@@ -665,6 +672,10 @@ dependencies {
     adventureCheck(adventureVersion).each { apiCheckPaperOldest it }
     adventureCheck(adventureSpigotVersion).each { apiCheckSpigotOldest it }
     apiCheckPaperNewest 'io.papermc.paper:paper-api:26.3.build.181-stable'
+    ['kotlin-stdlib', 'kotlinx-coroutines-core-jvm', 'kotlinx-serialization-json-jvm', 'caffeine', 'HikariCP', 'jedis', 'gson'].each { name ->
+        def dep = runtimeDeps.find { it.artifact == name }
+        loaderLibraries "${dep.group}:${dep.artifact}:${dep.version}"
+    }
     // Keep in sync with loader/Dependency.kt (JdbcDriversTest fails otherwise).
     jdbcDriverJars 'org.mariadb.jdbc:mariadb-java-client:4.0.0'
     jdbcDriverJars 'org.postgresql:postgresql:42.7.15'
@@ -678,12 +689,16 @@ test {
         'apiCheck.paperNewest': configurations.apiCheckPaperNewest,
     ]
     apiChecks.each { name, cfg -> inputs.files(cfg).withPropertyName(name).withNormalizer(ClasspathNormalizer) }
+    def loaderLibraries = configurations.loaderLibraries
+    inputs.files(loaderLibraries).withPropertyName('loaderLibraries').withNormalizer(ClasspathNormalizer)
     def driverJars = configurations.jdbcDriverJars
     inputs.files(driverJars).withPropertyName('jdbcDriverJars').withNormalizer(ClasspathNormalizer)
     def mainClasses = sourceSets.main.output.classesDirs
     doFirst {
         apiChecks.each { name, cfg -> systemProperty name, cfg.asPath }
         systemProperty 'jdbcDrivers.jars', driverJars.asPath
+        systemProperty 'loaderLibraries.modules', loaderLibraries.resolvedConfiguration.resolvedArtifacts
+            .collect { "${it.moduleVersion.id.group}:${it.moduleVersion.id.name}:${it.moduleVersion.id.version}" }.join(',')
         systemProperty 'apiCheck.mainClasses', mainClasses.asPath
     }
     // MockK inline mocks retransform classes thousands of times. On JDK 25 that intermittently

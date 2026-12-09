@@ -77,6 +77,14 @@ enum class Dependency(
         "HTS2lKJIHK+Rh8sJY1tcY58COJPuZvyoY4FVo3MgUZY="
     ),
 
+    // Jedis 5 and later need it at runtime (JedisPubSub's base class refers to its Token).
+    REDIS_AUTHX_CORE(
+        "redis.clients.authentication",
+        "redis-authx-core",
+        "0.2.0",
+        "Z4dc/rn/noMlBFuayB1wnrYme0dcuCc/25E5VjRYBW0="
+    ),
+
     COMMONS_POOL2(
         "org.apache.commons",
         "commons-pool2",
@@ -130,6 +138,7 @@ enum class Dependency(
 
         val REDIS_DEPENDENCIES = listOf(
             JEDIS,
+            REDIS_AUTHX_CORE,
             COMMONS_POOL2,
             GSON
         )

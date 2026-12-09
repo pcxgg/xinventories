@@ -63,8 +63,8 @@ The SpigotMC page carries the server jar only; the Velocity jar is on GitHub.
 | Platform | Versions |
 |----------|----------|
 | Paper | 1.20.5 to 26.3 |
-| Folia | 1.20.5 to 26.3 |
-| Spigot | 1.20.5 to 26.3 |
+| Folia | 1.20.6 to 26.3 (Folia has no 1.20.5) |
+| Spigot | 1.20.6 to 26.3 (Spigot has no 1.20.5) |
 | Velocity (optional companion) | 3.4.0 and later |
 
 - **Java 21** or newer (Java 25 for Minecraft 26.x servers).

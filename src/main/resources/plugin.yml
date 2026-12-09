@@ -9,7 +9,7 @@ website: https://github.com/pcxgg/xinventories
 folia-supported: true
 
 # Dependencies are loaded at runtime by XInventoriesLoader
-# One jar for Spigot, Paper and Folia 1.20.5 - 26.3 (smoke-tested on Spigot and Folia 26.3)
+# One jar for Paper 1.20.5 - 26.3 and Spigot and Folia 1.20.6 - 26.3 (each smoke-tested by e2eMatrix)
 
 softdepend:
   - Vault

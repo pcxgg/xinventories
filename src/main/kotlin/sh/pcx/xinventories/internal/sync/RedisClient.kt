@@ -308,12 +308,15 @@ class RedisClient(
      */
     private class RedisPubSubHandler(
         private val targetChannel: String,
-        private val onMessage: (String, String) -> Unit
+        // Not called onMessage: inside the override below, that name is the override itself, and
+        // the first message on the channel recursed until the stack overflowed, which ended the
+        // subscription for good.
+        private val deliver: (String, String) -> Unit
     ) : JedisPubSub() {
 
         override fun onMessage(channel: String, message: String) {
             if (channel == targetChannel) {
-                onMessage(channel, message)
+                deliver(channel, message)
             }
         }
 

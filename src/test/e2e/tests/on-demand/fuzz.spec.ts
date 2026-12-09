@@ -1,6 +1,6 @@
-import { crawlMenus, expect, expectNoFuzzFindings, fuzzMenus, test } from '@plugwright/runner';
-import type { FuzzReport } from '@plugwright/runner';
-import { crawlSkip, EXPECTED_GAINS, neverClickOn, menuEntries, playerMenuEntries, prepareMenuPlayer } from '../support/menus.js';
+import { expect, expectNoFuzzFindings, fuzzMenus, test } from '@plugwright/runner';
+import { adminMap, ITEM_VIEWS } from '../support/fuzz.js';
+import { EXPECTED_GAINS, neverClickOn, playerMenuEntries, prepareMenuPlayer } from '../support/menus.js';
 
 // The GUI fuzzer (plugwright test kit), run by ./gradlew e2eFuzz on Paper, Folia and Spigot 26.3:
 // every slot of every menu the crawler reaches from the entry commands (support/menus.ts), with
@@ -14,20 +14,13 @@ import { crawlSkip, EXPECTED_GAINS, neverClickOn, menuEntries, playerMenuEntries
 //
 // The player's own menus (the read-only view of another group, the confiscation vault) come
 // first and always run to the end: anyone with the permission can open them. Then the admin
-// menus that show stored items, to the end, and then the other admin menus within the budget
-// (xInventories' menus leave the player's own inventory usable, so every cursor variant runs: a
-// 54-slot menu takes about eight minutes). The inventory editor moves real items between the edited inventory and the admin's on
-// purpose, so it is left out here and fuzzed by editor.spec.ts with rules of its own.
-const EDITOR = /^Editing: /;
+// menus that show stored items, to the end (xInventories' menus leave the player's own inventory
+// usable, so every cursor variant runs). Every other admin menu is fuzzed to the end by the
+// sweep-admin-a, -b and -c specs (./gradlew e2eFuzzAdmin), in shards that can run on servers of
+// their own at the same time. The inventory editor moves real items between the edited inventory
+// and the admin's on purpose, so it is left out here and fuzzed by editor.spec.ts with rules of
+// its own.
 const PLATFORMS_26_3 = ['local', 'folia', 'spigot'];
-
-function warnUnfinished(report: FuzzReport): void {
-    const unfinished = report.menus.filter(menu => !menu.complete).map(menu => menu.title);
-    if (unfinished.length > 0) {
-        console.warn(`GUI fuzzer: the time budget ran out before it finished ${unfinished.join(', ')}; `
-            + 'raise -Pplugwright.fuzzBudget for full coverage');
-    }
-}
 
 test('no click sequence takes an item out of a player\'s own menu or puts one in',
     { environments: PLATFORMS_26_3, timeoutMs: 30 * 60_000 }, async ({ player, server }) => {
@@ -43,24 +36,11 @@ test('no click sequence takes an item out of a player\'s own menu or puts one in
         await expect(report.menus.every(menu => menu.complete)).toBe(true);
     });
 
-/** The admin menus that show a player's stored items (views, the ender chest, the comparison, previews). */
-const ITEM_VIEWS = /^(pw_[0-9a-f]{4} - |Compare: |Preview: |Death Preview: )/;
-
-/** The admin menus, crawled as menus.spec.ts crawls them, without the editor. */
-async function adminMap(ctx: { player: Parameters<typeof prepareMenuPlayer>[0]['player']; server: Parameters<typeof prepareMenuPlayer>[0]['server'] }) {
-    const { player, server } = ctx;
-    const map = await crawlMenus({ player, server }, {
-        entries: menuEntries(player.username).filter(entry => !playerMenuEntries().includes(entry)),
-        neverClick: crawlSkip(player.username, server.platform),
-        maxDepth: 4,
-        maxMenus: 60,
-    });
-    return { map, menus: map.menus.filter(menu => !EDITOR.test(menu.title)) };
-}
-
-// The admin menus that hold real items come first and run to the end (an hour at most; on Spigot
-// 26.3 forty minutes were not enough for the comparison and one inventory view), with four empty
-// slots tried per menu instead of all of them.
+// The admin menus that hold real items run to the end (an hour at most; on Spigot 26.3 forty
+// minutes were not enough for the comparison and one inventory view), with four empty slots tried
+// per menu instead of all of them. On Spigot the crawl leaves out the menus the bots cannot read
+// (support/menus.ts, neverClickOn): opening one of them made the next reopen of the comparison
+// fail there.
 test('no click sequence takes an item out of an admin menu that shows stored items',
     { environments: PLATFORMS_26_3, timeoutMs: 90 * 60_000 }, async ({ player, server }) => {
         await prepareMenuPlayer({ player, server });
@@ -77,21 +57,4 @@ test('no click sequence takes an item out of an admin menu that shows stored ite
         });
         expectNoFuzzFindings(report);
         await expect(report.menus.every(menu => menu.complete)).toBe(true);
-    });
-
-// Then every other admin menu, as far as the time budget goes (kit { fuzzBudgetSeconds }, or
-// -Pplugwright.fuzzBudget); the menus it did not reach are named.
-test('no click sequence takes an item out of any other admin menu or puts one in',
-    { environments: PLATFORMS_26_3, timeoutMs: 120 * 60_000 }, async ({ player, server }) => {
-        await prepareMenuPlayer({ player, server });
-        const { map, menus } = await adminMap({ player, server });
-        const report = await fuzzMenus({ player, server }, {
-            map,
-            menus: menus.filter(menu => !ITEM_VIEWS.test(menu.title)).map(menu => menu.id),
-            neverClick: neverClickOn(server.platform),
-            expectedGains: EXPECTED_GAINS,
-        });
-        await expect(report.menus.length).toBeGreaterThan(0);
-        expectNoFuzzFindings(report);
-        warnUnfinished(report);
     });

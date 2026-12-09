@@ -1,0 +1,9 @@
+import { test } from '@plugwright/runner';
+import { ADMIN_SHARDS, fuzzAdminShard } from '../support/fuzz.js';
+
+// The GUI fuzzer on the admin menus of shard c (support/fuzz.ts, ADMIN_SHARDS.c), every action of
+// every menu to the end: an unfinished menu fails. ./gradlew e2eFuzzAdmin runs the three shards on
+// Paper one after another; docs/TESTING.md shows how to run them at the same time on three servers.
+test(`no click sequence takes an item out of an admin menu or puts one in (shard c: ${ADMIN_SHARDS.c.length} menus)`,
+    { environments: ['local', 'paper2', 'paper3', 'folia', 'spigot'], timeoutMs: 110 * 60_000 },
+    ctx => fuzzAdminShard(ctx, 'c'));

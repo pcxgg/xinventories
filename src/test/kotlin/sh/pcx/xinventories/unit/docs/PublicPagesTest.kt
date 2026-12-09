@@ -26,13 +26,14 @@ class PublicPagesTest {
         val named = Regex("""envs\.create\('([a-z]+)'""").findAll(build).count()
         val looped = Regex("""\[(\w+): \[e2e\w+Port, e2e\w+RconPort], (\w+): \[e2e\w+Port, e2e\w+RconPort]]\.each""")
             .find(build)?.let { 2 } ?: 0
-        val words = listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight")
+        val words = listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
         assertTrue(
             read("docs/TESTING.md").contains("`gradle/e2e.gradle` declares ${words[named + looped]} LocalMode environments"),
             "docs/TESTING.md should say ${words[named + looped]} environments"
         )
-        // local, imports, myworlds, outage, folia, spigot, mysql (the matrix rows and the proxy
-        // environment are made in loops and with ProxyMode, and the page lists them apart).
-        assertEquals(7, named + looped)
+        // local, imports, myworlds, outage, folia, spigot, mysql, and paper2 and paper3 in a loop
+        // (the matrix rows and the proxy environment are made in loops and with ProxyMode, and
+        // the page lists them apart).
+        assertEquals(9, named + looped)
     }
 }

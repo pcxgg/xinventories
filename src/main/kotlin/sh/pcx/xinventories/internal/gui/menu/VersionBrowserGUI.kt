@@ -438,7 +438,7 @@ class VersionPreviewGUI(
     private val version: InventoryVersion
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-versions-preview-title", "time" to HistoryText.age(plugin.serviceManager.messageService, null, version.timestamp)),
+    plugin.serviceManager.messageService.get("gui-versions-preview-title", "time" to HistoryText.stamp(version.timestamp)),
     54
 ) {
 

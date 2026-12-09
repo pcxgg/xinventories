@@ -6,6 +6,8 @@ import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.service.MessageService
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /**
  * How long ago a version or death was taken, what it holds and what caused a death, in the
@@ -13,6 +15,14 @@ import java.time.Instant
  * these instead of the English the models used to build.
  */
 object HistoryText {
+
+    private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault())
+
+    /**
+     * When [timestamp] was, "2026-12-09 10:15:00" in the server's time zone: for menu titles, which
+     * must not change while the menu is open or between openings, as an age ("just now") does.
+     */
+    fun stamp(timestamp: Instant): String = STAMP.format(timestamp)
 
     /** "just now", "5 minutes ago", ... for [timestamp], seen at [now]. */
     fun age(messages: MessageService, recipient: CommandSender?, timestamp: Instant, now: Instant = Instant.now()): String {

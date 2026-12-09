@@ -388,7 +388,7 @@ class DeathPreviewGUI(
     private val deathRecord: DeathRecord
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-deaths-preview-title", "time" to HistoryText.age(plugin.serviceManager.messageService, null, deathRecord.timestamp)),
+    plugin.serviceManager.messageService.get("gui-deaths-preview-title", "time" to HistoryText.stamp(deathRecord.timestamp)),
     54
 ) {
 

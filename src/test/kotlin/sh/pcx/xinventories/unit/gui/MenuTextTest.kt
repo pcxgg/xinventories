@@ -112,6 +112,28 @@ class MenuTextTest {
     }
 
     @Test
+    fun `the preview of a version or a death is titled with when it was taken, which does not change as it ages`() {
+        // Titled with the age ("Preview: just now") it became "1 minute ago" while it was open:
+        // the e2e GUI fuzzer could not reopen it by its title after the first minute (2026-12-09).
+        val uuid = UUID.randomUUID()
+        val taken = java.time.Instant.now().minusSeconds(2 * 3600)
+        val data = sh.pcx.xinventories.internal.model.PlayerData(uuid, "Alex", "survival", org.bukkit.GameMode.SURVIVAL)
+        val version = sh.pcx.xinventories.internal.model.InventoryVersion(
+            "v", uuid, "survival", org.bukkit.GameMode.SURVIVAL, taken, sh.pcx.xinventories.internal.model.VersionTrigger.MANUAL, data
+        )
+        val death = sh.pcx.xinventories.internal.model.DeathRecord(
+            id = "d", playerUuid = uuid, timestamp = taken, world = "world", x = 0.0, y = 0.0, z = 0.0,
+            deathCause = null, killerName = null, killerUuid = null, group = "survival", gameMode = org.bukkit.GameMode.SURVIVAL,
+            inventoryData = data
+        )
+        val stamp = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+            .withZone(java.time.ZoneId.systemDefault()).format(taken)
+
+        assertEquals("Preview: $stamp", plain(sh.pcx.xinventories.internal.gui.menu.VersionPreviewGUI(plugin, uuid, "Alex", version).title))
+        assertEquals("Death Preview: $stamp", plain(sh.pcx.xinventories.internal.gui.menu.DeathPreviewGUI(plugin, uuid, "Alex", death).title))
+    }
+
+    @Test
     fun `confirmation dialog`() {
         val gui = ConfirmationGUI(plugin, messages.get("gui-versions-delete-title"),
             messages.get("gui-versions-delete-line1", "time" to "5 minutes ago"), messages.get("gui-versions-delete-line2"), {}, {})

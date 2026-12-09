@@ -9,7 +9,7 @@ import { crawlSkip, EXPECTED_GAINS, neverClickOn, menuEntries, playerMenuEntries
 // and in the inventory, then seeded random sequences. After each action it compares everything
 // the bot could have gained with the baseline, item by item with their complete data. A finding
 // is reported with its clicks and a replay spec (build/reports/plugwright/kit/<environment>/
-// fuzz-replays/). Time per run: kit { fuzzBudgetSeconds } in build.gradle, or
+// fuzz-replays/). Time per run: kit { fuzzBudgetSeconds } in gradle/e2e.gradle, or
 // -Pplugwright.fuzzBudget=<seconds>; menus the budget did not reach are named in the report.
 //
 // The player's own menus (the read-only view of another group, the confiscation vault) come

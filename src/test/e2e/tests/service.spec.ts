@@ -7,7 +7,7 @@ import { e2ePorts } from './support/ports.js';
 import { runFile } from './support/run-dir.js';
 
 /**
- * The PCX service commands against a stand-in for api.pcx.sh. build.gradle starts the local server
+ * The PCX service commands against a stand-in for api.pcx.sh. gradle/e2e.gradle starts the local server
  * with -Dxinventories.service.url=http://127.0.0.1:<port> (e2eServicePort, block + 25), and each
  * test listens there only while it runs. The start-up check found nothing listening, so the plugin
  * started without an answer, which is what the first command here relies on: it asks the stand-in.

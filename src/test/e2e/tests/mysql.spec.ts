@@ -6,7 +6,7 @@ import { countItem, offlineUuid, reloadXinv, waitFor } from './support/run-dir.j
 import { NETHER_GROUP, OVERWORLD_GROUP, spawnPos, toNether, toOverworld } from './support/worlds.js';
 
 // Real players on MySQL storage: the 'mysql' server keeps inventories in a throwaway MariaDB
-// (build.gradle, e2eDatabase). An inventory saved by a world change and a relog must be in the
+// (gradle/e2e.gradle, e2eDatabase). An inventory saved by a world change and a relog must be in the
 // database's own table, and come back from there once the plugin's cache no longer holds it.
 //
 // Then the database goes away while a player is online, and comes back: the server is pointed

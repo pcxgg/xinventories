@@ -6,7 +6,7 @@ import {
 } from './support/run-dir.js';
 import { importDetect } from './support/imports.js';
 
-// Real MyWorlds 2.0.1 on BKCommonLib (the 'myworlds' environment in build.gradle) with
+// Real MyWorlds 2.0.1 on BKCommonLib (the 'myworlds' environment in gradle/e2e.gradle) with
 // useWorldInventories: true, so every world keeps its own inventory in a vanilla-format
 // <uuid>.dat under that world's player data folder. xInventories starts with a single group, then
 // switches to survival + nether and imports with a mapping world -> survival, world_nether -> nether.

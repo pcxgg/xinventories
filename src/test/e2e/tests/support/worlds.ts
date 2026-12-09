@@ -2,7 +2,7 @@ import type { TestContext } from '@plugwright/runner';
 
 type Ctx = Pick<TestContext, 'player' | 'server'>;
 
-/** The groups.yml staged by build.gradle: world + world_the_end -> survival, world_nether -> nether. */
+/** The groups.yml staged by gradle/e2e.gradle: world + world_the_end -> survival, world_nether -> nether. */
 export const OVERWORLD_GROUP = 'survival';
 export const NETHER_GROUP = 'nether';
 

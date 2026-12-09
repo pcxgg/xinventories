@@ -5,7 +5,7 @@ import { runFile, writeRunFile } from './run-dir.js';
 
 /**
  * The MySQL environment's database, as the staged config.yml names it (plugins/xInventories/
- * config.yml in the run directory): a throwaway MariaDB, see `e2eDatabase` in build.gradle.
+ * config.yml in the run directory): a throwaway MariaDB, see `e2eDatabase` in gradle/e2e.gradle.
  */
 export interface Database {
     host: string;

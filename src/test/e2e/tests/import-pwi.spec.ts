@@ -4,7 +4,7 @@ import { countItem, offlineUuid, reloadXinv, useXinvGroups, waitFor, xinvPlayerF
 import { importDetect } from './support/imports.js';
 
 // PerWorldInventory cannot load on 26.x, so the 'imports' environment carries its data folder only
-// (server-files/imports/PerWorldInventory, staged by build.gradle), written by hand in the format
+// (server-files/imports/PerWorldInventory, staged by gradle/e2e.gradle), written by hand in the format
 // PerWorldInventory-kt 2.3.2 writes: worlds.yml groups + data/<uuid>/<group>.json profiles.
 //   PwiAlice: data-format 4 (PWI-kt 2.2+), survival + nether profiles.
 //   PwiBob:   data-format 3 (PWI 1.x / early 2.x layout), survival only.

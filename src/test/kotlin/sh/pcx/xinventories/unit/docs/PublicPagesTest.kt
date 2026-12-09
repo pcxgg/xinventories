@@ -21,14 +21,14 @@ class PublicPagesTest {
     }
 
     @Test
-    fun `docs TESTING_md counts the LocalMode environments build_gradle declares`() {
-        val build = read("build.gradle")
+    fun `docs TESTING_md counts the LocalMode environments gradle_e2e_gradle declares`() {
+        val build = read("gradle/e2e.gradle")
         val named = Regex("""envs\.create\('([a-z]+)'""").findAll(build).count()
         val looped = Regex("""\[(\w+): \[e2e\w+Port, e2e\w+RconPort], (\w+): \[e2e\w+Port, e2e\w+RconPort]]\.each""")
             .find(build)?.let { 2 } ?: 0
         val words = listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight")
         assertTrue(
-            read("docs/TESTING.md").contains("`build.gradle` declares ${words[named + looped]} LocalMode environments"),
+            read("docs/TESTING.md").contains("`gradle/e2e.gradle` declares ${words[named + looped]} LocalMode environments"),
             "docs/TESTING.md should say ${words[named + looped]} environments"
         )
         // local, imports, myworlds, outage, folia, spigot, mysql (the matrix rows and the proxy

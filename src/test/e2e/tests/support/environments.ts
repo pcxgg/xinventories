@@ -1,5 +1,5 @@
 /**
- * Every LocalMode environment in build.gradle runs every spec file. These options pin a test (or a
+ * Every LocalMode environment in gradle/e2e.gradle runs every spec file. These options pin a test (or a
  * describe.serial block) to the server it was written for:
  * - local:    plain server, xInventories with server-files/groups.yml (survival + nether)
  * - imports:  + Multiverse-Core/Multiverse-Inventories and a PerWorldInventory data folder
@@ -16,7 +16,7 @@ export const MYWORLDS_ONLY = { environments: ['myworlds'] };
 export const OUTAGE_ONLY = { environments: ['outage'] };
 export const MYSQL_ONLY = { environments: ['mysql'] };
 /**
- * The version matrix rows (e2eMatrix), named `<platform>-<version with _ for .>` as build.gradle
+ * The version matrix rows (e2eMatrix), named `<platform>-<version with _ for .>` as gradle/e2e.gradle
  * names them; keep the two lists in step. A row whose server jar was not given is simply not run.
  */
 export const MATRIX = [

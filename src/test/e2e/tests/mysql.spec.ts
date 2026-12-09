@@ -74,13 +74,16 @@ describe.serial('real players on MySQL storage', MYSQL_ONLY, () => {
     });
 });
 
-// Provoked on purpose: the plugin reports the lost connection and its failed reads and writes at
-// ERROR, naming xInventories, until the database is back. Only those lines are allowed.
-// Each test may wait for the plugin to notice the outage: its first database call after the cut
-// waits for the pool's connection-timeout (30 s in the bundled config) before it fails.
+// Provoked on purpose, and only these lines: the plugin says once that it lost the connection
+// and is in protected mode, and a version (the history entry of a switch or a save) that could
+// not be written logs its failure; StorageService keeps that version in pending-history.yml and
+// writes it once storage is back (the last test reads the database). A failed save of a player,
+// a failed read reported as unreadable, or any other xInventories error still fails the test.
+// With the read that waits for the database given up as soon as storage is marked lost, the
+// first world change is held within seconds (see that test).
 const OUTAGE_ERRORS = { timeoutMs: 180_000, allowErrors: [
-    /\[xInventories\].*(storage|Storage|database|connection|Connection|could not|Could not|Failed|failed)/,
-    /HikariPool|Communications link failure|Connection refused|SQLNonTransientConnectionException|CommunicationsException|SQLTransientConnectionException/,
+    /\[xInventories\] Lost the connection to MYSQL storage \(.+\)\. xInventories is in protected mode: /,
+    /\[xInventories\] Failed to save version [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
 ] };
 
 describe.serial('the database goes away while a player is online, and comes back', MYSQL_ONLY, () => {
@@ -116,8 +119,12 @@ describe.serial('the database goes away while a player is online, and comes back
             'the emeralds saved', 20000);
 
         await relay.cut();
+        const cutAt = Date.now();
         await toNether({ player, server });
-        await expect(player).toHaveReceivedMessage('so your inventory was not switched', { timeout: 75000 });
+        // Held within seconds: the load that waits for the database gives up as soon as the
+        // health check (at most 5 s for a connection) finds it gone, not after the pool's 30 s.
+        await expect(player).toHaveReceivedMessage('so your inventory was not switched', { timeout: 20000 });
+        console.log(`[mysql] the world change was held ${Date.now() - cutAt} ms after the database went away`);
         await expect(player).not.toHaveReceivedMessage('Inventory switched', { timeout: 1500 });
         expect(countItem(player, 'emerald')).toBe(4);
 

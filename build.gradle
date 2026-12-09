@@ -574,12 +574,8 @@ plugwright {
     errorWatcher {
         packages.add('sh.pcx.xinventories')
         plugins.add('xInventories')
-        // The outage environment starts with its database unreachable on purpose, and the plugin
-        // says so at SEVERE once, before any test runs (where a test's own allowErrors cannot
-        // reach). Allowed only in a build that runs that environment, and only that line.
-        if (gradle.startParameter.taskNames.any { it.toLowerCase(Locale.ROOT).contains('outage') }) {
-            allow.add('\\[xInventories\\] Could not connect to MYSQL storage: .* xInventories is running in protected mode')
-        }
+        // The outage environment's own allowance is added to its task only (below the
+        // environments: e2eOutageErrorWatcher).
     }
     // The GUI fuzzer's time per environment (e2eFuzz); -Pplugwright.fuzzBudget=<seconds> for one run.
     kit {
@@ -744,6 +740,28 @@ plugwright {
                     e2eConfigOnMysql(e2eDbHost(), e2eDbPort(e2eMysqlDbPort), e2eDbName('xinv_e2e_mysql'), ''))
             }
         }
+    }
+}
+
+// The outage environment starts with its database unreachable on purpose, and the plugin says so
+// at SEVERE once, before any test runs (where a test's own allowErrors cannot reach). That line,
+// and only that line, is allowed in that environment's task only: every other environment, in
+// the same build or not, still fails on it. The runner config's errorWatcher section is the
+// shared one (plugwright's ErrorWatcherSpec.toConfig, internal in Kotlin, hence the lookup by
+// name) plus this pattern.
+def e2eOutageAllow = '\\[xInventories\\] Could not connect to MYSQL storage: .* xInventories is running in protected mode'
+// After plugwright registered the task (in its own afterEvaluate) and set the shared section.
+afterEvaluate {
+    tasks.named('plugwrightTestOutage') { task ->
+        task.errorWatcherConfig.set(provider {
+            def spec = plugwright.errorWatcher
+            def toConfig = spec.class.methods.find { it.name.startsWith('toConfig') && it.parameterCount == 1 }
+            def shared = toConfig.invoke(spec, project)
+            def entries = new LinkedHashMap(shared.entries)
+            def allowed = (entries['allow']?.values ?: []) + [new me.drownek.plugwright.api.ConfigValue.Str(e2eOutageAllow)]
+            entries['allow'] = new me.drownek.plugwright.api.ConfigValue.Arr(allowed)
+            new me.drownek.plugwright.api.ConfigValue.Obj(entries)
+        })
     }
 }
 

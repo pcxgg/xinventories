@@ -126,7 +126,7 @@ Reports: `build/reports/plugwright/<env>.md` (and `.json`, `junit/<env>.xml`), t
 
 The published plugwright 3.0.0 bots only join servers up to Minecraft 26.1, so the suite uses the **pcxgg plugwright fork** (`3.2.0-pcx.1`, branch `pcx/26.3`, the test kit), whose runner is built on the pcxgg forks of mineflayer, minecraft-protocol and minecraft-data (protocol 777). Neither part is published:
 
-- the Gradle plugin comes from `mavenLocal()` (listed in `settings.gradle`);
+- the Gradle plugin comes from `mavenLocal()`, and only when it is there: `settings.gradle` looks for it and sets `pcxTestKit`, and `build.gradle` then applies it and the end-to-end configuration in `gradle/e2e.gradle`. Without it the build, the unit tests and the jars work as usual and the `plugwright*` and `e2e*` tasks are left out (`-PpcxTestKit=true` fails the build instead, `-PpcxTestKit=false` leaves the kit out even when it is installed);
 - `src/test/e2e/package.json` links the runner by path: `file:../../../../plugwright/runner-package`, i.e. a `plugwright` checkout next to this repository.
 
 ```bash
@@ -140,7 +140,7 @@ cd ../xInventories
 ./gradlew plugwrightTest            # reports: build/reports/plugwright/<env>.md
 ```
 
-In CI, every job runs `.github/actions/bootstrap-forks` before its first Gradle step: it clones `pcxgg/plugwright` (and, for jobs that run the unit tests, `pcxgg/MockBukkit`) at pinned commits, publishes them to Maven local and caches the result per commit. Its `plugwright-ref` still names the commit that builds `3.1.0-pcx.1`: until it is bumped to the pushed `pcx/26.3` commit that builds `3.2.0-pcx.1`, CI cannot resolve the Gradle plugin this build asks for. CI cannot use the `file:` link for the runner: before an e2e job is added there, publish the fork's runner (`@plugwright/runner` 3.2.0-pcx.1) to an npm registry or vendor it into this repository, and point `package.json` at that.
+In CI, every job runs `.github/actions/bootstrap-forks` before its first Gradle step. It builds `pcxgg/MockBukkit` (for the jobs that run the unit tests) at a pinned commit, and the test kit from the private repository `github.com/pcxgg/plugwright-kit` (branch `pcx/test-kit`, pinned commit `7413f3304da9`, which builds `3.2.0-pcx.1`) with the repository's read-only deploy key, the secret `PLUGWRIGHT_KIT_KEY`, which each workflow passes to the action as an input. The key is written to a file only the runner user can read, used through `GIT_SSH_COMMAND` with `IdentitiesOnly` and github.com's published host keys pinned, never printed, and deleted in a step that always runs. Both are published to Maven local and cached per commit (the kit's cache only in runs that have the key). Without the key (a pull request from a fork, Dependabot) the kit's steps are skipped with a notice, and the build and the unit tests run without it. No CI job runs the end-to-end suites: the runner is linked by a `file:` path, so before one is added, publish the fork's runner (`@plugwright/runner` 3.2.0-pcx.1) to an npm registry or vendor it into this repository, and point `package.json` at that.
 
 ## Tools
 

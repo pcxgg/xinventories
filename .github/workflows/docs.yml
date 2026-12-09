@@ -1,7 +1,9 @@
-# pcxgg forks: the Gradle build resolves the plugwright Gradle plugin 3.1.0-pcx.1 and MockBukkit
-# mockbukkit-v26.3:4.118.0-pcx.1 from mavenLocal (neither is published), so every job runs
-# .github/actions/bootstrap-forks, which builds pcxgg/plugwright (and pcxgg/MockBukkit where the
-# job needs it) before its first Gradle step.
+# pcxgg forks: the Gradle build resolves MockBukkit mockbukkit-v26.3:4.118.0-pcx.1 and, when it is
+# installed, the PCX test kit (plugwright 3.2.0-pcx.1, private) from mavenLocal (neither is
+# published), so every job runs .github/actions/bootstrap-forks before its first Gradle step. It
+# builds pcxgg/MockBukkit where the job needs it, and the test kit from pcxgg/plugwright-kit with
+# the deploy key in the secret PLUGWRIGHT_KIT_KEY. Without the key (pull requests from forks,
+# Dependabot) the kit is skipped with a notice; the build and the unit tests do not need it.
 
 name: Documentation
 
@@ -47,6 +49,8 @@ jobs:
 
       - name: Bootstrap pcxgg forks
         uses: ./.github/actions/bootstrap-forks
+        with:
+          plugwright-kit-key: ${{ secrets.PLUGWRIGHT_KIT_KEY }}
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew

@@ -1,6 +1,8 @@
 package sh.pcx.xinventories.internal.sync
 
 import kotlinx.coroutines.*
+import redis.clients.jedis.DefaultJedisClientConfig
+import redis.clients.jedis.HostAndPort
 import redis.clients.jedis.Jedis
 import redis.clients.jedis.JedisPool
 import redis.clients.jedis.JedisPoolConfig
@@ -36,6 +38,17 @@ class RedisClient(
 
     /** How long the subscription waits before trying again after Redis went away (doubling up to 10 s). */
     internal var resubscribeFirstMillis = 1_000L
+
+    /**
+     * The connection settings: the timeout, the password when one is set, and the server's
+     * default protocol (RESP2 on the Redis versions networks run), so Jedis does not try RESP3
+     * and warn about it on every new connection.
+     */
+    private fun clientConfig(): DefaultJedisClientConfig = DefaultJedisClientConfig.builder()
+        .timeoutMillis(timeout)
+        .apply { if (!password.isNullOrBlank()) password(password) }
+        .serverDefaultProtocol()
+        .build()
 
     /** Called (on an IO thread) each time Redis answers again after an outage. */
     fun onRecovered(listener: () -> Unit) {
@@ -88,11 +101,7 @@ class RedisClient(
                 blockWhenExhausted = true
             }
 
-            pool = if (password.isNullOrBlank()) {
-                JedisPool(config, host, port, timeout)
-            } else {
-                JedisPool(config, host, port, timeout, password)
-            }
+            pool = JedisPool(config, HostAndPort(host, port), clientConfig())
 
             // Test connection
             pool?.resource?.use { jedis ->
@@ -178,9 +187,7 @@ class RedisClient(
                 }
                 subscriber = handler
                 try {
-                    val subscribeJedis = Jedis(host, port, timeout)
-                    if (!password.isNullOrBlank()) subscribeJedis.auth(password)
-                    subscribeJedis.use { jedis ->
+                    Jedis(HostAndPort(host, port), clientConfig()).use { jedis ->
                         Logging.debug { "Subscribing to Redis channel: $channel" }
                         jedis.subscribe(handler, channel)
                     }

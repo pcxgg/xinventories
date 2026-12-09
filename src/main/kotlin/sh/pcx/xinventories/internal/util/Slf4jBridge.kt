@@ -24,8 +24,22 @@ import java.util.concurrent.ConcurrentHashMap
  * own text but no stack trace (the plugin reports a failed connection itself, at SEVERE, once);
  * everything below them only with `debug: true`. Registered in
  * META-INF/services/org.slf4j.spi.SLF4JServiceProvider.
+ *
+ * It writes to the logger [Logging] was given ([target], [debug]) rather than through [Logging]
+ * itself, so a library that logs from inside a test double of [Logging] (MockK logs through
+ * SLF4J too) does not call back into it.
  */
 class Slf4jBridge : SLF4JServiceProvider {
+    companion object {
+        /** The plugin's logger; set by [Logging.init]. Nothing is written before. */
+        @Volatile
+        internal var target: java.util.logging.Logger? = null
+
+        /** Whether `debug: true` is set; follows [Logging.setDebug]. */
+        @Volatile
+        internal var debug: Boolean = false
+    }
+
     private val loggers = ConcurrentHashMap<String, Logger>()
     private val loggerFactory = ILoggerFactory { name -> loggers.computeIfAbsent(name) { BridgeLogger(it) } }
     private val markerFactory = BasicMarkerFactory()
@@ -45,9 +59,9 @@ class Slf4jBridge : SLF4JServiceProvider {
 
         private val shortName = loggerName.substringAfterLast('.')
 
-        override fun isTraceEnabled() = Logging.isDebug
-        override fun isDebugEnabled() = Logging.isDebug
-        override fun isInfoEnabled() = Logging.isDebug
+        override fun isTraceEnabled() = debug
+        override fun isDebugEnabled() = debug
+        override fun isInfoEnabled() = debug
         override fun isWarnEnabled() = true
         override fun isErrorEnabled() = true
         override fun getFullyQualifiedCallerName(): String? = null
@@ -61,9 +75,10 @@ class Slf4jBridge : SLF4JServiceProvider {
         ) {
             val text = MessageFormatter.basicArrayFormat(messagePattern, arguments) +
                 (throwable?.let { " ($it)" } ?: "")
+            val logger = target ?: return
             when (level) {
-                Level.ERROR, Level.WARN -> Logging.warning("$shortName: $text")
-                else -> Logging.debug { "$shortName: $text" }
+                Level.ERROR, Level.WARN -> logger.warning("$shortName: $text")
+                else -> if (debug) logger.info("[DEBUG] $shortName: $text")
             }
         }
     }

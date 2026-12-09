@@ -18,10 +18,13 @@ object Logging {
     fun init(logger: Logger, debug: Boolean = false) {
         this.logger = logger
         this.debug = debug
+        Slf4jBridge.target = logger
+        Slf4jBridge.debug = debug
     }
 
     fun setDebug(enabled: Boolean) {
         this.debug = enabled
+        Slf4jBridge.debug = enabled
     }
 
     /** Whether `debug: true` is set: the debug lines are written. */

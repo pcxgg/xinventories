@@ -66,7 +66,7 @@ Ports, the throwaway database and the Spigot jars each task needs are in docs/TE
 - [ ] **PostgreSQL.** `storage.type: postgresql` against a real PostgreSQL: start, a join, a world
       change, a restart.
 - [ ] **bStats.** The server shows up on bstats.org within an hour of starting.
-- [ ] **GitHub.** CI and the bootstrap-forks action go green on the release commit; the release
+- [ ] **GitHub.** CI goes green on the release commit, with the repo.pcx.sh token; the release
       workflow checks the tag against the version and takes the notes from CHANGELOG.md.
 
 ## Publishing

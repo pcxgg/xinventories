@@ -7,14 +7,12 @@ README.md and the SpigotMC page describe the plugin; they do not list test resul
 
 > **Note:** Building/testing from source requires **JDK 25** (paper-api 26.1.2 is compiled against Java 25). The produced jar is Java 21 bytecode and still runs on Java 21 servers.
 
-The unit tests run on the Paper 26.3 API with **MockBukkit for 26.3 from the pcxgg fork** (`org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.118.0-pcx.1`; upstream MockBukkit has no 26.3 release yet). It resolves from `mavenLocal()`, so install it once before the first build:
+The unit tests run on the Paper 26.3 API with **MockBukkit for 26.3 from the pcxgg fork** (`org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.118.0-pcx.1`; upstream MockBukkit has no 26.3 release yet). It is part of the private PCX test kit and comes from `https://repo.pcx.sh/private` with a read token (see [Where the build resolves from](#where-the-build-resolves-from)). Without a token it resolves from `mavenLocal()` instead, so install it once from its public source:
 
 ```bash
 git clone -b minecraft/v26.3 https://github.com/pcxgg/MockBukkit.git
 (cd MockBukkit && ./gradlew publishToMavenLocal)
 ```
-
-Once the fork is pushed and tagged, JitPack serves it as `com.github.pcxgg.MockBukkit:mockbukkit-v26.3:<tag>` (see the comment in `build.gradle`).
 
 ```bash
 # Run all tests
@@ -126,23 +124,40 @@ Reports: `build/reports/plugwright/<env>.md` (and `.json`, `junit/<env>.xml`), t
 
 ### The plugwright fork
 
-The published plugwright 3.0.0 bots only join servers up to Minecraft 26.1, so the suite uses the **pcxgg plugwright fork** (`3.2.0-pcx.1`, branch `pcx/26.3`, the test kit), whose runner is built on the pcxgg forks of mineflayer, minecraft-protocol and minecraft-data (protocol 777). Neither part is published:
+The published plugwright 3.0.0 bots only join servers up to Minecraft 26.1, so the suite uses the **pcxgg plugwright fork** (`3.2.0-pcx.1`, branch `pcx/26.3`, the test kit), whose runner is built on the pcxgg forks of mineflayer, minecraft-protocol and minecraft-data (protocol 777). It is private and published to `https://repo.pcx.sh/private`:
 
-- the Gradle plugin comes from `mavenLocal()`, and only when it is there: `settings.gradle` looks for it and sets `pcxTestKit`, and `build.gradle` then applies it and the end-to-end configuration in `gradle/e2e.gradle`. Without it the build, the unit tests and the jars work as usual and the `plugwright*` and `e2e*` tasks are left out (`-PpcxTestKit=true` fails the build instead, `-PpcxTestKit=false` leaves the kit out even when it is installed);
-- `src/test/e2e/package.json` links the runner by path: `file:../../../../plugwright/runner-package`, i.e. a `plugwright` checkout next to this repository.
+- the Gradle plugin (`io.github.drownek.plugwright`, with `io.github.drownek:plugwright-bundle`) is on the build script's classpath when the kit is there (`settings.gradle` sets `pcxTestKit`), and `build.gradle` then applies it and the end-to-end configuration in `gradle/e2e.gradle`. Without it the build, the unit tests and the jars work as usual and the `plugwright*` and `e2e*` tasks are left out;
+- the e2e runner (`@plugwright/runner`) is `src/test/e2e/package.json`'s `file:.kit/plugwright-runner-3.2.0-pcx.1.tgz`: the task `e2eRunnerKit`, which `plugwrightCompileTests` runs first, fetches the tarball from repo.pcx.sh into `src/test/e2e/.kit` (ignored by git) with the token and checks its SHA-256 against the one pinned in `gradle/e2e.gradle` (`package-lock.json` pins its SHA-512 too). `package.json` repeats the runner's `overrides` (the pcxgg protocol forks, fetched from GitHub over HTTPS), because npm applies only the root's.
+
+### Where the build resolves from
+
+| | With a read token (the default) | Without one | `-PpcxTestKit=local` |
+| --- | --- | --- | --- |
+| the kit's groups (`io.github.drownek*`, `org.mockbukkit.mockbukkit`) | `repo.pcx.sh/private` only | `mavenLocal()` only (MockBukkit; the plugwright plugin is left out) | `mavenLocal()` only |
+| Maven Central, Gradle Plugin Portal | `repo.pcx.sh/central`, `repo.pcx.sh/gradle-plugins` (never the kit's groups) | directly (never the kit's groups) | as with or without a token |
+| the e2e runner | the tarball from `repo.pcx.sh/private` | (no e2e tasks) | linked to `<checkout>/runner-package` |
+
+The token is `PCX_REPO_TOKEN`, or `pcxPassword` in `~/.gradle/gradle.properties`; the user name `PCX_REPO_USER` or `pcxUsername` (not checked). Each group is `exclusiveContent`: the kit can never come from Central, and repo.pcx.sh/private serves nothing else. `-PpcxTestKit=false` leaves the kit out, `-PpcxTestKit=true` stops the build when there is no token.
 
 ```bash
-# once, next to this repository (see the fork's README, "pcxgg fork")
-git clone -b pcx/26.3 https://github.com/pcxgg/plugwright.git
-cd plugwright
-npm run install:packages && npm run build:packages
-(cd gradle-plugin && ./gradlew publishToMavenLocal)
-cd ../xInventories
-
+# ~/.gradle/gradle.properties: pcxPassword=<the read token>
 ./gradlew plugwrightTest            # reports: build/reports/plugwright/<env>.md
 ```
 
-In CI, every job runs `.github/actions/bootstrap-forks` before its first Gradle step. It builds `pcxgg/MockBukkit` (for the jobs that run the unit tests) at a pinned commit, and the test kit from the private repository `github.com/pcxgg/plugwright-kit` (branch `pcx/test-kit`, pinned commit `7413f3304da9`, which builds `3.2.0-pcx.1`) with the repository's read-only deploy key, the secret `PLUGWRIGHT_KIT_KEY`, which each workflow passes to the action as an input. The key is written to a file only the runner user can read, used through `GIT_SSH_COMMAND` with `IdentitiesOnly` and github.com's published host keys pinned, never printed, and deleted in a step that always runs. Both are published to Maven local. The kit is never cached: any run of this repository can restore a cache entry written on the default branch, a pull request from a fork included, so no job that has the kit saves a cache. Each job decides whether it has the key before `setup-gradle`, whose cache is read-only in a job with the kit (and on any branch but `main`); MockBukkit's cache (`~/.m2/repository/org/mockbukkit` only) is saved only by a job without the kit; CodeQL's dependency caching is off. `.github/scripts/check_caches.py` (run by the Build workflow, with `--self-test`) checks every workflow for this and lists what each saving step would save, and the `cache-guard` action, the last step of every Gradle job, lists the paths and fails the job if a saving step would hold the kit. On a push to `main` the Build workflow's `warm-cache` job builds without the key and is the one job that saves the Gradle cache. Without the key (a pull request from a fork, Dependabot) the kit's steps are skipped with a notice, and the build and the unit tests run without it; the Build, Test, Lint, Coverage, Documentation and matrix workflows have a `without-test-kit` input for `workflow_dispatch` that runs them that way with the key present. No CI job runs the end-to-end suites: the runner is linked by a `file:` path, so before one is added, publish the fork's runner (`@plugwright/runner` 3.2.0-pcx.1) to an npm registry or vendor it into this repository, and point `package.json` at that.
+Working on the kit itself, with a live plugwright checkout instead of the published kit: publish its Gradle plugin and MockBukkit to Maven local and build its runner, then pass `-PpcxTestKit=local` (and `-PpcxKitDir=<checkout>` when it is not `../plugwright`). `e2eRunnerKit` then links `node_modules/@plugwright/runner` to the checkout's `runner-package` (`npm install --no-save`, so `package.json` and the lock stay as they are); the next run without the property removes `node_modules` (never following the link) and installs the tarball again.
+
+```bash
+(cd ../plugwright && npm run install:packages && npm run build:packages && cd gradle-plugin && ./gradlew publishToMavenLocal)
+./gradlew plugwrightTest -PpcxTestKit=local
+```
+
+### CI
+
+Every Gradle step gets the read token from the secret `PCX_REPO_TOKEN` as an environment variable of that step only (never an action's input, never job-wide, never on a command line, and no Gradle step runs with `--info`, `--debug` or `--scan`), so the kit and every Central and Plugin Portal dependency come from repo.pcx.sh: nothing is cloned over SSH and nothing of the kit is built. The Build workflow also compiles the end-to-end specs against the published runner (`plugwrightCompileTests`); no CI job runs the end-to-end suites.
+
+The kit is never cached: any run of this repository can restore a cache entry written on the default branch, a pull request from a fork included, so no job that has the token saves a cache. With the token the kit lands in `~/.gradle/caches/modules-2` and the runner in `src/test/e2e/.kit`, `node_modules` and `~/.npm`. Each job decides whether it has the token before `setup-gradle`, whose cache is read-only in a job with the token (and on any branch but `main`); no cache or artifact holds `node_modules`, `~/.npm` or `.kit`; CodeQL's dependency caching is off. `.github/scripts/check_caches.py` (run by the Build workflow, with `--self-test`) checks every workflow for this and for the token rules above, and lists what each saving step would save; the `cache-guard` action, the last step of every Gradle job, lists the paths and fails the job if a saving step would hold the kit. On a push to `main` the Build workflow's `warm-cache` job builds without the token and is the one job that saves the Gradle cache.
+
+Without the token (a pull request from a fork, Dependabot) the build uses Maven Central and the Gradle Plugin Portal directly (the 429 retry is in `.github/actions/mockbukkit-from-source`), builds MockBukkit from its public source into Maven local (cached, `~/.m2/repository/org/mockbukkit` only, in jobs without the token), and leaves the kit out with a notice; the build and the unit tests run without it. The Build, Test, Lint, Coverage, Documentation and matrix workflows have a `without-test-kit` input for `workflow_dispatch` that runs them that way with the token present.
 
 ## Real-client tests
 

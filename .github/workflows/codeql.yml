@@ -6,12 +6,13 @@
 # Currently disabled because CodeQL only supports Kotlin < 2.2.30
 # Track: https://github.com/github/codeql/issues
 #
-# pcxgg forks: the Gradle build resolves MockBukkit mockbukkit-v26.3:4.118.0-pcx.1 and, when it is
-# installed, the PCX test kit (plugwright 3.2.0-pcx.1, private) from mavenLocal (neither is
-# published), so every job runs .github/actions/bootstrap-forks before its first Gradle step. It
-# builds pcxgg/MockBukkit where the job needs it, and the test kit from pcxgg/plugwright-kit with
-# the deploy key in the secret PLUGWRIGHT_KIT_KEY. Without the key (pull requests from forks,
-# Dependabot) the kit is skipped with a notice; the build and the unit tests do not need it.
+# The PCX test kit (the pcxgg plugwright fork and the pcxgg MockBukkit fork, private) comes from
+# repo.pcx.sh/private, and Maven Central and the Gradle Plugin Portal through repo.pcx.sh's caches,
+# with the read token in the secret PCX_REPO_TOKEN, passed only to the steps that run Gradle (as an
+# environment variable, never on a command line or in a log; settings.gradle). Without it (pull
+# requests from forks, Dependabot, the without-test-kit dispatch) the build uses Central and the
+# Portal directly, MockBukkit is built from its public source (.github/actions/mockbukkit-from-source)
+# and the kit and the end-to-end tasks are left out; the build and the unit tests do not need them.
 
 name: CodeQL
 
@@ -48,32 +49,40 @@ jobs:
 
       # Whether this job has the private test kit. No step of this job saves a cache: no
       # setup-gradle, and CodeQL's dependency caching is off (.github/scripts/check_caches.py).
-      - name: Does this run have the test kit's key?
+      - name: Does this run have the repo.pcx.sh token?
         id: kit
         env:
-          KIT_KEY: ${{ secrets.PLUGWRIGHT_KIT_KEY }}
+          PCX_REPO_TOKEN: ${{ secrets.PCX_REPO_TOKEN }}
         run: |
-          if [ -n "$KIT_KEY" ]; then echo "kit=true" >> "$GITHUB_OUTPUT"; else echo "kit=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$PCX_REPO_TOKEN" ]; then
+            echo "kit=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "kit=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=PCX test kit skipped::No PCX_REPO_TOKEN in this run (a pull request from a fork, Dependabot, or the without-test-kit dispatch): Maven Central and the Gradle Plugin Portal are used directly, MockBukkit is built from its public source, and the private test kit and the end-to-end tasks are left out."
+          fi
 
-      - name: Bootstrap pcxgg forks
-        uses: ./.github/actions/bootstrap-forks
-        with:
-          plugwright-kit-key: ${{ secrets.PLUGWRIGHT_KIT_KEY }}
+      - name: MockBukkit 26.3 from its public source (no token)
+        if: steps.kit.outputs.kit != 'true'
+        uses: ./.github/actions/mockbukkit-from-source
 
       # Initialize CodeQL for Java/Kotlin analysis
       - name: Initialize CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: java-kotlin
+          build-mode: manual
           # Its dependency cache would hold ~/.gradle and ~/.m2, the private test kit included.
           dependency-caching: false
           # Use extended queries for more thorough analysis
           queries: +security-extended
 
-      # Build the project using CodeQL's autobuild
-      # This ensures CodeQL can properly trace the compilation
-      - name: Autobuild
-        uses: github/codeql-action/autobuild@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      # Build the project for CodeQL to trace (build-mode manual: an explicit Gradle run, so the token
+      # goes to this run step's environment only, never to an action).
+      - name: Build for CodeQL
+        run: ./gradlew --no-daemon classes
+        env:
+          PCX_REPO_USER: github-actions
+          PCX_REPO_TOKEN: ${{ steps.kit.outputs.kit == 'true' && secrets.PCX_REPO_TOKEN || '' }}
 
       # Perform CodeQL analysis
       - name: Perform CodeQL Analysis

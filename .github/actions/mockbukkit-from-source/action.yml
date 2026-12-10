@@ -1,0 +1,53 @@
+name: MockBukkit 26.3 from its public source
+description: >-
+  For a job WITHOUT the repo.pcx.sh read token only (a pull request from a fork, Dependabot, the
+  without-test-kit dispatch, the warm-cache job): installs the pcxgg MockBukkit fork
+  (org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.118.0-pcx.1) into ~/.m2 from its public source,
+  github.com/pcxgg/MockBukkit over HTTPS, because settings.gradle then takes that group from
+  mavenLocal. A job with the token resolves it from repo.pcx.sh/private and never runs this: the
+  workflow step's `if` must be steps.kit.outputs.kit != 'true' (.github/scripts/check_caches.py).
+  Cached per commit; nothing private is ever in ~/.m2/repository/org/mockbukkit here. Run it after
+  the job's setup-java step (it builds with that JDK, 25).
+
+inputs:
+  mockbukkit-ref:
+    description: Commit of pcxgg/MockBukkit (branch minecraft/v26.3) to build
+    required: false
+    default: 6ee205b8c35a56d76496975217e2f227cf2be1dc
+
+runs:
+  using: composite
+  steps:
+    - name: Restore MockBukkit
+      id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/repository/org/mockbukkit
+        key: pcx-forks-${{ runner.os }}-mockbukkit-${{ inputs.mockbukkit-ref }}
+
+    - name: Publish MockBukkit 26.3 to mavenLocal
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        MOCKBUKKIT_REF: ${{ inputs.mockbukkit-ref }}
+      run: |
+        set -euo pipefail
+        dir="$RUNNER_TEMP/MockBukkit"
+        git clone --quiet --filter=blob:none https://github.com/pcxgg/MockBukkit "$dir"
+        git -C "$dir" checkout --quiet "$MOCKBUKKIT_REF"
+        cd "$dir"
+        # Without the token the build goes to the Gradle plugin portal and Maven Central directly,
+        # and they sometimes refuse a fresh runner (429, or a plugin not found): try again once.
+        if ! ./gradlew --no-daemon --quiet publishToMavenLocal; then
+          echo "::warning title=MockBukkit::the first build of MockBukkit failed; trying again in 60 s"
+          sleep 60
+          ./gradlew --no-daemon --quiet publishToMavenLocal
+        fi
+        ls ~/.m2/repository/org/mockbukkit/mockbukkit/mockbukkit-v26.3
+
+    - name: Save MockBukkit
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/repository/org/mockbukkit
+        key: pcx-forks-${{ runner.os }}-mockbukkit-${{ inputs.mockbukkit-ref }}

@@ -1,25 +1,34 @@
 #!/usr/bin/env python3
-"""Checks that no cache a fork's pull request can restore ever holds the private test kit.
+"""Checks that no cache a fork's pull request can restore ever holds the private test kit, and
+that the repo.pcx.sh read token stays out of logs.
 
 Any workflow run, a fork's pull request included, can restore a cache entry written on the
 default branch (and on the branch a pull request targets), and a fork's pull request runs the
 fork's own workflow file, so it can ask for any key. A key namespace protects nothing: what must
-hold is that no job that has the kit writes a cache that could contain it. So, in every workflow
-here and in every action under .github/actions:
+hold is that no job that has the kit writes a cache that could contain it. The kit (the pcxgg
+plugwright fork and the pcxgg MockBukkit fork) comes from repo.pcx.sh/private with the read token
+in the secret PCX_REPO_TOKEN: into ~/.gradle/caches/modules-2 (io.github.drownek*,
+org.mockbukkit.mockbukkit), and the e2e runner's tarball into src/test/e2e/.kit, node_modules and
+~/.npm. So, in every workflow here and in every action under .github/actions:
 
-- no cache step ever caches the kit's mavenLocal publication (io/github/drownek), its checkout
-  ($RUNNER_TEMP/pcx-forks), the Gradle user home or the whole of ~/.m2;
-- where the kit can be present (a job that passes PLUGWRIGHT_KIT_KEY to bootstrap-forks, or the
-  bootstrap-forks action itself), a cache is restored with actions/cache/restore and saved only by
-  an actions/cache/save step whose `if` requires that the kit is absent; the combined
-  actions/cache (which saves in its post step whatever happened) is refused;
-- CodeQL's dependency caching is off in such a job;
-- such a job decides whether it has the kit before setup-gradle runs (a step with id `kit` whose
+- no cache step ever caches the Gradle user home, the whole of ~/.m2, the kit's groups
+  (io/github/drownek, plugwright), node_modules, the npm cache or src/test/e2e/.kit, and no
+  artifact upload carries one of them;
+- a job that has the token (a step passes secrets.PCX_REPO_TOKEN) restores caches with
+  actions/cache/restore and saves only with an actions/cache/save step whose `if` requires that
+  the kit is absent; the combined actions/cache (which saves in its post step whatever happened)
+  is refused; CodeQL's dependency caching is off; actions/setup-node does not cache;
+- such a job decides whether it has the token before setup-gradle runs (a step with id `kit` whose
   output `kit` is 'true' or 'false'), its setup-gradle step is read-only whenever that output is
   'true' (cache-read-only names steps.kit.outputs.kit == 'true') or has the cache disabled, so
-  ~/.gradle, which then holds the kit's instrumented plugin jars, is never saved by it; and it
-  runs the cache-guard action, which lists what the job's caches save and fails the job if one
-  would hold the kit.
+  ~/.gradle is never saved by it; and it runs the cache-guard action, which lists what the job's
+  caches save and fails the job if one would hold the kit;
+- the mockbukkit-from-source action (MockBukkit from its public source, saved in a cache) runs only
+  when steps.kit.outputs.kit != 'true';
+- the token is given only as a step's environment variable to a `run` step (never to an action's
+  inputs, never job- or workflow-wide), no `run` script interpolates a secret, and a step with the
+  token never runs `set -x` or Gradle with --info, --debug or --scan;
+- the old deploy key (PLUGWRIGHT_KIT_KEY) and the bootstrap-forks action are not used any more.
 
 It prints, per job, what each saving step would save. Run it from anywhere:
 python3 .github/scripts/check_caches.py. --self-test first checks that it refuses the patterns it
@@ -31,11 +40,16 @@ import sys
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-FORBIDDEN_CACHE_PATHS = ("drownek", "plugwright", "pcx-forks", ".gradle", "runner_temp")
+FORBIDDEN_CACHE_PATHS = ("drownek", "plugwright", "pcx-forks", ".gradle", "runner_temp", "node_modules",
+                         ".npm", "_cacache", ".kit", "src/test/e2e")
+FORBIDDEN_ARTIFACT_PATHS = ("drownek", "plugwright", ".gradle", ".m2", "node_modules", ".npm", "_cacache",
+                            ".kit", "src/test/e2e")
 KIT_READ_ONLY = "steps.kit.outputs.kit == 'true'"
-# The bootstrap-forks action's own kit step answers `available`; a workflow job's answers `kit`.
-KIT_ABSENT = ("steps.kit.outputs.available != 'true'", "steps.kit.outputs.kit != 'true'")
+KIT_ABSENT = ("steps.kit.outputs.kit != 'true'",)
 GUARD = "./.github/actions/cache-guard"
+MOCKBUKKIT = "./.github/actions/mockbukkit-from-source"
+TOKEN = "secrets.PCX_REPO_TOKEN"
+LOUD_GRADLE = ("--info", "--debug", "--scan", " -i ", " -d ", "set -x", "set -o xtrace", "bash -x")
 
 
 def uses(step, action):
@@ -72,12 +86,52 @@ def cache_problems(where, steps, kit_possible, report):
     return problems
 
 
+def artifact_problems(where, steps):
+    problems = []
+    for step in steps:
+        if not uses(step, "actions/upload-artifact"):
+            continue
+        for path in cache_paths(step):
+            if any(word in path.lower() for word in FORBIDDEN_ARTIFACT_PATHS):
+                problems.append(f"{where}: step '{step.get('name')}' uploads {path}, which can hold the private "
+                                f"test kit")
+    return problems
+
+
+def token_problems(where, job, steps):
+    """The token only in a run step's env, no secret in a script, nothing that logs loudly."""
+    problems = []
+    if TOKEN in str(job.get("env", "")):
+        problems.append(f"{where}: the token is in the job's env, so every step and action gets it")
+    for step in steps:
+        name = step.get("name") or step.get("id") or step.get("uses")
+        if TOKEN in str(step.get("with", "")):
+            problems.append(f"{where}: step '{name}' passes the token to an action's inputs")
+        run = str(step.get("run", ""))
+        if "secrets." in run:
+            problems.append(f"{where}: step '{name}' interpolates a secret into its script (use env)")
+        if TOKEN in str(step.get("env", "")):
+            if "uses" in step:
+                problems.append(f"{where}: step '{name}' gives the token to an action")
+            padded = f" {run} ".replace("\n", " ")
+            for loud in LOUD_GRADLE:
+                if loud in padded:
+                    problems.append(f"{where}: step '{name}' has the token and runs '{loud.strip()}', which can "
+                                    f"log it or the requests made with it")
+    return problems
+
+
 def job_problems(where, job, report):
     steps = job.get("steps") or []
-    bootstrap = [i for i, s in enumerate(steps) if str(s.get("uses", "")).endswith("/bootstrap-forks")]
-    has_key = any("PLUGWRIGHT_KIT_KEY" in str((steps[i].get("with") or {}).get("plugwright-kit-key", ""))
-                  for i in bootstrap)
+    has_key = TOKEN in str(job)
     problems = cache_problems(where, steps, has_key, report)
+    problems += artifact_problems(where, steps)
+    problems += token_problems(where, job, steps)
+    for step in steps:
+        if str(step.get("uses", "")) == MOCKBUKKIT and "steps.kit.outputs.kit != 'true'" not in str(step.get("if", "")):
+            problems.append(f"{where}: {MOCKBUKKIT} runs without if: steps.kit.outputs.kit != 'true'")
+        if has_key and uses(step, "actions/setup-node") and (step.get("with") or {}).get("cache"):
+            problems.append(f"{where}: setup-node caches the npm cache, which holds the private e2e runner")
     gradle = [i for i, s in enumerate(steps) if uses(s, "gradle/actions/setup-gradle")]
     for i in gradle:
         options = steps[i].get("with") or {}
@@ -118,8 +172,13 @@ def check(files, report=None):
     report = [] if report is None else report
     problems = []
     for path in files:
-        doc = yaml.safe_load(path.read_text())
+        text = path.read_text()
+        doc = yaml.safe_load(text)
         rel = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
+        if "PLUGWRIGHT_KIT_KEY" in text or "bootstrap-forks" in text:
+            problems.append(f"{rel}: names the old deploy key or bootstrap-forks (the kit comes from repo.pcx.sh)")
+        if TOKEN in str(doc.get("env", "")):
+            problems.append(f"{rel}: the token is in the workflow's env, so every job gets it")
         if "runs" in doc:
             steps = doc["runs"].get("steps") or []
             kit_possible = any(s.get("id") == "kit" for s in steps)
@@ -134,12 +193,14 @@ jobs:
   build:
     steps:
       - id: kit
+        env:
+          PCX_REPO_TOKEN: ${{ secrets.PCX_REPO_TOKEN }}
         run: echo
 """
 KIT_JOB_TAIL = """
-      - uses: ./.github/actions/bootstrap-forks
-        with:
-          plugwright-kit-key: ${{ secrets.PLUGWRIGHT_KIT_KEY }}
+      - run: ./gradlew build
+        env:
+          PCX_REPO_TOKEN: ${{ steps.kit.outputs.kit == 'true' && secrets.PCX_REPO_TOKEN || '' }}
 """
 READ_ONLY_GRADLE = """
       - uses: gradle/actions/setup-gradle@x
@@ -150,6 +211,7 @@ GUARD_STEP = """
       - uses: ./.github/actions/cache-guard
         if: always()
 """
+SAFE_KIT_JOB = KIT_JOB_HEAD + READ_ONLY_GRADLE + KIT_JOB_TAIL + GUARD_STEP
 LEAKY = {
     "cached kit": """
 runs:
@@ -169,28 +231,43 @@ runs:
         path: ~/.gradle/caches
         key: k
 """,
-    "combined cache in the action that holds the kit": """
+    "cached node_modules of the e2e workspace": SAFE_KIT_JOB + """
+      - uses: actions/cache/restore@x
+        with:
+          path: src/test/e2e/node_modules
+          key: k
+""",
+    "cached npm cache": """
 runs:
   using: composite
   steps:
-    - id: kit
-      run: echo
-    - uses: actions/cache@x
+    - uses: actions/cache/save@x
       with:
-        path: ~/.m2/repository/org/mockbukkit
+        path: ~/.npm
         key: k
 """,
-    "save while the kit may be there": """
-runs:
-  using: composite
-  steps:
-    - id: kit
-      run: echo
-    - uses: actions/cache/save@x
-      if: inputs.mockbukkit-ref != ''
-      with:
-        path: ~/.m2/repository/org/mockbukkit
-        key: k
+    "cached runner tarball": SAFE_KIT_JOB + """
+      - uses: actions/cache/restore@x
+        with:
+          path: src/test/e2e/.kit
+          key: k
+""",
+    "setup-node caching npm in a kit job": SAFE_KIT_JOB + """
+      - uses: actions/setup-node@x
+        with:
+          cache: npm
+""",
+    "uploaded node_modules": SAFE_KIT_JOB + """
+      - uses: actions/upload-artifact@x
+        with:
+          path: src/test/e2e/node_modules
+""",
+    "save while the kit may be there": SAFE_KIT_JOB + """
+      - uses: actions/cache/save@x
+        if: always()
+        with:
+          path: build/cache
+          key: k
 """,
     "writable gradle home": KIT_JOB_HEAD + """
       - uses: gradle/actions/setup-gradle@x
@@ -209,27 +286,80 @@ jobs:
         with:
           languages: java-kotlin
 """,
-    "combined cache in a kit job": KIT_JOB_HEAD + READ_ONLY_GRADLE + KIT_JOB_TAIL + """
+    "combined cache in a kit job": SAFE_KIT_JOB + """
       - uses: actions/cache@x
         with:
           path: build/cache
           key: k
-""" + GUARD_STEP,
+""",
+    "MockBukkit from source in a job with the token": SAFE_KIT_JOB + """
+      - uses: ./.github/actions/mockbukkit-from-source
+""",
+    "Gradle with --info and the token": SAFE_KIT_JOB + """
+      - run: ./gradlew test --info
+        env:
+          PCX_REPO_TOKEN: ${{ secrets.PCX_REPO_TOKEN }}
+""",
+    "set -x with the token": SAFE_KIT_JOB + """
+      - run: |
+          set -x
+          ./gradlew test
+        env:
+          PCX_REPO_TOKEN: ${{ secrets.PCX_REPO_TOKEN }}
+""",
+    "a secret interpolated into a script": SAFE_KIT_JOB + """
+      - run: curl -u "ci:${{ secrets.PCX_REPO_TOKEN }}" https://repo.pcx.sh/private/x
+""",
+    "the token given to an action": SAFE_KIT_JOB + """
+      - uses: some/action@x
+        env:
+          PCX_REPO_TOKEN: ${{ secrets.PCX_REPO_TOKEN }}
+""",
+    "the token in an action's inputs": SAFE_KIT_JOB + """
+      - uses: some/action@x
+        with:
+          token: ${{ secrets.PCX_REPO_TOKEN }}
+""",
+    "the token job-wide": """
+jobs:
+  build:
+    env:
+      PCX_REPO_TOKEN: ${{ secrets.PCX_REPO_TOKEN }}
+    steps:
+      - run: echo
+""",
+    "the old deploy key": SAFE_KIT_JOB + """
+      - uses: ./.github/actions/bootstrap-forks
+        with:
+          plugwright-kit-key: ${{ secrets.PLUGWRIGHT_KIT_KEY }}
+""",
 }
 SAFE = {
-    "read-only kit job": KIT_JOB_HEAD + READ_ONLY_GRADLE + KIT_JOB_TAIL + GUARD_STEP,
-    "save without the kit": """
+    "read-only kit job": SAFE_KIT_JOB,
+    "a kit job that saves only without the kit": SAFE_KIT_JOB + """
+      - uses: actions/cache/restore@x
+        with:
+          path: build/cache
+          key: k
+      - uses: actions/cache/save@x
+        if: steps.kit.outputs.kit != 'true'
+        with:
+          path: build/cache
+          key: k
+""",
+    "MockBukkit from source only without the token": SAFE_KIT_JOB + """
+      - uses: ./.github/actions/mockbukkit-from-source
+        if: steps.kit.outputs.kit != 'true'
+""",
+    "the MockBukkit cache of the action": """
 runs:
   using: composite
   steps:
-    - id: kit
-      run: echo
     - uses: actions/cache/restore@x
       with:
         path: ~/.m2/repository/org/mockbukkit
         key: k
     - uses: actions/cache/save@x
-      if: steps.kit.outputs.available != 'true'
       with:
         path: ~/.m2/repository/org/mockbukkit
         key: k

@@ -48,8 +48,8 @@ updates:
       # 7.2.15), so the jar binds only to API that one has.
       - dependency-name: "com.sk89q.worldguard:*"
       - dependency-name: "com.sk89q.worldedit:*"
-      # The pcxgg forks of MockBukkit and plugwright come from mavenLocal and are moved by hand
-      # with the newest Paper they support.
+      # The pcxgg forks of MockBukkit and plugwright come from repo.pcx.sh/private (Dependabot has
+      # no token for it) and are moved by hand with the newest Paper they support.
       - dependency-name: "org.mockbukkit.mockbukkit:*"
       - dependency-name: "io.github.drownek.plugwright"
 
@@ -58,7 +58,7 @@ updates:
   - package-ecosystem: "github-actions"
     directories:
       - "/"
-      - "/.github/actions/bootstrap-forks"
+      - "/.github/actions/mockbukkit-from-source"
     schedule:
       interval: "weekly"
       day: "monday"

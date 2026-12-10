@@ -1,0 +1,47 @@
+name: Cache guard
+description: >-
+  Lists, by path (never content), what this job's cache steps will save and fails the job when a
+  saving step would carry the private test kit. Run it as the job's last Gradle-related step with
+  if: always(): setup-gradle saves ~/.gradle in its post step, after this one. The bootstrap-forks
+  action saves ~/.m2/repository/org/mockbukkit only in a job without the kit; setup-gradle saves
+  ~/.gradle only when gradle-saves is 'true' (a job without the kit on the default branch). See
+  .github/scripts/check_caches.py for the static half of the same rule.
+
+inputs:
+  kit:
+    description: "'true' when this job has the test kit's key (the workflow's kit step)"
+    required: true
+  gradle-saves:
+    description: "'true' when this job's setup-gradle step is not read-only"
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: What the caches save
+      shell: bash
+      env:
+        KIT: ${{ inputs.kit }}
+        GRADLE_SAVES: ${{ inputs.gradle-saves }}
+      run: |
+        set -uo pipefail
+        kit_version="$(sed -n "s/^def kitVersion = '\(.*\)'/\1/p" settings.gradle)"
+        if [ "$KIT" = true ]; then mockbukkit_saves=false; else mockbukkit_saves=true; fi
+        echo "test kit in this job: $KIT (the private kit is plugwright $kit_version)"
+        echo "setup-gradle saves ~/.gradle: $GRADLE_SAVES"
+        echo "bootstrap-forks saves ~/.m2/repository/org/mockbukkit (on a cache miss): $mockbukkit_saves"
+        kit_paths="$(find ~/.gradle ~/.m2 \( -ipath '*drownek*' -o -iname '*plugwright*' \) -prune 2>/dev/null | sed "s|$HOME|~|")"
+        echo "plugwright paths in ~/.gradle and ~/.m2:"
+        echo "${kit_paths:-none}"
+        failed=false
+        if [ "$GRADLE_SAVES" = true ] && [ "$KIT" = true ]; then
+          echo "::error::setup-gradle would save ~/.gradle in a job that has the test kit"; failed=true
+        fi
+        if [ "$GRADLE_SAVES" = true ] && echo "$kit_paths" | grep '^~/\.gradle' | grep -q .; then
+          echo "::error::setup-gradle would save ~/.gradle with plugwright in it"; failed=true
+        fi
+        if [ "$mockbukkit_saves" = true ] && echo "$kit_paths" | grep -q '^~/\.m2/repository/org/mockbukkit'; then
+          echo "::error::the MockBukkit cache would hold the test kit"; failed=true
+        fi
+        if [ "$failed" = true ]; then exit 1; fi
+        echo "no saving cache step of this job holds the test kit"

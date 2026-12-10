@@ -455,7 +455,7 @@ class EconomyServiceTest {
 
             economyService.savePendingChanges()
 
-            coVerify(exactly = 0) { storageService.savePlayerData(any(), any()) }
+            coVerify(exactly = 0) { storageService.savePlayerDataImmediate(any()) }
             assertEquals(100.0, economyService.getBalance(playerUuid, testGroup), "the change is kept for the next save")
         }
 
@@ -463,12 +463,12 @@ class EconomyServiceTest {
         @DisplayName("a missing record is created with the balance")
         fun missingRecordCreated() = kotlinx.coroutines.runBlocking {
             coEvery { storageService.loadPlayerDataForUpdate(playerUuid, testGroup, null) } returns null
-            coEvery { storageService.savePlayerData(any(), any()) } returns true
+            coEvery { storageService.savePlayerDataImmediate(any()) } returns true
             economyService.setBalance(playerUuid, testGroup, 75.0)
 
             economyService.savePendingChanges()
 
-            coVerify { storageService.savePlayerData(match { it.balances[testGroup] == 75.0 }, any()) }
+            coVerify { storageService.savePlayerDataImmediate(match { it.balances[testGroup] == 75.0 }) }
         }
     }
 

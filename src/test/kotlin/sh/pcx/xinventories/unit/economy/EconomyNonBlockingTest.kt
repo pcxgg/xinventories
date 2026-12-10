@@ -62,7 +62,7 @@ class EconomyNonBlockingTest {
             PlayerData(uuid, "Someone", group, GameMode.SURVIVAL).apply { balances[group] = 100.0 }
         }
         coEvery { storage.loadPlayerDataForUpdate(uuid, "other", null) } returns null
-        coEvery { storage.savePlayerData(any(), any()) } returns true
+        coEvery { storage.savePlayerDataImmediate(any()) } returns true
 
         val survival = mockk<Group> { every { name } returns group }
         val groupService = mockk<GroupService> {
@@ -111,7 +111,7 @@ class EconomyNonBlockingTest {
         assertEquals(125.0, economy.getBalance(uuid, group))
 
         economy.savePendingChanges()
-        coVerify { storage.savePlayerData(match { it.balances[group] == 125.0 }, any()) }
+        coVerify { storage.savePlayerDataImmediate(match { it.balances[group] == 125.0 }) }
     }
 
     @Test
@@ -167,6 +167,6 @@ class EconomyNonBlockingTest {
         queued.clear() // the background read never ran (say, the server is stopping)
 
         economy.savePendingChanges()
-        coVerify { storage.savePlayerData(match { it.balances[group] == 105.0 }, any()) }
+        coVerify { storage.savePlayerDataImmediate(match { it.balances[group] == 105.0 }) }
     }
 }

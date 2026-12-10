@@ -29,8 +29,10 @@ class ConnectionListener(private val plugin: PluginContext) : Listener {
         // Name lookups (commands, Vault by name, menu prompts) answer from memory.
         PlayerNameIndex.record(player.uniqueId, player.name)
 
-        // Their per-group balances, so Vault and placeholders answer from memory.
-        plugin.serviceManager.economyService.warm(player.uniqueId)
+        // Their per-group balances, so Vault and placeholders answer from memory. On a network they
+        // are read again: the player may come from a server that changed them.
+        val network = plugin.serviceManager.syncService?.isEnabled == true
+        plugin.serviceManager.economyService.warm(player.uniqueId, refresh = network)
 
         // Use a coroutine to handle async loading
         plugin.launch(plugin.dispatcherFor(player)) {

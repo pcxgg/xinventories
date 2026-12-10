@@ -597,6 +597,7 @@ class InventoryService(
             // Save the current inventory under the slot it was loaded from
             val data = capture(player, group)
             sharedSlots.excludeSharedSlotsFromData(data)
+            withCurrentBalance(data)
             if (storageService.savePlayerData(data)) audit { it.logSave(player, groupName) }
         }
 
@@ -667,6 +668,20 @@ class InventoryService(
     }
 
     /**
+     * Puts the group's current balance into [data] just before it is written: on a network another
+     * server may have changed the balance since [capture] (or since this server read it), and a save
+     * must not write the older one back over it ([EconomyService.balanceForSave]).
+     */
+    private suspend fun withCurrentBalance(data: PlayerData) {
+        val balance = try {
+            plugin.serviceManager.economyService.balanceForSave(data.uuid, data.group)
+        } catch (e: UninitializedPropertyAccessException) {
+            null
+        }
+        balance?.let { data.balances[data.group] = it }
+    }
+
+    /**
      * Synchronously captures a player's current inventory for saving.
      *
      * MUST be called on the main thread (e.g. directly inside `PlayerQuitEvent`) while the player is
@@ -710,6 +725,7 @@ class InventoryService(
             plugin.plugin.server.pluginManager.callEvent(event)
         }
 
+        withCurrentBalance(data)
         val success = storageService.savePlayerData(data)
 
         if (success) {
@@ -952,6 +968,7 @@ class InventoryService(
             // Exclude shared slots from saved data
             plugin.serviceManager.sharedSlotService.excludeSharedSlotsFromData(data)
             antiDupe.recordGroupItemCount(player.uniqueId, fromGroup.name, data.itemCount())
+            withCurrentBalance(data)
             if (!storageService.savePlayerData(data)) {
                 // Replacing the inventory now would lose it: it is not stored anywhere.
                 Logging.severe(

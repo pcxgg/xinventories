@@ -46,6 +46,9 @@ class EconomyService(
     companion object {
         /** How long after a balance change it is written: changes made meanwhile go in the same write. */
         const val SAVE_DELAY_MILLIS = 1_000L
+
+        /** Reads of one balance before one that another server's write interrupted is answered. */
+        private const val MAX_READS = 3
     }
 
     // One write of the changed balances at a time (a scheduled one and the one at shutdown).
@@ -73,6 +76,14 @@ class EconomyService(
 
     // Guards the read-modify-write of one balance against a background read finishing meanwhile.
     private val balanceLock = Any()
+
+    // Balances another server wrote since this one read them (network sync, [onRemoteUpdate]): not
+    // answered from memory until read again, and never written back into an inventory save.
+    private val stale: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    // How often each balance was marked stale; a read that started before the last mark may have
+    // read the older record and is not kept.
+    private val invalidations = ConcurrentHashMap<String, Long>()
 
     /** What [withdraw] did. */
     enum class WithdrawResult {
@@ -242,10 +253,15 @@ class EconomyService(
     /**
      * Reads [uuid]'s balances in every group into memory in the background (on join), so the
      * synchronous [getBalance] (Vault, placeholders) answers for online players without blocking.
+     *
+     * With [refresh] (a network: the player may come from another server) the balances this server
+     * remembers are read again, since another server may have changed them; a change made here and
+     * not written yet is kept.
      */
-    fun warm(uuid: UUID) {
+    fun warm(uuid: UUID, refresh: Boolean = false) {
         if (!enabled || !separateByGroup) return
-        plugin.scope.launch(plugin.storageDispatcher) {
+        if (refresh) onRemoteUpdate(uuid, null)
+        inBackground {
             groupService.getAllGroups().filter { hasOwnBalance(it.name) }.forEach { getBalanceAsync(uuid, it.name) }
         }
     }
@@ -255,24 +271,34 @@ class EconomyService(
      * saved); a balance set meanwhile wins over the stored one.
      */
     private suspend fun loadBalanceFromStorage(uuid: UUID, group: String): Double {
-        // Try to load player data for the group. An unreadable record throws instead of reading as
-        // a zero balance (which would be cached and then written back).
-        val playerData = storageService.loadPlayerDataForUpdate(uuid, group, null)
-        val stored = playerData?.balances?.get(group) ?: 0.0
-
         val cacheKey = getCacheKey(uuid, group)
-        val credit: Double
-        val balance: Double
-        synchronized(balanceLock) {
-            cachedBalance(uuid, group)?.let { return it }
-            credit = pendingCredits.remove(cacheKey) ?: 0.0
-            balance = stored + credit
-            balanceCache[cacheKey] = balance
-            lastKnown[cacheKey] = balance
-            if (credit != 0.0) pendingChanges[cacheKey] = balance
+        var attempt = 0
+        while (true) {
+            val generation = invalidations[cacheKey] ?: 0L
+            // Try to load player data for the group. An unreadable record throws instead of reading
+            // as a zero balance (which would be cached and then written back).
+            val playerData = storageService.loadPlayerDataForUpdate(uuid, group, null)
+            val stored = playerData?.balances?.get(group) ?: 0.0
+
+            val credited = synchronized(balanceLock) {
+                cachedBalance(uuid, group)?.let { return it }
+                if ((invalidations[cacheKey] ?: 0L) != generation) {
+                    // Another server wrote the balance while this read ran: it may have read the
+                    // older record. Read again; after a few tries answer without keeping it.
+                    if (++attempt < MAX_READS) return@synchronized null
+                    return stored + (pendingCredits[cacheKey] ?: 0.0)
+                }
+                val credit = pendingCredits.remove(cacheKey) ?: 0.0
+                val balance = stored + credit
+                balanceCache[cacheKey] = balance
+                lastKnown[cacheKey] = balance
+                stale.remove(cacheKey)
+                if (credit != 0.0) pendingChanges[cacheKey] = balance
+                credit to balance
+            } ?: continue
+            if (credited.first != 0.0) scheduleSave(uuid, group)
+            return credited.second
         }
-        if (credit != 0.0) scheduleSave(uuid, group)
-        return balance
     }
 
     /**
@@ -346,6 +372,7 @@ class EconomyService(
             balanceCache[cacheKey] = sanitizedAmount
             pendingChanges[cacheKey] = sanitizedAmount
             lastKnown[cacheKey] = sanitizedAmount
+            stale.remove(cacheKey)
         }
 
         // Schedule save
@@ -537,8 +564,9 @@ class EconomyService(
         }
         if (pendingChanges.isEmpty()) return
 
+        // A change stays pending (and in memory) until it is written, so neither a read nor another
+        // server's update notice replaces it with the stored balance meanwhile.
         val changes = pendingChanges.toMap()
-        pendingChanges.clear()
 
         // Group changes by player UUID
         val playerChanges = mutableMapOf<UUID, MutableMap<String, Double>>()
@@ -563,8 +591,14 @@ class EconomyService(
                 Logging.error("Failed to save balances for $uuid", e)
                 balances
             }
-            // Keep what could not be written for the next save, unless it changed meanwhile.
-            unsaved.forEach { (group, balance) -> pendingChanges.putIfAbsent(getCacheKey(uuid, group), balance) }
+            // Written: no longer pending, unless it changed meanwhile (then the next write takes it).
+            // What could not be written stays pending for the next save.
+            balances.filterKeys { it !in unsaved }.forEach { (group, balance) ->
+                val key = getCacheKey(uuid, group)
+                synchronized(balanceLock) {
+                    if (pendingChanges.remove(key, balance)) balanceCache[key] = balance
+                }
+            }
         }
 
         Logging.debug { "Saved balance changes for ${playerChanges.size} players" }
@@ -599,10 +633,47 @@ class EconomyService(
             playerData.balances[group] = balance
             playerData.dirty = true
 
-            // Save the player data
-            if (!storageService.savePlayerData(playerData)) unsaved[group] = balance
+            // Written now, past the cache's write-behind: the change stays pending until it is in
+            // storage, and the other servers of a network hear of it when it is (they read it again
+            // before their next inventory save of the player).
+            if (!storageService.savePlayerDataImmediate(playerData)) unsaved[group] = balance
         }
         return unsaved
+    }
+
+    /**
+     * Another server wrote [uuid]'s record of [group] (null: any group), through network sync: the
+     * balance there may be newer than the one in memory here. It is read again (in the background
+     * for a balance that was in memory, so Vault answers it soon) and, until then, not written into
+     * this server's inventory saves ([balanceForRecord], [balanceForSave]). A change made here and not
+     * written yet is kept: it is written over the other server's.
+     */
+    fun onRemoteUpdate(uuid: UUID, group: String?) {
+        if (!enabled) return
+        val prefix = "$uuid:"
+        val keys = (balanceCache.keys + lastKnown.keys)
+            .filter { if (group == null) it.startsWith(prefix) else it == getCacheKey(uuid, group) }
+            .toSet()
+        val reread = mutableListOf<String>()
+        synchronized(balanceLock) {
+            keys.filterNot { pendingChanges.containsKey(it) }.forEach { key ->
+                invalidations.merge(key, 1L, Long::plus)
+                stale.add(key)
+                if (balanceCache.remove(key) != null) reread += key
+            }
+        }
+        reread.forEach { key -> loadInBackground(uuid, key.substringAfter(':')) }
+    }
+
+    /**
+     * Every balance in memory may be older than storage (network sync missed update notices while
+     * Redis was away): read each again before it is answered or saved, as [onRemoteUpdate] does.
+     */
+    fun onRemoteUpdateAll() {
+        if (!enabled) return
+        (balanceCache.keys + lastKnown.keys).mapNotNull { key ->
+            runCatching { UUID.fromString(key.substringBefore(':')) }.getOrNull()
+        }.toSet().forEach { onRemoteUpdate(it, null) }
     }
 
     /**
@@ -668,7 +739,27 @@ class EconomyService(
      */
     fun balanceForRecord(uuid: UUID, group: String): Double? {
         if (!enabled || !hasOwnBalance(group)) return null
-        return cachedBalance(uuid, group) ?: lastKnown[getCacheKey(uuid, group)]
+        val key = getCacheKey(uuid, group)
+        return cachedBalance(uuid, group) ?: lastKnown[key]?.takeUnless { key in stale }
+    }
+
+    /**
+     * The balance to write into [uuid]'s record of [group] as an inventory save writes it: like
+     * [balanceForRecord], but a balance another server changed since it was read here (network
+     * sync) is read from storage first, so the save never writes an older balance over a newer
+     * one. Null when it is not known (the record keeps the balance it was loaded with).
+     */
+    suspend fun balanceForSave(uuid: UUID, group: String): Double? {
+        if (!enabled || !hasOwnBalance(group)) return null
+        if (getCacheKey(uuid, group) in stale && cachedBalance(uuid, group) == null) {
+            return try {
+                loadBalanceFromStorage(uuid, group)
+            } catch (e: Exception) {
+                Logging.warning("Could not read the '$group' balance of $uuid before saving; the save keeps the one it holds: ${e.message}")
+                null
+            }
+        }
+        return balanceForRecord(uuid, group)
     }
 
     /**

@@ -63,6 +63,9 @@ class ServiceManager(
     lateinit var economyService: EconomyService
         private set
 
+    /** The economy service once it was created (network sync can start before it). */
+    private fun economyOrNull(): EconomyService? = if (::economyService.isInitialized) economyService else null
+
     lateinit var importService: sh.pcx.xinventories.internal.import.ImportService
         private set
 
@@ -393,13 +396,14 @@ class ServiceManager(
                         if (redisSyncService.initialize()) {
                             // Register cache invalidation handler
                             redisSyncService.onCacheInvalidate { uuid, group ->
-                                storageService.onRemoteUpdate(uuid, group)
+                                SyncSupport.onRemoteChange(storageService, economyOrNull(), uuid, group)
                             }
                             // The invalidations sent during a Redis outage were missed: what this
                             // server has cached may be older than what another saved since. Its
                             // written entries are dropped (unwritten saves stay), so loads read storage.
                             redisSyncService.onRecovered {
                                 val dropped = storageService.clearCache()
+                                economyOrNull()?.onRemoteUpdateAll()
                                 Logging.info("Dropped $dropped cached inventories that other servers may have changed while Redis was away")
                             }
                             Logging.info("Redis sync service initialized")

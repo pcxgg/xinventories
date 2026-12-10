@@ -91,6 +91,43 @@ test('switching back and forth at once, so that both servers save and load the p
         }
     });
 
+// Inventory saves write the group's balance as the server has it in memory. A balance changed on
+// the other server (earned there, or set there by staff while the player is here) must not be put
+// back to the older one by a save here. Balance changes are written a second after they are made.
+test('a balance changed on the other server is never written back to the older one by a save here',
+    { ...PROXY, timeoutMs: 180_000 }, async ctx => {
+        const proxy = proxyOf(ctx);
+        const [lobby, survival] = proxy.backends;
+        const { player } = await joinViaProxy(ctx);
+        const name = player.username;
+        await sleep(1500);
+        await backendSays(ctx, lobby, `xinv balance set ${name} survival 100`, 'to $100.00');
+        await sleep(2500);
+
+        // On survival the balance becomes 250; the lobby still remembers 100.
+        await proxy.switchServer(player, survival);
+        await proxy.expectOn(player, survival);
+        await backendSays(ctx, survival, `xinv balance ${name} survival`, ': $100.00');
+        await backendSays(ctx, survival, `xinv balance set ${name} survival 250`, 'to $250.00');
+        await sleep(2500);
+        await proxy.switchServer(player, lobby);
+        await proxy.expectOn(player, lobby);
+        await backendSays(ctx, lobby, `xinv balance ${name} survival`, ': $250.00');
+
+        // Staff on survival set the balance of the player, who is on the lobby; then the lobby saves them.
+        await backendSays(ctx, survival, `xinv balance set ${name} survival 400`, 'to $400.00');
+        await sleep(2500);
+        await proxy.backend(lobby).execute(`xinv save ${name}`);
+        await sleep(1500);
+        await backendSays(ctx, lobby, `xinv balance ${name} survival`, ': $400.00');
+        // Survival hears of the lobby's save and reads the balance again: still 400.
+        await backendSays(ctx, survival, `xinv balance ${name} survival`, ': $400.00');
+        await proxy.switchServer(player, survival);
+        await proxy.expectOn(player, survival);
+        await sleep(1500);
+        await backendSays(ctx, survival, `xinv balance ${name} survival`, ': $400.00');
+    });
+
 /** Waits until [backend] has had a heartbeat from [other] within the last few seconds. */
 async function hearsFrom(ctx: TestContext, backend: string, other: string): Promise<void> {
     let last = '';

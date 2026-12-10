@@ -56,6 +56,16 @@ object SyncSupport {
             null
         }
 
+    /**
+     * What a server does when network sync says another one saved [uuid]'s record of [group] (null:
+     * any): drops its cached copies, the inventories' and the balance's, so neither a load nor an
+     * inventory save here works from the older record.
+     */
+    fun onRemoteChange(storage: StorageService, economy: EconomyService?, uuid: java.util.UUID, group: String?) {
+        storage.onRemoteUpdate(uuid, group)
+        economy?.onRemoteUpdate(uuid, group)
+    }
+
     /** The console message for a sync start-up that threw [e]. */
     fun startFailure(e: Throwable): String =
         "Network sync could not start (${e.javaClass.name}: ${e.message}); network sync is OFF " +

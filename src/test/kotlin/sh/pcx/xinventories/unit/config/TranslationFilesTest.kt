@@ -60,4 +60,15 @@ class TranslationFilesTest {
         val header = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }.lineSequence().take(10).joinToString("\n")
         assertTrue(header.contains("MACHINE-DRAFTED"), "messages_$code.yml must say it was machine-drafted")
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["messages.yml", "messages_de.yml", "messages_es.yml", "messages_fr.yml"])
+    fun `menu text has no ASCII rules around a heading`(file: String) {
+        // "--- Confiscation Info ---" and "------- Search Result -------" read as leftovers in a
+        // tooltip; a heading is a word in a quiet colour.
+        val ruled = messages(resource(file)).filter { (key, text) ->
+            key.startsWith("gui-") && Regex("-{3,}").containsMatchIn(text)
+        }
+        assertTrue(ruled.isEmpty(), "$file: $ruled")
+    }
 }

@@ -1223,7 +1223,7 @@ messages:
   gui-compare-no-data: "Keine Daten gefunden"
   gui-compare-empty: "<red>Leer"
   gui-compare-other-has: "<yellow>Der andere Spieler hat: {item}\nAnzahl: {amount}"
-  gui-compare-heading: "<dark_gray>--- Vergleich ---"
+  gui-compare-heading: "<dark_gray>Vergleich"
   gui-compare-unique-missing: "<green>EINZIGARTIG - fehlt beim anderen Spieler"
   gui-compare-match-identical: "<aqua>GLEICH - identisch"
   gui-compare-differ-amount: "<yellow>ABWEICHEND - Anzahl: {difference}"
@@ -1544,7 +1544,7 @@ messages:
   gui-search-location-chestplate: "Brustpanzer"
   gui-search-location-helmet: "Helm"
   gui-search-location-armor: "Rüstung"
-  gui-search-result-lore: "<dark_gray>------- Suchergebnis -------\n<yellow>Spieler: {player}\n<aqua>Gruppe: {group}\nFundort: {location}\n<white>Anzahl: {quantity}\n\n<green>Klicken, um das Inventar des Spielers zu sehen"
+  gui-search-result-lore: "<dark_gray>Suchergebnis\n<yellow>Spieler: {player}\n<aqua>Gruppe: {group}\nFundort: {location}\n<white>Anzahl: {quantity}\n\n<green>Klicken, um das Inventar des Spielers zu sehen"
 
   # Menu: confiscation vault
   gui-vault-claim-all-items: "<green>Alle Items abholen"
@@ -1570,7 +1570,7 @@ messages:
   gui-vault-title: "<dark_aqua>Deine beschlagnahmten Items"
   gui-vault-title-admin: "<dark_aqua>Tresor: {player}"
   gui-vault-right-click-delete: "Rechtsklick: Item löschen"
-  gui-vault-item-info: "<dark_gray>--- Beschlagnahme ---\n<red>Grund: {reason}\nGruppe: {group}"
+  gui-vault-item-info: "<dark_gray>Beschlagnahme\n<red>Grund: {reason}\nGruppe: {group}"
   gui-vault-item-world: "Welt: {world}"
   gui-vault-item-date: "Datum: {date}\n\n<green>Linksklick zum Abholen"
   gui-vault-item-delete: "<red>Rechtsklick zum Löschen"

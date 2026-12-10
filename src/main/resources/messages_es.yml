@@ -1223,7 +1223,7 @@ messages:
   gui-compare-no-data: "No se encontraron datos"
   gui-compare-empty: "<red>Vacío"
   gui-compare-other-has: "<yellow>El otro jugador tiene: {item}\nCantidad: {amount}"
-  gui-compare-heading: "<dark_gray>--- Comparación ---"
+  gui-compare-heading: "<dark_gray>Comparación"
   gui-compare-unique-missing: "<green>ÚNICO - le falta al otro jugador"
   gui-compare-match-identical: "<aqua>COINCIDE - idéntico"
   gui-compare-differ-amount: "<yellow>DISTINTO - cantidad: {difference}"
@@ -1544,7 +1544,7 @@ messages:
   gui-search-location-chestplate: "Peto"
   gui-search-location-helmet: "Casco"
   gui-search-location-armor: "Armadura"
-  gui-search-result-lore: "<dark_gray>------- Resultado -------\n<yellow>Jugador: {player}\n<aqua>Grupo: {group}\nUbicación: {location}\n<white>Cantidad: {quantity}\n\n<green>Haz clic para ver el inventario del jugador"
+  gui-search-result-lore: "<dark_gray>Resultado\n<yellow>Jugador: {player}\n<aqua>Grupo: {group}\nUbicación: {location}\n<white>Cantidad: {quantity}\n\n<green>Haz clic para ver el inventario del jugador"
 
   # Menu: confiscation vault
   gui-vault-claim-all-items: "<green>Recoger todos los objetos"
@@ -1570,7 +1570,7 @@ messages:
   gui-vault-title: "<dark_aqua>Tus objetos confiscados"
   gui-vault-title-admin: "<dark_aqua>Depósito: {player}"
   gui-vault-right-click-delete: "Clic derecho: borrar objeto"
-  gui-vault-item-info: "<dark_gray>--- Datos de la confiscación ---\n<red>Motivo: {reason}\nGrupo: {group}"
+  gui-vault-item-info: "<dark_gray>Datos de la confiscación\n<red>Motivo: {reason}\nGrupo: {group}"
   gui-vault-item-world: "Mundo: {world}"
   gui-vault-item-date: "Fecha: {date}\n\n<green>Clic izquierdo para recoger"
   gui-vault-item-delete: "<red>Clic derecho para borrar"

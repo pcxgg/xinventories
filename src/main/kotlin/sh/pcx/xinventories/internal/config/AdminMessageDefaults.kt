@@ -859,7 +859,7 @@ internal object AdminMessageDefaults {
         "gui-compare-no-data" to "No data found",
         "gui-compare-empty" to "<red>Empty",
         "gui-compare-other-has" to "<yellow>Other player has: {item}\nAmount: {amount}",
-        "gui-compare-heading" to "<dark_gray>--- Comparison ---",
+        "gui-compare-heading" to "<dark_gray>Comparison",
         "gui-compare-unique-missing" to "<green>UNIQUE - Other player missing",
         "gui-compare-match-identical" to "<aqua>MATCH - Identical",
         "gui-compare-differ-amount" to "<yellow>DIFFER - Amount: {difference}",
@@ -1192,7 +1192,7 @@ internal object AdminMessageDefaults {
         "gui-search-location-chestplate" to "Chestplate",
         "gui-search-location-helmet" to "Helmet",
         "gui-search-location-armor" to "Armor",
-        "gui-search-result-lore" to "<dark_gray>------- Search Result -------\n<yellow>Player: {player}\n<aqua>Group: {group}\nLocation: {location}\n<white>Quantity: {quantity}\n\n<green>Click to view player inventory",
+        "gui-search-result-lore" to "<dark_gray>Search Result\n<yellow>Player: {player}\n<aqua>Group: {group}\nLocation: {location}\n<white>Quantity: {quantity}\n\n<green>Click to view player inventory",
     )
 
     /** Menu: confiscation vault. */
@@ -1220,7 +1220,7 @@ internal object AdminMessageDefaults {
         "gui-vault-title" to "<dark_aqua>Your Confiscated Items",
         "gui-vault-title-admin" to "<dark_aqua>Vault: {player}",
         "gui-vault-right-click-delete" to "Right-click: Delete item",
-        "gui-vault-item-info" to "<dark_gray>--- Confiscation Info ---\n<red>Reason: {reason}\nGroup: {group}",
+        "gui-vault-item-info" to "<dark_gray>Confiscation Info\n<red>Reason: {reason}\nGroup: {group}",
         "gui-vault-item-world" to "World: {world}",
         "gui-vault-item-date" to "Date: {date}\n\n<green>Left-click to claim",
         "gui-vault-item-delete" to "<red>Right-click to delete",

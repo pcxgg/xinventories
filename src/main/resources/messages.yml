@@ -1449,7 +1449,7 @@ messages:
   gui-compare-no-data: "No data found"
   gui-compare-empty: "<red>Empty"
   gui-compare-other-has: "<yellow>Other player has: {item}\nAmount: {amount}"
-  gui-compare-heading: "<dark_gray>--- Comparison ---"
+  gui-compare-heading: "<dark_gray>Comparison"
   gui-compare-unique-missing: "<green>UNIQUE - Other player missing"
   gui-compare-match-identical: "<aqua>MATCH - Identical"
   # {difference}: this stack's amount minus the other's, with a sign.
@@ -1791,7 +1791,7 @@ messages:
   gui-search-location-chestplate: "Chestplate"
   gui-search-location-helmet: "Helmet"
   gui-search-location-armor: "Armor"
-  gui-search-result-lore: "<dark_gray>------- Search Result -------\n<yellow>Player: {player}\n<aqua>Group: {group}\nLocation: {location}\n<white>Quantity: {quantity}\n\n<green>Click to view player inventory"
+  gui-search-result-lore: "<dark_gray>Search Result\n<yellow>Player: {player}\n<aqua>Group: {group}\nLocation: {location}\n<white>Quantity: {quantity}\n\n<green>Click to view player inventory"
 
   # ═══════════════════════════════════════
   # Menu: confiscation vault
@@ -1819,7 +1819,7 @@ messages:
   gui-vault-title: "<dark_aqua>Your Confiscated Items"
   gui-vault-title-admin: "<dark_aqua>Vault: {player}"
   gui-vault-right-click-delete: "Right-click: Delete item"
-  gui-vault-item-info: "<dark_gray>--- Confiscation Info ---\n<red>Reason: {reason}\nGroup: {group}"
+  gui-vault-item-info: "<dark_gray>Confiscation Info\n<red>Reason: {reason}\nGroup: {group}"
   gui-vault-item-world: "World: {world}"
   gui-vault-item-date: "Date: {date}\n\n<green>Left-click to claim"
   gui-vault-item-delete: "<red>Right-click to delete"

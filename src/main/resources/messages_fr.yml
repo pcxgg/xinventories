@@ -1223,7 +1223,7 @@ messages:
   gui-compare-no-data: "Aucune donnée trouvée"
   gui-compare-empty: "<red>Vide"
   gui-compare-other-has: "<yellow>L'autre joueur a : {item}\nQuantité : {amount}"
-  gui-compare-heading: "<dark_gray>--- Comparaison ---"
+  gui-compare-heading: "<dark_gray>Comparaison"
   gui-compare-unique-missing: "<green>UNIQUE - absent chez l'autre joueur"
   gui-compare-match-identical: "<aqua>IDENTIQUE - pareil"
   gui-compare-differ-amount: "<yellow>DIFFÉRENT - quantité : {difference}"
@@ -1544,7 +1544,7 @@ messages:
   gui-search-location-chestplate: "Plastron"
   gui-search-location-helmet: "Casque"
   gui-search-location-armor: "Armure"
-  gui-search-result-lore: "<dark_gray>------- Résultat -------\n<yellow>Joueur : {player}\n<aqua>Groupe : {group}\nEmplacement : {location}\n<white>Quantité : {quantity}\n\n<green>Clique pour voir l'inventaire du joueur"
+  gui-search-result-lore: "<dark_gray>Résultat\n<yellow>Joueur : {player}\n<aqua>Groupe : {group}\nEmplacement : {location}\n<white>Quantité : {quantity}\n\n<green>Clique pour voir l'inventaire du joueur"
 
   # Menu: confiscation vault
   gui-vault-claim-all-items: "<green>Tout récupérer"
@@ -1570,7 +1570,7 @@ messages:
   gui-vault-title: "<dark_aqua>Tes objets confisqués"
   gui-vault-title-admin: "<dark_aqua>Coffre : {player}"
   gui-vault-right-click-delete: "Clic droit : supprimer l'objet"
-  gui-vault-item-info: "<dark_gray>--- Infos de confiscation ---\n<red>Raison : {reason}\nGroupe : {group}"
+  gui-vault-item-info: "<dark_gray>Infos de confiscation\n<red>Raison : {reason}\nGroupe : {group}"
   gui-vault-item-world: "Monde : {world}"
   gui-vault-item-date: "Date : {date}\n\n<green>Clic gauche pour récupérer"
   gui-vault-item-delete: "<red>Clic droit pour supprimer"

@@ -119,7 +119,13 @@ runs:
       run: |
         set -euo pipefail
         cd "$RUNNER_TEMP/pcx-forks/plugwright-kit/gradle-plugin"
-        ./gradlew --no-daemon --quiet publishToMavenLocal
+        # The Gradle plugin portal and Maven Central sometimes refuse a fresh runner (429, or a
+        # plugin not found): try again once.
+        if ! ./gradlew --no-daemon --quiet publishToMavenLocal; then
+          echo "::warning title=pcxgg forks::the first build of the Gradle plugin of the test kit failed; trying again in 60 s"
+          sleep 60
+          ./gradlew --no-daemon --quiet publishToMavenLocal
+        fi
         ls ~/.m2/repository/io/github/drownek/plugwright
 
     # MockBukkit compiles against paper-api 26.3, which needs the workflow's JDK 25.
@@ -135,7 +141,13 @@ runs:
         git clone --quiet --filter=blob:none https://github.com/pcxgg/MockBukkit "$dir"
         git -C "$dir" checkout --quiet "$MOCKBUKKIT_REF"
         cd "$dir"
-        ./gradlew --no-daemon --quiet publishToMavenLocal
+        # The Gradle plugin portal and Maven Central sometimes refuse a fresh runner (429, or a
+        # plugin not found): try again once.
+        if ! ./gradlew --no-daemon --quiet publishToMavenLocal; then
+          echo "::warning title=pcxgg forks::the first build of MockBukkit failed; trying again in 60 s"
+          sleep 60
+          ./gradlew --no-daemon --quiet publishToMavenLocal
+        fi
         ls ~/.m2/repository/org/mockbukkit/mockbukkit/mockbukkit-v26.3
 
     # Saved only by a job without the kit, and only org/mockbukkit.

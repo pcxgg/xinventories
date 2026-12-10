@@ -1,5 +1,5 @@
 import { crawlMenus, expect, expectMenuMapToMatchSnapshot, test } from '@plugwright/runner';
-import { crawlSkip, menuEntries, prepareMenuPlayer, stableMenuMap } from './support/menus.js';
+import { crawlSkip, menuEntries, prepareMenuPlayer, SPIGOT_SIGN_MENUS_NOTE, stableMenuMap } from './support/menus.js';
 
 // The menu crawler (plugwright test kit): opens every menu reachable from the entry commands
 // (support/menus.ts) by clicking each slot it may click, and compares the map (titles, sizes,
@@ -25,5 +25,7 @@ test('the menu map matches the committed snapshot', PLATFORMS_26_3, async ({ pla
     // menu of the inventory search did, before it left the LEGACY_ materials out).
     await expect(server).not.toHaveReceivedMessage('Initializing Legacy Material Support', { since: 0, timeout: 1000 });
     const snapshot = server.platform === 'spigot' ? 'menus-spigot' : 'menus';
+    // Why the Spigot map lacks two menus, kept in the map itself (also when it is rewritten).
+    if (server.platform === 'spigot') map.notes.push(SPIGOT_SIGN_MENUS_NOTE);
     expectMenuMapToMatchSnapshot(server, snapshot, stableMenuMap(map, [player.username]));
 });

@@ -18578,5 +18578,7 @@
       ]
     }
   ],
-  "notes": []
+  "notes": [
+    "Spigot: \"Search by Material\" (Inventory Search) and \"Conditions\" (Edit Group) are never clicked, so conditions-nether and select-material are not in this map: bot protocol library limit; real client verified (the real-client smoke test opens and shows both on Spigot)."
+  ]
 }

@@ -103,8 +103,16 @@ export const NEVER_CLICK: NeverClick[] = [
  *   comparison after it failed (reproduced on seed 1; without the Conditions menu opened first,
  *   or on Paper and Folia, the comparison reopens every time).
  *
- * Both menus are crawled and fuzzed on Paper and Folia.
+ * Both menus are crawled and fuzzed on Paper and Folia. The real Minecraft 26.3 client opens
+ * and shows both on Spigot 26.3 without a warning (the screenshot kit: `e2eClientSmoke` opens
+ * them, `e2eClientVisual` photographs them), so on Spigot they are left out for the bots only:
+ * {@link SPIGOT_SIGN_MENUS_NOTE}, written into the Spigot map.
  */
+export const SPIGOT_SIGN_MENUS_NOTE =
+    'Spigot: "Search by Material" (Inventory Search) and "Conditions" (Edit Group) are never clicked, so ' +
+    'conditions-nether and select-material are not in this map: bot protocol library limit; real client ' +
+    'verified (the real-client smoke test opens and shows both on Spigot).';
+
 export function neverClickOn(platform: string | null | undefined): NeverClick[] {
     return platform === 'spigot'
         ? [...NEVER_CLICK,

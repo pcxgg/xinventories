@@ -46,6 +46,15 @@ jobs:
           java-version: '25'
           distribution: 'temurin'
 
+      # Whether this job has the private test kit. No step of this job saves a cache: no
+      # setup-gradle, and CodeQL's dependency caching is off (.github/scripts/check_caches.py).
+      - name: Does this run have the test kit's key?
+        id: kit
+        env:
+          KIT_KEY: ${{ secrets.PLUGWRIGHT_KIT_KEY }}
+        run: |
+          if [ -n "$KIT_KEY" ]; then echo "kit=true" >> "$GITHUB_OUTPUT"; else echo "kit=false" >> "$GITHUB_OUTPUT"; fi
+
       - name: Bootstrap pcxgg forks
         uses: ./.github/actions/bootstrap-forks
         with:
@@ -56,6 +65,8 @@ jobs:
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: java-kotlin
+          # Its dependency cache would hold ~/.gradle and ~/.m2, the private test kit included.
+          dependency-caching: false
           # Use extended queries for more thorough analysis
           queries: +security-extended
 

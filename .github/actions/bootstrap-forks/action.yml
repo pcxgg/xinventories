@@ -4,8 +4,8 @@ description: >-
   for Minecraft 26.3 (org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.118.0-pcx.1, public) and, when
   the deploy key of the private test kit is given, the PCX test kit (the plugwright Gradle plugin
   io.github.drownek.plugwright:3.2.0-pcx.1 from github.com/pcxgg/plugwright-kit). Neither is
-  published to a public repository, so a clean runner has to build them. Results are cached per
-  fork commit. Without the key (a pull request from a fork, Dependabot) the test kit is skipped
+  published to a public repository, so a clean runner has to build them. MockBukkit is cached per
+  commit, saved only by a job without the kit; the kit is never cached. Without the key (a pull request from a fork, Dependabot) the test kit is skipped
   with a notice: settings.gradle then leaves the end-to-end tasks out, and the build, the unit
   tests and the jars do not need it. Run it after the job's own setup-java step: the workflow's
   JDK is restored when it finishes.
@@ -53,28 +53,24 @@ runs:
           echo "::notice title=PCX test kit skipped::No PLUGWRIGHT_KIT_KEY in this run (a pull request from a fork, or Dependabot): the private test kit is not installed and the end-to-end tasks are left out. The build and the unit tests run without it."
         fi
 
+    # Never a cache of the private kit: any run of this repository can restore a cache entry, a
+    # fork's pull request included (it runs its own workflow file and can ask for any key). The
+    # kit's checkout and its mavenLocal publication (io/github/drownek) are rebuilt in every job
+    # that has the key. MockBukkit (org/mockbukkit, public) is restored everywhere but saved only
+    # by a job without the kit, so no cache entry is ever written by a job that has it
+    # (.github/scripts/check_caches.py).
     - name: Restore MockBukkit
       id: mockbukkit-cache
       if: inputs.mockbukkit-ref != ''
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/repository/org/mockbukkit
         key: pcx-forks-${{ runner.os }}-mockbukkit-${{ inputs.mockbukkit-ref }}
 
-    # Only with the key: the kit's cache holds the private kit's build, which a run without
-    # access to the kit must not get either.
-    - name: Restore the test kit
-      id: kit-cache
-      if: steps.kit.outputs.available == 'true'
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ~/.m2/repository/io/github/drownek
-        key: pcx-forks-${{ runner.os }}-plugwright-kit-${{ inputs.plugwright-ref }}
-
     # The plugwright Gradle plugin builds with a Java 17 toolchain (Gradle 8.13 wrapper), so
     # a JDK 17 has to be installed for Gradle's toolchain detection to find.
     - name: Set up JDK 17 for the test kit's toolchain
-      if: steps.kit.outputs.available == 'true' && steps.kit-cache.outputs.cache-hit != 'true'
+      if: steps.kit.outputs.available == 'true'
       uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: temurin
@@ -84,7 +80,7 @@ runs:
     # clone with github.com's published host keys pinned (no trust on first use). The next step
     # deletes the file whatever happened.
     - name: Clone the test kit with its deploy key
-      if: steps.kit.outputs.available == 'true' && steps.kit-cache.outputs.cache-hit != 'true'
+      if: steps.kit.outputs.available == 'true'
       shell: bash
       env:
         KIT_KEY: ${{ inputs.plugwright-kit-key }}
@@ -118,7 +114,7 @@ runs:
         rm -rf "$RUNNER_TEMP/pcx-kit-ssh"
 
     - name: Publish the test kit's Gradle plugin to mavenLocal
-      if: steps.kit.outputs.available == 'true' && steps.kit-cache.outputs.cache-hit != 'true'
+      if: steps.kit.outputs.available == 'true'
       shell: bash
       run: |
         set -euo pipefail
@@ -141,6 +137,14 @@ runs:
         cd "$dir"
         ./gradlew --no-daemon --quiet publishToMavenLocal
         ls ~/.m2/repository/org/mockbukkit/mockbukkit/mockbukkit-v26.3
+
+    # Saved only by a job without the kit, and only org/mockbukkit.
+    - name: Save MockBukkit
+      if: steps.kit.outputs.available != 'true' && inputs.mockbukkit-ref != '' && steps.mockbukkit-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/repository/org/mockbukkit
+        key: pcx-forks-${{ runner.os }}-mockbukkit-${{ inputs.mockbukkit-ref }}
 
     - name: Restore the workflow's JDK
       shell: bash

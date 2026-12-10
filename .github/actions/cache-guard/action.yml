@@ -39,12 +39,13 @@ runs:
         fi
         # Public plugwright releases may sit in ~/.gradle; only the kit's own version must not.
         # Every plugwright path below ~/.gradle is listed in full (the version is a directory or
-        # part of a jar name further down) and matched against the kit version.
+        # part of a jar name further down) and matched against the kit version. The step runs
+        # under bash -e: grep finding nothing must not end it.
         if [ -z "$kit_version" ]; then
           echo "::error::could not read the kit version from settings.gradle"; failed=true
         fi
         kit_in_gradle="$(find ~/.gradle \( -ipath '*drownek*' -o -ipath '*plugwright*' \) 2>/dev/null \
-          | grep -F -- "${kit_version:-?}" | sed "s|$HOME|~|")"
+          | grep -F -- "${kit_version:-?}" | sed "s|$HOME|~|" || true)"
         echo "paths of the kit's version ($kit_version) in ~/.gradle:"
         echo "${kit_in_gradle:-none}" | head -n 50
         if [ "$GRADLE_SAVES" = true ] && [ -n "$kit_in_gradle" ]; then

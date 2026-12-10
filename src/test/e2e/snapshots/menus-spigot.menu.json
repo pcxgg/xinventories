@@ -461,7 +461,7 @@
           ],
           "leadsTo": {
             "kind": "menu",
-            "menu": "import-wizard-step-N-detect-sources"
+            "menu": "import-N-N-detect-sources"
           }
         },
         {
@@ -777,7 +777,7 @@
           "slot": 49,
           "type": "paper",
           "count": 1,
-          "name": "Page N/N",
+          "name": "Page N of N",
           "lore": [
             "N total templates"
           ],
@@ -880,6 +880,7 @@
             "  - world_the_end",
             "",
             "Default group",
+            "",
             "Left-click: View details",
             "Right-click: Quick actions"
           ],
@@ -944,7 +945,7 @@
           "slot": 49,
           "type": "paper",
           "count": 1,
-          "name": "Page N/N",
+          "name": "Page N of N",
           "lore": [
             "N total groups"
           ],
@@ -2004,7 +2005,7 @@
         },
         {
           "slot": 48,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -2028,7 +2029,7 @@
         },
         {
           "slot": 50,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -2057,7 +2058,7 @@
         },
         {
           "slot": 52,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -2212,12 +2213,12 @@
           "count": 1,
           "name": "Version #N",
           "lore": [
-            "Time: N-N-N N:N:N",
+            "Time: N-N-N N:N:N MST",
             "(just now)",
             "",
             "Trigger: World Change",
             "Group: survival",
-            "GameMode: SURVIVAL",
+            "Gamemode: Survival",
             "",
             "Contents: empty",
             "",
@@ -2230,7 +2231,7 @@
           ],
           "leadsTo": {
             "kind": "menu",
-            "menu": "preview-N-N-N-N-N-N"
+            "menu": "version-N-N-N-N-N-N"
           }
         },
         {
@@ -2661,7 +2662,7 @@
           "slot": 49,
           "type": "paper",
           "count": 1,
-          "name": "Page N/N",
+          "name": "Page N of N",
           "lore": [
             "N total versions"
           ],
@@ -2849,7 +2850,7 @@
           "count": 1,
           "name": "Death #N",
           "lore": [
-            "Time: N-N-N N:N:N",
+            "Time: N-N-N N:N:N MST",
             "(just now)",
             "",
             "Cause: Kill",
@@ -2864,7 +2865,7 @@
           ],
           "leadsTo": {
             "kind": "menu",
-            "menu": "death-preview-N-N-N-N-N-N"
+            "menu": "death-N-N-N-N-N-N"
           }
         },
         {
@@ -3294,7 +3295,7 @@
           "slot": 49,
           "type": "paper",
           "count": 1,
-          "name": "Page N/N",
+          "name": "Page N of N",
           "lore": [
             "N total deaths"
           ],
@@ -3367,7 +3368,7 @@
       "slots": [
         {
           "slot": 0,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -3384,7 +3385,7 @@
           "lore": [
             "Data loaded",
             "Group: survival",
-            "GameMode: SURVIVAL"
+            "Gamemode: Survival"
           ],
           "leadsTo": {
             "kind": "skipped",
@@ -3393,7 +3394,7 @@
         },
         {
           "slot": 2,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -3404,7 +3405,7 @@
         },
         {
           "slot": 3,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -3415,7 +3416,7 @@
         },
         {
           "slot": 4,
-          "type": "white_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -3426,7 +3427,7 @@
         },
         {
           "slot": 5,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -3437,7 +3438,7 @@
         },
         {
           "slot": 6,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -3454,7 +3455,7 @@
           "lore": [
             "Data loaded",
             "Group: survival",
-            "GameMode: SURVIVAL"
+            "Gamemode: Survival"
           ],
           "leadsTo": {
             "kind": "skipped",
@@ -3463,7 +3464,7 @@
         },
         {
           "slot": 8,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -3518,7 +3519,7 @@
         },
         {
           "slot": 13,
-          "type": "white_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -3617,7 +3618,7 @@
         },
         {
           "slot": 22,
-          "type": "white_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -3716,7 +3717,7 @@
         },
         {
           "slot": 31,
-          "type": "white_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -3815,7 +3816,7 @@
         },
         {
           "slot": 40,
-          "type": "white_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -3909,7 +3910,7 @@
         },
         {
           "slot": 48,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -3922,7 +3923,7 @@
           "slot": 49,
           "type": "iron_sword",
           "count": 1,
-          "name": "GameMode: SURVIVAL",
+          "name": "Gamemode: Survival",
           "lore": [
             "Click to cycle game modes"
           ],
@@ -3933,7 +3934,7 @@
         },
         {
           "slot": 50,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -3961,7 +3962,7 @@
         },
         {
           "slot": 52,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -4139,13 +4140,15 @@
         },
         {
           "slot": 13,
-          "type": "light_gray_stained_glass_pane",
+          "type": "paper",
           "count": 1,
-          "name": "",
-          "lore": [],
+          "name": "Nothing confiscated",
+          "lore": [
+            "Items a group does not allow",
+            "are kept here when you enter it."
+          ],
           "leadsTo": {
-            "kind": "skipped",
-            "reason": "neverClick"
+            "kind": "nothing"
           }
         },
         {
@@ -4491,14 +4494,13 @@
         },
         {
           "slot": 45,
-          "type": "arrow",
+          "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Back",
-          "lore": [
-            "Close this menu"
-          ],
+          "name": "",
+          "lore": [],
           "leadsTo": {
-            "kind": "close"
+            "kind": "skipped",
+            "reason": "neverClick"
           }
         },
         {
@@ -4543,7 +4545,7 @@
           "slot": 49,
           "type": "paper",
           "count": 1,
-          "name": "Page N/N",
+          "name": "Page N of N",
           "lore": [
             "N total items"
           ],
@@ -4619,7 +4621,7 @@
         },
         {
           "slot": 45,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -4630,7 +4632,7 @@
         },
         {
           "slot": 46,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -4641,7 +4643,7 @@
         },
         {
           "slot": 47,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -4652,7 +4654,7 @@
         },
         {
           "slot": 48,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -4673,7 +4675,7 @@
         },
         {
           "slot": 50,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -4684,7 +4686,7 @@
         },
         {
           "slot": 51,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -4695,7 +4697,7 @@
         },
         {
           "slot": 52,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -4706,7 +4708,7 @@
         },
         {
           "slot": 53,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -4740,7 +4742,6 @@
             "Patterns: N",
             "Priority: N",
             "",
-            "",
             "Click to edit this group"
           ],
           "leadsTo": {
@@ -4757,8 +4758,8 @@
             "Worlds: N",
             "Patterns: N",
             "Priority: N",
-            "",
             "Default group",
+            "",
             "Click to edit this group"
           ],
           "leadsTo": {
@@ -4820,7 +4821,7 @@
           "slot": 49,
           "type": "paper",
           "count": 1,
-          "name": "Page N/N",
+          "name": "Page N of N",
           "lore": [
             "N total groups"
           ],
@@ -5455,7 +5456,7 @@
           "slot": 49,
           "type": "paper",
           "count": 1,
-          "name": "Page N/N",
+          "name": "Page N of N",
           "lore": [
             "N worlds"
           ],
@@ -5590,7 +5591,7 @@
           "slot": 49,
           "type": "paper",
           "count": 1,
-          "name": "Page N/N",
+          "name": "Page N of N",
           "lore": [
             "N total players"
           ],
@@ -5783,7 +5784,7 @@
           "name": "Lock Statistics",
           "lore": [
             "Total Locks: N",
-            "Showing: N (ALL)",
+            "Showing: N (All Locks)",
             "Page: N"
           ],
           "leadsTo": {
@@ -6944,7 +6945,7 @@
         },
         {
           "slot": 40,
-          "type": "barrier",
+          "type": "gray_dye",
           "count": 1,
           "name": "Sync Status",
           "lore": [
@@ -7049,15 +7050,14 @@
           "slot": 6,
           "type": "lava_bucket",
           "count": 1,
-          "name": "Cleanup Old Backups",
+          "name": "Old Backups",
           "lore": [
-            "Remove backups exceeding limit",
-            "",
-            "Max backups: N"
+            "Only the newest N backups are kept:",
+            "older ones are deleted after",
+            "each new backup."
           ],
           "leadsTo": {
-            "kind": "skipped",
-            "reason": "neverClick"
+            "kind": "nothing"
           }
         },
         {
@@ -7162,8 +7162,8 @@
       ]
     },
     {
-      "id": "import-wizard-step-N-detect-sources",
-      "title": "Import Wizard - Step N: Detect Sources",
+      "id": "import-N-N-detect-sources",
+      "title": "Import N/N: Detect Sources",
       "size": 54,
       "windowType": "minecraft:generic_NxN",
       "depth": 1,
@@ -7321,9 +7321,10 @@
           "slot": 13,
           "type": "spyglass",
           "count": 1,
-          "name": "Detecting Import Sources",
+          "name": "Import Sources",
           "lore": [
-            "Scanning for compatible plugins..."
+            "Installed plugins xInventories",
+            "can import from"
           ],
           "leadsTo": {
             "kind": "nothing"
@@ -7419,7 +7420,7 @@
         },
         {
           "slot": 22,
-          "type": "barrier",
+          "type": "gray_dye",
           "count": 1,
           "name": "No Sources Found",
           "lore": [
@@ -7427,8 +7428,10 @@
             "",
             "Supported plugins:",
             "- PerWorldInventory (PWI)",
-            "- MultiVerse-Inventories (MVI)",
-            "- MyWorlds"
+            "- Multiverse-Inventories (MVI)",
+            "- MyWorlds",
+            "- HuskSync",
+            "- MySQLPlayerDataBridge"
           ],
           "leadsTo": {
             "kind": "nothing"
@@ -8416,7 +8419,7 @@
           "slot": 0,
           "type": "lime_dye",
           "count": 1,
-          "name": "Shared Slots: ENABLED",
+          "name": "Shared Slots: On",
           "lore": [
             "Click to toggle"
           ],
@@ -8443,7 +8446,7 @@
           "name": "Preset: Share Hotbar",
           "lore": [
             "Click to toggle all hotbar slots",
-            "as shared (PRESERVE mode)"
+            "as shared (Keep mode)"
           ],
           "leadsTo": {
             "kind": "skipped",
@@ -8468,7 +8471,7 @@
           "name": "Preset: Share Armor",
           "lore": [
             "Click to toggle all armor slots",
-            "as shared (PRESERVE mode)"
+            "as shared (Keep mode)"
           ],
           "leadsTo": {
             "kind": "skipped",
@@ -8492,8 +8495,8 @@
           "count": 1,
           "name": "Preset: Share All",
           "lore": [
-            "Click to toggle ALL slots",
-            "as shared (PRESERVE mode)"
+            "Click to toggle every slot",
+            "as shared (Keep mode)"
           ],
           "leadsTo": {
             "kind": "skipped",
@@ -8528,7 +8531,7 @@
           "slot": 9,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8544,7 +8547,7 @@
           "slot": 10,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8560,7 +8563,7 @@
           "slot": 11,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8576,7 +8579,7 @@
           "slot": 12,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8592,7 +8595,7 @@
           "slot": 13,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8608,7 +8611,7 @@
           "slot": 14,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8624,7 +8627,7 @@
           "slot": 15,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8640,7 +8643,7 @@
           "slot": 16,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8656,7 +8659,7 @@
           "slot": 17,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8672,7 +8675,7 @@
           "slot": 18,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8688,7 +8691,7 @@
           "slot": 19,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8704,7 +8707,7 @@
           "slot": 20,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8720,7 +8723,7 @@
           "slot": 21,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8736,7 +8739,7 @@
           "slot": 22,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8752,7 +8755,7 @@
           "slot": 23,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8768,7 +8771,7 @@
           "slot": 24,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8784,7 +8787,7 @@
           "slot": 25,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8800,7 +8803,7 @@
           "slot": 26,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8816,7 +8819,7 @@
           "slot": 27,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8832,7 +8835,7 @@
           "slot": 28,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8848,7 +8851,7 @@
           "slot": 29,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8864,7 +8867,7 @@
           "slot": 30,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8880,7 +8883,7 @@
           "slot": 31,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8896,7 +8899,7 @@
           "slot": 32,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8912,7 +8915,7 @@
           "slot": 33,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8928,7 +8931,7 @@
           "slot": 34,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -8944,7 +8947,7 @@
           "slot": 35,
           "type": "gray_stained_glass_pane",
           "count": 1,
-          "name": "Inv Slot N",
+          "name": "Inventory slot N",
           "lore": [
             "Status: Not Shared",
             "",
@@ -9170,7 +9173,7 @@
           "count": 1,
           "name": "Offhand",
           "lore": [
-            "Status: SHARED (PRESERVE)",
+            "Status: Shared (Keep)",
             "",
             "Left-click: Toggle shared",
             "Right-click: Cycle mode"
@@ -9186,12 +9189,12 @@
           "count": 1,
           "name": "Slot Mode Info",
           "lore": [
-            "PRESERVE: Keep items across group switches",
-            "LOCK: Keep items AND prevent modification",
-            "SYNC: Sync items across all groups",
+            "Keep: the item stays across group switches",
+            "Locked: it stays and cannot be moved",
+            "Synced: the same item in every group",
             "",
-            "Left-click: Toggle shared status",
-            "Right-click: Cycle slot mode"
+            "Left-click a slot: Toggle shared",
+            "Right-click a slot: Cycle mode"
           ],
           "leadsTo": {
             "kind": "skipped",
@@ -9389,7 +9392,7 @@
           "count": 1,
           "name": "Settings",
           "lore": [
-            "Separate GameMode Inventories: true",
+            "Separate Gamemode Inventories: true",
             "Save Ender Chest: true"
           ],
           "leadsTo": {
@@ -10485,7 +10488,7 @@
           "slot": 49,
           "type": "paper",
           "count": 1,
-          "name": "Page N/N",
+          "name": "Page N of N",
           "lore": [
             "N enchantments"
           ],
@@ -11165,8 +11168,8 @@
       ]
     },
     {
-      "id": "preview-N-N-N-N-N-N",
-      "title": "Preview: AGE",
+      "id": "version-N-N-N-N-N-N",
+      "title": "Version: AGE",
       "size": 54,
       "windowType": "minecraft:generic_NxN",
       "depth": 1,
@@ -11673,8 +11676,8 @@
           "count": 1,
           "name": "Version Info",
           "lore": [
-            "Created: N-N-N N:N:N",
-            "Trigger: WORLD_CHANGE",
+            "Created: N-N-N N:N:N MST",
+            "Trigger: World Change",
             "Group: survival"
           ],
           "leadsTo": {
@@ -11697,7 +11700,7 @@
         },
         {
           "slot": 47,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -11712,8 +11715,8 @@
           "count": 1,
           "name": "Changed Items",
           "lore": [
-            "Items marked with * CHANGED *",
-            "are different from current inventory"
+            "Items marked \"Changed since this version\"",
+            "are different in the current inventory"
           ],
           "leadsTo": {
             "kind": "nothing"
@@ -11734,7 +11737,7 @@
         },
         {
           "slot": 50,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -11745,7 +11748,7 @@
         },
         {
           "slot": 51,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -11781,8 +11784,8 @@
       ]
     },
     {
-      "id": "death-preview-N-N-N-N-N-N",
-      "title": "Death Preview: AGE",
+      "id": "death-N-N-N-N-N-N",
+      "title": "Death: AGE",
       "size": 54,
       "windowType": "minecraft:generic_NxN",
       "depth": 1,
@@ -12289,7 +12292,7 @@
           "count": 1,
           "name": "Death Info",
           "lore": [
-            "Time: N-N-N N:N:N",
+            "Time: N-N-N N:N:N MST",
             "Cause: Kill",
             "Location: world (N, N, N)"
           ],
@@ -12330,7 +12333,7 @@
         },
         {
           "slot": 48,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -12354,7 +12357,7 @@
         },
         {
           "slot": 50,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -12365,7 +12368,7 @@
         },
         {
           "slot": 51,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -12798,7 +12801,7 @@
         },
         {
           "slot": 32,
-          "type": "barrier",
+          "type": "iron_bars",
           "count": 1,
           "name": "Item Restrictions",
           "lore": [
@@ -13129,7 +13132,7 @@
           "slot": 49,
           "type": "paper",
           "count": 1,
-          "name": "Page N/N",
+          "name": "Page N of N",
           "lore": [
             "N total players"
           ],
@@ -13307,10 +13310,12 @@
         },
         {
           "slot": 50,
-          "type": "gray_stained_glass_pane",
+          "type": "arrow",
           "count": 1,
-          "name": "",
-          "lore": [],
+          "name": "Next Page",
+          "lore": [
+            "Current page: N"
+          ],
           "leadsTo": {
             "kind": "skipped",
             "reason": "neverClick"
@@ -14204,7 +14209,7 @@
           "slot": 47,
           "type": "iron_sword",
           "count": 1,
-          "name": "GameMode: SURVIVAL",
+          "name": "Gamemode: Survival",
           "lore": [
             "Click to cycle through modes"
           ],
@@ -14215,7 +14220,7 @@
         },
         {
           "slot": 48,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -14239,7 +14244,7 @@
         },
         {
           "slot": 50,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -14263,7 +14268,7 @@
         },
         {
           "slot": 52,
-          "type": "black_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
@@ -14862,7 +14867,7 @@
           "slot": 49,
           "type": "paper",
           "count": 1,
-          "name": "Page N/N",
+          "name": "Page N of N",
           "lore": [
             "N worlds"
           ],
@@ -15500,7 +15505,7 @@
           "slot": 49,
           "type": "paper",
           "count": 1,
-          "name": "Page N/N",
+          "name": "Page N of N",
           "lore": [
             "N patterns"
           ],
@@ -15922,7 +15927,7 @@
           "slot": 28,
           "type": "command_block",
           "count": 1,
-          "name": "Separate GameMode Inventories",
+          "name": "Separate Gamemode Inventories",
           "lore": [
             "Keep different inventories per gamemode",
             "",
@@ -15949,7 +15954,7 @@
           "slot": 30,
           "type": "iron_sword",
           "count": 1,
-          "name": "Save GameMode",
+          "name": "Save Gamemode",
           "lore": [
             "Restore gamemode when returning",
             "",
@@ -16258,7 +16263,7 @@
           "slot": 1,
           "type": "lava_bucket",
           "count": 1,
-          "name": "Action: REMOVE",
+          "name": "Action: Delete",
           "lore": [
             "Delete restricted items",
             "",
@@ -16295,7 +16300,7 @@
           "slot": 4,
           "type": "gray_wool",
           "count": 1,
-          "name": "Mode: DISABLED",
+          "name": "Mode: Off",
           "lore": [
             "Restrictions are disabled",
             "",
@@ -16335,8 +16340,8 @@
           "count": 1,
           "name": "Notifications",
           "lore": [
-            "Notify Player: ON",
-            "Notify Admins: ON",
+            "Notify Player: On",
+            "Notify Admins: On",
             "",
             "Left-click: Toggle player notifications",
             "Right-click: Toggle admin notifications"
@@ -16767,10 +16772,10 @@
           "count": 1,
           "name": "Restriction Info",
           "lore": [
-            "Mode: NONE",
+            "Mode: Off",
             "Active Patterns: N",
             "Strip-on-Exit: N",
-            "Action: REMOVE",
+            "Action: Delete",
             "",
             "Pattern Syntax:",
             "- MATERIAL - exact match",
@@ -17500,7 +17505,7 @@
           "slot": 49,
           "type": "paper",
           "count": 1,
-          "name": "Page N/N",
+          "name": "Page N of N",
           "lore": [
             "N groups"
           ],
@@ -18486,7 +18491,7 @@
           "name": "Ender Chest",
           "lore": [
             "Group: nether",
-            "GameMode: SURVIVAL"
+            "Gamemode: Survival"
           ],
           "leadsTo": {
             "kind": "nothing"
@@ -18494,32 +18499,35 @@
         },
         {
           "slot": 28,
-          "type": "purple_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
           "leadsTo": {
-            "kind": "nothing"
+            "kind": "skipped",
+            "reason": "neverClick"
           }
         },
         {
           "slot": 29,
-          "type": "purple_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
           "leadsTo": {
-            "kind": "nothing"
+            "kind": "skipped",
+            "reason": "neverClick"
           }
         },
         {
           "slot": 30,
-          "type": "purple_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
           "leadsTo": {
-            "kind": "nothing"
+            "kind": "skipped",
+            "reason": "neverClick"
           }
         },
         {
@@ -18537,32 +18545,35 @@
         },
         {
           "slot": 32,
-          "type": "purple_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
           "leadsTo": {
-            "kind": "nothing"
+            "kind": "skipped",
+            "reason": "neverClick"
           }
         },
         {
           "slot": 33,
-          "type": "purple_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
           "leadsTo": {
-            "kind": "nothing"
+            "kind": "skipped",
+            "reason": "neverClick"
           }
         },
         {
           "slot": 34,
-          "type": "purple_stained_glass_pane",
+          "type": "gray_stained_glass_pane",
           "count": 1,
           "name": "",
           "lore": [],
           "leadsTo": {
-            "kind": "nothing"
+            "kind": "skipped",
+            "reason": "neverClick"
           }
         },
         {

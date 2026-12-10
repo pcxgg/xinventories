@@ -11,7 +11,7 @@ type Ctx = { player: PlayerWrapper; server: ServerWrapper };
 export const EDITOR = /^Editing: /;
 
 /** The admin menus that show a player's stored items (views, the ender chest, the comparison, previews). */
-export const ITEM_VIEWS = /^(pw_[0-9a-f]{4} - |Compare: |Preview: |Death Preview: )/;
+export const ITEM_VIEWS = /^(pw_[0-9a-f]{4} - |Compare: |Version: |Death: )/;
 
 /**
  * Every other admin menu, in three shards of about the same fuzzing time on Paper (50 to 70

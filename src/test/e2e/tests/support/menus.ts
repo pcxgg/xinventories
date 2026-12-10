@@ -37,7 +37,7 @@ export function playerMenuEntries(): string[] {
 /**
  * The entries of the version and death lists. Never clicked by the fuzzer (a right click restores,
  * shift-right deletes); the crawler, whose clicks are left clicks, opens the first one, which
- * previews it (Preview: and Death Preview:, fuzzed with the menus that show stored items).
+ * previews it (Version: and Death:, fuzzed with the menus that show stored items).
  */
 const HISTORY_ENTRIES: NeverClick = { menu: /^(Versions|Deaths): /, item: /^(Version|Death) #/ };
 
@@ -68,7 +68,7 @@ export const NEVER_CLICK: NeverClick[] = [
     // deletes; the preview menus restore with their own button. Covered by their own specs.
     HISTORY_ENTRIES,
     { menu: /^(Versions|Deaths): /, item: /^Create Snapshot$/ },
-    { menu: /^(Preview|Death Preview): /, item: /^Restore This (Version|Death)$/ },
+    { menu: /^(Version|Death): /, item: /^Restore This (Version|Death)$/ },
     // The group editor's delete, the template manager's create (from the bot's inventory), apply and delete.
     { item: /^Delete Group$|^Delete Template$|^Apply to Player$|^Create New Template$|^Create Template$/ },
     // Locks hold a player's inventory until an admin unlocks it.
@@ -253,7 +253,7 @@ export function stableMenuMap<T>(map: T, names: string[]): T {
         if (typeof value === 'string') {
             return value
                 // A preview's title says when the version or death was taken.
-                .replace(/^(Preview|Death Preview): .+$/, '$1: AGE')
+                .replace(/^(Version|Death): .+$/, '$1: AGE')
                 .replace(/\bpw_[0-9a-f]{4}\b/g, 'OTHER')
                 .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, 'UUID')
                 .replace(/\b\d+[smhd](?: \d+[smhd])*\b/g, 'T')

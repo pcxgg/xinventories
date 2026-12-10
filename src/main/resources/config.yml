@@ -360,10 +360,10 @@ audit:
   retention-days: 30
   # Log when admins view player inventories (can generate many entries)
   log-views: false
-  # Log inventory saves and loads (joins, world and gamemode changes, quits). Clears, locks,
-  # unlocks, group changes, template applications, restores, staff edits and bulk operations are
-  # always logged while audit is enabled.
-  log-saves: true
+  # Log inventory saves and loads (joins, world and gamemode changes, quits). Off by default: on a
+  # busy server they are most of the log. Clears, locks, unlocks, group changes, template
+  # applications, restores, staff edits and bulk operations are always logged while audit is enabled.
+  log-saves: false
 
 # ============================================================
 # Anti-Dupe Detection
@@ -549,4 +549,4 @@ debug: false
 # Internal Configuration
 # ============================================================
 # DO NOT MODIFY THIS VALUE - it is used for automatic config migration
-config-version: 2
+config-version: 3

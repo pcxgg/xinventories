@@ -1083,7 +1083,7 @@ class ConfigManager(private val plugin: PluginContext) {
             enabled = config.getBoolean("audit.enabled", true),
             retentionDays = config.getInt("audit.retention-days", 30),
             logViews = config.getBoolean("audit.log-views", false),
-            logSaves = config.getBoolean("audit.log-saves", true)
+            logSaves = config.getBoolean("audit.log-saves", false)
         )
     }
 

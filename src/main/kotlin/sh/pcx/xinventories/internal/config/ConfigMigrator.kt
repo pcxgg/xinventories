@@ -3,6 +3,7 @@ package sh.pcx.xinventories.internal.config
 import org.bukkit.configuration.file.YamlConfiguration
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.config.migrations.Migration_1_to_2
+import sh.pcx.xinventories.internal.config.migrations.Migration_2_to_3
 import sh.pcx.xinventories.internal.util.Logging
 import java.io.File
 import java.time.LocalDateTime
@@ -46,7 +47,7 @@ class ConfigMigrator(private val plugin: PluginContext) {
          * The current configuration version.
          * Increment this when making breaking config changes.
          */
-        const val CURRENT_VERSION = 2
+        const val CURRENT_VERSION = 3
 
         /**
          * The config key that stores the version number.
@@ -63,7 +64,8 @@ class ConfigMigrator(private val plugin: PluginContext) {
      * Registry of all available migrations, sorted by fromVersion.
      */
     private val migrations: List<ConfigMigration> = listOf<ConfigMigration>(
-        Migration_1_to_2
+        Migration_1_to_2,
+        Migration_2_to_3
     ).sortedBy { it.fromVersion }
 
     /**

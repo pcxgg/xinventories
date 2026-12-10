@@ -356,8 +356,8 @@ data class AuditConfig(
     val retentionDays: Int = 30,
     /** Log when admins view player inventories */
     val logViews: Boolean = false,
-    /** Log automatic inventory saves */
-    val logSaves: Boolean = true
+    /** Log inventory saves and loads (off by default: on a busy server they are most of the log) */
+    val logSaves: Boolean = false
 )
 
 // ============================================================

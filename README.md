@@ -273,6 +273,15 @@ backup:
   auto-backup: true
   interval-hours: 24
 
+# Audit log (/xinv audit and the audit log menu)
+audit:
+  enabled: true
+  retention-days: 30
+  # Staff views of an inventory
+  log-views: false
+  # Every inventory save and load (joins, quits, world and gamemode changes)
+  log-saves: false
+
 # Anti-dupe checks (on by default; they only report, freezing is off)
 anti-dupe:
   enabled: true
@@ -282,6 +291,11 @@ anti-dupe:
   notify-admins: true
   log-detections: true
 ```
+
+The audit log records staff edits, version and death restores, template applications, bulk
+operations, clears (clear-on-death, data expiration, the API), locks and unlocks (also a lock that
+ran out) and group changes while `audit.enabled` is on. Inventory saves and loads (`log-saves`) and
+staff views (`log-views`) are off by default: on a busy server they would be most of the log.
 
 Anti-dupe reports a player whose own movement switches groups faster than `min-switch-interval-ms`,
 and a group whose stored inventory holds far more items on re-entry than the player left it with.

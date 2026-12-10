@@ -51,13 +51,13 @@ class DeadSettingsMigrationTest {
 
         val result = migrator().migrate(file)
 
-        assertTrue(result is MigrationResult.Success && result.migrationsApplied == 1, result.toString())
+        assertTrue(result is MigrationResult.Success && result.migrationsApplied == 2, result.toString())
         val migrated = YamlConfiguration.loadConfiguration(file)
         assertFalse(migrated.contains("economy.provider"))
         assertFalse(migrated.contains("gui"))
         assertTrue(migrated.getBoolean("economy.enabled"))
         assertFalse(migrated.getBoolean("economy.separate-by-group"))
         assertTrue(migrated.getBoolean("debug"))
-        assertEquals(2, migrated.getInt("config-version"))
+        assertEquals(3, migrated.getInt("config-version"))
     }
 }

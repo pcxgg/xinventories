@@ -1,0 +1,52 @@
+[B]xInventories 1.3.0[/B] - Folia support, MariaDB and PostgreSQL, a plugin that keeps running when the database is down, working network sync, and a long list of data-safety fixes
+
+[B]Read this before updating from 1.2.1[/B]
+[LIST]
+[*][B]Supported servers:[/B] Paper 1.20.5 to 26.3, Spigot and Folia 1.20.6 to 26.3, Java 21 or newer (Java 25 for 26.x). One jar for all three.
+[*][B]Operators no longer bypass inventory locks.[/B] [FONT=Courier New]xinventories.lock.bypass[/FONT] now defaults to false and is not part of [FONT=Courier New]xinventories.admin[/FONT]. Give it to the players who should bypass locks.
+[*][B]Your config is migrated for you.[/B] [FONT=Courier New]config.yml[/FONT] moves to [FONT=Courier New]config-version: 2[/FONT] after the usual backup; the unused [FONT=Courier New]economy.provider[/FONT], [FONT=Courier New]gui.theme[/FONT] and [FONT=Courier New]gui.sounds[/FONT] are removed. SQL databases are upgraded on start and the version is recorded; a database written by a newer xInventories is refused, so do not downgrade afterwards.
+[*][B]Settings that did nothing now take effect.[/B] Parent groups now pass on their settings, conditional groups now pick the group on join and world change (and only for players who meet the conditions), [FONT=Courier New]separate-economy: false[/FONT], the global [FONT=Courier New]features.clear-on-death[/FONT], the [FONT=Courier New]player:[/FONT] defaults in config.yml, [FONT=Courier New]performance.batch-size[/FONT] and [FONT=Courier New]expiration.schedule[/FONT] are all honoured. Check your groups.yml if you set any of them.
+[*][B]Anti-dupe is now active.[/B] It is on by default and was never called before, so its notices will start appearing on existing servers. Tune or switch it off under [FONT=Courier New]anti-dupe[/FONT].
+[*][B]Broken config files are no longer read as empty.[/B] A config.yml, groups.yml or messages.yml with a typo is reported and the last working copy ([FONT=Courier New]<name>.last-good.yml[/FONT]) is used; with no such copy a broken config.yml or groups.yml keeps the plugin disabled instead of running on defaults.
+[*][B]Removed:[/B] [FONT=Courier New]performance.save-delay-ticks[/FONT] (switches now start inside their events), [FONT=Courier New]sync.mode: PLUGIN_MESSAGING[/FONT] (Redis is the only sync mode), [FONT=Courier New]deleteSourceAfter[/FONT] in import-mapping.yml, and the [FONT=Courier New]backup[/FONT] alias of [FONT=Courier New]/xinv snapshot[/FONT] ([FONT=Courier New]/xinv backup[/FONT] is its own command).
+[*][FONT=Courier New]/xinv reset <group>[/FONT] now only resets the group the player is in.
+[*]messages.yml gains new keys and loses 41 that nothing ever sent. Admin commands and menus now read their text from messages.yml too.
+[*][B]Update notices:[/B] xInventories now checks api.pcx.sh for new releases and known problems, without sending anything about your server. Each part can be switched off under [FONT=Courier New]service:[/FONT] in config.yml.
+[*][B]Networks:[/B] get the optional [FONT=Courier New]xInventories-Velocity-1.3.0.jar[/FONT] from [URL='https://github.com/pcxgg/xinventories/releases/tag/v1.3.0']GitHub Releases[/URL] for the proxy (Velocity 3.4.0 and later) and set [FONT=Courier New]sync.proxy-companion: true[/FONT]. The plugin works the same without it.
+[*]Developers: code that constructs [FONT=Courier New]GroupSettings[/FONT] must be recompiled against 1.3.0.
+[/LIST]
+
+[B]Added[/B]
+[LIST]
+[*][B]Folia support[/B] - inventory loads, switches, saves, commands and menus run on the thread that owns the player.
+[*][B]More storage options[/B] - MariaDB and PostgreSQL (drivers downloaded on first use), [FONT=Courier New]storage.table-prefix[/FONT] so several servers can share a database, MySQL TLS and extra JDBC properties, and Paper's byte item format ([FONT=Courier New]storage.item-format: paper-bytes[/FONT], with [FONT=Courier New]/xinv itemformat[/FONT] to check and convert).
+[*][B]Keeps running when the database is down[/B] - the server always starts, players keep what they carry, saves wait on disk and are written once storage is back, without a restart. [FONT=Courier New]/xinv status[/FONT] shows what is going on.
+[*][B]Network handoff[/B] - a player switching servers is only loaded once the previous server has written their newest saves; the optional Velocity companion starts that save as the switch begins.
+[*][B]Per-group location, respawn point and gamemode[/B] - [FONT=Courier New]save-location[/FONT] with [FONT=Courier New]restore-location[/FONT] and [FONT=Courier New]/xinv return[/FONT], [FONT=Courier New]save-respawn-point[/FONT], and [FONT=Courier New]enforce-gamemode[/FONT] on entry.
+[*][B]More saved state[/B] - absorption, held slot, freeze ticks, attributes and persistent data, each per group and off by default.
+[*][B]Player self-service[/B] - [FONT=Courier New]/xinv mine view <group>[/FONT] to look at another group's inventory, and [FONT=Courier New]/xinv mine death[/FONT] to get back what was dropped at death and not picked up. Off by default.
+[*][B]WorldGuard region groups and live condition checks[/B] - give a region its own inventory, and optionally recheck conditional groups on a timer.
+[*][B]HuskSync and MySQLPlayerDataBridge importers[/B] - beside Multiverse-Inventories, PerWorldInventory and MyWorlds.
+[*][B]Discord webhooks[/B] - audit entries and anti-dupe detections posted to Discord. Off by default.
+[*][B]Languages[/B] - German, Spanish and French ship with the plugin (machine-drafted), with optional per-player language from the client setting, and [FONT=Courier New]/xinv language download <code>[/FONT] for more.
+[*][B]Update notices and support[/B] - new releases and known problems in the console and on join, [FONT=Courier New]/xinv changelog[/FONT], and [FONT=Courier New]/xinv report[/FONT] to send the last error (shown first, sent only on confirm).
+[/LIST]
+
+[B]Fixed[/B]
+[LIST]
+[*][B][FONT=Courier New]storage.type: mysql[/FONT] never connected on a real server[/B] ("Failed to get driver instance"). It connects now; a server without a MySQL driver is told to use [FONT=Courier New]mariadb[/FONT].
+[*][B]Network sync never worked.[/B] With [FONT=Courier New]sync.enabled: true[/FONT] the plugin disabled itself at start, and no sync message ever arrived. It works now, the Redis lock is kept for as long as the player is online so two servers cannot save the same player, sync recovers by itself after a Redis outage, and a server stopping mid-switch no longer strands the player.
+[*][B]Unreadable data was overwritten.[/B] A corrupt record used to load as an empty inventory and be saved over. Now nothing is applied or saved over it, the record is copied to [FONT=Courier New]data/quarantine/[/FONT], and staff are told; one bad item no longer drops its whole section, and YAML files are written atomically.
+[*][B]Saves could be lost.[/B] Saves waiting to be written could be evicted from the cache or lost at shutdown or in a crash while storage was down; they are now kept apart and on disk until storage has taken them.
+[*][B]Groups with [FONT=Courier New]separate-gamemode-inventories: false[/FONT] never loaded their data[/B] - players always started empty. Older data is found and carried over.
+[*][B]Switches could mix up inventories.[/B] Quick back-and-forth trips or gamemode changes could save one group's inventory as another's, items could be moved mid-switch, shared slots were wiped, and saves could land in the wrong gamemode slot. Switches now run in order and items are frozen while one runs.
+[*][B]Group changes made in game were lost on restart[/B] - [FONT=Courier New]/xinv group[/FONT], the group menus and [FONT=Courier New]/xinv restrict[/FONT] now write groups.yml.
+[*][B]Spigot, and menus on 1.20.5/1.20.6, did not work[/B] - commands, menus and saves now work on Spigot, and menu clicks and sounds on 1.20.x.
+[*][B]Security[/B] - stored item data can no longer create arbitrary classes on the server, and placeholder values (lock reasons, item and group names) can no longer inject formatting or click events into messages.
+[*][B]Lag and lookups[/B] - storage and Redis calls no longer block the server thread, and commands no longer look up unknown player names through Mojang on the server thread or act on made-up players.
+[*][B]Smaller fixes[/B] - flight state from MySQL, max health creeping up, SQLite "database is locked", per-group balances in conditional groups, Floodgate names too long for MySQL, nine menus that could not be opened, "Missing message" in [FONT=Courier New]/xinv expiration[/FONT] and [FONT=Courier New]/xinv tempgroup[/FONT], and a plugin restart leaving commands dead.
+[*][B]Console noise[/B] - the SLF4J and "Legacy Material Support" errors are gone, and a broken PlaceholderAPI, Vault or Redis setup no longer stops the plugin from starting.
+[/LIST]
+
+Full guide: [URL='https://docs.pcx.sh/xinventories/']docs.pcx.sh/xinventories[/URL]
+Full changelog: [URL='https://github.com/pcxgg/xinventories/blob/main/CHANGELOG.md']CHANGELOG.md[/URL]

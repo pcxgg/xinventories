@@ -5,7 +5,7 @@ All notable changes to xInventories will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.3.0] - Unreleased
+## [1.3.0] - 2026-12-09
 
 ### Added
 - **Folia support** - `folia-supported: true`. A platform scheduler (global, region by location, per entity, async) uses Folia's region schedulers on Folia and the Bukkit scheduler on Paper and Spigot. Everything that reads or changes a player runs on the thread that owns them: inventory loads, switches and saves and their events, listener work, `/xinv` subcommands (on the sender's thread), menu actions (on the viewer's thread), template, version and death-inventory restores. Teleports to a death location are asynchronous. The plugin coroutine scope runs on the global region. Folia never fires `PlayerChangedWorldEvent`, so there a per-player task checks the player's world every tick and starts the switch itself. The expiry job's exemption check, the admin menus that load from storage, player details' Force Load and Force Save, and inventory locks also read and fire on the owning thread. On Folia 26.3 build 30 the smoke specs (the plugin enables, a world change separates inventories both ways, a relog restores them), the menu map, the inventory editor, the GUI fuzzer and a 25-bot load run have run, and the smoke specs on Folia 1.20.6 to 26.2; nothing else has run on Folia.

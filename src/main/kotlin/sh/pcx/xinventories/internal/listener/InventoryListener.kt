@@ -64,7 +64,9 @@ class InventoryListener(private val plugin: PluginContext) : Listener {
         plugin.launch(plugin.dispatcherFor(player)) {
             try {
                 // Clear the player's stored inventory for this group
-                inventoryService.clearPlayerData(player.uniqueId, group.name, gameMode)
+                if (inventoryService.clearPlayerData(player.uniqueId, group.name, gameMode)) {
+                    plugin.serviceManager.auditService?.logSystemClear(player.uniqueId, player.name, group.name, "Cleared on death (clear-on-death)")
+                }
                 Logging.debug { "Cleared stored inventory for ${player.name} on death" }
             } catch (e: Exception) {
                 Logging.error("Failed to clear inventory on death for ${player.name}", e)

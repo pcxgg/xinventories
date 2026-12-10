@@ -291,6 +291,13 @@ class ExpirationService(
                 try {
                     val deleted = storageService.deleteAllPlayerData(player.uuid)
                     totalDeleted += deleted
+                    if (deleted > 0) {
+                        try {
+                            plugin.serviceManager.auditService?.logSystemClear(player.uuid, player.name, null, "Expired data deleted (data expiration)")
+                        } catch (e: Exception) {
+                            Logging.debug { "Could not write the audit entry: ${e.message}" }
+                        }
+                    }
                     lastActivityCache.remove(player.uuid)
                     Logging.debug { "Deleted ${player.groupCount} groups for expired player ${player.name} (${player.uuid})" }
                 } catch (e: StorageUnavailableException) {

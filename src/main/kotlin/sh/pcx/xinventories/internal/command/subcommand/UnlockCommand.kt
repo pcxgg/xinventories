@@ -53,7 +53,7 @@ class UnlockCommand : Subcommand {
         }
 
         // Unlock
-        val success = lockingService.unlockInventory(target.uniqueId)
+        val success = lockingService.unlockInventory(target.uniqueId, by = sender)
 
         if (success) {
             messages.sendRaw(sender, "unlock-unlocked", "player" to (target.name ?: targetName))

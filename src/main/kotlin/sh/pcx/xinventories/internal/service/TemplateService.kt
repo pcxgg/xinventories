@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.bukkit.Bukkit
+import org.bukkit.command.CommandSender
 import org.bukkit.GameMode
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.entity.Player
@@ -368,7 +369,9 @@ class TemplateService(
         template: InventoryTemplate,
         group: InventoryGroup,
         trigger: TemplateApplyTrigger,
-        clearFirst: Boolean = true
+        clearFirst: Boolean = true,
+        /** Who applied it, for the audit log: a staff member or the console; null for the server itself. */
+        by: CommandSender? = null
     ): Boolean = withContext(plugin.dispatcherFor(player)) {
         // On the player's thread: the event and the apply both touch the player
         if (!player.isOnline) return@withContext false
@@ -393,6 +396,11 @@ class TemplateService(
                 template.inventory.applyToPlayer(player, plugin.serviceManager.groupService.effectiveSettings(group))
 
                 Logging.debug { "Applied template '${template.name}' to ${player.name}" }
+                try {
+                    plugin.serviceManager.auditService?.logTemplateApply(by, player.uniqueId, player.name, group.name, template.name)
+                } catch (e: Exception) {
+                    Logging.debug { "Could not write the audit entry: ${e.message}" }
+                }
                 true
             } catch (e: Exception) {
                 Logging.error("Failed to apply template '${template.name}' to ${player.name}", e)

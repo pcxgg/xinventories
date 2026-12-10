@@ -83,10 +83,12 @@ class DeathsCommand : Subcommand {
                     return true
                 }
 
+                val restoredGroup = deathRecoveryService.getDeathRecord(fullDeathId)?.group
                 val result = deathRecoveryService.restoreDeathInventory(targetPlayer, fullDeathId)
 
                 result.fold(
                     onSuccess = {
+                        plugin.serviceManager.auditService?.logDeathRestore(sender, targetPlayer.uniqueId, targetPlayer.name, restoredGroup ?: "", 0)
                         messages.send(sender, "death-inventory-restored",
                             "player" to targetPlayer.name,
                             "death_id" to fullDeathId.substring(0, 8)

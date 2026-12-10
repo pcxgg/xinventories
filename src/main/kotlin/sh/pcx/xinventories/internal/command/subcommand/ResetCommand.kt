@@ -80,7 +80,8 @@ class ResetCommand : Subcommand {
             template = template,
             group = groupApi,
             trigger = TemplateApplyTrigger.MANUAL,
-            clearFirst = templateSettings.clearInventoryFirst
+            clearFirst = templateSettings.clearInventoryFirst,
+            by = sender
         )
 
         if (success) {

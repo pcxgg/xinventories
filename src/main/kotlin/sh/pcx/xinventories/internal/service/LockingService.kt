@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
+import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import sh.pcx.xinventories.internal.platform.TaskHandle
 import java.io.File
@@ -158,6 +159,7 @@ class LockingService(
     private fun store(lock: InventoryLock, reason: String?): InventoryLock {
         locks[lock.playerUuid] = lock
         saveLocks()
+        audit { it.logLockBy(lock.lockedBy, lock.playerUuid, nameOf(lock.playerUuid), reason) }
         Logging.info(
             "Locked inventory for ${lock.playerUuid} (duration: ${lock.getRemainingTimeString()}, reason: ${reason ?: "none"})"
         )
@@ -173,9 +175,17 @@ class LockingService(
      */
     fun unlockInventory(
         playerUuid: UUID,
-        reason: InventoryUnlockEvent.UnlockReason = InventoryUnlockEvent.UnlockReason.MANUAL
+        reason: InventoryUnlockEvent.UnlockReason = InventoryUnlockEvent.UnlockReason.MANUAL,
+        by: CommandSender? = null
     ): Boolean {
         val lock = locks.remove(playerUuid) ?: return false
+        audit {
+            when {
+                reason == InventoryUnlockEvent.UnlockReason.EXPIRED -> it.logLockExpired(playerUuid, nameOf(playerUuid))
+                by != null -> it.logUnlock(by, playerUuid, nameOf(playerUuid))
+                else -> it.logUnlock(Bukkit.getConsoleSender(), playerUuid, nameOf(playerUuid))
+            }
+        }
 
         // Fire event
         val player = Bukkit.getPlayer(playerUuid)
@@ -387,6 +397,17 @@ class LockingService(
 
         if (config.enabled) {
             expirationTask = plugin.scheduler.runGlobalTimer(20L, 20L) { checkExpiredLocks() }
+        }
+    }
+
+    private fun nameOf(uuid: UUID): String = Bukkit.getOfflinePlayer(uuid).name ?: uuid.toString()
+
+    /** Writes to the audit log; never lets it get in the way of the lock. */
+    private fun audit(block: (AuditService) -> Unit) {
+        try {
+            plugin.serviceManager.auditService?.let(block)
+        } catch (e: Exception) {
+            Logging.debug { "Could not write the audit entry: ${e.message}" }
         }
     }
 }

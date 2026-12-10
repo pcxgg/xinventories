@@ -380,6 +380,37 @@ class AuditService(
     }
 
     /**
+     * Logs a lock applied by [actor] (a player's UUID), or from the console or a plugin (null), as
+     * [InventoryLock.lockedBy][sh.pcx.xinventories.internal.model.InventoryLock.lockedBy] records it.
+     */
+    fun logLockBy(actor: UUID?, targetUuid: UUID, targetName: String, reason: String?) {
+        if (!isEnabled) return
+        val actorName = actor?.let { org.bukkit.Bukkit.getOfflinePlayer(it).name }
+        record(
+            if (actor != null && actorName != null) {
+                AuditEntry.player(actor, actorName, targetUuid, targetName, AuditAction.LOCK_APPLY, details = reason, serverId = getServerId())
+            } else {
+                AuditEntry.console(targetUuid, targetName, AuditAction.LOCK_APPLY, details = reason, serverId = getServerId())
+            }
+        )
+    }
+
+    /** Logs a lock that ran out (the server removed it). */
+    fun logLockExpired(targetUuid: UUID, targetName: String) {
+        if (!isEnabled) return
+        record(AuditEntry.system(targetUuid, targetName, AuditAction.LOCK_REMOVE, details = "Expired", serverId = getServerId()))
+    }
+
+    /**
+     * Logs an inventory the server cleared by itself ([reason]: clear-on-death, data expiration, a
+     * plugin through the API).
+     */
+    fun logSystemClear(targetUuid: UUID, targetName: String, group: String?, reason: String) {
+        if (!isEnabled) return
+        record(AuditEntry.system(targetUuid, targetName, AuditAction.INVENTORY_CLEAR, group = group, details = reason, serverId = getServerId()))
+    }
+
+    /**
      * Logs a bulk operation.
      */
     fun logBulkOperation(admin: CommandSender, action: AuditAction, group: String, affectedCount: Int, details: String? = null) {
@@ -394,7 +425,7 @@ class AuditService(
                 actor = admin.uniqueId,
                 actorName = admin.name,
                 target = bulkUuid,
-                targetName = "BULK",
+                targetName = AuditEntry.BULK_NAME,
                 action = action,
                 group = group,
                 details = fullDetails,
@@ -403,7 +434,7 @@ class AuditService(
         } else {
             AuditEntry.console(
                 target = bulkUuid,
-                targetName = "BULK",
+                targetName = AuditEntry.BULK_NAME,
                 action = action,
                 group = group,
                 details = fullDetails,

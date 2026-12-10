@@ -203,7 +203,8 @@ class TemplateCommand : Subcommand {
                     template = template,
                     group = group,
                     trigger = TemplateApplyTrigger.MANUAL,
-                    clearFirst = true
+                    clearFirst = true,
+                    by = sender
                 )
 
                 if (success) {

@@ -40,6 +40,15 @@ data class AuditEntry(
     }
 
     companion object {
+        /** The actor name of an entry the server made by itself. */
+        const val SYSTEM_NAME = "SYSTEM"
+
+        /** The actor name of an entry made from the console. */
+        const val CONSOLE_NAME = "CONSOLE"
+
+        /** The target name of a bulk operation's entry (every player of a group). */
+        const val BULK_NAME = "BULK"
+
         /**
          * Creates an audit entry for a system action.
          */
@@ -51,7 +60,7 @@ data class AuditEntry(
             details: String? = null,
             serverId: String? = null
         ): AuditEntry = AuditEntry(
-            actorName = "SYSTEM",
+            actorName = SYSTEM_NAME,
             target = target,
             targetName = targetName,
             action = action,
@@ -71,7 +80,7 @@ data class AuditEntry(
             details: String? = null,
             serverId: String? = null
         ): AuditEntry = AuditEntry(
-            actorName = "CONSOLE",
+            actorName = CONSOLE_NAME,
             target = target,
             targetName = targetName,
             action = action,

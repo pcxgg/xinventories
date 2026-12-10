@@ -159,7 +159,15 @@ class XInventoriesAPIImpl(private val plugin: PluginContext) : XInventoriesAPI {
         return CompletableFuture.supplyAsync {
             runBlocking {
                 try {
-                    plugin.serviceManager.storageService.deletePlayerData(uuid, group, gameMode)
+                    if (plugin.serviceManager.storageService.deletePlayerData(uuid, group, gameMode)) {
+                        try {
+                            plugin.serviceManager.auditService?.logSystemClear(
+                                uuid, org.bukkit.Bukkit.getOfflinePlayer(uuid).name ?: uuid.toString(), group, "Cleared by a plugin (API)"
+                            )
+                        } catch (e: Exception) {
+                            sh.pcx.xinventories.internal.util.Logging.debug { "Could not write the audit entry: ${e.message}" }
+                        }
+                    }
                     Result.success(Unit)
                 } catch (e: Exception) {
                     Result.failure(e)

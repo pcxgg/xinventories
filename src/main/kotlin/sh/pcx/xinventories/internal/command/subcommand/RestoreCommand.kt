@@ -57,10 +57,12 @@ class RestoreCommand : Subcommand {
         }
 
         // Restore the version
+        val restoredGroup = versioningService.getVersion(fullVersionId)?.group
         val result = versioningService.restoreVersion(target, fullVersionId, createBackup = true)
 
         result.fold(
             onSuccess = {
+                plugin.serviceManager.auditService?.logVersionRestore(sender, target.uniqueId, target.name, restoredGroup ?: "", 0)
                 messages.send(sender, "version-restored",
                     "player" to target.name,
                     "version" to fullVersionId.substring(0, 8)

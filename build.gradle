@@ -1,13 +1,10 @@
 // End-to-end tests against real servers (src/test/e2e) use the PCX test kit, the pcxgg plugwright
-// fork 3.2.0-pcx.1, which runs the bots on Minecraft 26.x. It is not on a public repository: it
-// comes from mavenLocal, and only when it is there (settings.gradle sets gradle.ext.pcxTestKit).
-// Without it everything but the end-to-end tasks builds and runs as usual.
+// fork 3.2.0-pcx.1, which runs the bots on Minecraft 26.x. It is private: it comes from
+// repo.pcx.sh/private with a read token, or from mavenLocal with -PpcxTestKit=local, and only then
+// (settings.gradle sets gradle.ext.pcxTestKit and the repositories). Without it everything but the
+// end-to-end tasks builds and runs as usual.
 buildscript {
-    repositories {
-        mavenLocal()
-        gradlePluginPortal()
-        mavenCentral()
-    }
+    gradle.ext.pcxRepositories(repositories, true)
     dependencies {
         if (gradle.ext.pcxTestKit) {
             classpath "io.github.drownek.plugwright:io.github.drownek.plugwright.gradle.plugin:${gradle.ext.pcxTestKitVersion}"
@@ -102,14 +99,11 @@ ext {
 }
 
 repositories {
-    mavenCentral()
-    // MockBukkit 26.3 is not released upstream yet: the tests use the pcxgg fork
-    // (github.com/pcxgg/MockBukkit, branch minecraft/v26.3), installed locally with
-    // `./gradlew publishToMavenLocal` in the fork. Restricted to that group so nothing else
-    // resolves from ~/.m2.
-    mavenLocal {
-        content { includeGroup 'org.mockbukkit.mockbukkit' }
-    }
+    // Maven Central (through repo.pcx.sh/central with a token) and the private groups: the pcxgg
+    // MockBukkit fork (github.com/pcxgg/MockBukkit, branch minecraft/v26.3; MockBukkit 26.3 is not
+    // released upstream yet) only from repo.pcx.sh/private with a token, else only from mavenLocal.
+    // See settings.gradle.
+    gradle.ext.pcxRepositories(delegate, false)
     maven { url = 'https://repo.papermc.io/repository/maven-public/' }
     // spigot-api for the main source set (see dependencies)
     maven {
@@ -266,9 +260,7 @@ dependencies {
     // Tests run against the NEWEST Paper API (what MockBukkit 26.x targets); main stays on 26.1.2, see above.
     testImplementation 'io.papermc.paper:paper-api:26.3.build.181-stable'
     // MockBukkit for Minecraft 26.3 from the pcxgg fork (upstream has no mockbukkit-v26.3
-    // release yet), resolved from mavenLocal (see repositories). For CI, once the fork is pushed and
-    // tagged, switch to the JitPack coordinates (the jitpack.io repository is already listed):
-    //   testImplementation('com.github.pcxgg.MockBukkit:mockbukkit-v26.3:<tag>')
+    // release yet), from repo.pcx.sh/private or mavenLocal (see repositories).
     testImplementation('org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.118.0-pcx.1') {
         exclude group: 'org.jetbrains.kotlin'
         exclude group: 'org.jetbrains.kotlinx'

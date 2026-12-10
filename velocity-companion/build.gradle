@@ -8,7 +8,8 @@ group = 'sh.pcx'
 version = rootProject.version
 
 repositories {
-    mavenCentral()
+    // Maven Central, through repo.pcx.sh/central with a token (settings.gradle).
+    gradle.ext.pcxRepositories(delegate, false)
     maven { url = 'https://repo.papermc.io/repository/maven-public/' }
 }
 

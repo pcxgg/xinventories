@@ -1,7 +1,17 @@
 // The end-to-end test configuration (src/test/e2e), applied by build.gradle only when the PCX test
-// kit (the pcxgg plugwright fork, io.github.drownek.plugwright 3.2.0-pcx.1) is installed: see
+// kit (the pcxgg plugwright fork, io.github.drownek.plugwright 3.2.0-pcx.1) is there: see
 // settings.gradle (pcxTestKit). Without it the build, the unit tests and the jars work as before
 // and the plugwright* and e2e* tasks do not exist.
+
+import groovy.json.JsonSlurper
+import java.nio.file.FileVisitResult
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 
 // A script plugin does not see the build script's classpath at compile time, so the test kit's
 // classes are looked up from it at run time.
@@ -11,6 +21,113 @@ def ProxyMode = [INSTANCE: kitClass('me.drownek.plugwright.local.ProxyMode').get
 def ConfigStr = kitClass('me.drownek.plugwright.api.ConfigValue$Str')
 def ConfigArr = kitClass('me.drownek.plugwright.api.ConfigValue$Arr')
 def ConfigObj = kitClass('me.drownek.plugwright.api.ConfigValue$Obj')
+
+// ==================== The e2e runner (@plugwright/runner) ====================
+// src/test/e2e/package.json installs the runner from the tarball the kit publishes to
+// repo.pcx.sh/private (npm pack of the plugwright fork's runner-package), which e2eRunnerKit fetches
+// into src/test/e2e/.kit with the read token and checks against the SHA-256 pinned here
+// (package-lock.json pins its SHA-512 as well). The package.json overrides are the runner's own:
+// npm applies only the root's, and they bring the pcxgg protocol forks that join 26.x servers.
+// With -PpcxTestKit=local the runner is instead linked to a live checkout's runner-package
+// (-PpcxKitDir=<checkout>, default ../plugwright; build its dist first), with npm from the PATH.
+// Switching back removes node_modules, so plugwrightCompileTests installs the tarball again.
+def runnerVersion = gradle.ext.pcxTestKitVersion
+def runnerSha256 = '8f33c8fba2530a04e3b016803aed655635f5e2f6cf3fd3bea379ba6c01e03cac'
+def e2eWorkspace = file('src/test/e2e')
+def runnerTarball = file("src/test/e2e/.kit/plugwright-runner-${runnerVersion}.tgz")
+def runnerInstalled = file('src/test/e2e/node_modules/@plugwright/runner')
+def kitSource = gradle.ext.pcxTestKitSource
+def kitCheckout = file(findProperty('pcxKitDir') ?: "${rootDir}/../plugwright")
+def runnerSha256Of = { File f -> MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString() }
+// Removes a tree without ever entering a symbolic link: node_modules can link to a live checkout
+// (-PpcxTestKit=local), whose files must survive. project.delete is not used for that reason.
+def deleteWithoutFollowingLinks = { File root ->
+    def start = root.toPath()
+    if (!Files.exists(start, LinkOption.NOFOLLOW_LINKS)) {
+        return
+    }
+    Files.walkFileTree(start, new SimpleFileVisitor<Path>() {
+        @Override
+        FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+            Files.delete(file)   // a link is visited as a file and only the link is removed
+            FileVisitResult.CONTINUE
+        }
+
+        @Override
+        FileVisitResult postVisitDirectory(Path dir, IOException e) {
+            if (e != null) {
+                throw e
+            }
+            Files.delete(dir)
+            FileVisitResult.CONTINUE
+        }
+    })
+}
+tasks.register('e2eRunnerKit') {
+    group = 'verification'
+    description = 'Puts the e2e runner in place: the tarball from repo.pcx.sh, or a link to a live checkout (-PpcxTestKit=local).'
+    outputs.upToDateWhen { false }
+    doLast {
+        def link = Files.isSymbolicLink(runnerInstalled.toPath())
+        if (kitSource == 'local') {
+            def target = new File(kitCheckout, 'runner-package').canonicalFile
+            if (!new File(target, 'dist/runner.js').isFile()) {
+                throw new GradleException("-PpcxTestKit=local: no built runner at ${target} (npm run build there, or set -PpcxKitDir=<plugwright checkout>)")
+            }
+            if (link && runnerInstalled.canonicalFile == target) {
+                logger.lifecycle("e2e runner: linked to ${target}")
+                return
+            }
+            // A directory given on the command line replaces package.json's tarball for this one
+            // install and is linked, not copied; --no-save leaves package.json and the lock alone.
+            providers.exec {
+                workingDir e2eWorkspace
+                commandLine 'npm', 'install', '--no-save', '--install-links=false', target.path
+            }.result.get().assertNormalExitValue()
+            logger.lifecycle("e2e runner: linked to ${target}")
+            return
+        }
+        if (!runnerTarball.isFile() || runnerSha256Of(runnerTarball) != runnerSha256) {
+            def token = providers.environmentVariable('PCX_REPO_TOKEN').getOrNull() ?: providers.gradleProperty('pcxPassword').getOrNull()
+            if (!token) {
+                throw new GradleException('The e2e runner comes from repo.pcx.sh/private: set PCX_REPO_TOKEN, or pcxPassword in ~/.gradle/gradle.properties (or use -PpcxTestKit=local)')
+            }
+            def user = providers.environmentVariable('PCX_REPO_USER').getOrNull() ?: providers.gradleProperty('pcxUsername').getOrElse('ci')
+            def url = "https://repo.pcx.sh/private/io/github/drownek/plugwright/npm/plugwright-runner/${runnerVersion}/plugwright-runner-${runnerVersion}.tgz"
+            runnerTarball.parentFile.mkdirs()
+            def partial = new File(runnerTarball.parentFile, runnerTarball.name + '.part')
+            HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection()
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 30_000
+            connection.readTimeout = 120_000
+            connection.setRequestProperty('Authorization', 'Basic ' + "${user}:${token}".toString().bytes.encodeBase64().toString())
+            def status = connection.responseCode
+            if (status != 200) {
+                connection.disconnect()
+                throw new GradleException("The e2e runner could not be fetched from repo.pcx.sh/private: HTTP ${status} (${url})")
+            }
+            connection.inputStream.withStream { input -> partial.withOutputStream { it << input } }
+            def actual = runnerSha256Of(partial)
+            if (actual != runnerSha256) {
+                partial.delete()
+                throw new GradleException("The e2e runner from repo.pcx.sh has SHA-256 ${actual}, not the pinned ${runnerSha256}")
+            }
+            Files.move(partial.toPath(), runnerTarball.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            logger.lifecycle("e2e runner: ${runnerTarball.name} from repo.pcx.sh/private, SHA-256 checked")
+        }
+        // node_modules from a linked checkout, from another runner version or without the runner (the
+        // plugin would then fetch @plugwright/runner from the public npm registry): install again.
+        def installedVersion = { ->
+            def manifest = new File(runnerInstalled, 'package.json')
+            manifest.isFile() ? new JsonSlurper().parse(manifest).version : null
+        }
+        if (link || (runnerInstalled.parentFile.parentFile.exists() && installedVersion() != runnerVersion)) {
+            logger.lifecycle('e2e runner: node_modules held another runner; removed, plugwrightCompileTests installs the tarball')
+            deleteWithoutFollowingLinks(file('src/test/e2e/node_modules'))
+        }
+    }
+}
+tasks.named('plugwrightCompileTests') { dependsOn 'e2eRunnerKit' }
 
 // ==================== Plugwright E2E Configuration ====================
 // End-to-end tests (src/test/e2e) run with mineflayer bots against real servers. The plugwright
@@ -394,7 +511,7 @@ afterEvaluate {
 def e2eRunDir = { String env -> file("src/test/e2e/generated/$env/run") }
 def e2eServerCache = file("${gradle.gradleUserHomeDir}/caches/xinventories-e2e-servers")
 def sha256Of = { File f ->
-    def digest = java.security.MessageDigest.getInstance('SHA-256')
+    def digest = MessageDigest.getInstance('SHA-256')
     f.withInputStream { input ->
         byte[] buffer = new byte[65536]
         int read
@@ -449,7 +566,7 @@ tasks.register('e2eServerJarSpigot') {
         def stamp = "spigot-${e2eSmokeVersion}-sha256-${actual}"
         def marker = new File(runDir, '.server-build')
         if (!(target.isFile() && marker.isFile() && marker.text == stamp)) {
-            java.nio.file.Files.copy(jar.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            java.nio.file.Files.copy(jar.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
         new File(runDir, '.minecraft-version').text = e2eSmokeVersion
         new File(runDir, '.server-software').text = "spigot ${jar.name}"

@@ -1,0 +1,747 @@
+{
+  "_about": "xInventories menus as the real Minecraft 26.3 client shows them (the screenshot kit), for e2eClientSmoke, e2eClientVisual and the docs images (the <file>-menu.png crops, renamed to <file>.png). Run as Mira on a server seeded by seed.py (e2eClientSeed). Approved images: ../client-snapshots/.",
+  "setup": [
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "time set noon",
+    "weather clear",
+    "gamemode survival",
+    "clear @s",
+    "xinv merge Steve creative survival manual"
+  ],
+  "look": {
+    "yaw": 0,
+    "pitch": -90
+  },
+  "cropPadding": 4,
+  "settleTicks": 20,
+  "smoke": {
+    "placeholders": {
+      "PLAYER": "Alex"
+    },
+    "skipEntries": [
+      "\\bnether\\b"
+    ],
+    "_why": "PLAYER: the crawler's bot; Alex has versions and deaths here. The seed has no nether group, which the editor and self-view entries of the map name."
+  },
+  "shots": [
+    {
+      "name": "admin-menu",
+      "command": "/xinv gui",
+      "file": "xinventories-admin-menu",
+      "visual": {
+        "masks": [
+          {
+            "x": 291,
+            "y": 157,
+            "width": 77,
+            "height": 74,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "admin-menu-player-management",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "hover": 14
+        }
+      ],
+      "file": "xinventories-admin-menu-player-management",
+      "visual": {
+        "masks": [
+          {
+            "x": 291,
+            "y": 157,
+            "width": 77,
+            "height": 74,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "group-list",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "click": 10
+        },
+        {
+          "hover": 2
+        }
+      ],
+      "file": "xinventories-group-list"
+    },
+    {
+      "name": "group-editor",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "click": 10
+        },
+        {
+          "click": 2
+        }
+      ],
+      "file": "xinventories-group-editor"
+    },
+    {
+      "name": "group-conditions",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "click": 10
+        },
+        {
+          "click": 3
+        },
+        {
+          "click": 30
+        },
+        {
+          "hover": 19
+        }
+      ],
+      "file": "xinventories-group-conditions"
+    },
+    {
+      "name": "group-restrictions",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "click": 10
+        },
+        {
+          "click": 1
+        },
+        {
+          "click": 32
+        },
+        {
+          "hover": 10
+        }
+      ],
+      "file": "xinventories-group-restrictions"
+    },
+    {
+      "name": "world-manager",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "click": 12
+        },
+        {
+          "hover": 2
+        }
+      ],
+      "file": "xinventories-world-manager"
+    },
+    {
+      "name": "player-list",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "click": 14
+        },
+        {
+          "click": 46
+        }
+      ],
+      "file": "xinventories-player-list"
+    },
+    {
+      "name": "player-detail",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "click": 14
+        },
+        {
+          "click": 46
+        },
+        {
+          "click": 1
+        },
+        {
+          "hover": 20
+        }
+      ],
+      "file": "xinventories-player-detail"
+    },
+    {
+      "name": "player-inventory",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "click": 14
+        },
+        {
+          "click": 46
+        },
+        {
+          "click": 1
+        },
+        {
+          "click": 20
+        }
+      ],
+      "file": "xinventories-player-inventory",
+      "visual": {
+        "masks": [
+          {
+            "x": 34,
+            "y": 334,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "template-manager",
+      "command": "/xinv gui templates",
+      "steps": [
+        {
+          "hover": 0
+        }
+      ],
+      "file": "xinventories-template-manager",
+      "visual": {
+        "masks": [
+          {
+            "x": 231,
+            "y": 117,
+            "width": 384,
+            "height": 30,
+            "why": "A date and time: the seeded data is moved to the time of the run"
+          }
+        ]
+      }
+    },
+    {
+      "name": "template-editor",
+      "command": "/xinv template edit starter",
+      "file": "xinventories-template-editor",
+      "visual": {
+        "masks": [
+          {
+            "x": 34,
+            "y": 334,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "group-browser",
+      "command": "/xinv gui groups",
+      "steps": [
+        {
+          "hover": 2
+        }
+      ],
+      "file": "xinventories-group-browser",
+      "visual": {
+        "masks": [
+          {
+            "x": 21,
+            "y": 49,
+            "width": 77,
+            "height": 74,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          },
+          {
+            "x": 75,
+            "y": 319,
+            "width": 77,
+            "height": 74,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bulk-operations",
+      "command": "/xinv gui bulk",
+      "file": "xinventories-bulk-operations",
+      "visual": {
+        "masks": [
+          {
+            "x": 358,
+            "y": 118,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "inventory-search",
+      "command": "/xinv gui search",
+      "file": "xinventories-inventory-search",
+      "visual": {
+        "masks": [
+          {
+            "x": 249,
+            "y": 117,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "search-results",
+      "command": "/xinv gui search material TORCH",
+      "steps": [
+        {
+          "click": 11
+        },
+        {
+          "hover": 0
+        }
+      ],
+      "file": "xinventories-search-results"
+    },
+    {
+      "name": "player-lookup",
+      "command": "/xinv gui lookup",
+      "file": "xinventories-player-lookup"
+    },
+    {
+      "name": "inventory-editor",
+      "command": "/xinv gui editor Steve survival",
+      "steps": [
+        {
+          "hover": 38
+        }
+      ],
+      "file": "xinventories-inventory-editor",
+      "visual": {
+        "masks": [
+          {
+            "x": 33,
+            "y": 63,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          },
+          {
+            "x": 88,
+            "y": 64,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "compare",
+      "command": "/xinv gui compare Alex Steve survival",
+      "file": "xinventories-compare",
+      "visual": {
+        "masks": [
+          {
+            "x": 303,
+            "y": 117,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          },
+          {
+            "x": 358,
+            "y": 118,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "version-browser",
+      "command": "/xinv gui versions Alex",
+      "steps": [
+        {
+          "hover": 10
+        }
+      ],
+      "file": "xinventories-version-browser",
+      "visual": {
+        "masks": [
+          {
+            "x": 225,
+            "y": 141,
+            "width": 384,
+            "height": 30,
+            "why": "A date and time: the seeded data is moved to the time of the run"
+          }
+        ]
+      }
+    },
+    {
+      "name": "version-preview",
+      "command": "/xinv gui versions Alex",
+      "steps": [
+        {
+          "click": 11
+        }
+      ],
+      "file": "xinventories-version-preview",
+      "visual": {
+        "masks": [
+          {
+            "x": 162,
+            "y": 27,
+            "width": 318,
+            "height": 27,
+            "why": "The title's date and time: the seeded data is moved to the time of the run"
+          },
+          {
+            "x": 33,
+            "y": 63,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          },
+          {
+            "x": 142,
+            "y": 64,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          },
+          {
+            "x": 88,
+            "y": 64,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          },
+          {
+            "x": 88,
+            "y": 334,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "death-recovery",
+      "command": "/xinv gui deaths Alex",
+      "steps": [
+        {
+          "hover": 10
+        }
+      ],
+      "file": "xinventories-death-recovery",
+      "visual": {
+        "masks": [
+          {
+            "x": 225,
+            "y": 141,
+            "width": 384,
+            "height": 30,
+            "why": "A date and time: the seeded data is moved to the time of the run"
+          }
+        ]
+      }
+    },
+    {
+      "name": "death-preview",
+      "command": "/xinv gui deaths Alex",
+      "steps": [
+        {
+          "click": 10
+        }
+      ],
+      "file": "xinventories-death-preview",
+      "visual": {
+        "masks": [
+          {
+            "x": 132,
+            "y": 27,
+            "width": 318,
+            "height": 27,
+            "why": "The title's date and time: the seeded data is moved to the time of the run"
+          },
+          {
+            "x": 33,
+            "y": 63,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          },
+          {
+            "x": 142,
+            "y": 64,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          },
+          {
+            "x": 88,
+            "y": 64,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          },
+          {
+            "x": 88,
+            "y": 334,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "lock-manager",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "click": 28
+        },
+        {
+          "hover": 10
+        }
+      ],
+      "file": "xinventories-lock-manager",
+      "visual": {
+        "masks": [
+          {
+            "x": 312,
+            "y": 171,
+            "width": 384,
+            "height": 30,
+            "why": "A date and time: the seeded data is moved to the time of the run"
+          },
+          {
+            "x": 297,
+            "y": 201,
+            "width": 126,
+            "height": 30,
+            "why": "The lock's countdown (minutes)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "merge",
+      "command": "/xinv merge gui",
+      "steps": [
+        {
+          "hover": 27
+        }
+      ],
+      "file": "xinventories-merge",
+      "visual": {
+        "masks": [
+          {
+            "x": 88,
+            "y": 276,
+            "width": 120,
+            "height": 54,
+            "why": "Items with an enchantment glint behind the translucent tooltip"
+          }
+        ]
+      }
+    },
+    {
+      "name": "economy",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "click": 29
+        },
+        {
+          "hover": 10
+        }
+      ],
+      "file": "xinventories-economy"
+    },
+    {
+      "name": "economy-group",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "click": 29
+        },
+        {
+          "click": 10
+        },
+        {
+          "hover": 10
+        }
+      ],
+      "file": "xinventories-economy-group"
+    },
+    {
+      "name": "statistics",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "click": 30
+        }
+      ],
+      "file": "xinventories-statistics",
+      "visual": {
+        "masks": [
+          {
+            "x": 142,
+            "y": 280,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "audit-log",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "click": 30
+        },
+        {
+          "click": 37
+        },
+        {
+          "hover": 10
+        }
+      ],
+      "file": "xinventories-audit-log",
+      "visual": {
+        "masks": [
+          {
+            "x": 147,
+            "y": 141,
+            "width": 384,
+            "height": 30,
+            "why": "A date and time: the seeded data is moved to the time of the run"
+          },
+          {
+            "x": 210,
+            "y": 126,
+            "width": 186,
+            "height": 12,
+            "why": "Items with an enchantment glint behind the translucent tooltip"
+          }
+        ]
+      }
+    },
+    {
+      "name": "backup-manager",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "click": 31
+        },
+        {
+          "hover": 10
+        }
+      ],
+      "file": "xinventories-backup-manager",
+      "visual": {
+        "masks": [
+          {
+            "x": 231,
+            "y": 141,
+            "width": 384,
+            "height": 30,
+            "why": "A date and time: the seeded data is moved to the time of the run"
+          },
+          {
+            "x": 228,
+            "y": 171,
+            "width": 102,
+            "height": 30,
+            "why": "The backup's size: its stored times are moved to the time of the run"
+          }
+        ]
+      }
+    },
+    {
+      "name": "import-wizard",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "click": 32
+        },
+        {
+          "hover": 22
+        }
+      ],
+      "file": "xinventories-import-wizard"
+    },
+    {
+      "name": "export-tool",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "click": 33
+        }
+      ],
+      "file": "xinventories-export-tool"
+    },
+    {
+      "name": "shared-slots",
+      "command": "/xinv gui",
+      "steps": [
+        {
+          "click": 34
+        },
+        {
+          "hover": 44
+        }
+      ],
+      "file": "xinventories-shared-slots"
+    },
+    {
+      "name": "self-view",
+      "command": "/xinv mine view creative",
+      "file": "xinventories-self-view"
+    },
+    {
+      "name": "vault",
+      "command": "/xinv vault Steve",
+      "steps": [
+        {
+          "hover": 2
+        }
+      ],
+      "file": "xinventories-vault",
+      "visual": {
+        "masks": [
+          {
+            "x": 285,
+            "y": 207,
+            "width": 384,
+            "height": 30,
+            "why": "A date and time: the seeded data is moved to the time of the run"
+          },
+          {
+            "x": 33,
+            "y": 63,
+            "width": 54,
+            "height": 54,
+            "why": "An animated item (an enchantment glint or an animated texture)"
+          }
+        ]
+      }
+    }
+  ]
+}

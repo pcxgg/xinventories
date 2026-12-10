@@ -144,6 +144,41 @@ cd ../xInventories
 
 In CI, every job runs `.github/actions/bootstrap-forks` before its first Gradle step. It builds `pcxgg/MockBukkit` (for the jobs that run the unit tests) at a pinned commit, and the test kit from the private repository `github.com/pcxgg/plugwright-kit` (branch `pcx/test-kit`, pinned commit `7413f3304da9`, which builds `3.2.0-pcx.1`) with the repository's read-only deploy key, the secret `PLUGWRIGHT_KIT_KEY`, which each workflow passes to the action as an input. The key is written to a file only the runner user can read, used through `GIT_SSH_COMMAND` with `IdentitiesOnly` and github.com's published host keys pinned, never printed, and deleted in a step that always runs. Both are published to Maven local. The kit is never cached: any run of this repository can restore a cache entry written on the default branch, a pull request from a fork included, so no job that has the kit saves a cache. Each job decides whether it has the key before `setup-gradle`, whose cache is read-only in a job with the kit (and on any branch but `main`); MockBukkit's cache (`~/.m2/repository/org/mockbukkit` only) is saved only by a job without the kit; CodeQL's dependency caching is off. `.github/scripts/check_caches.py` (run by the Build workflow, with `--self-test`) checks every workflow for this and lists what each saving step would save, and the `cache-guard` action, the last step of every Gradle job, lists the paths and fails the job if a saving step would hold the kit. On a push to `main` the Build workflow's `warm-cache` job builds without the key and is the one job that saves the Gradle cache. Without the key (a pull request from a fork, Dependabot) the kit's steps are skipped with a notice, and the build and the unit tests run without it; the Build, Test, Lint, Coverage, Documentation and matrix workflows have a `without-test-kit` input for `workflow_dispatch` that runs them that way with the key present. No CI job runs the end-to-end suites: the runner is linked by a `file:` path, so before one is added, publish the fork's runner (`@plugwright/runner` 3.2.0-pcx.1) to an npm registry or vendor it into this repository, and point `package.json` at that.
 
+## Real-client tests
+
+The bot suites prove what the plugin does, not what the real Minecraft client makes of it: a menu
+can pass every bot test and still be cut off or mis-coloured, and a bot can fail on a packet the
+real client reads fine (the two Spigot sign menus above). Two Gradle tasks drive the real 26.3
+client through the screenshot kit (`../screenshot-kit`, or `-PscreenshotKit=<dir>`; its README,
+"Real-client testing"). They run locally and before a release, never in CI: they need the
+software renderer, about 3 GB of memory and a few minutes.
+
+| Task | What it does | Fails when |
+| --- | --- | --- |
+| `e2eClientSmoke` | Starts Paper 26.3 with this build's jar, joins as Mira with the real client and opens every shot of `src/test/e2e/client/shots.json` and every menu of the crawler's map (`src/test/e2e/snapshots/menus.menu.json`; `PLAYER` is Alex, the two entries that need a `nether` group are skipped), taking no pictures. | The client is kicked or disconnected, logs an error or a packet, decoding or missing-resource warning; a menu does not open; the server logs an `ERROR`, or a `WARN` naming the plugin with an exception. |
+| `e2eClientVisual` | Takes every picture of the shot list and compares it with `src/test/e2e/client-snapshots/<file>.png`. | A picture changed outside its masks, or has no approved image. |
+| `e2eClientSeed` | Makes the sample data both use (`src/test/e2e/client/seed.py make`): the real client plays Alex, Steve, Jonas and Mira (items, snapshots, deaths, an arena visit with confiscations, templates, two staff edits), the console sets balances, locks, a backup, exports and bulk operations. About 5 minutes; up to date until the jar or the seed changes. | The server or a client session fails. |
+
+Each run copies the seeded folder into a fresh server folder (`seed.py copy`, the kit's
+`--before-start`) and moves every stored time so that the newest seeded event was 2 h 20 min ago:
+ages ("2 hours ago") and the lock countdown are then the same in every run. The dates themselves
+still change, so the shot list masks them, together with items whose enchantment glint or compass
+needle moves and the size of the backup; every mask says why. Inventory saves and loads are not
+in the audit log by default, so the audit log shot shows Mira's staff edit.
+
+Reports: `build/reports/real-client/smoke/` (`smoke-report.md`, `smoke-junit.xml`, a screenshot per
+failed check in `failures/`) and `build/reports/real-client/visual/` (`visual/visual-report.md`,
+`visual-junit.xml`, and for each changed shot `visual/<file>/diff.png`: expected, actual and the
+changed pixels). After a wanted change: read the report and every `diff.png`, then
+`./gradlew e2eClientVisual -PclientUpdate` and commit the changed images with the change. The docs
+screenshots are these images.
+
+Port: the block's +3 (25603, the matrix's, which never runs at the same time), `-Pe2eClientPort`;
+display `:86`, `-Pe2eClientDisplay`. The kit refuses a port or display in use and stops only what it
+started. Other 26.3 servers: `-Pe2eClientServerJar=<jar>`, for example the Spigot jar of the e2e
+suites (`~/.gradle/caches/xinventories-e2e-servers/buildtools/spigot-26.3.jar`); the seed is then
+made on that server too (`build/real-client/seed-<jar name>`).
+
 ## Tools
 
 - **JUnit 5** - Test framework

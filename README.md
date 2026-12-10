@@ -810,7 +810,10 @@ softdepend: [xInventories]
 ### Tests
 
 How to run the unit tests and the end-to-end suite, the forked test tools they need, and what each
-suite covers: [docs/TESTING.md](docs/TESTING.md).
+suite covers: [docs/TESTING.md](docs/TESTING.md). `./gradlew e2eClientSmoke` and `e2eClientVisual`
+open every menu with the real Minecraft client (the screenshot kit, checked out next to this
+repository) and compare it with the approved pictures in `src/test/e2e/client-snapshots/`; they
+run locally before a release, not in CI.
 
 ## Releasing
 

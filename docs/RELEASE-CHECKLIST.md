@@ -34,6 +34,15 @@ Ports, the throwaway database and the Spigot jars each task needs are in docs/TE
 - [ ] `./gradlew plugwrightTestProxy` (Velocity 4.3.1 with the companion, a Paper and a Folia
       backend on one MariaDB) passes, and once with `-Pe2eVelocity=3.4.0`, the oldest Velocity the
       companion claims.
+- [ ] The real-client tests (the screenshot kit next to this repository, `../screenshot-kit`;
+      local only, not in CI; docs/TESTING.md, "Real-client tests"): `./gradlew e2eClientSmoke`
+      (every shot and every menu of the crawler's map opened by the real Minecraft 26.3 client on
+      Paper 26.3: no kick, no client or server error) and `./gradlew e2eClientVisual` (every
+      picture the same as its approved image in `src/test/e2e/client-snapshots/`; after a wanted
+      menu change read `visual-report.md` and each `diff.png`, then approve with `-PclientUpdate`
+      and commit the images). Once more `e2eClientSmoke` with
+      `-Pe2eClientServerJar=<Spigot 26.3 jar>`: the real client opens the two sign menus the bots
+      cannot read on Spigot. The docs screenshots are copied from the approved images.
 - [ ] Before a release that touched saving, loading, caching or the network handoff:
       `./gradlew e2eSoak -Pplugwright.env=local` (30 minutes on Paper) ends with the heap trend
       flat, not INCONCLUSIVE.

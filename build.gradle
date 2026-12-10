@@ -447,6 +447,76 @@ runServer {
     minecraftVersion '26.3'
 }
 
+// ------------------------------------------------------------------ real-client tests
+//
+// The real Minecraft 26.3 client (the screenshot kit, ../screenshot-kit or -PscreenshotKit=<dir>)
+// joins a local Paper 26.3 server running this build's jar. Local and before a release, not in CI:
+// it needs the software renderer, about 3 GB of memory and a few minutes.
+//   ./gradlew e2eClientSmoke    opens every menu of src/test/e2e/client/shots.json and of the
+//       crawler's map (src/test/e2e/snapshots/menus.menu.json); fails on a kick, a client or server
+//       error or a menu that does not open
+//   ./gradlew e2eClientVisual   compares every picture with the approved one in
+//       src/test/e2e/client-snapshots; -PclientUpdate writes the new pictures there instead
+// Both run on the sample data of src/test/e2e/client/seed.py, made by e2eClientSeed (the real
+// client plays four players, about 5 minutes; again only when the jar or the seed changed).
+// -Pe2eClientServerJar=<jar> runs another 26.3 server, such as the Spigot jar of the e2e suites
+// (~/.gradle/caches/xinventories-e2e-servers/buildtools/spigot-26.3.jar).
+// Reports: build/reports/real-client/<smoke|visual>/ (JUnit XML and Markdown).
+// Port: the matrix's (+3 of the block), which never runs at the same time; display :86 by default
+// (-Pe2eClientPort, -Pe2eClientDisplay). Above the test-kit gate: these tasks do not need plugwright.
+def screenshotKit = file(findProperty('screenshotKit') ?: "${rootDir}/../screenshot-kit")
+def clientBlock = (findProperty('e2eBlock') ?: '25600') as int
+def clientPort = (findProperty('e2eClientPort') ?: (clientBlock + 3).toString()) as int
+def clientDisplay = (findProperty('e2eClientDisplay') ?: ':86').toString()
+def clientServerJar = findProperty('e2eClientServerJar')?.toString()
+def clientShots = file('src/test/e2e/client/shots.json')
+def clientSeed = file('src/test/e2e/client/seed.py')
+def clientSnapshots = file('src/test/e2e/client-snapshots')
+def clientMap = file('src/test/e2e/snapshots/menus.menu.json')
+def clientSeedDir = layout.buildDirectory.dir(clientServerJar ? "real-client/seed-${file(clientServerJar).name - '.jar'}" : 'real-client/seed')
+def shadedJar = tasks.named('shadowJar').flatMap { it.archiveFile }
+def clientServerArgs = clientServerJar ? ['--server-jar', file(clientServerJar).path] : []
+tasks.register('e2eClientSeed', Exec) {
+    group = 'verification'
+    description = 'Makes the sample data of the real-client tests by playing with the real client.'
+    dependsOn tasks.named('shadowJar')
+    inputs.file(shadedJar)
+    inputs.file(clientSeed)
+    inputs.property('serverJar', clientServerJar ?: 'paper')
+    outputs.dir(clientSeedDir)
+    environment 'SCREENSHOT_KIT', screenshotKit.path
+    executable 'python3'
+    argumentProviders.add({
+        ['-I', clientSeed.path, 'make', clientSeedDir.get().asFile.path, '--kit', screenshotKit.path,
+         '--plugin', shadedJar.get().asFile.path, '--port', clientPort.toString(), '--display', clientDisplay] +
+            (clientServerJar ? ['--paper-jar', file(clientServerJar).path] : [])
+    } as CommandLineArgumentProvider)
+}
+['smoke', 'visual'].each { mode ->
+    def out = layout.buildDirectory.dir("reports/real-client/${mode}")
+    def server = layout.buildDirectory.dir("real-client/server-${mode}")
+    tasks.register("e2eClient${mode.capitalize()}", Exec) {
+        group = 'verification'
+        description = mode == 'smoke' ? 'Opens every menu with the real client.' : 'Compares menus seen by the real client with the approved images.'
+        dependsOn tasks.named('shadowJar'), tasks.named('e2eClientSeed')
+        inputs.file(shadedJar)
+        outputs.upToDateWhen { false }
+        workingDir screenshotKit
+        def modeArgs = mode == 'smoke' ? ['--smoke', '--menu-map', clientMap.path]
+                : ['--visual', clientSnapshots.path] + (project.hasProperty('clientUpdate') ? ['--update'] : [])
+        argumentProviders.add({
+            ['scripts/shoot.sh'] + modeArgs + clientServerArgs + [
+                '--fresh-server', '--server-dir', server.get().asFile.path,
+                '--before-start', "python3 -I ${clientSeed.path} copy ${clientSeedDir.get().asFile.path}",
+                '--approve-command', './gradlew e2eClientVisual -PclientUpdate',
+                '--plugin', shadedJar.get().asFile.path, '--username', 'Mira',
+                '--shots', clientShots.path, '--out', out.get().asFile.path,
+                '--port', clientPort.toString(), '--display', clientDisplay]
+        } as CommandLineArgumentProvider)
+        executable 'bash'
+    }
+}
+
 if (gradle.ext.pcxTestKit) {
     apply plugin: 'io.github.drownek.plugwright'
     apply from: 'gradle/e2e.gradle'

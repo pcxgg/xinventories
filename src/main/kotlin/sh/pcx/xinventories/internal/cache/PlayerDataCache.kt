@@ -64,6 +64,13 @@ class PlayerDataCache(config: CacheConfig) {
     }
 
     /**
+     * The save of this slot not written to storage yet, or null. Never evicted or expired; see the
+     * class comment for what removes it.
+     */
+    fun getPending(uuid: UUID, group: String, gameMode: GameMode?): PlayerData? =
+        pending[makeKey(uuid, group, gameMode)]
+
+    /**
      * Gets player data from cache, loading from source if not present.
      *
      * @param uuid Player UUID

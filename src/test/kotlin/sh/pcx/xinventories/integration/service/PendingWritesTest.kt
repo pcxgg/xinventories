@@ -5,8 +5,10 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.bukkit.GameMode
 import org.junit.jupiter.api.AfterEach
@@ -26,6 +28,7 @@ import sh.pcx.xinventories.internal.config.FeaturesConfig
 import sh.pcx.xinventories.internal.config.MainConfig
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.service.StorageService
+import sh.pcx.xinventories.internal.storage.AllPlayerDataResult
 import sh.pcx.xinventories.internal.storage.ConditionalSaveResult
 import sh.pcx.xinventories.internal.storage.LoadResult
 import sh.pcx.xinventories.internal.storage.Storage
@@ -50,6 +53,7 @@ class PendingWritesTest {
     private lateinit var scope: CoroutineScope
     private lateinit var plugin: XInventories
     private lateinit var storage: Storage
+    private lateinit var configManager: ConfigManager
 
     /** Whether the storage backend is reachable. */
     @Volatile
@@ -70,7 +74,7 @@ class PendingWritesTest {
         Logging.init(Logger.getLogger("PendingWritesTest"), false)
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         plugin = mockk(relaxed = true)
-        val configManager = mockk<ConfigManager>(relaxed = true)
+        configManager = mockk(relaxed = true)
         every { plugin.configManager } returns configManager
         every { configManager.mainConfig } returns MainConfig(
             cache = CacheConfig(enabled = true, maxSize = cacheCap, ttlMinutes = 30, writeBehindSeconds = 3600),
@@ -146,6 +150,87 @@ class PendingWritesTest {
         // Storage took them all: the journal is gone.
         assertFalse(journalFile.exists())
         assertFalse(service.hasJournalledSaves())
+    }
+
+    /** A pending save of a new player, made while storage refuses writes but is still connected. */
+    private suspend fun pendingSave(service: StorageService): PlayerData {
+        storageUp = false
+        val pending = data(UUID.randomUUID())
+        service.savePlayerData(pending)
+        assertTrue(service.isAvailable)
+        return pending
+    }
+
+    /**
+     * Has storage stop answering as soon as the caller waits: queued on the caller's thread, this
+     * runs when a load waits for its read. A read that comes back empty has storage checked; the
+     * health check fails (the backend is down) and protected mode starts.
+     */
+    private fun CoroutineScope.loseStorageAtTheNextWait(service: StorageService): Job {
+        // Stubbed here, not in the job: MockK runs a nested event loop that would run queued work early.
+        coEvery { storage.isHealthy() } returns false
+        coEvery { storage.getAllPlayerUUIDs() } returns emptySet()
+        return launch { runCatching { service.getAllPlayerUUIDs() } }
+    }
+
+    @Test
+    fun `a load of a slot answers a save not written yet when storage is lost while it runs`() = runBlocking {
+        val service = service()
+        val pending = pendingSave(service)
+
+        val losing = loseStorageAtTheNextWait(service)
+        assertSame(pending, service.loadPlayerData(pending.uuid, "survival", GameMode.SURVIVAL))
+        losing.join()
+
+        assertFalse(service.isAvailable)
+        assertSame(pending, service.loadPlayerData(pending.uuid, "survival", GameMode.SURVIVAL))
+    }
+
+    @Test
+    fun `a load of the newest slot answers a save not written yet when storage is lost while it runs`() = runBlocking {
+        val service = service()
+        val pending = pendingSave(service)
+
+        // "Whichever slot of the group was saved last" asks storage too, and storage is lost meanwhile.
+        loseStorageAtTheNextWait(service)
+        assertSame(pending, service.loadPlayerData(pending.uuid, "survival", null))
+        assertFalse(service.isAvailable, "storage was lost during the load")
+    }
+
+    @Test
+    fun `a load answers a save not written yet before it asks storage`() = runBlocking {
+        val service = service()
+        storageUp = false
+        val player = UUID.randomUUID()
+        val pending = data(player)
+        service.savePlayerData(pending)
+        service.cache.cleanUp()
+
+        assertSame(pending, service.loadPlayerData(player, "survival", GameMode.SURVIVAL))
+        io.mockk.coVerify(exactly = 0) { storage.loadPlayerDataResult(any(), any(), any()) }
+    }
+
+    @Test
+    fun `loading every record of a player includes saves not written yet with caching off`() = runBlocking {
+        every { configManager.mainConfig } returns MainConfig(
+            cache = CacheConfig(enabled = false),
+            features = FeaturesConfig(asyncSaving = true)
+        )
+        val service = service()
+        // Storage answers, but refuses this write (so it is not lost, and stays connected).
+        coEvery { storage.isHealthy() } returns true
+        storageUp = false
+        val player = UUID.randomUUID()
+        val pending = data(player)
+        val older = data(player).apply { level = 1 }
+        coEvery { storage.loadAllPlayerDataResult(player) } returns
+            AllPlayerDataResult(mapOf("survival_SURVIVAL" to older))
+
+        assertFalse(service.savePlayerData(pending))
+        assertEquals(1, service.cache.getDirtyCount())
+
+        val all = service.loadAllPlayerData(player)
+        assertSame(pending, all.values.single())
     }
 
     @Test

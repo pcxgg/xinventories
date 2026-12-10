@@ -924,7 +924,16 @@ class StorageService(
     }
 
     private suspend fun loadOnce(uuid: UUID, group: String, slot: GameMode?): LoadResult {
-        val result = if (isAvailable) {
+        // Reads look in this order: saves not written yet, the cache, storage. A save not written
+        // yet is the newest copy of its slot there is, so it is answered before anything that
+        // depends on storage: an outage, or one that starts while this read runs, cannot hide it.
+        if (slot != null || isGameModeSeparated(group) == false) {
+            cache.getPending(uuid, group, slot)?.let { pending ->
+                noteLoaded(pending)
+                return LoadResult.Found(pending)
+            }
+        }
+        var result = if (isAvailable) {
             readUnlessLost {
                 try {
                     loadFromCacheOrStorage(uuid, group, slot)
@@ -937,6 +946,11 @@ class StorageService(
             }
         } else {
             loadFromCache(uuid, group, slot)
+        }
+        // Storage was lost while the read waited for it: answer as protected mode does, from the
+        // saves not written yet and the cache, rather than with nothing.
+        if (result is LoadResult.Failed && result.error is StorageUnavailableException) {
+            result = loadFromCache(uuid, group, slot)
         }
         when (result) {
             is LoadResult.Found -> noteLoaded(result.data)
@@ -1082,39 +1096,26 @@ class StorageService(
      */
     suspend fun loadAllPlayerDataResult(uuid: UUID): AllPlayerDataResult {
         requireAvailable()
-        // Check cache first
-        if (cache.isEnabled()) {
-            val cached = cache.getAllForPlayer(uuid)
-            if (cached.isNotEmpty()) {
-                // Load any missing from storage and merge
-                val fromStorage = read("reading the records of $uuid", { STORAGE_FAILURE in it.failures }) {
-                    storage.loadAllPlayerDataResult(uuid)
-                }
-                // Cache keys carry the uuid; report entries under the same slot keys storage uses.
-                val merged = cached.values.associateByTo(mutableMapOf()) { PlayerDataSerializer.slotKey(it) }
-
-                fromStorage.data.forEach { (key, data) ->
-                    if (!merged.containsKey(key)) {
-                        merged[key] = data
-                        cache.put(data)
-                    }
-                }
-
-                return AllPlayerDataResult(merged, fromStorage.failures)
-            }
-        }
-
-        // Load from storage
-        val result = read("reading the records of $uuid", { STORAGE_FAILURE in it.failures }) {
+        val fromStorage = read("reading the records of $uuid", { STORAGE_FAILURE in it.failures }) {
             storage.loadAllPlayerDataResult(uuid)
         }
-
-        // Populate cache
-        if (cache.isEnabled()) {
-            result.data.values.forEach { cache.put(it) }
+        // Saves not written yet and cached entries win over what storage holds. They are looked up
+        // after the storage read, so a save made while it ran is seen too, and with caching off
+        // as well: saves not written yet are held then too.
+        val cached = cache.getAllForPlayer(uuid)
+        if (cached.isEmpty()) {
+            fromStorage.data.values.forEach { cache.put(it) }
+            return fromStorage
         }
-
-        return result
+        // Cache keys carry the uuid; report entries under the same slot keys storage uses.
+        val merged = cached.values.associateByTo(mutableMapOf()) { PlayerDataSerializer.slotKey(it) }
+        fromStorage.data.forEach { (key, data) ->
+            if (!merged.containsKey(key)) {
+                merged[key] = data
+                cache.put(data)
+            }
+        }
+        return AllPlayerDataResult(merged, fromStorage.failures)
     }
 
     /**

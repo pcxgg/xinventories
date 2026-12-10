@@ -23,5 +23,5 @@ test('op opens the admin GUI and navigates to the group list', LOCAL_ONLY, async
     await expect(survival).toHaveLore('Worlds: 2');
     const nether = groups.locator(i => i.name === 'chest' && i.displayName.includes('nether'));
     await expect(nether).toHaveLore('Worlds: 1');
-    await expect(groups.locator(i => i.displayName.includes('Page 1/1'))).toHaveLore('2 total groups');
+    await expect(groups.locator(i => i.displayName.includes('Page 1 of 1'))).toHaveLore('2 total groups');
 });

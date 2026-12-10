@@ -1,6 +1,7 @@
 package sh.pcx.xinventories.internal.gui.menu
 
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.util.Labels
 import sh.pcx.xinventories.internal.gui.AbstractGUI
 import sh.pcx.xinventories.internal.gui.GUIComponents
 import sh.pcx.xinventories.internal.gui.GUIItem
@@ -64,7 +65,7 @@ class MergePreviewGUI(
     private fun setupHeaderRow() {
         // Fill header with decorative glass
         for (i in 0..8) {
-            setItem(i, GUIComponents.filler(Material.BLUE_STAINED_GLASS_PANE))
+            setItem(i, GUIComponents.filler())
         }
 
         // Player info
@@ -86,7 +87,7 @@ class MergePreviewGUI(
         // Strategy info
         setItem(4, GUIItemBuilder()
             .material(Material.COMPARATOR)
-            .name(messages.get("gui-merge-strategy", "strategy" to pendingMerge.strategy.name.toString()))
+            .name(messages.get("gui-merge-strategy", "strategy" to strategyName()))
             .lore(getStrategyDescription())
             .build()
         )
@@ -276,8 +277,8 @@ class MergePreviewGUI(
         val displayItem = item.clone()
         val meta = displayItem.itemMeta!!
         val existingLore = meta.lore() ?: mutableListOf()
-        existingLore.add(Component.empty())
-        existingLore += loreOf("gui-merge-conflict-source", "slot" to slot.toString())
+        if (existingLore.isNotEmpty()) existingLore.add(Component.empty())
+        existingLore += loreOf("gui-merge-conflict-source", "slot" to (slot + 1).toString())
         meta.lore(existingLore)
         displayItem.itemMeta = meta
 
@@ -292,8 +293,8 @@ class MergePreviewGUI(
         val displayItem = item.clone()
         val meta = displayItem.itemMeta!!
         val existingLore = meta.lore() ?: mutableListOf()
-        existingLore.add(Component.empty())
-        existingLore += loreOf("gui-merge-conflict-target", "slot" to slot.toString())
+        if (existingLore.isNotEmpty()) existingLore.add(Component.empty())
+        existingLore += loreOf("gui-merge-conflict-target", "slot" to (slot + 1).toString())
         meta.lore(existingLore)
         displayItem.itemMeta = meta
 
@@ -321,7 +322,8 @@ class MergePreviewGUI(
 
         return GUIItemBuilder()
             .material(material)
-            .name(messages.get("gui-merge-slot", "slot" to conflict.slot.toString(), "status" to statusText).colorIfAbsent(
+            // Slots are counted from 1 for people, as the player's inventory screen has no numbers.
+            .name(messages.get("gui-merge-slot", "slot" to (conflict.slot + 1).toString(), "status" to statusText).colorIfAbsent(
                 when (conflict.resolution) {
                     ConflictResolution.PENDING -> NamedTextColor.GOLD
                     ConflictResolution.KEEP_SOURCE -> NamedTextColor.AQUA
@@ -329,7 +331,13 @@ class MergePreviewGUI(
                     ConflictResolution.COMBINE -> NamedTextColor.YELLOW
                 }
             ))
-            .lore(messages.lines("gui-merge-lore-source-x-target", "source" to (conflict.sourceItem?.type?.name ?: messages.getRaw("gui-merge-empty")), "source_amount" to (conflict.sourceItem?.amount ?: 0).toString(), "target" to (conflict.targetItem?.type?.name ?: messages.getRaw("gui-merge-empty")), "target_amount" to (conflict.targetItem?.amount ?: 0).toString()))
+            .lore(loreOf("gui-merge-lore-source-x-target",
+                "source_amount" to (conflict.sourceItem?.amount ?: 0).toString(),
+                "target_amount" to (conflict.targetItem?.amount ?: 0).toString()).map { line ->
+                // Minecraft's own item names, in the viewer's language
+                val empty = messages.getRaw("gui-merge-empty")
+                Labels.withItem(Labels.withItem(line, conflict.sourceItem?.type, empty, "{source}"), conflict.targetItem?.type, empty, "{target}")
+            })
             .onClick { event ->
                 val player = event.whoClicked as Player
                 val nextResolution = when (conflict.resolution) {
@@ -352,6 +360,13 @@ class MergePreviewGUI(
 
     private fun countItems(inventory: Map<Int, ItemStack>): Int {
         return inventory.values.sumOf { it.amount }
+    }
+
+    private fun strategyName(): String = when (pendingMerge.strategy) {
+        sh.pcx.xinventories.internal.service.MergeStrategy.COMBINE -> messages.getRaw("label-merge-strategy-combine")
+        sh.pcx.xinventories.internal.service.MergeStrategy.REPLACE -> messages.getRaw("label-merge-strategy-replace")
+        sh.pcx.xinventories.internal.service.MergeStrategy.KEEP_HIGHER -> messages.getRaw("label-merge-strategy-keep-higher")
+        sh.pcx.xinventories.internal.service.MergeStrategy.MANUAL -> messages.getRaw("label-merge-strategy-manual")
     }
 
     private fun getStrategyDescription(): List<Component> {

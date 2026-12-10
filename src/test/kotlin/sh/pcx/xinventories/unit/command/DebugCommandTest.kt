@@ -618,7 +618,7 @@ class DebugCommandTest {
             verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Player Debug") && it.contains("TargetPlayer") } }) }
             verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("UUID") } }) }
             verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("World") } }) }
-            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("GameMode") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Gamemode") } }) }
         }
 
         @Test
@@ -759,7 +759,7 @@ class DebugCommandTest {
             debugCommand.execute(plugin, sender, arrayOf("player", "Target"))
 
             verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Snapshot Group") && it.contains("survival") } }) }
-            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Snapshot GameMode") && it.contains("CREATIVE") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Snapshot gamemode") && it.contains("CREATIVE") } }) }
             verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Snapshot Items") && it.contains("42") } }) }
             verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Snapshot Time") } }) }
         }
@@ -866,7 +866,7 @@ class DebugCommandTest {
 
             debugCommand.execute(plugin, sender, arrayOf("player", "Target"))
 
-            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("GameMode") && it.contains("ADVENTURE") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Gamemode") && it.contains("ADVENTURE") } }) }
         }
     }
 

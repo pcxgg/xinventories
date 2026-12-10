@@ -42,8 +42,6 @@ class BackupManagerGUI(
 ) {
     companion object {
         private const val BACKUPS_PER_PAGE = 21
-        private val DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-            .withZone(ZoneId.systemDefault())
     }
 
     private var backups: List<BackupMetadata> = emptyList()
@@ -111,10 +109,6 @@ class BackupManagerGUI(
             .material(Material.LAVA_BUCKET)
             .name(messages.get("gui-backups-cleanup-old-backups"))
             .lore(messages.lines("gui-backups-cleanup-old-backups-lore", "max" to plugin.configManager.mainConfig.backup.maxBackups.toString()))
-            .onClick { event ->
-                val player = event.whoClicked as Player
-                messages.sendRaw(player, "gui-backups-cleanup-automatic")
-            }
             .build()
         )
     }
@@ -148,14 +142,15 @@ class BackupManagerGUI(
 
     private fun createBackupItem(backup: BackupMetadata): GUIItem {
         val material = if (backup.compressed) Material.CHEST_MINECART else Material.CHEST
-        val dateStr = DATE_FORMATTER.format(backup.timestamp)
+        val dateStr = dateTime(backup.timestamp)
 
         return GUIItemBuilder()
             .material(material)
             .name(Component.text(backup.name, NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false))
-            .lore(messages.lines("gui-backups-entry-lore",
+            // A backup from before 1.3.1 does not say how many players it holds: no line for it.
+            .lore(messages.lines(if (backup.playerCount >= 0) "gui-backups-entry-lore" else "gui-backups-entry-lore-no-count",
                 "date" to dateStr, "size" to backup.sizeBytes.toReadableSize(),
-                "players" to if (backup.playerCount >= 0) backup.playerCount.toString() else messages.getRaw("gui-backups-unknown"),
+                "players" to backup.playerCount.toString(),
                 "compressed" to messages.getRaw(if (backup.compressed) "gui-yes" else "gui-no")))
             .onClick { event ->
                 val player = event.whoClicked as Player
@@ -180,7 +175,7 @@ class BackupManagerGUI(
             .material(Material.NETHER_STAR)
             .name(messages.get("gui-backups-restore-backup"))
             .lore(messages.lines("gui-backups-restore-lore",
-                "backup" to backup.name, "date" to DATE_FORMATTER.format(backup.timestamp)))
+                "backup" to backup.name, "date" to dateTime(backup.timestamp)))
             .build()
         )
 
@@ -217,7 +212,7 @@ class BackupManagerGUI(
             .material(Material.TNT)
             .name(messages.get("gui-backups-delete-backup"))
             .lore(messages.lines("gui-backups-delete-confirm-lore",
-                "backup" to backup.name, "date" to DATE_FORMATTER.format(backup.timestamp)))
+                "backup" to backup.name, "date" to dateTime(backup.timestamp)))
             .build()
         )
 

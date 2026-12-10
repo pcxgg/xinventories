@@ -15,6 +15,8 @@ import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
+import sh.pcx.xinventories.internal.util.HistoryText
+import java.time.Instant
 
 /**
  * Abstract base class for GUI implementations.
@@ -38,6 +40,9 @@ abstract class AbstractGUI(
     protected fun loreOf(key: String, vararg placeholders: Pair<String, String>): List<Component> =
         messages.lines(key, *placeholders).map { it.colorIfAbsent(NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false) }
     protected var inventory: Inventory? = null
+
+    /** [time] as every menu writes a date: the messages' pattern, the server's time zone, named. */
+    protected fun dateTime(time: Instant): String = HistoryText.dateTime(messages, null, time)
 
     override fun createInventory(player: Player): Inventory {
         // Use a custom holder so the inventory carries its own GUI identity. Event handlers can then

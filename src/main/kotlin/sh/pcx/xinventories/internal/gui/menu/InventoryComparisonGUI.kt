@@ -9,6 +9,7 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.util.Labels
 import sh.pcx.xinventories.internal.gui.AbstractGUI
 import sh.pcx.xinventories.internal.gui.GUIComponents
 import sh.pcx.xinventories.internal.gui.GUIItem
@@ -65,12 +66,12 @@ class InventoryComparisonGUI(
     private fun setupItems() {
         // Fill background
         for (i in 0 until size) {
-            setItem(i, GUIComponents.filler(Material.BLACK_STAINED_GLASS_PANE))
+            setItem(i, GUIComponents.filler())
         }
 
         // Divider column (column 4)
         for (row in 0 until 5) {
-            setItem(row, 4, GUIComponents.filler(Material.WHITE_STAINED_GLASS_PANE))
+            setItem(row, 4, GUIComponents.filler())
         }
 
         // Player info headers
@@ -233,7 +234,7 @@ class InventoryComparisonGUI(
         // GameMode selector
         setItem(5, 4, GUIItemBuilder()
             .material(getMaterialForGameMode(gameMode))
-            .name(messages.get("gui-compare-gamemode", "gamemode" to gameMode.toString()))
+            .name(messages.get("gui-compare-gamemode", "gamemode" to Labels.gameMode(messages, gameMode)))
             .lore(messages.lines("gui-compare-gamemode-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
@@ -255,7 +256,7 @@ class InventoryComparisonGUI(
             .material(Material.PLAYER_HEAD)
             .name(Component.text(name, if (hasData) NamedTextColor.GREEN else NamedTextColor.RED))
             .lore(messages.lines(if (hasData) "gui-compare-data-loaded" else "gui-compare-no-data"))
-            .lore(messages.lines("gui-compare-lore-group-gamemode", "group" to groupName.toString(), "gamemode" to gameMode.toString()))
+            .lore(messages.lines("gui-compare-lore-group-gamemode", "group" to groupName.toString(), "gamemode" to Labels.gameMode(messages, gameMode)))
             .build()
     }
 
@@ -267,7 +268,7 @@ class InventoryComparisonGUI(
                 return GUIItemBuilder()
                     .material(Material.RED_STAINED_GLASS_PANE)
                     .name(messages.get("gui-compare-empty"))
-                    .lore(messages.lines("gui-compare-other-has", "item" to otherItem.type.name, "amount" to otherItem.amount.toString()))
+                    .lore(messages.lines("gui-compare-other-has", "amount" to otherItem.amount.toString()).map { Labels.withItem(it, otherItem.type, "") })
                     .build()
             } else {
                 // Both empty
@@ -280,7 +281,7 @@ class InventoryComparisonGUI(
         val meta = itemClone.itemMeta!!
 
         val lore = meta.lore()?.toMutableList() ?: mutableListOf()
-        lore.add(Component.empty())
+        if (lore.isNotEmpty()) lore.add(Component.empty())
         lore += loreOf("gui-compare-heading")
 
         if (otherItem == null || otherItem.type.isAir) {
@@ -301,7 +302,7 @@ class InventoryComparisonGUI(
             lore += loreOf("gui-compare-differ-metadata")
         } else {
             // Different item entirely
-            lore += loreOf("gui-compare-differ-type", "item" to otherItem.type.name)
+            lore += loreOf("gui-compare-differ-type").map { Labels.withItem(it, otherItem.type, "") }
         }
 
         meta.lore(lore)
@@ -316,7 +317,7 @@ class InventoryComparisonGUI(
                 return GUIItemBuilder()
                     .material(Material.RED_STAINED_GLASS_PANE)
                     .name(messages.get("gui-compare-empty-slot-missing", "slot" to slotName))
-                    .lore(messages.lines("gui-compare-lore-other-player-has", "type" to otherItem.type.name.toString()))
+                    .lore(messages.lines("gui-compare-lore-other-player-has").map { Labels.withItem(it, otherItem.type, "", "{type}") })
                     .build()
             }
             return GUIItemBuilder()
@@ -328,7 +329,7 @@ class InventoryComparisonGUI(
         val item = thisItem.clone()
         val meta = item.itemMeta!!
         val lore = meta.lore()?.toMutableList() ?: mutableListOf()
-        lore.add(Component.empty())
+        if (lore.isNotEmpty()) lore.add(Component.empty())
 
         if (otherItem == null || otherItem.type.isAir) {
             lore += loreOf("gui-compare-unique")

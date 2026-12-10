@@ -1,6 +1,7 @@
 package sh.pcx.xinventories.internal.gui.menu
 
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.util.HistoryText
 import sh.pcx.xinventories.internal.gui.AbstractGUI
 import sh.pcx.xinventories.internal.gui.GUIComponents
 import sh.pcx.xinventories.internal.gui.GUIItem
@@ -60,7 +61,6 @@ class ConditionalGroupsGUI(
     private var currentPage: Int = 0
 
     // Date/time formatter
-    private val dateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
     init {
         setupItems()
@@ -134,8 +134,8 @@ class ConditionalGroupsGUI(
                     lore(messages.lines("gui-conditions-no-schedules"))
                 } else {
                     schedules.take(5).forEach { range ->
-                        val start = dateTimeFormatter.format(range.getStartZoned())
-                        val end = dateTimeFormatter.format(range.getEndZoned())
+                        val start = HistoryText.dateTime(messages, null, range.getStartZoned())
+                        val end = HistoryText.dateTime(messages, null, range.getEndZoned())
                         lore(messages.lines("gui-conditions-schedule-entry", "start" to start, "end" to end))
                     }
                     if (schedules.size > 5) {

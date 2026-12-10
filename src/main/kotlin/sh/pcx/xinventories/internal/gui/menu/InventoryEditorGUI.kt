@@ -19,6 +19,7 @@ import sh.pcx.xinventories.api.event.InventoryLoadEvent
 import sh.pcx.xinventories.internal.gui.AbstractGUI
 import sh.pcx.xinventories.internal.gui.GUIComponents
 import sh.pcx.xinventories.internal.gui.GUIItem
+import sh.pcx.xinventories.internal.gui.hideDefaultTooltip
 import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.model.PlayerData
 import sh.pcx.xinventories.internal.util.Logging
@@ -66,6 +67,8 @@ class InventoryEditorGUI(
 
     // Read before the menu opens, without blocking the server thread (see openAfterLoading).
     override fun open(player: Player) = openAfterLoading(player) {
+        // A staff view of someone's inventory (logged with audit.log-views)
+        if (player.uniqueId != targetUUID) plugin.serviceManager.auditService?.logAdminView(player, targetUUID, targetName, groupName)
         loadData()
         setupItems()
     }
@@ -160,7 +163,7 @@ class InventoryEditorGUI(
     private fun setupControlPanel() {
         // Fill bottom row with different color to indicate controls
         for (i in 45..53) {
-            setItem(i, GUIComponents.filler(Material.BLACK_STAINED_GLASS_PANE))
+            setItem(i, GUIComponents.filler())
         }
 
         val target = Bukkit.getPlayer(targetUUID)
@@ -260,7 +263,8 @@ class InventoryEditorGUI(
         val copy = item.clone()
         val meta = copy.itemMeta ?: return copy
         val lore = meta.lore()?.toMutableList() ?: mutableListOf()
-        lore.add(Component.empty())
+        // A blank line only to set "View only" apart from lore the item has.
+        if (lore.isNotEmpty()) lore.add(Component.empty())
         lore += loreOf("gui-editor-view-only")
         meta.lore(lore)
         copy.itemMeta = meta
@@ -269,7 +273,7 @@ class InventoryEditorGUI(
 
     private fun createArmorPlaceholder(name: Component, material: Material): GUIItem {
         val item = ItemStack(material)
-        val meta = item.itemMeta!!
+        val meta = item.itemMeta!!.hideDefaultTooltip()
         meta.displayName(name)
         meta.lore(loreOf("gui-editor-armor-not-editable"))
         item.itemMeta = meta

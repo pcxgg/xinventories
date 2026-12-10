@@ -129,8 +129,8 @@ class MenuTextTest {
         val stamp = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
             .withZone(java.time.ZoneId.systemDefault()).format(taken)
 
-        assertEquals("Preview: $stamp", plain(sh.pcx.xinventories.internal.gui.menu.VersionPreviewGUI(plugin, uuid, "Alex", version).title))
-        assertEquals("Death Preview: $stamp", plain(sh.pcx.xinventories.internal.gui.menu.DeathPreviewGUI(plugin, uuid, "Alex", death).title))
+        assertEquals("Version: $stamp", plain(sh.pcx.xinventories.internal.gui.menu.VersionPreviewGUI(plugin, uuid, "Alex", version).title))
+        assertEquals("Death: $stamp", plain(sh.pcx.xinventories.internal.gui.menu.DeathPreviewGUI(plugin, uuid, "Alex", death).title))
     }
 
     @Test
@@ -153,7 +153,7 @@ class MenuTextTest {
             { WorldManagerGUI(plugin) } to "World Management",
             { PlayerLookupGUI(plugin) } to "Player Lookup",
             { ExportToolGUI(plugin) } to "Export Tool",
-            { ImportWizardGUI(plugin) } to "Import Wizard - Step 1: Detect Sources",
+            { ImportWizardGUI(plugin) } to "Import 1/6: Detect Sources",
         )
         for ((make, title) in menus) {
             val gui = make()

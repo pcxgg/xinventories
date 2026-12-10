@@ -16,6 +16,7 @@ import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.gui.AbstractGUI
 import sh.pcx.xinventories.internal.gui.GUIComponents
 import sh.pcx.xinventories.internal.gui.GUIItem
+import sh.pcx.xinventories.internal.gui.hideDefaultTooltip
 import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.model.DeathRecord
 import sh.pcx.xinventories.internal.util.Logging
@@ -41,8 +42,6 @@ class DeathRecoveryGUI(
     54
 ) {
 
-    private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-        .withZone(ZoneId.systemDefault())
     private val itemsPerPage = 28 // 4 rows x 7 columns
     private var deathRecords: List<DeathRecord> = emptyList()
 
@@ -159,11 +158,11 @@ class DeathRecoveryGUI(
         }
 
         val item = ItemStack(material)
-        val meta = item.itemMeta!!
+        val meta = item.itemMeta!!.hideDefaultTooltip()
 
         meta.displayName(nameOf("gui-deaths-entry", "number" to displayNumber.toString()))
         meta.lore(loreOf("gui-deaths-entry-lore",
-            "time" to dateFormatter.format(deathRecord.timestamp),
+            "time" to dateTime(deathRecord.timestamp),
             "relative" to HistoryText.age(messages, null, deathRecord.timestamp),
             "cause" to HistoryText.deathCause(messages, null, deathRecord),
             "location" to deathRecord.getLocationString(),
@@ -388,12 +387,10 @@ class DeathPreviewGUI(
     private val deathRecord: DeathRecord
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-deaths-preview-title", "time" to HistoryText.stamp(deathRecord.timestamp)),
+    plugin.serviceManager.messageService.get("gui-deaths-preview-title", "time" to HistoryText.stamp(plugin.serviceManager.messageService, deathRecord.timestamp)),
     54
 ) {
 
-    private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-        .withZone(ZoneId.systemDefault())
 
     init {
         setupItems()
@@ -443,7 +440,7 @@ class DeathPreviewGUI(
 
     private fun createArmorPlaceholder(name: Component, material: Material): GUIItem {
         val item = ItemStack(material)
-        val meta = item.itemMeta!!
+        val meta = item.itemMeta!!.hideDefaultTooltip()
         meta.displayName(name)
         item.itemMeta = meta
         return GUIItem(item)
@@ -452,14 +449,14 @@ class DeathPreviewGUI(
     private fun setupInfoPanel() {
         // Fill bottom row
         for (i in 45..53) {
-            setItem(i, GUIComponents.filler(Material.BLACK_STAINED_GLASS_PANE))
+            setItem(i, GUIComponents.filler())
         }
 
         // Death info
         setItem(45, GUIItemBuilder()
             .material(Material.SKELETON_SKULL)
             .name(messages.get("gui-deaths-death-info"))
-            .lore(messages.lines("gui-deaths-death-info-lore", "time" to dateFormatter.format(deathRecord.timestamp), "cause" to HistoryText.deathCause(messages, null, deathRecord), "location" to deathRecord.getLocationString()))
+            .lore(messages.lines("gui-deaths-death-info-lore", "time" to dateTime(deathRecord.timestamp), "cause" to HistoryText.deathCause(messages, null, deathRecord), "location" to deathRecord.getLocationString()))
             .build()
         )
 

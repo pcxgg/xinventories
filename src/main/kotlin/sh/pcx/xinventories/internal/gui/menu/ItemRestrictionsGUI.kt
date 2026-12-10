@@ -1,6 +1,7 @@
 package sh.pcx.xinventories.internal.gui.menu
 
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.util.Labels
 import sh.pcx.xinventories.internal.gui.AbstractGUI
 import sh.pcx.xinventories.internal.gui.GUIComponents
 import sh.pcx.xinventories.internal.gui.GUIItem
@@ -205,6 +206,19 @@ class ItemRestrictionsGUI(
         )
     }
 
+    private fun modeName(mode: RestrictionMode): String = when (mode) {
+        RestrictionMode.BLACKLIST -> messages.getRaw("gui-restrictions-mode-blacklist")
+        RestrictionMode.WHITELIST -> messages.getRaw("gui-restrictions-mode-whitelist")
+        RestrictionMode.NONE -> messages.getRaw("gui-restrictions-mode-disabled")
+    }
+
+    private fun actionName(action: RestrictionViolationAction): String = when (action) {
+        RestrictionViolationAction.REMOVE -> messages.getRaw("label-violation-remove")
+        RestrictionViolationAction.DROP -> messages.getRaw("label-violation-drop")
+        RestrictionViolationAction.PREVENT -> messages.getRaw("label-violation-prevent")
+        RestrictionViolationAction.MOVE_TO_VAULT -> messages.getRaw("label-violation-vault")
+    }
+
     private fun createModeToggleButton(): GUIItem {
         val (material, color, modeName) = when (workingConfig.mode) {
             RestrictionMode.BLACKLIST -> Triple(Material.BLACK_WOOL, NamedTextColor.RED, messages.getRaw("gui-restrictions-mode-blacklist"))
@@ -237,10 +251,10 @@ class ItemRestrictionsGUI(
 
     private fun createViolationActionButton(): GUIItem {
         val (material, actionName, description) = when (workingConfig.onViolation) {
-            RestrictionViolationAction.REMOVE -> Triple(Material.LAVA_BUCKET, "REMOVE", messages.lines("gui-restrictions-action-remove"))
-            RestrictionViolationAction.DROP -> Triple(Material.DROPPER, "DROP", messages.lines("gui-restrictions-action-drop"))
-            RestrictionViolationAction.PREVENT -> Triple(Material.BARRIER, "PREVENT", messages.lines("gui-restrictions-action-prevent"))
-            RestrictionViolationAction.MOVE_TO_VAULT -> Triple(Material.ENDER_CHEST, "MOVE_TO_VAULT", messages.lines("gui-restrictions-action-vault"))
+            RestrictionViolationAction.REMOVE -> Triple(Material.LAVA_BUCKET, actionName(workingConfig.onViolation), messages.lines("gui-restrictions-action-remove"))
+            RestrictionViolationAction.DROP -> Triple(Material.DROPPER, actionName(workingConfig.onViolation), messages.lines("gui-restrictions-action-drop"))
+            RestrictionViolationAction.PREVENT -> Triple(Material.BARRIER, actionName(workingConfig.onViolation), messages.lines("gui-restrictions-action-prevent"))
+            RestrictionViolationAction.MOVE_TO_VAULT -> Triple(Material.ENDER_CHEST, actionName(workingConfig.onViolation), messages.lines("gui-restrictions-action-vault"))
         }
 
         return GUIItemBuilder()
@@ -326,10 +340,14 @@ class ItemRestrictionsGUI(
         val typeColor = if (isStripOnExit) NamedTextColor.LIGHT_PURPLE else NamedTextColor.RED
         val typeName = messages.lines(if (isStripOnExit) "gui-restrictions-type-strip" else "gui-restrictions-type-restricted")
 
+        // An exact material shows Minecraft's name for it (in the viewer's language); a wildcard or
+        // enchantment pattern shows the pattern. The pattern itself, as written in groups.yml, is a line.
+        val exact = displayMaterial != Material.PAPER && displayMaterial.name == pattern
         return GUIItemBuilder()
             .material(displayMaterial)
-            .name(pattern, typeColor)
+            .name(if (exact) Labels.itemName(displayMaterial).color(typeColor) else Component.text(pattern, typeColor))
             .lore(typeName)
+            .lore(messages.lines("gui-restrictions-pattern", "pattern" to pattern))
             .lore(messages.lines("gui-restrictions-lore-left-click-remove"))
             .onClick { event ->
                 when (event.click) {
@@ -380,7 +398,7 @@ class ItemRestrictionsGUI(
         return GUIItemBuilder()
             .material(Material.BOOK)
             .name(messages.get("gui-restrictions-restriction-info"))
-            .lore(messages.lines("gui-restrictions-restriction-info-lore", "mode" to workingConfig.mode.toString(), "patterns" to totalPatterns.toString(), "strip" to stripPatterns.toString(), "action" to workingConfig.onViolation.toString()))
+            .lore(messages.lines("gui-restrictions-restriction-info-lore", "mode" to modeName(workingConfig.mode), "patterns" to totalPatterns.toString(), "strip" to stripPatterns.toString(), "action" to actionName(workingConfig.onViolation)))
             .build()
     }
 

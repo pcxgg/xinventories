@@ -7,7 +7,10 @@ import sh.pcx.xinventories.internal.service.MessageService
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * How long ago a version or death was taken, what it holds and what caused a death, in the
@@ -16,13 +19,37 @@ import java.time.format.DateTimeFormatter
  */
 object HistoryText {
 
-    private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault())
+    private val FALLBACK = "yyyy-MM-dd HH:mm:ss z"
+    private val formatters = ConcurrentHashMap<String, DateTimeFormatter>()
+
+    /** [pattern] (a DateTimeFormatter pattern from a messages file) in the server's time zone. */
+    private fun formatter(pattern: String): DateTimeFormatter = formatters.getOrPut(pattern) {
+        try {
+            DateTimeFormatter.ofPattern(pattern, Locale.ROOT).withZone(ZoneId.systemDefault())
+        } catch (e: IllegalArgumentException) {
+            DateTimeFormatter.ofPattern(FALLBACK, Locale.ROOT).withZone(ZoneId.systemDefault())
+        }
+    }
 
     /**
-     * When [timestamp] was, "2026-12-09 10:15:00" in the server's time zone: for menu titles, which
-     * must not change while the menu is open or between openings, as an age ("just now") does.
+     * When [timestamp] was, in the server's time zone and the order the recipient's language writes
+     * dates in, with the zone ("2026-12-09 10:15:00 CET", "09.12.2026 10:15:00 CET"): every date
+     * and time a menu or command shows.
      */
-    fun stamp(timestamp: Instant): String = STAMP.format(timestamp)
+    fun dateTime(messages: MessageService, recipient: CommandSender?, timestamp: Instant): String =
+        formatter(messages.getRawFor(recipient, "history-date-time")).format(timestamp)
+
+    /** [time] like [dateTime], in its own time zone (a schedule's), which it names. */
+    fun dateTime(messages: MessageService, recipient: CommandSender?, time: ZonedDateTime): String =
+        formatter(messages.getRawFor(recipient, "history-date-time")).withZone(time.zone).format(time)
+
+    /**
+     * When [timestamp] was, as [dateTime] without the zone: for menu titles, which have room for
+     * little and must not change while the menu is open or between openings, as an age ("just now")
+     * does. The menu's items show the zone.
+     */
+    fun stamp(messages: MessageService, timestamp: Instant): String =
+        formatter(messages.getRaw("history-date-time-title")).format(timestamp)
 
     /** "just now", "5 minutes ago", ... for [timestamp], seen at [now]. */
     fun age(messages: MessageService, recipient: CommandSender?, timestamp: Instant, now: Instant = Instant.now()): String {

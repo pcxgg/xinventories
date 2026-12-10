@@ -15,6 +15,7 @@ import sh.pcx.xinventories.internal.gui.GUIItem
 import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.model.AuditAction
 import sh.pcx.xinventories.internal.model.AuditEntry
+import sh.pcx.xinventories.internal.util.Labels
 import sh.pcx.xinventories.internal.util.Logging
 import sh.pcx.xinventories.internal.util.PlayerLookup
 import java.io.File
@@ -48,22 +49,13 @@ class AuditLogGUI(
     private var currentPage: Int = 0
 ) : AbstractGUI(
     plugin,
-    buildTitle(plugin.serviceManager.messageService, filterAction, filterPlayerName),
+    // Just "Audit Log": a filter's name and a player's name do not fit beside it in a title; the
+    // filter buttons show what is filtered.
+    plugin.serviceManager.messageService.get("gui-audit-title"),
     54
 ) {
     companion object {
         private const val ENTRIES_PER_PAGE = 28
-        private val DATE_FORMATTER = DateTimeFormatter.ofPattern("MM/dd HH:mm:ss")
-            .withZone(ZoneId.systemDefault())
-        private val FULL_DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-            .withZone(ZoneId.systemDefault())
-
-        private fun buildTitle(messages: MessageService, action: AuditAction?, playerName: String?): Component {
-            val title = Component.text().append(messages.get("gui-audit-title"))
-            if (action != null) title.append(messages.get("gui-audit-title-action", "action" to action.name))
-            if (playerName != null) title.append(messages.get("gui-audit-title-player", "player" to playerName))
-            return title.build()
-        }
     }
 
     private var entries: List<AuditEntry> = emptyList()
@@ -116,7 +108,7 @@ class AuditLogGUI(
         setItem(0, 2, GUIItemBuilder()
             .material(Material.HOPPER)
             .name(messages.get("gui-audit-filter-by-action"))
-            .lore(messages.lines("gui-audit-filter-by-action-lore", "filter" to (filterAction?.name ?: messages.getRaw("gui-audit-all"))))
+            .lore(messages.lines("gui-audit-filter-by-action-lore", "filter" to (filterAction?.let { Labels.auditAction(messages, it) } ?: messages.getRaw("gui-audit-all"))))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 val actions = listOf(null) + AuditAction.entries.toList()
@@ -182,7 +174,7 @@ class AuditLogGUI(
         return when {
             filterFrom == null && filterTo == null -> messages.lines("gui-audit-date-all")
             filterFrom != null && filterTo != null -> messages.lines("gui-audit-date-range",
-                "from" to FULL_DATE_FORMATTER.format(filterFrom), "to" to FULL_DATE_FORMATTER.format(filterTo))
+                "from" to dateTime(filterFrom), "to" to dateTime(filterTo))
             else -> messages.lines("gui-audit-date-custom")
         }
     }
@@ -190,6 +182,16 @@ class AuditLogGUI(
     private fun setupEntryItems() {
         val startIndex = currentPage * ENTRIES_PER_PAGE
         val pageEntries = entries.drop(startIndex).take(ENTRIES_PER_PAGE)
+        if (pageEntries.isEmpty()) {
+            // Nothing to list: say why instead of an empty grid.
+            val auditOn = plugin.serviceManager.auditService?.isEnabled == true
+            setItem(22, GUIItemBuilder()
+                .material(if (auditOn) Material.PAPER else Material.BARRIER)
+                .name(messages.get(if (auditOn) "gui-audit-empty" else "gui-audit-off"))
+                .lore(messages.lines(if (auditOn) "gui-audit-empty-lore" else "gui-audit-off-lore"))
+                .build())
+            return
+        }
 
         var slot = 10 // Start at row 1, col 1
         for (entry in pageEntries) {
@@ -210,9 +212,10 @@ class AuditLogGUI(
 
         return GUIItemBuilder()
             .material(material)
-            .name(Component.text(entry.action.name, color).decoration(TextDecoration.ITALIC, false))
-            .lore(Component.text(DATE_FORMATTER.format(entry.timestamp), NamedTextColor.GRAY))
-            .lore(messages.lines("gui-audit-entry-lore", "actor" to entry.actorName, "target" to entry.targetName))
+            .name(Component.text(Labels.auditAction(messages, entry.action), color).decoration(TextDecoration.ITALIC, false))
+            .lore(Component.text(dateTime(entry.timestamp), NamedTextColor.GRAY))
+            .lore(messages.lines("gui-audit-entry-lore",
+                "actor" to Labels.auditName(messages, entry.actorName), "target" to Labels.auditName(messages, entry.targetName)))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 showEntryDetails(player, entry)
@@ -254,13 +257,13 @@ class AuditLogGUI(
         player.sendMessage(Component.text("═══════════════════════════════════════", NamedTextColor.DARK_PURPLE))
         messages.sendRaw(player, "gui-audit-details-header", "id" to entry.id.toString())
         player.sendMessage(Component.text("═══════════════════════════════════════", NamedTextColor.DARK_PURPLE))
-        player.sendMessage(messages.get("gui-audit-details-timestamp", "time" to FULL_DATE_FORMATTER.format(entry.timestamp)))
-        player.sendMessage(messages.get("gui-audit-details-action").append(Component.text(entry.action.name, getActionColor(entry.action))))
-        messages.sendRaw(player, "gui-audit-details-actor", "actor" to entry.actorName)
+        player.sendMessage(messages.get("gui-audit-details-timestamp", "time" to dateTime(entry.timestamp)))
+        player.sendMessage(messages.get("gui-audit-details-action").append(Component.text(Labels.auditAction(messages, entry.action), getActionColor(entry.action))))
+        messages.sendRaw(player, "gui-audit-details-actor", "actor" to Labels.auditName(messages, entry.actorName))
         if (entry.actor != null) {
             messages.sendRaw(player, "gui-audit-details-actor-uuid", "uuid" to entry.actor.toString())
         }
-        messages.sendRaw(player, "gui-audit-details-target", "target" to entry.targetName, "uuid" to entry.target.toString())
+        messages.sendRaw(player, "gui-audit-details-target", "target" to Labels.auditName(messages, entry.targetName), "uuid" to entry.target.toString())
         if (entry.group != null) {
             messages.sendRaw(player, "gui-audit-details-group", "group" to entry.group)
         }
@@ -275,8 +278,9 @@ class AuditLogGUI(
 
     private fun setupNavigation() {
         // Back button
-        setItem(5, 0, GUIComponents.backButton(messages) {
-            // No parent GUI - just close
+        // Opened from the statistics dashboard: back goes there.
+        setItem(5, 0, GUIItem(GUIComponents.backButton(messages) {}.itemStack) { event ->
+            StatisticsDashboardGUI(plugin).open(event.whoClicked as Player)
         })
 
         // Export button

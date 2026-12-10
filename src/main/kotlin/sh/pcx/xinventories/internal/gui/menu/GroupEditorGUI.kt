@@ -133,7 +133,8 @@ class GroupEditorGUI(
 
         // === ITEM RESTRICTIONS SECTION ===
         setItem(32, GUIItemBuilder()
-            .material(Material.BARRIER)
+            // Not a barrier: that is the close button's icon in every menu.
+            .material(Material.IRON_BARS)
             .name(messages.get("gui-groupedit-item-restrictions"))
             .lore(messages.lines("gui-groupedit-item-restrictions-lore"))
             .onClick { event ->

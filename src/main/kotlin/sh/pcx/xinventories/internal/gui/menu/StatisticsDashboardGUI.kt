@@ -232,7 +232,8 @@ class StatisticsDashboardGUI(
             )
         } else {
             setItem(4, 4, GUIItemBuilder()
-                .material(Material.BARRIER)
+                // Not a barrier: that is the close button's icon.
+                .material(Material.GRAY_DYE)
                 .name(messages.get("gui-stats-sync-status"))
                 .lore(messages.lines("gui-stats-sync-disabled"))
                 .build()

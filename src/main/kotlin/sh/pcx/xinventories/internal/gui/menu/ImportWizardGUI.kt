@@ -65,7 +65,7 @@ class ImportWizardGUI(
                 ImportStep.IMPORTING -> messages.getRaw("gui-import-step-importing")
                 ImportStep.RESULTS -> messages.getRaw("gui-import-step-results")
             }
-            return messages.get("gui-import-title", "step" to stepNum.toString(), "title" to title)
+            return messages.get("gui-import-title", "step" to stepNum.toString(), "steps" to ImportStep.entries.size.toString(), "title" to title)
         }
     }
 
@@ -104,7 +104,8 @@ class ImportWizardGUI(
 
         if (detectedSources.isEmpty()) {
             setItem(2, 4, GUIItemBuilder()
-                .material(Material.BARRIER)
+                // Not a barrier: that is the close button's icon.
+                .material(Material.GRAY_DYE)
                 .name(messages.get("gui-import-no-sources-found"))
                 .lore(messages.lines("gui-import-no-sources-found-lore"))
                 .build()

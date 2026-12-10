@@ -501,7 +501,7 @@ class MessageServiceTest {
 
             assertEquals(
                 listOf("=== Inventory Status ===", "World: world", "Group: survival",
-                    "GameMode: SURVIVAL", "Reason: first\nsecond"),
+                    "Gamemode: SURVIVAL", "Reason: first\nsecond"),
                 sent.map { it.toPlainText() }
             )
         }

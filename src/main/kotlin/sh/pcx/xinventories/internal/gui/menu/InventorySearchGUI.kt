@@ -566,7 +566,7 @@ class SearchScopeSelectGUI(
                             playerUuid = uuid,
                             playerName = playerName,
                             group = data.group,
-                            location = messages.getRaw("gui-search-location-inventory").replace("{slot}", slot.toString()),
+                            location = messages.getRaw("gui-search-location-inventory").replace("{slot}", (slot + 1).toString()),
                             item = item.clone(),
                             quantity = item.amount
                         ))
@@ -615,7 +615,7 @@ class SearchScopeSelectGUI(
                             playerUuid = uuid,
                             playerName = playerName,
                             group = data.group,
-                            location = messages.getRaw("gui-search-location-ender-chest").replace("{slot}", slot.toString()),
+                            location = messages.getRaw("gui-search-location-ender-chest").replace("{slot}", (slot + 1).toString()),
                             item = item.clone(),
                             quantity = item.amount
                         ))
@@ -815,7 +815,7 @@ class SearchGroupSelectGUI(
                             playerUuid = uuid,
                             playerName = playerName,
                             group = data.group,
-                            location = messages.getRaw("gui-search-location-inventory").replace("{slot}", slot.toString()),
+                            location = messages.getRaw("gui-search-location-inventory").replace("{slot}", (slot + 1).toString()),
                             item = item.clone(),
                             quantity = item.amount
                         ))
@@ -864,7 +864,7 @@ class SearchGroupSelectGUI(
                             playerUuid = uuid,
                             playerName = playerName,
                             group = data.group,
-                            location = messages.getRaw("gui-search-location-ender-chest").replace("{slot}", slot.toString()),
+                            location = messages.getRaw("gui-search-location-ender-chest").replace("{slot}", (slot + 1).toString()),
                             item = item.clone(),
                             quantity = item.amount
                         ))
@@ -1028,7 +1028,8 @@ class SearchResultsGUI(
         val meta = item.itemMeta
 
         val lore = meta?.lore()?.toMutableList() ?: mutableListOf()
-        lore.add(Component.empty())
+        // A blank line only to set the result apart from lore the item has.
+        if (lore.isNotEmpty()) lore.add(Component.empty())
         lore += loreOf("gui-search-result-lore", "player" to result.playerName, "group" to result.group,
             "location" to result.location, "quantity" to result.quantity.toString())
 

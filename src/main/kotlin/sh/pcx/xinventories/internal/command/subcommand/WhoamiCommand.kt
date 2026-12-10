@@ -38,7 +38,7 @@ class WhoamiCommand : Subcommand {
         val matchReason = groupService.getGroupMatchReason(player)
         messages.sendRaw(sender, "whoami-status",
             "world" to player.world.name, "group" to currentGroupName,
-            "gamemode" to player.gameMode.name, "reason" to matchReason)
+            "gamemode" to sh.pcx.xinventories.internal.util.Labels.gameMode(messages, player.gameMode), "reason" to matchReason)
 
         // Show conditions if group has them
         currentGroup?.conditions?.let { conditions ->

@@ -4,6 +4,7 @@ import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.gui.AbstractGUI
 import sh.pcx.xinventories.internal.gui.GUIComponents
 import sh.pcx.xinventories.internal.gui.GUIItem
+import sh.pcx.xinventories.internal.gui.hideDefaultTooltip
 import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.model.PlayerData
 import kotlinx.coroutines.launch
@@ -36,8 +37,6 @@ class PlayerDetailGUI(
     54
 ) {
 
-    private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-        .withZone(ZoneId.systemDefault())
 
     // Which of the shown groups hold stored data for the player, read before the menu opens.
     private var hasDataIn: Map<String, Boolean> = emptyMap()
@@ -56,6 +55,7 @@ class PlayerDetailGUI(
         // Player head info
         val headItem = ItemStack(Material.PLAYER_HEAD)
         val headMeta = headItem.itemMeta as SkullMeta
+        headMeta.hideDefaultTooltip()
         headMeta.owningPlayer = Bukkit.getOfflinePlayer(targetUUID)
         headMeta.displayName(
             Component.text(targetName)

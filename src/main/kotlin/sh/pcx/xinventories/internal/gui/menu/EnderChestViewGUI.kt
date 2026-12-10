@@ -1,6 +1,7 @@
 package sh.pcx.xinventories.internal.gui.menu
 
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.util.Labels
 import sh.pcx.xinventories.internal.gui.AbstractGUI
 import sh.pcx.xinventories.internal.gui.GUIComponents
 import sh.pcx.xinventories.internal.gui.GUIItem
@@ -34,6 +35,8 @@ class EnderChestViewGUI(
 
     // Read before the menu opens, without blocking the server thread (see openAfterLoading).
     override fun open(player: Player) = openAfterLoading(player) {
+        // A staff view of someone's inventory (logged with audit.log-views)
+        if (player.uniqueId != targetUUID) plugin.serviceManager.auditService?.logAdminView(player, targetUUID, targetName, groupName)
         loadData()
         setupItems()
     }
@@ -78,14 +81,14 @@ class EnderChestViewGUI(
 
         // Bottom row - controls
         for (i in 27..35) {
-            setItem(i, GUIComponents.filler(Material.PURPLE_STAINED_GLASS_PANE))
+            setItem(i, GUIComponents.filler())
         }
 
         // Info
         setItem(27, GUIItemBuilder()
             .material(Material.PAPER)
             .name(messages.get("gui-ender-ender-chest"))
-            .lore(messages.lines("gui-ender-ender-chest-lore", "group" to groupName.toString(), "gamemode" to gameMode.toString()))
+            .lore(messages.lines("gui-ender-ender-chest-lore", "group" to groupName.toString(), "gamemode" to Labels.gameMode(messages, gameMode)))
             .build()
         )
 

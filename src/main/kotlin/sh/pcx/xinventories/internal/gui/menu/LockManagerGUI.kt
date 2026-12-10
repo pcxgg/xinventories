@@ -3,6 +3,7 @@ package sh.pcx.xinventories.internal.gui.menu
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.util.Labels
 import sh.pcx.xinventories.api.event.InventoryUnlockEvent
 import sh.pcx.xinventories.internal.gui.AbstractGUI
 import sh.pcx.xinventories.internal.gui.GUIComponents
@@ -67,8 +68,6 @@ class LockManagerGUI(
     )
 
     // Date formatter for display
-    private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-        .withZone(ZoneId.systemDefault())
 
     init {
         setupItems()
@@ -106,8 +105,8 @@ class LockManagerGUI(
             .lore(messages.lines("gui-locks-bulk-unlock-lore"))
             .onClick { event ->
                 if (event.click == ClickType.SHIFT_LEFT || event.click == ClickType.SHIFT_RIGHT) {
-                    bulkUnlock()
                     val player = event.whoClicked as Player
+                    bulkUnlock(player)
                     messages.sendRaw(player, "gui-locks-all-removed")
                     setupItems()
                     refreshInventory()
@@ -149,7 +148,7 @@ class LockManagerGUI(
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
             .name(messages.get("gui-locks-lock-statistics"))
-            .lore(messages.lines("gui-locks-lock-statistics-lore", "total" to plugin.serviceManager.lockingService.getLockedPlayers().size.toString(), "count" to locks.size.toString(), "filter" to filterMode.name, "page" to (currentPage + 1).toString()))
+            .lore(messages.lines("gui-locks-lock-statistics-lore", "total" to plugin.serviceManager.lockingService.getLockedPlayers().size.toString(), "count" to locks.size.toString(), "filter" to filterName(filterMode), "page" to (currentPage + 1).toString()))
             .build()
         )
 
@@ -182,6 +181,12 @@ class LockManagerGUI(
                 refreshInventory()
             }
             .build()
+    }
+
+    private fun filterName(mode: FilterMode): String = when (mode) {
+        FilterMode.ALL -> messages.getRaw("gui-locks-filter-all")
+        FilterMode.EXPIRING_SOON -> messages.getRaw("gui-locks-filter-expiring")
+        FilterMode.PERMANENT -> messages.getRaw("gui-locks-filter-permanent")
     }
 
     private fun getFilteredLocks(): List<InventoryLock> {
@@ -219,12 +224,12 @@ class LockManagerGUI(
             }
         }
 
-        // Fill remaining slots with empty indicators
-        for (i in locksToShow.size until lockSlots.size) {
-            val slot = lockSlots[i]
-            setItem(slot, GUIItemBuilder()
-                .material(Material.LIGHT_GRAY_STAINED_GLASS_PANE)
+        // Nothing to list: one item that says so, in the middle, instead of a grid of empty panes.
+        if (locksToShow.isEmpty()) {
+            setItem(22, GUIItemBuilder()
+                .material(Material.PAPER)
                 .name(messages.get("gui-locks-no-lock"))
+                .lore(messages.lines(if (filterMode == FilterMode.ALL) "gui-locks-no-lock-lore" else "gui-locks-no-lock-filter-lore"))
                 .build()
             )
         }
@@ -250,7 +255,7 @@ class LockManagerGUI(
         val builder = GUIItemBuilder()
             .material(material)
             .name(playerName, color)
-            .lore(messages.lines("gui-locks-lore-locked-by-locked", "by" to lockedByName, "time" to dateFormatter.format(lock.lockedAt)))
+            .lore(messages.lines("gui-locks-lore-locked-by-locked", "by" to lockedByName, "time" to dateTime(lock.lockedAt)))
 
         if (lock.expiresAt != null) {
             builder.lore(messages.lines("gui-locks-expires", "time" to lock.getRemainingTimeString()))
@@ -262,7 +267,7 @@ class LockManagerGUI(
             builder.lore(messages.lines("gui-locks-reason", "reason" to lock.reason))
         }
 
-        builder.lore(messages.lines("gui-locks-scope", "scope" to lock.scope.name))
+        builder.lore(messages.lines("gui-locks-scope", "scope" to Labels.lockScope(messages, lock.scope)))
         if (lock.scope == LockScope.GROUP && lock.lockedGroup != null) {
             builder.lore(messages.lines("gui-locks-group", "group" to lock.lockedGroup))
         }
@@ -285,7 +290,8 @@ class LockManagerGUI(
                         // Unlock the player
                         val success = plugin.serviceManager.lockingService.unlockInventory(
                             lock.playerUuid,
-                            InventoryUnlockEvent.UnlockReason.MANUAL
+                            InventoryUnlockEvent.UnlockReason.MANUAL,
+                            by = player
                         )
                         if (success) {
                             messages.sendRaw(player, "gui-locks-unlocked", "player" to playerName)
@@ -358,14 +364,15 @@ class LockManagerGUI(
         }
     }
 
-    private fun bulkUnlock() {
+    private fun bulkUnlock(by: Player) {
         val locks = plugin.serviceManager.lockingService.getLockedPlayers()
         var count = 0
 
         for (lock in locks) {
             if (plugin.serviceManager.lockingService.unlockInventory(
                 lock.playerUuid,
-                InventoryUnlockEvent.UnlockReason.MANUAL
+                InventoryUnlockEvent.UnlockReason.MANUAL,
+                by = by
             )) {
                 count++
             }

@@ -1,9 +1,11 @@
 package sh.pcx.xinventories.internal.gui.menu
 
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.util.Labels
 import sh.pcx.xinventories.internal.gui.AbstractGUI
 import sh.pcx.xinventories.internal.gui.GUIComponents
 import sh.pcx.xinventories.internal.gui.GUIItem
+import sh.pcx.xinventories.internal.gui.hideDefaultTooltip
 import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.model.PlayerData
 import net.kyori.adventure.text.Component
@@ -37,6 +39,8 @@ class InventoryViewGUI(
 
     // Read before the menu opens, without blocking the server thread (see openAfterLoading).
     override fun open(player: Player) = openAfterLoading(player) {
+        // A staff view of someone's inventory (logged with audit.log-views)
+        if (player.uniqueId != targetUUID) plugin.serviceManager.auditService?.logAdminView(player, targetUUID, targetName, groupName)
         loadData()
         setupItems()
     }
@@ -110,7 +114,7 @@ class InventoryViewGUI(
 
         // Info panel (bottom row)
         for (i in 45..53) {
-            setItem(i, GUIComponents.filler(Material.BLACK_STAINED_GLASS_PANE))
+            setItem(i, GUIComponents.filler())
         }
 
         // Stats info
@@ -131,7 +135,7 @@ class InventoryViewGUI(
         // GameMode selector
         setItem(47, GUIItemBuilder()
             .material(getMaterialForGameMode(gameMode))
-            .name(messages.get("gui-view-gamemode", "gamemode" to gameMode.toString()))
+            .name(messages.get("gui-view-gamemode", "gamemode" to Labels.gameMode(messages, gameMode)))
             .lore(messages.lines("gui-view-gamemode-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
@@ -178,7 +182,7 @@ class InventoryViewGUI(
 
     private fun createArmorPlaceholder(name: Component, material: Material): GUIItem {
         val item = ItemStack(material)
-        val meta = item.itemMeta!!
+        val meta = item.itemMeta!!.hideDefaultTooltip()
         meta.displayName(name)
         item.itemMeta = meta
         return GUIItem(item)

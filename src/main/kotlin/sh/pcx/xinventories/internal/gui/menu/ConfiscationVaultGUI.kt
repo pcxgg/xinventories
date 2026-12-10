@@ -40,8 +40,6 @@ class ConfiscationVaultGUI(
 
     private val itemsPerPage = 36
     private var confiscatedItems: List<ConfiscatedItem> = emptyList()
-    private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-        .withZone(ZoneId.systemDefault())
 
     // Read before the menu opens, without blocking the server thread (see openAfterLoading).
     override fun open(player: Player) = openAfterLoading(player) {
@@ -59,16 +57,8 @@ class ConfiscationVaultGUI(
 
         val maxPage = if (confiscatedItems.isEmpty()) 0 else (confiscatedItems.size - 1) / itemsPerPage
 
-        // Back button
-        setItem(45, GUIItemBuilder()
-            .material(Material.ARROW)
-            .name(messages.get("gui-vault-back"))
-            .lore(messages.lines("gui-vault-back-lore"))
-            .onClick { event ->
-                (event.whoClicked as Player).closeInventory()
-            }
-            .build()
-        )
+        // No back button: the vault opens from a command, there is nothing to go back to (Close is
+        // on the right).
 
         // Claim all button
         if (confiscatedItems.isNotEmpty()) {
@@ -159,6 +149,16 @@ class ConfiscationVaultGUI(
             .build()
         )
 
+        // Nothing confiscated: say so instead of showing an empty grid.
+        if (confiscatedItems.isEmpty()) {
+            setItem(13, GUIItemBuilder()
+                .material(Material.PAPER)
+                .name(messages.get("gui-vault-empty"))
+                .lore(messages.lines(if (isAdmin) "gui-vault-empty-admin-lore" else "gui-vault-empty-lore"))
+                .build()
+            )
+        }
+
         // Populate confiscated items
         val startIndex = page * itemsPerPage
         val endIndex = minOf(startIndex + itemsPerPage, confiscatedItems.size)
@@ -189,7 +189,7 @@ class ConfiscationVaultGUI(
         confiscatedItem.worldName?.let {
             newLore += loreOf("gui-vault-item-world", "world" to it)
         }
-        newLore += loreOf("gui-vault-item-date", "date" to dateFormatter.format(confiscatedItem.confiscatedAt))
+        newLore += loreOf("gui-vault-item-date", "date" to dateTime(confiscatedItem.confiscatedAt))
         if (isAdmin) {
             newLore += loreOf("gui-vault-item-delete")
         }
@@ -242,8 +242,11 @@ class ConfiscationVaultGUI(
     private fun reasonText(reason: String?): String {
         val pattern = reason?.removePrefix(RESTRICTED_REASON)?.takeIf { it != reason }
             ?: return reason ?: messages.getRaw("error-unknown")
+        // The item shows its own name: an exact material pattern ("ENDER_PEARL") says nothing more,
+        // and a material's code name is not for players. A wildcard or enchantment pattern is shown.
+        val exact = Material.matchMaterial(pattern)?.name == pattern
         return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
-            .serialize(messages.get("gui-vault-reason-restricted", "pattern" to pattern))
+            .serialize(if (exact) messages.get("gui-vault-reason-restricted-item") else messages.get("gui-vault-reason-restricted", "pattern" to pattern))
     }
 
     override fun fillEmptySlots(inventory: Inventory) {

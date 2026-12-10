@@ -127,7 +127,7 @@ class GroupListGUI(
             .material(material)
             .name(group.name, color)
             .lore(messages.lines("gui-groups-lore-worlds-patterns-priority", "worlds" to group.worlds.size.toString(), "patterns" to group.patterns.size.toString(), "priority" to group.priority.toString()))
-            .lore(messages.lines(if (group.isDefault) "gui-groups-default" else "gui-bulk-blank"))
+            .apply { if (group.isDefault) lore(messages.lines("gui-groups-default")) }
             .lore(messages.lines("gui-groups-lore-click-to-edit"))
             .onClick { event ->
                 val player = event.whoClicked as Player

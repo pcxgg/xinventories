@@ -1,6 +1,7 @@
 package sh.pcx.xinventories.internal.gui.menu
 
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.util.Labels
 import sh.pcx.xinventories.internal.config.SharedSlotConfigEntry
 import sh.pcx.xinventories.internal.config.SharedSlotsConfigSection
 import sh.pcx.xinventories.internal.gui.AbstractGUI
@@ -219,7 +220,7 @@ class SharedSlotsEditorGUI(
 
     private fun setupMainInventorySlots() {
         for ((guiSlot, invSlot) in mainInventorySlots) {
-            setItem(guiSlot, createSlotButton(invSlot, messages.getRaw("gui-shared-inv-slot").replace("{slot}", invSlot.toString())))
+            setItem(guiSlot, createSlotButton(invSlot, messages.getRaw("gui-shared-inv-slot").replace("{slot}", (invSlot - 8).toString())))
         }
     }
 
@@ -268,7 +269,7 @@ class SharedSlotsEditorGUI(
             else -> NamedTextColor.GREEN
         }
 
-        val statusText = if (isShared) messages.getRaw("gui-shared-status-shared").replace("{mode}", mode.toString())
+        val statusText = if (isShared) messages.getRaw("gui-shared-status-shared").replace("{mode}", Labels.slotMode(messages, mode ?: SlotMode.PRESERVE))
             else messages.getRaw("gui-shared-status-not-shared")
 
         return GUIItemBuilder()

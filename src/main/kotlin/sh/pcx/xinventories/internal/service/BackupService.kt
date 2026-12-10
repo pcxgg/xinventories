@@ -28,6 +28,9 @@ import java.util.zip.GZIPOutputStream
 /**
  * Service for backup and restore operations.
  */
+/** backup-info is in the first lines of a backup file. */
+private const val HEAD_LINES = 12
+
 class BackupService(
     private val plugin: PluginContext,
     private val scope: CoroutineScope,
@@ -99,6 +102,9 @@ class BackupService(
                 yamlContent.appendLine("  name: $backupName")
                 yamlContent.appendLine("  timestamp: ${timestamp.toEpochMilli()}")
                 yamlContent.appendLine("  storage-type: ${storageService.storageType}")
+                // The player count goes into backup-info once the players are written (it is read
+                // back from the head of the file for the backup list).
+                val playersAt = yamlContent.length
                 yamlContent.appendLine("players:")
 
                 val unreadable = mutableListOf<String>()
@@ -133,6 +139,8 @@ class BackupService(
                             "the backup: ${unreadable.joinToString("; ")}"
                     )
                 }
+
+                yamlContent.insert(playersAt, "  player-count: $playerCount\n")
 
                 // Write to file
                 if (config.compression) {
@@ -250,6 +258,18 @@ class BackupService(
         }?.firstOrNull()
     }
 
+    /** The `backup-info` values from the first lines of [file] (gzip or plain YAML). */
+    private fun readHead(file: File): Map<String, String> = try {
+        val input = if (file.extension == "gz") java.util.zip.GZIPInputStream(file.inputStream()) else file.inputStream()
+        input.bufferedReader(Charsets.UTF_8).use { reader ->
+            generateSequence { reader.readLine() }.take(HEAD_LINES)
+                .mapNotNull { Regex("""^  ([a-z-]+): (.+)$""").find(it) }
+                .associate { it.groupValues[1] to it.groupValues[2].trim() }
+        }
+    } catch (e: java.io.IOException) {
+        emptyMap()
+    }
+
     private fun parseBackupMetadata(file: File): BackupMetadata? {
         return try {
             val name = file.nameWithoutExtension
@@ -259,11 +279,13 @@ class BackupService(
             val id = parts.last()
             val backupName = parts.dropLast(1).joinToString("_")
 
+            val head = readHead(file)
             BackupMetadata(
                 id = id,
                 name = backupName,
-                timestamp = Instant.ofEpochMilli(file.lastModified()),
-                playerCount = -1, // Unknown without parsing
+                timestamp = head["timestamp"]?.toLongOrNull()?.let(Instant::ofEpochMilli) ?: Instant.ofEpochMilli(file.lastModified()),
+                // Backups made before 1.3.1 do not say how many players they hold: -1, unknown.
+                playerCount = head["player-count"]?.toIntOrNull() ?: -1,
                 sizeBytes = file.length(),
                 storageType = StorageType.YAML, // Assume YAML
                 compressed = file.extension == "gz"

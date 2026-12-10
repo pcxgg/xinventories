@@ -11,9 +11,11 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.util.Labels
 import sh.pcx.xinventories.internal.gui.AbstractGUI
 import sh.pcx.xinventories.internal.gui.GUIComponents
 import sh.pcx.xinventories.internal.gui.GUIItem
+import sh.pcx.xinventories.internal.gui.hideDefaultTooltip
 import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.model.InventoryTemplate
 import java.time.ZoneId
@@ -45,8 +47,6 @@ class TemplateManagerGUI(
 
     private val itemsPerPage = 36
     private val templates: List<InventoryTemplate>
-    private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-        .withZone(ZoneId.systemDefault())
 
     init {
         templates = plugin.serviceManager.templateService.getAllTemplates()
@@ -168,16 +168,23 @@ class TemplateManagerGUI(
             Bukkit.getOfflinePlayer(it).name ?: messages.getRaw("gui-templates-unknown")
         } ?: messages.getRaw("gui-templates-system")
 
-        val createdDate = dateFormatter.format(template.createdAt)
+        val createdDate = dateTime(template.createdAt)
 
         return GUIItemBuilder()
             .material(Material.CHEST)
             .name(template.getEffectiveDisplayName(), NamedTextColor.GOLD)
-            .lore(messages.lines("gui-templates-entry-id", "template" to template.name.toString()))
             .apply {
-                template.description?.let { lore(it) }
+                // The ID (what commands take) only when the shown name is not already it.
+                val head = mutableListOf<Component>()
+                if (template.getEffectiveDisplayName() != template.name) {
+                    head += messages.lines("gui-templates-entry-id", "template" to template.name)
+                }
+                template.description?.let { head += Component.text(it) }
+                lore(head)
+                // A blank line between that and the details, none under the name alone.
+                if (head.isNotEmpty()) lore(Component.empty())
             }
-            .lore(messages.lines("gui-templates-entry-lore", "items" to itemCount.toString(), "date" to createdDate.toString(), "by" to createdBy.toString()))
+            .lore(messages.lines("gui-templates-entry-lore", "items" to itemCount.toString(), "date" to createdDate, "by" to createdBy))
             .onClick { event ->
                 val player = event.whoClicked as Player
                 if (event.isRightClick) {
@@ -458,6 +465,7 @@ class TemplatePlayerSelectorGUI(
     private fun createPlayerItem(targetPlayer: Player): GUIItem {
         val item = ItemStack(Material.PLAYER_HEAD)
         val meta = item.itemMeta as org.bukkit.inventory.meta.SkullMeta
+        meta.hideDefaultTooltip()
         meta.owningPlayer = targetPlayer
 
         meta.displayName(
@@ -533,7 +541,8 @@ class TemplateApplyConfirmGUI(
                         template,
                         group.toApiModel(),
                         sh.pcx.xinventories.internal.model.TemplateApplyTrigger.MANUAL,
-                        true
+                        true,
+                        by = player
                     )
                     withContext(plugin.dispatcherFor(player)) {
                         messages.sendRaw(player, "gui-templates-applied", "template" to template.name, "player" to targetPlayer.name)
@@ -685,7 +694,7 @@ class TemplateEditorGUI(
 
         // Info panel (bottom row)
         for (i in 45..53) {
-            setItem(i, GUIComponents.filler(Material.BLACK_STAINED_GLASS_PANE))
+            setItem(i, GUIComponents.filler())
         }
 
         // Stats info
@@ -712,7 +721,8 @@ class TemplateEditorGUI(
                     lore(messages.lines("gui-templates-no-effects"))
                 } else {
                     data.potionEffects.take(5).forEach { effect ->
-                        lore(messages.lines("gui-templates-effect", "effect" to effect.type.name, "level" to (effect.amplifier + 1).toString()))
+                        lore(messages.lines("gui-templates-effect", "level" to (effect.amplifier + 1).toString())
+                            .map { Labels.withName(it, "{effect}", Labels.effectName(effect.type)) })
                     }
                     if (data.potionEffects.size > 5) {
                         lore(messages.lines("gui-templates-more", "count" to (data.potionEffects.size - 5).toString()))
@@ -756,7 +766,7 @@ class TemplateEditorGUI(
         }
 
         val item = ItemStack(material)
-        val meta = item.itemMeta!!
+        val meta = item.itemMeta!!.hideDefaultTooltip()
         meta.displayName(name)
         item.itemMeta = meta
         return GUIItem(item)

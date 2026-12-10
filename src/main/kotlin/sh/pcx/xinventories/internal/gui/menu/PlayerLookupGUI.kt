@@ -14,6 +14,7 @@ import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.gui.AbstractGUI
 import sh.pcx.xinventories.internal.gui.GUIComponents
 import sh.pcx.xinventories.internal.gui.GUIItem
+import sh.pcx.xinventories.internal.gui.hideDefaultTooltip
 import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.util.Logging
 import java.util.*
@@ -315,6 +316,7 @@ class PlayerLookupGUI(
     private fun createPlayerItem(entry: PlayerEntry): GUIItem {
         val item = ItemStack(Material.PLAYER_HEAD)
         val meta = item.itemMeta as SkullMeta
+        meta.hideDefaultTooltip()
 
         val offlinePlayer = Bukkit.getOfflinePlayer(entry.uuid)
         meta.owningPlayer = offlinePlayer

@@ -12,9 +12,12 @@ import org.bukkit.event.inventory.ClickType
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 import sh.pcx.xinventories.PluginContext
+import sh.pcx.xinventories.internal.util.Labels
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import sh.pcx.xinventories.internal.gui.AbstractGUI
 import sh.pcx.xinventories.internal.gui.GUIComponents
 import sh.pcx.xinventories.internal.gui.GUIItem
+import sh.pcx.xinventories.internal.gui.hideDefaultTooltip
 import sh.pcx.xinventories.internal.gui.GUIItemBuilder
 import sh.pcx.xinventories.internal.model.InventoryVersion
 import sh.pcx.xinventories.internal.model.VersionTrigger
@@ -42,8 +45,6 @@ class VersionBrowserGUI(
     54
 ) {
 
-    private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-        .withZone(ZoneId.systemDefault())
     private val itemsPerPage = 28 // 4 rows x 7 columns
     private var versions: List<InventoryVersion> = emptyList()
     private var selectedVersion: InventoryVersion? = null
@@ -157,13 +158,13 @@ class VersionBrowserGUI(
         }
 
         val item = ItemStack(material)
-        val meta = item.itemMeta!!
+        val meta = item.itemMeta!!.hideDefaultTooltip()
 
         meta.displayName(nameOf("gui-versions-entry", "number" to displayNumber.toString()))
 
         val lore = mutableListOf<Component>()
         lore += loreOf("gui-versions-entry-time",
-            "time" to dateFormatter.format(version.timestamp), "relative" to HistoryText.age(messages, null, version.timestamp))
+            "time" to dateTime(version.timestamp), "relative" to HistoryText.age(messages, null, version.timestamp))
         lore += Component.text()
             .append(messages.get("gui-versions-entry-trigger"))
             .append(formatTrigger(version.trigger))
@@ -171,7 +172,7 @@ class VersionBrowserGUI(
             .decoration(TextDecoration.ITALIC, false)
         lore += loreOf("gui-versions-entry-group", "group" to version.group)
         version.gameMode?.let { gm ->
-            lore += loreOf("gui-versions-entry-gamemode", "gamemode" to gm.name)
+            lore += loreOf("gui-versions-entry-gamemode", "gamemode" to Labels.gameMode(messages, gm))
         }
         lore += loreOf("gui-versions-entry-contents", "contents" to HistoryText.contents(messages, null, version.data))
 
@@ -438,12 +439,10 @@ class VersionPreviewGUI(
     private val version: InventoryVersion
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-versions-preview-title", "time" to HistoryText.stamp(version.timestamp)),
+    plugin.serviceManager.messageService.get("gui-versions-preview-title", "time" to HistoryText.stamp(plugin.serviceManager.messageService, version.timestamp)),
     54
 ) {
 
-    private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-        .withZone(ZoneId.systemDefault())
 
     // Store current player data for diff comparison
     private var currentData: sh.pcx.xinventories.internal.model.PlayerData? = null
@@ -526,15 +525,15 @@ class VersionPreviewGUI(
         val meta = displayItem.itemMeta!!
 
         val existingLore = meta.lore()?.toMutableList() ?: mutableListOf()
-        existingLore.add(Component.empty())
+        if (existingLore.isNotEmpty()) existingLore.add(Component.empty())
 
         if (isDifferent) {
             existingLore += loreOf("gui-versions-changed")
             if (currentItem == null || currentItem.type == Material.AIR) {
                 existingLore += loreOf("gui-versions-currently-empty")
             } else {
-                existingLore += loreOf("gui-versions-currently",
-                    "item" to currentItem.type.name, "amount" to currentItem.amount.toString())
+                existingLore += loreOf("gui-versions-currently", "amount" to currentItem.amount.toString())
+                    .map { Labels.withItem(it, currentItem.type, "") }
             }
         } else {
             existingLore += loreOf("gui-versions-unchanged")
@@ -548,33 +547,43 @@ class VersionPreviewGUI(
 
     private fun createRemovedIndicator(currentItem: ItemStack): GUIItem {
         val item = ItemStack(Material.RED_STAINED_GLASS_PANE)
-        val meta = item.itemMeta!!
+        val meta = item.itemMeta!!.hideDefaultTooltip()
         meta.displayName(nameOf("gui-versions-added-since"))
-        meta.lore(loreOf("gui-versions-added-since-lore",
-            "item" to currentItem.type.name, "amount" to currentItem.amount.toString()))
+        meta.lore(loreOf("gui-versions-added-since-lore", "amount" to currentItem.amount.toString())
+            .map { Labels.withItem(it, currentItem.type, "") })
         item.itemMeta = meta
         return GUIItem(item)
     }
 
     private fun createArmorPlaceholder(name: Component, material: Material): GUIItem {
         val item = ItemStack(material)
-        val meta = item.itemMeta!!
+        val meta = item.itemMeta!!.hideDefaultTooltip()
         meta.displayName(name)
         item.itemMeta = meta
         return GUIItem(item)
     }
 
+    private fun triggerName(trigger: VersionTrigger): String = PlainTextComponentSerializer.plainText().serialize(
+        when (trigger) {
+            VersionTrigger.WORLD_CHANGE -> messages.get("gui-versions-trigger-world-change")
+            VersionTrigger.DISCONNECT -> messages.get("gui-versions-trigger-disconnect")
+            VersionTrigger.MANUAL -> messages.get("gui-versions-trigger-manual")
+            VersionTrigger.DEATH -> messages.get("gui-versions-trigger-death")
+            VersionTrigger.SCHEDULED -> messages.get("gui-versions-trigger-scheduled")
+        }
+    )
+
     private fun setupInfoPanel() {
         // Fill bottom row
         for (i in 45..53) {
-            setItem(i, GUIComponents.filler(Material.BLACK_STAINED_GLASS_PANE))
+            setItem(i, GUIComponents.filler())
         }
 
         // Version info
         setItem(45, GUIItemBuilder()
             .material(Material.CLOCK)
             .name(messages.get("gui-versions-version-info"))
-            .lore(messages.lines("gui-versions-version-info-lore", "time" to dateFormatter.format(version.timestamp), "trigger" to version.trigger.name, "group" to version.group))
+            .lore(messages.lines("gui-versions-version-info-lore", "time" to dateTime(version.timestamp), "trigger" to triggerName(version.trigger), "group" to version.group))
             .build()
         )
 

@@ -2187,7 +2187,7 @@ messages:
   gui-restrictions-off: "Off"
   gui-restrictions-type-strip: "[Strip on Exit]"
   gui-restrictions-type-restricted: "[Restricted]"
-  gui-restrictions-pattern: "<dark_gray>Pattern: {pattern}"
+  gui-restrictions-pattern: "<gray>Pattern: {pattern}"
   gui-restrictions-added: "<green>Added restriction: {pattern}"
   gui-restrictions-unsaved-close: "<yellow>Warning: You have unsaved changes to restrictions!"
 

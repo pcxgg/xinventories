@@ -1916,7 +1916,7 @@ messages:
   gui-restrictions-off: "No"
   gui-restrictions-type-strip: "[Quitar al salir]"
   gui-restrictions-type-restricted: "[Restringido]"
-  gui-restrictions-pattern: "<dark_gray>Patrón: {pattern}"
+  gui-restrictions-pattern: "<gray>Patrón: {pattern}"
   gui-restrictions-added: "<green>Restricción añadida: {pattern}"
   gui-restrictions-unsaved-close: "<yellow>Aviso: ¡tienes cambios sin guardar en las restricciones!"
 

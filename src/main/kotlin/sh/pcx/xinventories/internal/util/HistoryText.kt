@@ -22,12 +22,15 @@ object HistoryText {
     private val FALLBACK = "yyyy-MM-dd HH:mm:ss z"
     private val formatters = ConcurrentHashMap<String, DateTimeFormatter>()
 
-    /** [pattern] (a DateTimeFormatter pattern from a messages file) in the server's time zone. */
+    /**
+     * [pattern] (a DateTimeFormatter pattern from a messages file) in the server's time zone. Zone
+     * names in English ("CET", "MST", "UTC"): without a locale Java writes "GMT-07:00".
+     */
     private fun formatter(pattern: String): DateTimeFormatter = formatters.getOrPut(pattern) {
         try {
-            DateTimeFormatter.ofPattern(pattern, Locale.ROOT).withZone(ZoneId.systemDefault())
+            DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH).withZone(ZoneId.systemDefault())
         } catch (e: IllegalArgumentException) {
-            DateTimeFormatter.ofPattern(FALLBACK, Locale.ROOT).withZone(ZoneId.systemDefault())
+            DateTimeFormatter.ofPattern(FALLBACK, Locale.ENGLISH).withZone(ZoneId.systemDefault())
         }
     }
 

@@ -1916,7 +1916,7 @@ messages:
   gui-restrictions-off: "Non"
   gui-restrictions-type-strip: "[Retrait à la sortie]"
   gui-restrictions-type-restricted: "[Interdit]"
-  gui-restrictions-pattern: "<dark_gray>Motif : {pattern}"
+  gui-restrictions-pattern: "<gray>Motif : {pattern}"
   gui-restrictions-added: "<green>Restriction ajoutée : {pattern}"
   gui-restrictions-unsaved-close: "<yellow>Attention : tu as des modifications non enregistrées sur les restrictions !"
 

@@ -1582,7 +1582,7 @@ internal object AdminMessageDefaults {
         "gui-restrictions-off" to "Off",
         "gui-restrictions-type-strip" to "[Strip on Exit]",
         "gui-restrictions-type-restricted" to "[Restricted]",
-        "gui-restrictions-pattern" to "<dark_gray>Pattern: {pattern}",
+        "gui-restrictions-pattern" to "<gray>Pattern: {pattern}",
         "gui-restrictions-added" to "<green>Added restriction: {pattern}",
         "gui-restrictions-unsaved-close" to "<yellow>Warning: You have unsaved changes to restrictions!",
     )

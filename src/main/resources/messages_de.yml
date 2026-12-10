@@ -1916,7 +1916,7 @@ messages:
   gui-restrictions-off: "Aus"
   gui-restrictions-type-strip: "[Beim Verlassen entfernen]"
   gui-restrictions-type-restricted: "[Beschränkt]"
-  gui-restrictions-pattern: "<dark_gray>Muster: {pattern}"
+  gui-restrictions-pattern: "<gray>Muster: {pattern}"
   gui-restrictions-added: "<green>Beschränkung hinzugefügt: {pattern}"
   gui-restrictions-unsaved-close: "<yellow>Achtung: Du hast ungespeicherte Änderungen an den Beschränkungen!"
 

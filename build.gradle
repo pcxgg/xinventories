@@ -525,7 +525,7 @@ dependencies {
     }
     apiCheckPaperOldest 'io.papermc.paper:paper-api:1.20.6-R0.1-SNAPSHOT'
     apiCheckSpigotOldest 'org.spigotmc:spigot-api:1.20.6-R0.1-20240613.150924-57'
-    apiCheckSpigotOldest 'net.md-5:bungeecord-chat:1.20-R0.2'
+    apiCheckSpigotOldest 'net.md-5:bungeecord-chat:1.21-R0.4'
     adventureCheck(adventureVersion).each { apiCheckPaperOldest it }
     adventureCheck(adventureSpigotVersion).each { apiCheckSpigotOldest it }
     apiCheckPaperNewest 'io.papermc.paper:paper-api:26.3.build.181-stable'

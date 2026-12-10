@@ -66,6 +66,10 @@ class InventoryService(
     // this version does not know) is written back instead of being dropped.
     private val heldExtra = ConcurrentHashMap<UUID, Map<String, Any>>()
 
+    // The economy balances of the record each player holds (PlayerData.balances), written back with
+    // it: a save is a new record, and without these it would drop the balance stored in it.
+    private val heldBalances = ConcurrentHashMap<UUID, Map<String, Double>>()
+
     // Where each player last left a world by teleport or portal (WorldChangeListener): by the time
     // the world change is handled they are in the new world, and this is where they were in the
     // group they left. Taken by the switch that follows.
@@ -335,6 +339,7 @@ class InventoryService(
             playerGroups[uuid] = arrival.group
             heldGameModes[uuid] = arrival.gameMode ?: p.gameMode
             heldExtra[uuid] = stored?.extra?.toMap().orEmpty()
+            heldBalances[uuid] = stored?.balances?.toMap().orEmpty()
             activeSnapshots[uuid] = PlayerInventorySnapshot.fromPlayer(p, arrival.group)
         } ?: return ArrivalOutcome.STOPPED
         notLoadedOnJoin.remove(uuid)
@@ -483,6 +488,7 @@ class InventoryService(
             playerGroups.remove(player.uniqueId)
             heldGameModes.remove(player.uniqueId)
             heldExtra.remove(player.uniqueId)
+            heldBalances.remove(player.uniqueId)
             departures.remove(player.uniqueId)
             previousGroups.remove(player.uniqueId)
             activeSnapshots.remove(player.uniqueId)
@@ -591,7 +597,7 @@ class InventoryService(
             // Save the current inventory under the slot it was loaded from
             val data = capture(player, group)
             sharedSlots.excludeSharedSlotsFromData(data)
-            storageService.savePlayerData(data)
+            if (storageService.savePlayerData(data)) audit { it.logSave(player, groupName) }
         }
 
         // Load inventory for new gamemode
@@ -617,6 +623,7 @@ class InventoryService(
             sharedSlots.restoreSharedSlots(p)
             heldGameModes[p.uniqueId] = newGameMode
             heldExtra[p.uniqueId] = newData?.extra?.toMap().orEmpty()
+            heldBalances[p.uniqueId] = newData?.balances?.toMap().orEmpty()
         }
     }
 
@@ -628,7 +635,11 @@ class InventoryService(
         PlayerData.fromPlayer(player, group.name).also { data ->
             if (playerGroups[player.uniqueId] == group.name) {
                 heldExtra[player.uniqueId]?.let { data.extra.putAll(it) }
+                heldBalances[player.uniqueId]?.let { data.balances.putAll(it) }
             }
+            // The group's balance as the economy has it now (set or changed since the record was
+            // read); a save without it wrote the record with no balance and lost it.
+            balanceForRecord(player.uniqueId, group.name)?.let { data.balances[group.name] = it }
             data.loadFromPlayerExtended(player, groupService.effectiveSettings(group))
             captureRespawnPoint(player, group, data)
             captureLocation(player, group, data)
@@ -636,6 +647,24 @@ class InventoryService(
                 heldGameModes[player.uniqueId]?.let { data.gameMode = it }
             }
         }
+
+    /**
+     * Writes to the audit log ([AuditService] decides by `audit.enabled`, `log-saves`); never lets
+     * the log get in the way of the save or switch it records.
+     */
+    private fun audit(block: (AuditService) -> Unit) {
+        try {
+            plugin.serviceManager.auditService?.let(block)
+        } catch (e: Exception) {
+            Logging.debug { "Could not write the audit entry: ${e.message}" }
+        }
+    }
+
+    private fun balanceForRecord(uuid: UUID, group: String): Double? = try {
+        plugin.serviceManager.economyService.balanceForRecord(uuid, group)
+    } catch (e: UninitializedPropertyAccessException) {
+        null
+    }
 
     /**
      * Synchronously captures a player's current inventory for saving.
@@ -685,6 +714,7 @@ class InventoryService(
 
         if (success) {
             activeSnapshots[player.uniqueId] = data.toSnapshot()
+            audit { it.logSave(player, group) }
             Logging.debug { "Saved inventory for ${player.name} in group $group" }
         }
 
@@ -777,10 +807,12 @@ class InventoryService(
             playerGroups[p.uniqueId] = group.name
             heldGameModes[p.uniqueId] = gameMode
             heldExtra[p.uniqueId] = data?.extra?.toMap().orEmpty()
+            heldBalances[p.uniqueId] = data?.balances?.toMap().orEmpty()
             applyRespawnPoint(p, group.name, groupService.effectiveSettings(group), data)
             applyEnforcedGameMode(p, enforced)
         } ?: return LoadOutcome.GONE
 
+        audit { it.logLoad(player, group.name) }
         Logging.debug { "Loaded inventory for ${player.name} in group ${group.name}" }
         // A load that worked replaces an unreadable one; it does not give this server the lock.
         notLoadedOnJoin.computeIfPresent(player.uniqueId) { _, reason ->
@@ -970,6 +1002,7 @@ class InventoryService(
             playerGroups[p.uniqueId] = toGroup.name
             heldGameModes[p.uniqueId] = targetGameMode
             heldExtra[p.uniqueId] = loadedData?.extra?.toMap().orEmpty()
+            heldBalances[p.uniqueId] = loadedData?.balances?.toMap().orEmpty()
             applyRespawnPoint(p, toGroup.name, groupService.effectiveSettings(toGroup), loadedData)
             applyEnforcedGameMode(p, enforced)
             previousGroups[p.uniqueId] = fromGroup.name
@@ -989,6 +1022,11 @@ class InventoryService(
             handleTemplateOnGroupEntry(player, toGroupInternal)
         }
 
+        audit {
+            if (config.features.saveOnWorldChange) it.logSave(player, fromGroup.name)
+            it.logLoad(player, toGroup.name)
+            it.logGroupChange(player, fromGroup.name, toGroup.name)
+        }
         Logging.debug { "Switched inventory for ${player.name}: ${fromGroup.name} -> ${toGroup.name}" }
         return true
     }

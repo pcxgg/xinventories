@@ -3,12 +3,16 @@ package sh.pcx.xinventories.internal.service
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.storage.UnreadableRecordException
 import sh.pcx.xinventories.internal.util.Logging
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.bukkit.Bukkit
 import org.bukkit.OfflinePlayer
 import org.bukkit.entity.Player
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Service for managing per-group economy balances.
@@ -23,11 +27,32 @@ class EconomyService(
     private val groupService: GroupService,
     /** The group whose inventory [Player] holds now, null before their join load assigned one. */
     private val heldGroupOf: (Player) -> String? = { plugin.serviceManager.inventoryService.getCurrentGroup(it) },
+    /**
+     * Writes changed balances to storage a moment after a change (see [scheduleSave]): the storage
+     * dispatcher on the plugin scope, after [SAVE_DELAY_MILLIS].
+     */
+    private val saveSoon: (suspend () -> Unit) -> Unit = { block ->
+        plugin.scope.launch(plugin.storageDispatcher) {
+            delay(SAVE_DELAY_MILLIS)
+            block()
+        }
+    },
     /** Runs a storage read in the background (the storage dispatcher on the plugin scope). */
     private val inBackground: (suspend () -> Unit) -> Unit = { block ->
         plugin.scope.launch(plugin.storageDispatcher) { block() }
     }
 ) {
+
+    companion object {
+        /** How long after a balance change it is written: changes made meanwhile go in the same write. */
+        const val SAVE_DELAY_MILLIS = 1_000L
+    }
+
+    // One write of the changed balances at a time (a scheduled one and the one at shutdown).
+    private val saveMutex = Mutex()
+
+    // A write of the changed balances is scheduled and has not started yet.
+    private val saveScheduled = AtomicBoolean(false)
 
     // In-memory balance cache for quick access
     // Key: "uuid:group", Value: balance
@@ -236,15 +261,18 @@ class EconomyService(
         val stored = playerData?.balances?.get(group) ?: 0.0
 
         val cacheKey = getCacheKey(uuid, group)
+        val credit: Double
+        val balance: Double
         synchronized(balanceLock) {
             cachedBalance(uuid, group)?.let { return it }
-            val credit = pendingCredits.remove(cacheKey) ?: 0.0
-            val balance = stored + credit
+            credit = pendingCredits.remove(cacheKey) ?: 0.0
+            balance = stored + credit
             balanceCache[cacheKey] = balance
             lastKnown[cacheKey] = balance
             if (credit != 0.0) pendingChanges[cacheKey] = balance
-            return balance
         }
+        if (credit != 0.0) scheduleSave(uuid, group)
+        return balance
     }
 
     /**
@@ -495,7 +523,9 @@ class EconomyService(
     /**
      * Saves all pending balance changes.
      */
-    suspend fun savePendingChanges() {
+    suspend fun savePendingChanges() = saveMutex.withLock { writePendingChanges() }
+
+    private suspend fun writePendingChanges() {
         // Deposits waiting for a balance that is not in memory: read it now, which adds them.
         pendingCredits.keys.toList().forEach { key ->
             val parts = key.split(":")
@@ -608,9 +638,37 @@ class EconomyService(
         return "$uuid:$group"
     }
 
+    /**
+     * Writes the changed balances to storage shortly ([saveSoon]), once for every change made
+     * meanwhile. Before 1.3.1 nothing wrote them: a balance set for a player lived in memory only and
+     * was gone after a restart. [shutdown] writes what is still waiting.
+     */
+    @Suppress("UNUSED_PARAMETER")
     private fun scheduleSave(uuid: UUID, group: String) {
-        // Save will be handled by the main save cycle
-        // Could add debouncing here if needed
+        if (!saveScheduled.compareAndSet(false, true)) return
+        try {
+            saveSoon {
+                saveScheduled.set(false)
+                try {
+                    savePendingChanges()
+                } catch (e: Exception) {
+                    Logging.error("Failed to save balance changes", e)
+                }
+            }
+        } catch (e: Exception) {
+            saveScheduled.set(false)
+            Logging.debug { "Could not schedule writing the balance changes: ${e.message}" }
+        }
+    }
+
+    /**
+     * The balance to write into [uuid]'s record of [group] when their inventory is saved: the one in
+     * memory (set, changed or read since they joined), or null when it is not known here (the record's
+     * own balance is kept then). Null for a group without a balance of its own.
+     */
+    fun balanceForRecord(uuid: UUID, group: String): Double? {
+        if (!enabled || !hasOwnBalance(group)) return null
+        return cachedBalance(uuid, group) ?: lastKnown[getCacheKey(uuid, group)]
     }
 
     /**

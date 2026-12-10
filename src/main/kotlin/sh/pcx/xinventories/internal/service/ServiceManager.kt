@@ -593,6 +593,14 @@ class ServiceManager(
 
         if (::webhookService.isInitialized) webhookService.shutdown()
 
+        // Economy: balances changed and not written yet go to storage while it is still open.
+        try {
+            if (::economyService.isInitialized) economyService.shutdown()
+            Logging.debug { "EconomyService shut down" }
+        } catch (e: Exception) {
+            Logging.error("Error shutting down EconomyService", e)
+        }
+
         // Storage service (flushes cache, closes connections)
         try {
             storageService.shutdown()

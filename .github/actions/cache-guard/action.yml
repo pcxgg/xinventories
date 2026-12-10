@@ -37,8 +37,18 @@ runs:
         if [ "$GRADLE_SAVES" = true ] && [ "$KIT" = true ]; then
           echo "::error::setup-gradle would save ~/.gradle in a job that has the test kit"; failed=true
         fi
-        if [ "$GRADLE_SAVES" = true ] && echo "$kit_paths" | grep '^~/\.gradle' | grep -q .; then
-          echo "::error::setup-gradle would save ~/.gradle with plugwright in it"; failed=true
+        # Public plugwright releases may sit in ~/.gradle; only the kit's own version must not.
+        # Every plugwright path below ~/.gradle is listed in full (the version is a directory or
+        # part of a jar name further down) and matched against the kit version.
+        if [ -z "$kit_version" ]; then
+          echo "::error::could not read the kit version from settings.gradle"; failed=true
+        fi
+        kit_in_gradle="$(find ~/.gradle \( -ipath '*drownek*' -o -ipath '*plugwright*' \) 2>/dev/null \
+          | grep -F -- "${kit_version:-?}" | sed "s|$HOME|~|")"
+        echo "paths of the kit's version ($kit_version) in ~/.gradle:"
+        echo "${kit_in_gradle:-none}" | head -n 50
+        if [ "$GRADLE_SAVES" = true ] && [ -n "$kit_in_gradle" ]; then
+          echo "::error::setup-gradle would save ~/.gradle with the test kit (plugwright $kit_version) in it"; failed=true
         fi
         if [ "$mockbukkit_saves" = true ] && echo "$kit_paths" | grep -q '^~/\.m2/repository/org/mockbukkit'; then
           echo "::error::the MockBukkit cache would hold the test kit"; failed=true

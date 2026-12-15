@@ -6,6 +6,7 @@ import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.config.SqlServerConfig
 import sh.pcx.xinventories.internal.storage.JdbcDrivers
 import sh.pcx.xinventories.internal.storage.SqlServer
+import sh.pcx.xinventories.internal.storage.certificateRefusal
 import sh.pcx.xinventories.internal.storage.query.SqlDialect
 import java.sql.Connection
 import java.sql.Driver
@@ -22,7 +23,13 @@ import java.util.UUID
 internal data class ImportDatabase(val server: SqlServer, val config: SqlServerConfig) {
 
     /** Opens a connection; the caller closes it. Blocking: call off the server thread. */
-    fun connect(plugin: PluginContext): Connection {
+    fun connect(plugin: PluginContext): Connection = try {
+        open(plugin)
+    } catch (e: Exception) {
+        throw certificateRefusal(server, config, e) ?: e
+    }
+
+    private fun open(plugin: PluginContext): Connection {
         val url = server.jdbcUrl(config)
         val loader = server.driver?.let { dependency ->
             JdbcDrivers.classLoader(dependency, plugin.plugin.dataFolder.toPath().resolve("libraries"), plugin.plugin.logger)

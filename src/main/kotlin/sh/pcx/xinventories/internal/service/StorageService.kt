@@ -210,9 +210,16 @@ class StorageService(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        lastConnectionError = e.message ?: e.javaClass.simpleName
+        lastConnectionError = reasonOf(e)
         false
     }
+
+    /**
+     * [e]'s message as a reason inside a sentence ("Could not connect to MYSQL storage: <reason>.
+     * xInventories is ..."): without its own final full stop, so the sentence has one.
+     */
+    private fun reasonOf(e: Exception): String =
+        (e.message?.trim()?.trimEnd('.')?.takeIf { it.isNotEmpty() }) ?: e.javaClass.simpleName
 
     /** Why storage cannot be used, for messages: the last error, or "no connection". */
     fun unavailableReason(): String = lastConnectionError ?: "no connection"
@@ -223,7 +230,7 @@ class StorageService(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        lastConnectionError = e.message ?: e.javaClass.simpleName
+        lastConnectionError = reasonOf(e)
         false
     }
 

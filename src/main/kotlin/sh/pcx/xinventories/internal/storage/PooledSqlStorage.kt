@@ -92,6 +92,51 @@ enum class SqlServer(
     }
 }
 
+/** Where the database settings, `ssl-verify` and the trust-store properties are explained. */
+const val DATABASE_DOCS = "https://docs.pcx.sh/xinventories/storage-and-networks"
+
+/**
+ * When [error] is a connection refused because the server's certificate (or its name) did not
+ * verify, on a connection that checks it (`use-ssl` and `ssl-verify` on): an exception that says
+ * so in plain words for the console (what failed, that `ssl-verify` and the trust-store
+ * properties exist, where the docs are), followed by the driver's own text, with [error] as its
+ * cause. Null for every other error.
+ */
+fun certificateRefusal(server: SqlServer, config: SqlServerConfig, error: Throwable): SQLException? {
+    if (!config.useSsl || !config.sslVerify) return null
+    val chain = generateSequence(error) { it.cause.takeIf { cause -> cause !== it } }.take(MAX_CAUSES).toList()
+    val certificate = chain.any { e ->
+        e is javax.net.ssl.SSLHandshakeException || e is javax.net.ssl.SSLPeerUnverifiedException ||
+            e is java.security.cert.CertificateException || e is java.security.cert.CertPathValidatorException ||
+            e is java.security.cert.CertPathBuilderException ||
+            CERTIFICATE_WORDS.any { word -> e.message.orEmpty().contains(word, ignoreCase = true) }
+    }
+    if (!certificate) return null
+    // The driver's own words: HikariCP's wrapper ("Failed to initialize pool: ...") repeats them.
+    val driver = chain.filterNot { it is HikariPool.PoolInitializationException }.ifEmpty { chain }
+        .mapNotNull { it.message?.trim()?.trimEnd('.')?.takeIf(String::isNotEmpty) }.distinct()
+        .fold(listOf<String>()) { kept, m -> if (kept.any { m in it }) kept else kept + m }
+        .joinToString(": ")
+    val trustStore = when (server) {
+        SqlServer.MYSQL -> "trustCertificateKeyStoreUrl=file:/path/to/trust.p12 with trustCertificateKeyStoreType and trustCertificateKeyStorePassword"
+        SqlServer.MARIADB -> "serverSslCert=/path/to/ca.pem"
+        SqlServer.POSTGRESQL -> "sslrootcert=/path/to/ca.pem"
+    }
+    return SQLException(
+        "The ${server.displayName} server's TLS certificate did not verify, so the connection was refused. " +
+            "With use-ssl and ssl-verify on, the certificate must be signed by an authority Java trusts and " +
+            "be issued for the host '${config.host}'. For a self-signed certificate, name it in the section's " +
+            "properties ($trustStore); or set ssl-verify: false to encrypt without the check. See $DATABASE_DOCS. " +
+            "The driver said: $driver",
+        error
+    )
+}
+
+private const val MAX_CAUSES = 16
+
+/** Words in a driver's message that mean the certificate or its name was refused. */
+private val CERTIFICATE_WORDS = listOf("certificate", "trust anchor", "PKIX", "could not be verified", "identity verification")
+
 /**
  * MySQL, MariaDB or PostgreSQL storage with HikariCP connection pooling.
  *
@@ -157,18 +202,17 @@ class PooledSqlStorage(
                 driverProperties(protocol).forEach { (key, value) -> addDataSourceProperty(key, value) }
             }
 
-            dataSource = JdbcDrivers.withContextClassLoader(loader) {
-                hikariConfig.driverClassName = driverClass
-                HikariDataSource(hikariConfig)
-            }
-
             try {
+                dataSource = JdbcDrivers.withContextClassLoader(loader) {
+                    hikariConfig.driverClassName = driverClass
+                    HikariDataSource(hikariConfig)
+                }
                 dataSource!!.connection.use { conn -> createSchema(conn) }
             } catch (e: Exception) {
                 // Not connected: close the pool, or every reconnect attempt would leave one open.
                 dataSource?.close()
                 dataSource = null
-                throw e
+                throw certificateRefusal(protocol, config, e) ?: e
             }
 
             Logging.debug { "${server.displayName} connection pool initialized" }

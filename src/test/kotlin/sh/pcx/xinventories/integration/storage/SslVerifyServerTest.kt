@@ -145,6 +145,12 @@ class SslVerifyServerTest {
             chain
         )
         assertFalse("Access denied" in chain, chain)
+        // The console says so in plain words, then the driver's own text.
+        val plain = generateSequence<Throwable>(refused) { it.cause }.mapNotNull { it.message }
+            .first { "TLS certificate did not verify" in it }
+        assertTrue(plain.startsWith("The ${server.displayName} server's TLS certificate did not verify"), plain)
+        assertTrue("ssl-verify: false" in plain && "docs.pcx.sh" in plain && "The driver said: " in plain, plain)
+        println("Refusal (${server.name}): $plain")
     }
 
     /** A PKCS12 trust store holding the authority, for Connector/J. */

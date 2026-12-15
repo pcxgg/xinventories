@@ -146,6 +146,17 @@ class StorageOutageTest {
     private fun journal() = folder.resolve(PendingJournal.FILE_NAME).toFile()
 
     @Test
+    fun `a driver message with its own full stop reads as one sentence in the console`() {
+        outage.down = true
+        outage.downMessage = "Connection refused."
+        val service = start()
+        assertEquals(Availability.CONNECTING, service.availability)
+        assertTrue(log.has("ERROR Could not connect to YAML storage: Connection refused. xInventories is"), log.toString())
+        assertFalse(log.toString().contains("refused.."), log.toString())
+        assertEquals("Connection refused", service.unavailableReason())
+    }
+
+    @Test
     fun `storage down at start - the service starts protected and connects once storage answers`() {
         outage.down = true
         val service = start()

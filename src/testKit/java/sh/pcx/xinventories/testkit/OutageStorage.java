@@ -36,6 +36,8 @@ public final class OutageStorage<T> implements InvocationHandler {
     private final Set<String> neverFail;
     /** Every call fails. */
     public volatile boolean down;
+    /** The message a call fails with while {@link #down}. */
+    public volatile String downMessage = "database down (OutageStorage)";
     /** Every write fails. */
     public volatile boolean writesDown;
     /** How many calls reached the real storage. */
@@ -78,7 +80,7 @@ public final class OutageStorage<T> implements InvocationHandler {
         String name = method.getName();
         if (!neverFail.contains(name)) {
             if (down) {
-                throw new Outage("database down (OutageStorage)");
+                throw new Outage(downMessage);
             }
             if (writesDown && !isRead(name)) {
                 throw new Outage("database read-only (OutageStorage)");

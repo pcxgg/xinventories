@@ -3,6 +3,7 @@ package sh.pcx.xinventories.integration.storage
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -76,7 +77,10 @@ class AbandonedReadTest {
         val storage = storage(onQuery = { reader.cancel() })
 
         val outcome = runBlocking {
-            val read = async(Dispatchers.Default) { storage.loadPlayerDataResult(uuid, "survival", GameMode.SURVIVAL) }
+            // Lazy: the read must not reach the query before `reader` is set.
+            val read = async(Dispatchers.Default, start = CoroutineStart.LAZY) {
+                storage.loadPlayerDataResult(uuid, "survival", GameMode.SURVIVAL)
+            }
             reader = read
             runCatching { read.await() }
         }

@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.import
 
+import sh.pcx.xinventories.internal.config.migrations.Migration_3_to_4
 import org.bukkit.configuration.ConfigurationSection
 import sh.pcx.xinventories.PluginContext
 import sh.pcx.xinventories.internal.config.SqlServerConfig
@@ -72,7 +73,7 @@ internal data class ImportDatabase(val server: SqlServer, val config: SqlServerC
                     username = section.getString("username").orEmpty(),
                     password = section.getString("password").orEmpty(),
                     useSsl = section.getBoolean("use-ssl", false),
-                    sslVerify = section.getBoolean("ssl-verify", true),
+                    sslVerify = Migration_3_to_4.sslVerify(section),
                     properties = section.getString("properties").orEmpty()
                 )
             )

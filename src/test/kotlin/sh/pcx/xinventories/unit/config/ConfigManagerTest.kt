@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.unit.config
 
+import sh.pcx.xinventories.internal.config.ConfigMigrator
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
@@ -219,6 +220,7 @@ class ConfigManagerTest {
         assertEquals(false, configManager.mainConfig.storage.mysql.useSsl)
         assertEquals("", configManager.mainConfig.storage.mysql.properties)
 
+        mockConfig.set("config-version", ConfigMigrator.CURRENT_VERSION)
         mockConfig.set("storage.mysql.use-ssl", true)
         mockConfig.set("storage.mysql.properties", "sslMode=VERIFY_IDENTITY")
         configManager = ConfigManager(plugin)

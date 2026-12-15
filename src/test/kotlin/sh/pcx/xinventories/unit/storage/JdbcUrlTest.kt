@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.unit.storage
 
+import sh.pcx.xinventories.internal.config.ConfigMigrator
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -141,6 +142,9 @@ class JdbcUrlTest {
     @DisplayName("import sources read ssl-verify, on unless turned off")
     fun importSources() {
         val yaml = YamlConfiguration().apply {
+            // At the current version: a missing ssl-verify is the new default (an older file keeps
+            // unchecked TLS, see SslVerifyUpgradeRuleTest).
+            set("config-version", ConfigMigrator.CURRENT_VERSION)
             set("a.host", "db")
             set("a.use-ssl", true)
             set("b.host", "db")

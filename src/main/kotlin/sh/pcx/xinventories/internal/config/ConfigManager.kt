@@ -1,5 +1,6 @@
 package sh.pcx.xinventories.internal.config
 
+import sh.pcx.xinventories.internal.config.migrations.Migration_3_to_4
 import sh.pcx.xinventories.internal.storage.query.SqlSchema
 import sh.pcx.xinventories.internal.util.ItemFormat
 import sh.pcx.xinventories.PluginContext
@@ -375,7 +376,7 @@ class ConfigManager(private val plugin: PluginContext) {
             maxLifetime = config.getLong("$path.pool.max-lifetime", defaults.pool.maxLifetime)
         ),
         useSsl = config.getBoolean("$path.use-ssl", defaults.useSsl),
-        sslVerify = config.getBoolean("$path.ssl-verify", defaults.sslVerify),
+        sslVerify = config.getConfigurationSection(path)?.let { Migration_3_to_4.sslVerify(it) } ?: defaults.sslVerify,
         properties = config.getString("$path.properties", defaults.properties)!!
     )
 
@@ -459,9 +460,22 @@ class ConfigManager(private val plugin: PluginContext) {
         readProblems = problems
         try {
             checkValueKinds(config)
+            warnKeptUnverified(config)
             return buildMainConfig(config)
         } finally {
             readProblems = null
+        }
+    }
+
+    /**
+     * A file that was never migrated to version 4 (it could not be rewritten, or the settings came
+     * from its last-good copy) keeps unchecked TLS where `use-ssl` is on: said once per section
+     * and load, so no install is left unverified without a word.
+     */
+    private fun warnKeptUnverified(config: ConfigurationSection) {
+        Migration_3_to_4.SECTIONS.forEach { path ->
+            val section = config.getConfigurationSection(path) ?: return@forEach
+            if (Migration_3_to_4.keptUnverified(section)) Logging.warning(Migration_3_to_4.keptWarning(path))
         }
     }
 

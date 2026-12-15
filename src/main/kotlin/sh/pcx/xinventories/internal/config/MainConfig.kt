@@ -133,8 +133,13 @@ data class SqlServerConfig(
     val username: String = "root",
     val password: String = "",
     val pool: PoolConfig = PoolConfig(),
-    /** Encrypt the connection (without checking the certificate unless `properties` say so). */
+    /** Encrypt the connection. */
     val useSsl: Boolean = false,
+    /**
+     * With [useSsl]: check the server's certificate against Java's trusted authorities (or the
+     * trust store `properties` name) and its name against [host]. Off encrypts without checking.
+     */
+    val sslVerify: Boolean = true,
     /** Extra JDBC URL parameters, `key=value&key=value`; they override the plugin's own. */
     val properties: String = ""
 )

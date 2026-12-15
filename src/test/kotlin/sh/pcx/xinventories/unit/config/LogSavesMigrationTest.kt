@@ -49,14 +49,13 @@ class LogSavesMigrationTest {
     }
 
     @Test
-    fun `the bundled config has log-saves off and log-views off, at config version 3`() {
+    fun `the bundled config has log-saves off and log-views off, at the current config version`() {
         val bundled = javaClass.classLoader.getResourceAsStream("config.yml")!!.use {
             YamlConfiguration.loadConfiguration(InputStreamReader(it, Charsets.UTF_8))
         }
         assertFalse(bundled.getBoolean("audit.log-saves", true))
         assertFalse(bundled.getBoolean("audit.log-views", true))
         assertTrue(bundled.getBoolean("audit.enabled", false))
-        assertEquals(3, bundled.getInt("config-version"))
         assertEquals(ConfigMigrator.CURRENT_VERSION, bundled.getInt("config-version"))
     }
 
@@ -80,7 +79,7 @@ class LogSavesMigrationTest {
         assertTrue(migrated.contains("audit.log-saves"))
         assertFalse(migrated.getBoolean("audit.log-saves", true))
         assertEquals(14, migrated.getInt("audit.retention-days"))
-        assertEquals(3, migrated.getInt("config-version"))
+        assertEquals(ConfigMigrator.CURRENT_VERSION, migrated.getInt("config-version"))
     }
 
     @Test
@@ -109,11 +108,11 @@ class LogSavesMigrationTest {
             """
         )
         assertFalse(off.getBoolean("audit.log-saves", true))
-        assertEquals(3, off.getInt("config-version"))
+        assertEquals(ConfigMigrator.CURRENT_VERSION, off.getInt("config-version"))
     }
 
     @Test
-    fun `a version 1 config goes through both migrations`() {
+    fun `a version 1 config goes through every migration`() {
         val migrated = migrate(
             """
             economy:
@@ -123,6 +122,6 @@ class LogSavesMigrationTest {
         )
         assertFalse(migrated.contains("economy.provider"))
         assertFalse(migrated.getBoolean("audit.log-saves", true))
-        assertEquals(3, migrated.getInt("config-version"))
+        assertEquals(ConfigMigrator.CURRENT_VERSION, migrated.getInt("config-version"))
     }
 }

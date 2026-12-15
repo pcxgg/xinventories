@@ -52,13 +52,18 @@ storage:
     database: "xinventories"
     username: "root"
     password: ""
-    # Encrypt the connection to the database (MySQL: sslMode=REQUIRED, MariaDB: sslMode=trust).
-    # Turn on when the database is on another machine. false keeps the old behaviour
-    # (MySQL: useSSL=false).
+    # Encrypt the connection to the database. Turn on when the database is on another machine.
+    # false keeps the old behaviour (MySQL: useSSL=false).
     use-ssl: false
-    # Extra JDBC URL parameters, "key=value&key=value". They override the plugin's own, e.g.
-    # "sslMode=VERIFY_IDENTITY" (MySQL) or "sslMode=verify-full" (MariaDB) to also check the
-    # server certificate.
+    # With use-ssl: check the database server's certificate and that it is for this host
+    # (MySQL: sslMode=VERIFY_IDENTITY, MariaDB: sslMode=verify-full), against the authorities Java
+    # trusts. For a self-signed certificate, name its file in properties: MariaDB
+    # "serverSslCert=/path/to/ca.pem"; MySQL trustCertificateKeyStoreUrl=file:/path/to/trust.p12
+    # with trustCertificateKeyStoreType=PKCS12 and trustCertificateKeyStorePassword. false encrypts
+    # without checking (MySQL: REQUIRED, MariaDB: trust): anyone between this server and the
+    # database could pose as it and read the password.
+    ssl-verify: true
+    # Extra JDBC URL parameters, "key=value&key=value". They override the plugin's own.
     properties: ""
     # HikariCP pool settings
     pool:
@@ -75,9 +80,13 @@ storage:
     database: "xinventories"
     username: "postgres"
     password: ""
-    # Encrypt the connection (sslmode=require); off is sslmode=disable.
+    # Encrypt the connection; off is sslmode=disable.
     use-ssl: false
-    # Extra JDBC URL parameters, e.g. "sslmode=verify-full" or "currentSchema=minecraft".
+    # With use-ssl: check the server's certificate and host name (sslmode=verify-full) against the
+    # authorities Java trusts, or a file named in properties: "sslrootcert=/path/to/ca.pem".
+    # false encrypts without checking (sslmode=require).
+    ssl-verify: true
+    # Extra JDBC URL parameters, e.g. "currentSchema=minecraft".
     properties: ""
     pool:
       maximum-pool-size: 10
@@ -329,6 +338,8 @@ import-sources:
     username: "root"
     password: ""
     use-ssl: false
+    # Check the server's certificate, as in storage.mysql.ssl-verify.
+    ssl-verify: true
     # Extra JDBC URL parameters, as in storage.mysql.properties.
     properties: ""
     users-table: "husksync_users"
@@ -343,6 +354,8 @@ import-sources:
     username: "root"
     password: ""
     use-ssl: false
+    # Check the server's certificate, as in storage.mysql.ssl-verify.
+    ssl-verify: true
     # Extra JDBC URL parameters, as in storage.mysql.properties.
     properties: ""
     inventory-table: "mpdb_inventory"
@@ -549,4 +562,4 @@ debug: false
 # Internal Configuration
 # ============================================================
 # DO NOT MODIFY THIS VALUE - it is used for automatic config migration
-config-version: 3
+config-version: 4

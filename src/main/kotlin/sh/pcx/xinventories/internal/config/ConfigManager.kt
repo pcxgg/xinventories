@@ -375,6 +375,7 @@ class ConfigManager(private val plugin: PluginContext) {
             maxLifetime = config.getLong("$path.pool.max-lifetime", defaults.pool.maxLifetime)
         ),
         useSsl = config.getBoolean("$path.use-ssl", defaults.useSsl),
+        sslVerify = config.getBoolean("$path.ssl-verify", defaults.sslVerify),
         properties = config.getString("$path.properties", defaults.properties)!!
     )
 

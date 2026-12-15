@@ -55,7 +55,7 @@ internal data class ImportDatabase(val server: SqlServer, val config: SqlServerC
         }
 
         /**
-         * Reads `type, host, port, database, username, password, use-ssl, properties` from
+         * Reads `type, host, port, database, username, password, use-ssl, ssl-verify, properties` from
          * [section]. Null when the section is missing or its host is blank (not configured).
          */
         fun from(section: ConfigurationSection?): ImportDatabase? {
@@ -72,6 +72,7 @@ internal data class ImportDatabase(val server: SqlServer, val config: SqlServerC
                     username = section.getString("username").orEmpty(),
                     password = section.getString("password").orEmpty(),
                     useSsl = section.getBoolean("use-ssl", false),
+                    sslVerify = section.getBoolean("ssl-verify", true),
                     properties = section.getString("properties").orEmpty()
                 )
             )

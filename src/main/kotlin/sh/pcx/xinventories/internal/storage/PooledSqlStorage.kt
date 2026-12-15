@@ -31,16 +31,20 @@ enum class SqlServer(
     POSTGRESQL("PostgreSQL", SqlDialect.POSTGRESQL, "org.postgresql.Driver", Dependency.POSTGRESQL_JDBC);
 
     /**
-     * The JDBC URL for [config]: TLS on or off per `use-ssl` (encrypted without a certificate
-     * check, as each driver's "required" mode), then the user's `properties`, which replace any
-     * parameter of the same name.
+     * The JDBC URL for [config]: TLS on or off per `use-ssl`; with `ssl-verify` (the default) the
+     * server's certificate is checked against Java's trusted authorities, or the trust store the
+     * `properties` name, and its name against the host (MySQL `VERIFY_IDENTITY`, MariaDB and
+     * PostgreSQL `verify-full`); with `ssl-verify: false` the connection is encrypted without a
+     * check (MySQL `REQUIRED`, MariaDB `trust`, PostgreSQL `require`). Then the user's
+     * `properties`, which replace any parameter of the same name.
      */
     fun jdbcUrl(config: SqlServerConfig): String {
         val params = linkedMapOf<String, String>()
+        val verify = config.useSsl && config.sslVerify
         when (this) {
             MYSQL -> {
                 if (config.useSsl) {
-                    params["sslMode"] = "REQUIRED"
+                    params["sslMode"] = if (verify) "VERIFY_IDENTITY" else "REQUIRED"
                 } else {
                     params["useSSL"] = "false"
                     // Needed for caching_sha2_password logins over an unencrypted connection.
@@ -49,16 +53,30 @@ enum class SqlServer(
                 params["useUnicode"] = "true"
                 params["characterEncoding"] = "UTF-8"
             }
-            MARIADB -> params["sslMode"] = if (config.useSsl) "trust" else "disable"
+            MARIADB -> params["sslMode"] = when {
+                !config.useSsl -> "disable"
+                verify -> "verify-full"
+                else -> "trust"
+            }
             POSTGRESQL -> {
-                params["sslmode"] = if (config.useSsl) "require" else "disable"
+                params["sslmode"] = when {
+                    !config.useSsl -> "disable"
+                    verify -> "verify-full"
+                    else -> "require"
+                }
+                // Without it the driver checks against ~/.postgresql/root.crt, not Java's authorities.
+                if (verify) params["sslfactory"] = POSTGRES_JAVA_TRUST
                 params["ApplicationName"] = "xInventories"
             }
         }
+        val own = linkedMapOf<String, String>()
         config.properties.split('&').map { it.trim() }.filter { it.isNotEmpty() }.forEach { pair ->
             val key = pair.substringBefore('=').trim()
-            if (key.isNotEmpty()) params[key] = pair.substringAfter('=', "").trim()
+            if (key.isNotEmpty()) own[key] = pair.substringAfter('=', "").trim()
         }
+        // A trust store of the owner's (sslrootcert) is read only by the driver's own factory.
+        if (this == POSTGRESQL && "sslrootcert" in own && "sslfactory" !in own) params.remove("sslfactory")
+        params.putAll(own)
         val scheme = when (this) {
             MYSQL -> "mysql"
             MARIADB -> "mariadb"
@@ -66,6 +84,11 @@ enum class SqlServer(
         }
         val query = params.entries.joinToString("&") { (k, v) -> "$k=$v" }
         return "jdbc:$scheme://${config.host}:${config.port}/${config.database}?$query"
+    }
+
+    private companion object {
+        /** PostgreSQL JDBC's factory that checks certificates against Java's trusted authorities. */
+        const val POSTGRES_JAVA_TRUST = "org.postgresql.ssl.DefaultJavaSSLFactory"
     }
 }
 

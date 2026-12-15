@@ -210,6 +210,10 @@ Unit tests (`./gradlew test`, JUnit 5 + MockK + MockBukkit 26.3):
   in `ServerStorageTest`, and only when `XINV_TEST_MYSQL`, `XINV_TEST_MARIADB` or
   `XINV_TEST_POSTGRESQL` point at a server (see the test's header); otherwise its 29 cases are
   skipped. CI does not set them. Each case drops the tables it created, `schema_version` included.
+  `SslVerifyServerTest` (5 cases, `ssl-verify` with MariaDB's driver and MySQL's) runs only when
+  `XINV_TEST_SSL_MARIADB` (a port on localhost) and `XINV_TEST_SSL_CA` (the authority's PEM file)
+  name a MariaDB server with TLS whose certificate is for `localhost` only, issued by a throwaway
+  authority (database `xinv_test`, user and password `xinv`); CI does not set them.
   The kit's `MysqlStorageContractTest` (8 cases, MySQL's driver) runs only with
   `XINVENTORIES_TEST_MYSQL_URL` set; CI does not set it either.
 - `DependencyIntegrationTest` (8 cases, runtime dependency downloads) runs only with

@@ -225,7 +225,15 @@ class ConfigManagerTest {
         configManager.loadAll()
 
         assertEquals(true, configManager.mainConfig.storage.mysql.useSsl)
+        assertEquals(true, configManager.mainConfig.storage.mysql.sslVerify, "verified unless turned off")
         assertEquals("sslMode=VERIFY_IDENTITY", configManager.mainConfig.storage.mysql.properties)
+
+        mockConfig.set("storage.mysql.ssl-verify", false)
+        mockConfig.set("storage.postgresql.ssl-verify", false)
+        configManager = ConfigManager(plugin)
+        configManager.loadAll()
+        assertEquals(false, configManager.mainConfig.storage.mysql.sslVerify)
+        assertEquals(false, configManager.mainConfig.storage.postgresql.sslVerify)
     }
 
     @Test

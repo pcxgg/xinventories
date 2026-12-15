@@ -215,7 +215,11 @@ Unit tests (`./gradlew test`, JUnit 5 + MockK + MockBukkit 26.3):
   `SslVerifyServerTest` (5 cases, `ssl-verify` with MariaDB's driver and MySQL's) runs only when
   `XINV_TEST_SSL_MARIADB` (a port on localhost) and `XINV_TEST_SSL_CA` (the authority's PEM file)
   name a MariaDB server with TLS whose certificate is for `localhost` only, issued by a throwaway
-  authority (database `xinv_test`, user and password `xinv`); CI does not set them.
+  authority (database `xinv_test`, user and password `xinv`); CI does not set them. It also runs
+  against MySQL 8. `PostgresSslVerifyServerTest` (4 cases, `verify-full` with Java's authorities
+  and with `sslrootcert`, under another name, `ssl-verify: false`) runs only when
+  `XINV_TEST_SSL_POSTGRES` (a port on localhost) and `XINV_TEST_SSL_CA` name such a PostgreSQL
+  server (TLS on, `hostssl` with a password).
   The kit's `MysqlStorageContractTest` (8 cases, MySQL's driver) runs only with
   `XINVENTORIES_TEST_MYSQL_URL` set; CI does not set it either.
 - `DependencyIntegrationTest` (8 cases, runtime dependency downloads) runs only with

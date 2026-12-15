@@ -243,6 +243,9 @@ storage:
     database: "xinventories"
     username: "root"
     password: ""
+    use-ssl: false        # encrypt the connection
+    ssl-verify: true      # with use-ssl: check the server's certificate and host name
+    properties: ""        # extra JDBC parameters, e.g. serverSslCert=/path/to/ca.pem (MariaDB)
     pool:
       maximum-pool-size: 10
       minimum-idle: 2
@@ -486,9 +489,16 @@ loads is copied to `<name>.last-good.yml` (`config.last-good.yml`, `groups.last-
   (4.0.0) and PostgreSQL (42.7.15) drivers are downloaded from Maven Central into
   `plugins/xInventories/libraries/` the first time they are needed and checked against a SHA-256
   checksum before use, so the server needs internet access once.
-- `use-ssl` encrypts the connection without checking the certificate (MySQL `sslMode=REQUIRED`,
-  MariaDB `sslMode=trust`, PostgreSQL `sslmode=require`); `properties` add or override JDBC
-  parameters, e.g. to verify the certificate.
+- `use-ssl` encrypts the connection. `ssl-verify` (on by default) also checks the database
+  server's certificate against the authorities Java trusts and that it is for `host` (MySQL
+  `sslMode=VERIFY_IDENTITY`, MariaDB and PostgreSQL `verify-full`). For a self-signed certificate,
+  name its file in `properties`: MariaDB `serverSslCert=/path/to/ca.pem`, PostgreSQL
+  `sslrootcert=/path/to/ca.pem`, MySQL `trustCertificateKeyStoreUrl=file:/path/to/trust.p12` with
+  `trustCertificateKeyStoreType=PKCS12` and `trustCertificateKeyStorePassword`. `ssl-verify: false`
+  encrypts without checking, so anyone between the server and the database could pose as it.
+  A config.yml from before 1.3.1 with `use-ssl: true` gets `ssl-verify: false` written once, with a
+  console warning, so it keeps connecting; set it to `true` to turn the check on.
+- `properties` add or override JDBC parameters.
 
 ### Saves storage has not taken yet
 

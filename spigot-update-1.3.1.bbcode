@@ -1,0 +1,27 @@
+[B]xInventories 1.3.1[/B] - database certificates checked, balances saved, audit log complete, tidier menus
+
+[B]Read this before updating from 1.3.0[/B]
+[LIST]
+[*][B]Database TLS now checks the certificate.[/B] New [FONT=Courier New]ssl-verify[/FONT] beside every [FONT=Courier New]use-ssl[/FONT], on by default. Your config is migrated for you ([FONT=Courier New]config-version: 4[/FONT], after the usual backup): if you had [FONT=Courier New]use-ssl: true[/FONT], [FONT=Courier New]ssl-verify: false[/FONT] is written so you keep connecting as before, and the console warns once. Set it to [FONT=Courier New]true[/FONT] to turn the check on; for a self-signed certificate name its file in [FONT=Courier New]properties[/FONT] ([FONT=Courier New]serverSslCert=/path/to/ca.pem[/FONT] for MariaDB, [FONT=Courier New]sslrootcert=/path/to/ca.pem[/FONT] for PostgreSQL).
+[*][B]Saves and loads are no longer audited by default.[/B] [FONT=Courier New]audit.log-saves[/FONT] now works and is off by default. A config from 1.3.0 usually has [FONT=Courier New]log-saves: true[/FONT], which is kept: set it to [FONT=Courier New]false[/FONT] to log staff actions only.
+[/LIST]
+
+[B]Security[/B]
+[LIST]
+[*][B]The database server's certificate was not checked[/B] - [FONT=Courier New]use-ssl: true[/FONT] encrypted the connection but anyone able to intercept traffic between the game server and a remote database could pose as the database. With [FONT=Courier New]ssl-verify[/FONT] the certificate and host name are checked (MySQL, MariaDB, PostgreSQL, and the HuskSync and MPDB import sources).
+[/LIST]
+
+[B]Fixed[/B]
+[LIST]
+[*][B]Balances were never written to storage[/B] - set, deposited or transferred balances were gone after a restart. They are written a second after they change and at shutdown, and on a network a balance changed on another server is read again.
+[*][B]The audit log missed most actions[/B] - saves and loads ([FONT=Courier New]audit.log-saves[/FONT]), group changes, clears, locks and unlocks, template applications, restores by command and staff views ([FONT=Courier New]audit.log-views[/FONT]) are now logged.
+[*][B]Menus[/B] - no more game tooltip lines on buttons, no code names ("ADMIN_EDIT", "SURVIVAL", "STONE_BRICKS x64"), dates with the time zone in the language's order, titles that fit, one colour scheme, explanations for empty lists, and Back buttons that go back.
+[/LIST]
+
+[B]Upgrading[/B]
+[LIST]
+[*]Drop-in replacement for 1.3.0. Your config.yml is migrated on start.
+[/LIST]
+
+Full guide: [URL='https://docs.pcx.sh/xinventories/']docs.pcx.sh/xinventories[/URL]
+Full changelog: [URL='https://github.com/pcxgg/xinventories/blob/main/CHANGELOG.md']CHANGELOG.md[/URL]

@@ -250,7 +250,14 @@ jobs:
           PCX_REPO_USER: github-actions
           PCX_REPO_TOKEN: ${{ steps.kit.outputs.kit == 'true' && secrets.PCX_REPO_TOKEN || '' }}
 
-      # Start the server (run-paper downloads Paper 26.3 from PaperMC), stop it after 60 seconds, look
+      # Compiled before the server's timer starts (runServer builds the jar and the test classes).
+      - name: Compile (offline, without the token)
+        run: ./gradlew --offline shadowJar testClasses
+        env:
+          PCX_REPO_USER: github-actions
+          PCX_REPO_TOKEN: ${{ steps.kit.outputs.kit == 'true' && 'offline' || '' }}
+
+      # Start the server (run-paper downloads Paper 26.3 from PaperMC), stop it after 180 seconds, look
       # for the plugin. Without the token: server.log is uploaded as a public artifact, where GitHub
       # masks no secret, and the server's environment is the step's. Not --offline, which would stop
       # run-paper's download of Paper; every Gradle dependency is already in the Gradle home.
@@ -261,7 +268,7 @@ jobs:
           PCX_REPO_USER: github-actions
           PCX_REPO_TOKEN: ${{ steps.kit.outputs.kit == 'true' && 'offline' || '' }}
         run: |
-          timeout 60s ./gradlew runServer --no-daemon 2>&1 | tee server.log || true
+          timeout 180s ./gradlew runServer --no-daemon 2>&1 | tee server.log || true
 
           if grep -q "xInventories.*enabled" server.log || grep -q "\[xInventories\]" server.log; then
             echo "Plugin loaded on Paper 26.3"

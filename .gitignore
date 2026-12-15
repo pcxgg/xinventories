@@ -44,3 +44,7 @@ docs/*
 # Test output
 out/
 test-results/
+
+# Python bytecode (the CI scripts under .github/scripts)
+__pycache__/
+*.pyc

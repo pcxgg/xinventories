@@ -60,15 +60,26 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      # The token reaches Gradle only here, to download what the build needs (the private test kit
+      # included). Everything after runs --offline without it: the release is public, and the tests,
+      # whose output a step's log carries, never have it (.github/scripts/check_caches.py).
+      - name: Resolve dependencies (the only step with the token)
+        run: ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process resolveDependencies
+        env:
+          PCX_REPO_USER: github-actions
+          PCX_REPO_TOKEN: ${{ steps.kit.outputs.kit == 'true' && secrets.PCX_REPO_TOKEN || '' }}
+
       # The tag must name the version the build produces: v1.3.0 releases version '1.3.0'.
       - name: Check the tag against the project version
         id: get_version
         env:
+          # Not the token: a placeholder, so settings.gradle declares the same repositories as the
+          # step above and --offline finds what it resolved. Nothing is downloaded.
           PCX_REPO_USER: github-actions
-          PCX_REPO_TOKEN: ${{ steps.kit.outputs.kit == 'true' && secrets.PCX_REPO_TOKEN || '' }}
+          PCX_REPO_TOKEN: ${{ steps.kit.outputs.kit == 'true' && 'offline' || '' }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          PROJECT_VERSION=$(./gradlew -q properties --property version | sed -n 's/^version: //p')
+          PROJECT_VERSION=$(./gradlew --offline -q properties --property version | sed -n 's/^version: //p')
           if [ "$VERSION" != "$PROJECT_VERSION" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match the project version '$PROJECT_VERSION' in build.gradle"
             exit 1
@@ -91,11 +102,11 @@ jobs:
 
       # The full build: compile, unit tests of the plugin and the Velocity companion, both jars.
       # Detekt is left out: 1.23.8 cannot run on JDK 25 (the Lint workflow runs it on JDK 21).
-      - name: Build and test with Gradle
-        run: ./gradlew build -x detekt
+      - name: Build and test with Gradle (offline, without the token)
+        run: ./gradlew --offline build -x detekt
         env:
           PCX_REPO_USER: github-actions
-          PCX_REPO_TOKEN: ${{ steps.kit.outputs.kit == 'true' && secrets.PCX_REPO_TOKEN || '' }}
+          PCX_REPO_TOKEN: ${{ steps.kit.outputs.kit == 'true' && 'offline' || '' }}
 
       - name: Check the jars were built
         env:

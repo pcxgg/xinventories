@@ -29,11 +29,12 @@ org.mockbukkit.mockbukkit), and the e2e runner's tarball into src/test/e2e/.kit,
   inputs, never job- or workflow-wide), no `run` script interpolates a secret, and a step with the
   token never runs `set -x` or Gradle with --info, --debug or --scan;
 - a step that starts a server (runServer, runPaper, runFolia, runVelocity, plugwrightTest*, e2e*,
-  java -jar) never has the token in its environment, and in a job that uploads artifacts
-  (actions/upload-artifact, upload-pages-artifact) no step with the token runs tests (test, check,
-  build, jacocoTestReport): their reports and logs are public, and GitHub masks no secret in an
-  artifact. Such a job resolves its dependencies with the token (resolveDependencies) and runs the
-  rest in steps without it;
+  java -jar) never has the token in its environment, and in a job that publishes anything
+  (actions/upload-artifact, upload-pages-artifact, or a GitHub release with
+  softprops/action-gh-release) no step with the token runs tests (test, check, build,
+  jacocoTestReport): their reports and logs are public, and GitHub masks no secret in an artifact
+  or a release asset. Such a job resolves its dependencies with the token (resolveDependencies) and
+  runs the rest in steps without it;
 - the old deploy key (PLUGWRIGHT_KIT_KEY) and the bootstrap-forks action are not used any more.
 
 It prints, per job, what each saving step would save. Run it from anywhere:
@@ -56,7 +57,8 @@ GUARD = "./.github/actions/cache-guard"
 MOCKBUKKIT = "./.github/actions/mockbukkit-from-source"
 TOKEN = "secrets.PCX_REPO_TOKEN"
 LOUD_GRADLE = ("--info", "--debug", "--scan", " -i ", " -d ", "set -x", "set -o xtrace", "bash -x")
-UPLOADS = ("actions/upload-artifact", "actions/upload-pages-artifact")
+# Steps that make something of the job public: artifacts, a Pages site, a release and its assets.
+UPLOADS = ("actions/upload-artifact", "actions/upload-pages-artifact", "softprops/action-gh-release")
 # Task name prefixes that start a server (plugwrightCompileTests only compiles the specs).
 SERVER_TASKS = ("runServer", "runPaper", "runFolia", "runVelocity", "runWaterfall", "plugwrightTest", "e2e")
 TEST_TASKS = ("test", "check", "build", "jacocoTestReport")
@@ -153,7 +155,8 @@ def gradle_tasks(run):
 
 
 def public_output_problems(where, steps):
-    """No server and, in a job that uploads artifacts, no test run in a step that has the token."""
+    """No server and, in a job that publishes (artifacts, Pages, a release), no test run in a step
+    that has the token."""
     problems = []
     uploads = any(uses(s, action) for s in steps for action in UPLOADS)
     for step in steps:
@@ -168,8 +171,8 @@ def public_output_problems(where, steps):
                             f"server in a step without it")
         elif uploads and any(t in TEST_TASKS for t in tasks):
             problems.append(f"{where}: step '{name}' runs tests with the token in its environment in a job that "
-                            f"uploads artifacts (public, unmasked): resolve dependencies with the token "
-                            f"(resolveDependencies), run the tests in a step without it")
+                            f"publishes artifacts or a release (public, unmasked): resolve dependencies with "
+                            f"the token (resolveDependencies), run the tests in a step without it")
     return problems
 
 
@@ -414,6 +417,14 @@ jobs:
         with:
           path: build/reports/
 """ + GUARD_STEP,
+    "build (and so test) with the token in a job that creates a release": KIT_JOB_HEAD + READ_ONLY_GRADLE + """
+      - run: ./gradlew build -x detekt
+        env:
+          PCX_REPO_TOKEN: ${{ steps.kit.outputs.kit == 'true' && secrets.PCX_REPO_TOKEN || '' }}
+      - uses: softprops/action-gh-release@x
+        with:
+          files: build/libs/x.jar
+""" + GUARD_STEP,
     "the old deploy key": SAFE_KIT_JOB + """
       - uses: ./.github/actions/bootstrap-forks
         with:
@@ -436,7 +447,18 @@ SAFE = {
             build/reports/tests/
             server.log
 """ + GUARD_STEP,
-    "a build with the token where nothing is uploaded (a release's own assets)": SAFE_KIT_JOB,
+    "a build with the token in a job that publishes nothing": SAFE_KIT_JOB,
+    "a release job: the token only to resolve, the build and the release without it": KIT_JOB_HEAD + READ_ONLY_GRADLE + """
+      - run: ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process resolveDependencies
+        env:
+          PCX_REPO_TOKEN: ${{ steps.kit.outputs.kit == 'true' && secrets.PCX_REPO_TOKEN || '' }}
+      - run: ./gradlew --offline build -x detekt
+        env:
+          PCX_REPO_TOKEN: ${{ steps.kit.outputs.kit == 'true' && 'offline' || '' }}
+      - uses: softprops/action-gh-release@x
+        with:
+          files: build/libs/x.jar
+""" + GUARD_STEP,
     "a kit job that saves only without the kit": SAFE_KIT_JOB + """
       - uses: actions/cache/restore@x
         with:

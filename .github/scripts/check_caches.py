@@ -28,6 +28,12 @@ org.mockbukkit.mockbukkit), and the e2e runner's tarball into src/test/e2e/.kit,
 - the token is given only as a step's environment variable to a `run` step (never to an action's
   inputs, never job- or workflow-wide), no `run` script interpolates a secret, and a step with the
   token never runs `set -x` or Gradle with --info, --debug or --scan;
+- a step that starts a server (runServer, runPaper, runFolia, runVelocity, plugwrightTest*, e2e*,
+  java -jar) never has the token in its environment, and in a job that uploads artifacts
+  (actions/upload-artifact, upload-pages-artifact) no step with the token runs tests (test, check,
+  build, jacocoTestReport): their reports and logs are public, and GitHub masks no secret in an
+  artifact. Such a job resolves its dependencies with the token (resolveDependencies) and runs the
+  rest in steps without it;
 - the old deploy key (PLUGWRIGHT_KIT_KEY) and the bootstrap-forks action are not used any more.
 
 It prints, per job, what each saving step would save. Run it from anywhere:
@@ -50,6 +56,10 @@ GUARD = "./.github/actions/cache-guard"
 MOCKBUKKIT = "./.github/actions/mockbukkit-from-source"
 TOKEN = "secrets.PCX_REPO_TOKEN"
 LOUD_GRADLE = ("--info", "--debug", "--scan", " -i ", " -d ", "set -x", "set -o xtrace", "bash -x")
+UPLOADS = ("actions/upload-artifact", "actions/upload-pages-artifact")
+# Task name prefixes that start a server (plugwrightCompileTests only compiles the specs).
+SERVER_TASKS = ("runServer", "runPaper", "runFolia", "runVelocity", "runWaterfall", "plugwrightTest", "e2e")
+TEST_TASKS = ("test", "check", "build", "jacocoTestReport")
 
 
 def uses(step, action):
@@ -121,12 +131,55 @@ def token_problems(where, job, steps):
     return problems
 
 
+def gradle_tasks(run):
+    """The Gradle tasks a run script names (the last part of a project path), without -x exclusions."""
+    tasks = []
+    for line in run.replace("\\\n", " ").splitlines():
+        words = line.split()
+        for i, word in enumerate(words):
+            if not word.endswith("gradlew"):
+                continue
+            skip = False
+            for arg in words[i + 1:]:
+                if arg in ("|", "||", "&&", ";", ">", "2>&1"):
+                    break
+                if skip:
+                    skip = False
+                elif arg in ("-x", "--exclude-task"):
+                    skip = True
+                elif not arg.startswith("-"):
+                    tasks.append(arg.split(":")[-1])
+    return tasks
+
+
+def public_output_problems(where, steps):
+    """No server and, in a job that uploads artifacts, no test run in a step that has the token."""
+    problems = []
+    uploads = any(uses(s, action) for s in steps for action in UPLOADS)
+    for step in steps:
+        if TOKEN not in str(step.get("env", "")):
+            continue
+        run = str(step.get("run", ""))
+        name = step.get("name") or step.get("id") or (run.strip().splitlines() or [""])[0]
+        tasks = gradle_tasks(run)
+        if any(t.startswith(server) for t in tasks for server in SERVER_TASKS) or "java -jar" in run:
+            problems.append(f"{where}: step '{name}' starts a server with the token in its environment (the "
+                            f"server and its log get it): resolve dependencies with the token, start the "
+                            f"server in a step without it")
+        elif uploads and any(t in TEST_TASKS for t in tasks):
+            problems.append(f"{where}: step '{name}' runs tests with the token in its environment in a job that "
+                            f"uploads artifacts (public, unmasked): resolve dependencies with the token "
+                            f"(resolveDependencies), run the tests in a step without it")
+    return problems
+
+
 def job_problems(where, job, report):
     steps = job.get("steps") or []
     has_key = TOKEN in str(job)
     problems = cache_problems(where, steps, has_key, report)
     problems += artifact_problems(where, steps)
     problems += token_problems(where, job, steps)
+    problems += public_output_problems(where, steps)
     for step in steps:
         if str(step.get("uses", "")) == MOCKBUKKIT and "steps.kit.outputs.kit != 'true'" not in str(step.get("if", "")):
             problems.append(f"{where}: {MOCKBUKKIT} runs without if: steps.kit.outputs.kit != 'true'")
@@ -328,6 +381,39 @@ jobs:
     steps:
       - run: echo
 """,
+    "a server started with the token": SAFE_KIT_JOB + """
+      - run: timeout 60s ./gradlew runServer --no-daemon 2>&1 | tee server.log || true
+        env:
+          PCX_REPO_TOKEN: ${{ steps.kit.outputs.kit == 'true' && secrets.PCX_REPO_TOKEN || '' }}
+""",
+    "the plugwright suite run with the token": SAFE_KIT_JOB + """
+      - run: ./gradlew :plugwrightTest
+        env:
+          PCX_REPO_TOKEN: ${{ secrets.PCX_REPO_TOKEN }}
+""",
+    "a jar started with the token": SAFE_KIT_JOB + """
+      - run: java -jar paper.jar --nogui
+        env:
+          PCX_REPO_TOKEN: ${{ secrets.PCX_REPO_TOKEN }}
+""",
+    "tests with the token in a job that uploads their reports": SAFE_KIT_JOB + """
+      - run: ./gradlew test jacocoTestReport
+        env:
+          PCX_REPO_TOKEN: ${{ steps.kit.outputs.kit == 'true' && secrets.PCX_REPO_TOKEN || '' }}
+      - uses: actions/upload-artifact@x
+        with:
+          path: build/reports/tests/
+""",
+    "build (and so test) with the token in a job that uploads": KIT_JOB_HEAD + READ_ONLY_GRADLE + """
+      - run: |
+          ./gradlew --no-daemon \\
+            build -x detekt
+        env:
+          PCX_REPO_TOKEN: ${{ secrets.PCX_REPO_TOKEN }}
+      - uses: actions/upload-artifact@x
+        with:
+          path: build/reports/
+""" + GUARD_STEP,
     "the old deploy key": SAFE_KIT_JOB + """
       - uses: ./.github/actions/bootstrap-forks
         with:
@@ -336,6 +422,21 @@ jobs:
 }
 SAFE = {
     "read-only kit job": SAFE_KIT_JOB,
+    "the token only to resolve; tests, server and uploads without it": KIT_JOB_HEAD + READ_ONLY_GRADLE + """
+      - run: ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process resolveDependencies
+        env:
+          PCX_REPO_TOKEN: ${{ steps.kit.outputs.kit == 'true' && secrets.PCX_REPO_TOKEN || '' }}
+      - run: ./gradlew --offline test
+        env:
+          PCX_REPO_TOKEN: ${{ steps.kit.outputs.kit == 'true' && 'offline' || '' }}
+      - run: timeout 60s ./gradlew runServer | tee server.log
+      - uses: actions/upload-artifact@x
+        with:
+          path: |
+            build/reports/tests/
+            server.log
+""" + GUARD_STEP,
+    "a build with the token where nothing is uploaded (a release's own assets)": SAFE_KIT_JOB,
     "a kit job that saves only without the kit": SAFE_KIT_JOB + """
       - uses: actions/cache/restore@x
         with:

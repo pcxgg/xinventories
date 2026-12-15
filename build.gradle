@@ -573,6 +573,27 @@ test {
     }
 }
 
+// Resolves every dependency the build, the tests, coverage and the jars need, into the Gradle home,
+// so those tasks can then run with --offline. CI runs this alone in the one step that has the
+// repo.pcx.sh token, and the tests and servers in later steps without it (their reports and logs are
+// uploaded as public artifacts, where GitHub masks no secret; .github/scripts/check_caches.py).
+// Detekt (JDK 21 only, lint.yml), Dokka (docs.yml) and the e2e kit's own configurations are left out.
+// One task per project (./gradlew resolveDependencies runs them all): a project resolves only its own.
+def offlineSkip = ~/(?i).*(detekt|dokka|plugwright|e2e).*/
+allprojects { p ->
+    p.tasks.register('resolveDependencies') {
+        group = 'build setup'
+        description = 'Resolves what build, test, jacocoTestReport and the jars need, so they can run --offline.'
+        notCompatibleWithConfigurationCache('resolves the project\'s configurations')
+        def confs = p.configurations
+        doLast {
+            def wanted = confs.findAll { it.canBeResolved && !(it.name ==~ offlineSkip) }
+            wanted.each { it.resolve() }
+            logger.lifecycle("${p.name}: resolved ${wanted.size()} configurations")
+        }
+    }
+}
+
 // ==================== Dokka Configuration ====================
 // API documentation generation
 

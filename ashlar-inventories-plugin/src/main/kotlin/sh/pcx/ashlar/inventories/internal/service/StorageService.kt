@@ -14,6 +14,8 @@ import sh.pcx.ashlar.inventories.internal.storage.LoadResult
 import sh.pcx.ashlar.inventories.internal.storage.StaleRecordException
 import sh.pcx.ashlar.inventories.internal.storage.Storage
 import sh.pcx.ashlar.inventories.internal.storage.StorageFactory
+import sh.pcx.ashlar.inventories.internal.storage.WrongStore
+import sh.pcx.ashlar.inventories.internal.storage.WrongStoreException
 import sh.pcx.ashlar.inventories.internal.storage.StorageUnavailableException
 import sh.pcx.ashlar.inventories.internal.storage.UnreadableRecordException
 import sh.pcx.ashlar.inventories.internal.util.Logging
@@ -154,6 +156,9 @@ class StorageService(
     val isAvailable: Boolean
         get() = availability == Availability.CONNECTED
 
+    // The backend is the one the settings name (tests give their own).
+    private var fromSettings = false
+
     // The current backend's initialize() succeeded, so it may be called.
     @Volatile
     private var storageReady = true
@@ -209,6 +214,7 @@ class StorageService(
     /** Initializes the current backend. @return false (and remembers why) when it cannot connect */
     private suspend fun connect(): Boolean = try {
         storage.initialize()
+        refuseWrongStore(storage, runs.recordsIn)
         storageReady = true
         true
     } catch (e: CancellationException) {
@@ -216,6 +222,23 @@ class StorageService(
     } catch (e: Exception) {
         lastConnectionError = reasonOf(e)
         false
+    }
+
+    /**
+     * Refuses an empty [opened] storage when the inventories are known to be elsewhere (see
+     * [WrongStore]). At a start that means protected mode with the reason on the console; nothing
+     * is loaded or saved until the settings are corrected.
+     */
+    private suspend fun refuseWrongStore(opened: Storage, remembered: String?) {
+        if (!fromSettings) return
+        val config = plugin.configManager.mainConfig.storage
+        if (opened.getEntryCount() > 0) {
+            runs.recordsIn = WrongStore.describe(config)
+            return
+        }
+        val reason = WrongStore.reason(plugin.plugin.dataFolder, config, remembered) ?: return
+        opened.shutdown()
+        throw WrongStoreException(reason)
     }
 
     /**
@@ -366,6 +389,7 @@ class StorageService(
      */
     suspend fun initialize() {
         if (initialized) return
+        fromSettings = true
         initialize(
             createStorage(plugin.configManager.mainConfig.storage),
             File(plugin.plugin.dataFolder, PendingJournal.FILE_NAME)
@@ -602,6 +626,7 @@ class StorageService(
 
             val replacement = createStorage(config)
             replacement.initialize()
+            refuseWrongStore(replacement, runs.recordsIn.takeIf { previous.getEntryCount() > 0 })
 
             storage = replacement
             activeBackend = backendKey(config)
@@ -693,6 +718,9 @@ class StorageService(
             )
         }
 
+        if (fromSettings && storageReady && isAvailable && runs.recordsIn == null && storage.getEntryCount() > 0) {
+            runs.recordsIn = WrongStore.describe(plugin.configManager.mainConfig.storage)
+        }
         // Every save is in storage or in the journal: nothing of this run is missing.
         if (left == 0 || (journal != null && journalActive)) runs.finish()
 

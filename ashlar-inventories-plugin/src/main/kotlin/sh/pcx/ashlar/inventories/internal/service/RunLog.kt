@@ -14,6 +14,8 @@ import java.util.UUID
  * [begin] gives this run an id and writes it to [file] as running; [finish] marks it as stopped
  * once every save is in storage or in the journal. A run still marked as running at the next start
  * crashed. [HeldMark] asks for it: saves of that run may be missing from storage.
+ *
+ * It also remembers where the records were, so an empty storage opened instead is noticed.
  */
 class RunLog(private val file: File?) {
 
@@ -22,6 +24,14 @@ class RunLog(private val file: File?) {
         private set
 
     private var crashed: List<String> = emptyList()
+
+    /** Where the players' records are ([sh.pcx.ashlar.inventories.internal.storage.WrongStore]), null while unknown. */
+    var recordsIn: String? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            if (id.isNotEmpty()) write(clean = false)
+        }
 
     /** Starts a run. @return whether the last one crashed */
     fun begin(): Boolean {
@@ -38,6 +48,7 @@ class RunLog(private val file: File?) {
         } ?: false
         val last = yaml.getString(RUN).takeIf { known && !yaml.getBoolean(CLEAN) }
         crashed = (listOfNotNull(last) + yaml.getStringList(CRASHED)).distinct().take(KEPT)
+        recordsIn = yaml.getString(RECORDS_IN).takeIf { known }
         id = UUID.randomUUID().toString().substring(0, ID_LENGTH)
         write(clean = false)
         return last != null
@@ -57,6 +68,7 @@ class RunLog(private val file: File?) {
         yaml.set(RUN, id)
         yaml.set(CLEAN, clean)
         yaml.set(CRASHED, crashed)
+        yaml.set(RECORDS_IN, recordsIn)
         try {
             target.absoluteFile.parentFile.mkdirs()
             val temp = File(target.absoluteFile.parentFile, "${target.name}.tmp")
@@ -75,6 +87,7 @@ class RunLog(private val file: File?) {
         private const val RUN = "run"
         private const val CLEAN = "stopped-cleanly"
         private const val CRASHED = "crashed-runs"
+        private const val RECORDS_IN = "records-in"
 
         /** How many crashed runs are remembered; players who have not joined since are loaded as usual. */
         private const val KEPT = 200

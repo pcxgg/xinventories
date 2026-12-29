@@ -1,5 +1,7 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.Shade
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.util.Labels
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
@@ -11,14 +13,9 @@ import sh.pcx.ashlar.inventories.internal.service.MergeConflict
 import sh.pcx.ashlar.inventories.internal.service.PendingMerge
 import sh.pcx.ashlar.inventories.internal.service.SlotType
 import kotlinx.coroutines.launch
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
-import sh.pcx.ashlar.inventories.internal.platform.lore
 
 /**
  * GUI for previewing and resolving merge conflicts.
@@ -35,7 +32,7 @@ class MergePreviewGUI(
     private val pendingMerge: PendingMerge
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-merge-title", "source" to pendingMerge.sourceGroup, "target" to pendingMerge.targetGroup),
+    Words.of("gui-merge-title", "source" to pendingMerge.sourceGroup, "target" to pendingMerge.targetGroup),
     54
 ) {
 
@@ -71,7 +68,7 @@ class MergePreviewGUI(
         // Player info
         setItem(1, GUIItemBuilder()
             .material(Material.PLAYER_HEAD)
-            .name(messages.get("gui-merge-player", "player" to pendingMerge.sourceData.playerName.toString()))
+            .name(messages.get("gui-merge-player", "player" to pendingMerge.sourceData.playerName))
             .lore(messages.lines("gui-merge-player-lore"))
             .build()
         )
@@ -79,8 +76,8 @@ class MergePreviewGUI(
         // Source group info
         setItem(3, GUIItemBuilder()
             .material(Material.CHEST)
-            .name(messages.get("gui-merge-source", "group" to pendingMerge.sourceGroup.toString()))
-            .lore(messages.lines("gui-merge-source-lore", "items" to countItems(pendingMerge.sourceData.mainInventory).toString(), "armor" to pendingMerge.sourceData.armorInventory.size.toString(), "level" to pendingMerge.sourceData.level.toString()))
+            .name(messages.get("gui-merge-source", "group" to pendingMerge.sourceGroup))
+            .lore(messages.lines("gui-merge-source-lore", "items" to countItems(pendingMerge.sourceData.mainInventory), "armor" to pendingMerge.sourceData.armorInventory.size, "level" to pendingMerge.sourceData.level))
             .build()
         )
 
@@ -95,8 +92,8 @@ class MergePreviewGUI(
         // Target group info
         setItem(5, GUIItemBuilder()
             .material(Material.ENDER_CHEST)
-            .name(messages.get("gui-merge-target", "group" to pendingMerge.targetGroup.toString()))
-            .lore(messages.lines("gui-merge-target-lore", "items" to countItems(pendingMerge.targetData.mainInventory).toString(), "armor" to pendingMerge.targetData.armorInventory.size.toString(), "level" to pendingMerge.targetData.level.toString()))
+            .name(messages.get("gui-merge-target", "group" to pendingMerge.targetGroup))
+            .lore(messages.lines("gui-merge-target-lore", "items" to countItems(pendingMerge.targetData.mainInventory), "armor" to pendingMerge.targetData.armorInventory.size, "level" to pendingMerge.targetData.level))
             .build()
         )
 
@@ -105,9 +102,9 @@ class MergePreviewGUI(
         val unresolvedCount = pendingMerge.conflicts.count { it.resolution == ConflictResolution.PENDING }
         setItem(7, GUIItemBuilder()
             .material(if (unresolvedCount > 0) Material.ORANGE_WOOL else Material.LIME_WOOL)
-            .name((if (conflictCount == 0) messages.get("gui-merge-no-conflicts") else messages.get("gui-merge-conflicts", "count" to conflictCount.toString()))
-                .colorIfAbsent(if (unresolvedCount > 0) NamedTextColor.GOLD else NamedTextColor.GREEN))
-            .lore(if (unresolvedCount > 0) messages.lines("gui-merge-unresolved", "count" to unresolvedCount.toString()) else messages.lines("gui-merge-all-resolved"))
+            .name((if (conflictCount == 0) messages.get("gui-merge-no-conflicts") else messages.get("gui-merge-conflicts", "count" to conflictCount))
+                .or(if (unresolvedCount > 0) Shade.GOLD else Shade.GREEN))
+            .lore(if (unresolvedCount > 0) messages.lines("gui-merge-unresolved", "count" to unresolvedCount) else messages.lines("gui-merge-all-resolved"))
             .build()
         )
     }
@@ -192,22 +189,22 @@ class MergePreviewGUI(
         setItem(45, GUIItemBuilder()
             .material(if (canConfirm) Material.LIME_WOOL else Material.GRAY_WOOL)
             .name(messages.get(if (canConfirm) "gui-merge-confirm" else "gui-merge-resolve-first"))
-            .lore(if (canConfirm) messages.lines("gui-merge-confirm-lore") else messages.lines("gui-merge-resolve-first-lore", "count" to unresolvedCount.toString()))
+            .lore(if (canConfirm) messages.lines("gui-merge-confirm-lore") else messages.lines("gui-merge-resolve-first-lore", "count" to unresolvedCount))
             .onClick { event ->
                 if (canConfirm) {
-                    val player = event.whoClicked as Player
-                    player.closeInventory()
+                    val player = event.player
+                    event.close()
 
                     plugin.scope.launch(plugin.dispatcherFor(player)) {
                         val result = offThread { plugin.serviceManager.mergeService.confirmMerge(player.uniqueId) }
                         if (result.success) {
-                            plugin.serviceManager.messageService.sendRaw(player, "merge-confirmed",
+                            messages.sendRaw(player, "merge-confirmed",
                                 "player" to pendingMerge.sourceData.playerName,
                                 "source" to pendingMerge.sourceGroup,
                                 "target" to pendingMerge.targetGroup
                             )
                         } else {
-                            plugin.serviceManager.messageService.sendRaw(player, "merge-failed",
+                            messages.sendRaw(player, "merge-failed",
                                 "error" to messages.describe(player, result.failure)
                             )
                         }
@@ -223,10 +220,10 @@ class MergePreviewGUI(
             .name(messages.get("gui-merge-cancel"))
             .lore(messages.lines("gui-merge-cancel-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 plugin.serviceManager.mergeService.cancelMerge(player.uniqueId)
-                player.closeInventory()
-                plugin.serviceManager.messageService.sendRaw(player, "merge-cancelled")
+                event.close()
+                messages.sendRaw(player, "merge-cancelled")
             }
             .build()
         )
@@ -238,7 +235,7 @@ class MergePreviewGUI(
                 .name(messages.get("gui-merge-keep-all-source"))
                 .lore(messages.lines("gui-merge-keep-all-source-lore"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     resolveAllConflicts(ConflictResolution.KEEP_SOURCE)
                     MergePreviewGUI(plugin, admin, plugin.serviceManager.mergeService.getPendingMerge(player.uniqueId)!!).open(player)
                 }
@@ -251,7 +248,7 @@ class MergePreviewGUI(
                 .name(messages.get("gui-merge-keep-all-target"))
                 .lore(messages.lines("gui-merge-keep-all-target-lore"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     resolveAllConflicts(ConflictResolution.KEEP_TARGET)
                     MergePreviewGUI(plugin, admin, plugin.serviceManager.mergeService.getPendingMerge(player.uniqueId)!!).open(player)
                 }
@@ -264,7 +261,7 @@ class MergePreviewGUI(
                 .name(messages.get("gui-merge-combine-all"))
                 .lore(messages.lines("gui-merge-combine-all-lore"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     resolveAllConflicts(ConflictResolution.COMBINE)
                     MergePreviewGUI(plugin, admin, plugin.serviceManager.mergeService.getPendingMerge(player.uniqueId)!!).open(player)
                 }
@@ -274,32 +271,16 @@ class MergePreviewGUI(
     }
 
     private fun createConflictSourceItem(item: ItemStack, slot: Int): GUIItem {
-        val displayItem = item.clone()
-        val meta = displayItem.itemMeta!!
-        val existingLore = meta.lore() ?: mutableListOf()
-        if (existingLore.isNotEmpty()) existingLore.add(Component.empty())
-        existingLore += loreOf("gui-merge-conflict-source", "slot" to (slot + 1).toString())
-        meta.lore(existingLore)
-        displayItem.itemMeta = meta
-
-        return GUIItem(displayItem) { event ->
-            val player = event.whoClicked as Player
+        return GUIItem(item, messages.lines("gui-merge-conflict-source", "slot" to (slot + 1))) { event ->
+            val player = event.player
             plugin.serviceManager.mergeService.resolveConflict(player.uniqueId, slot, ConflictResolution.KEEP_SOURCE)
             MergePreviewGUI(plugin, admin, plugin.serviceManager.mergeService.getPendingMerge(player.uniqueId)!!).open(player)
         }
     }
 
     private fun createConflictTargetItem(item: ItemStack, slot: Int): GUIItem {
-        val displayItem = item.clone()
-        val meta = displayItem.itemMeta!!
-        val existingLore = meta.lore() ?: mutableListOf()
-        if (existingLore.isNotEmpty()) existingLore.add(Component.empty())
-        existingLore += loreOf("gui-merge-conflict-target", "slot" to (slot + 1).toString())
-        meta.lore(existingLore)
-        displayItem.itemMeta = meta
-
-        return GUIItem(displayItem) { event ->
-            val player = event.whoClicked as Player
+        return GUIItem(item, messages.lines("gui-merge-conflict-target", "slot" to (slot + 1))) { event ->
+            val player = event.player
             plugin.serviceManager.mergeService.resolveConflict(player.uniqueId, slot, ConflictResolution.KEEP_TARGET)
             MergePreviewGUI(plugin, admin, plugin.serviceManager.mergeService.getPendingMerge(player.uniqueId)!!).open(player)
         }
@@ -323,23 +304,22 @@ class MergePreviewGUI(
         return GUIItemBuilder()
             .material(material)
             // Slots are counted from 1 for people, as the player's inventory screen has no numbers.
-            .name(messages.get("gui-merge-slot", "slot" to (conflict.slot + 1).toString(), "status" to statusText).colorIfAbsent(
+            .name(messages.get("gui-merge-slot", "slot" to (conflict.slot + 1), "status" to statusText).or(
                 when (conflict.resolution) {
-                    ConflictResolution.PENDING -> NamedTextColor.GOLD
-                    ConflictResolution.KEEP_SOURCE -> NamedTextColor.AQUA
-                    ConflictResolution.KEEP_TARGET -> NamedTextColor.GREEN
-                    ConflictResolution.COMBINE -> NamedTextColor.YELLOW
+                    ConflictResolution.PENDING -> Shade.GOLD
+                    ConflictResolution.KEEP_SOURCE -> Shade.AQUA
+                    ConflictResolution.KEEP_TARGET -> Shade.GREEN
+                    ConflictResolution.COMBINE -> Shade.YELLOW
                 }
             ))
-            .lore(loreOf("gui-merge-lore-source-x-target",
-                "source_amount" to (conflict.sourceItem?.amount ?: 0).toString(),
-                "target_amount" to (conflict.targetItem?.amount ?: 0).toString()).map { line ->
+            .lore(messages.lines("gui-merge-lore-source-x-target",
+                "source_amount" to (conflict.sourceItem?.amount ?: 0),
+                "target_amount" to (conflict.targetItem?.amount ?: 0))
                 // Minecraft's own item names, in the viewer's language
-                val empty = messages.getRaw("gui-merge-empty")
-                Labels.withItem(Labels.withItem(line, conflict.sourceItem?.type, empty, "{source}"), conflict.targetItem?.type, empty, "{target}")
-            })
+                .withItem(conflict.sourceItem?.type, messages.getRaw("gui-merge-empty"), "{source}")
+                .withItem(conflict.targetItem?.type, messages.getRaw("gui-merge-empty"), "{target}"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 val nextResolution = when (conflict.resolution) {
                     ConflictResolution.PENDING -> ConflictResolution.KEEP_SOURCE
                     ConflictResolution.KEEP_SOURCE -> ConflictResolution.KEEP_TARGET
@@ -362,14 +342,14 @@ class MergePreviewGUI(
         return inventory.values.sumOf { it.amount }
     }
 
-    private fun strategyName(): String = when (pendingMerge.strategy) {
+    private fun strategyName(): Words = when (pendingMerge.strategy) {
         sh.pcx.ashlar.inventories.internal.service.MergeStrategy.COMBINE -> messages.getRaw("label-merge-strategy-combine")
         sh.pcx.ashlar.inventories.internal.service.MergeStrategy.REPLACE -> messages.getRaw("label-merge-strategy-replace")
         sh.pcx.ashlar.inventories.internal.service.MergeStrategy.KEEP_HIGHER -> messages.getRaw("label-merge-strategy-keep-higher")
         sh.pcx.ashlar.inventories.internal.service.MergeStrategy.MANUAL -> messages.getRaw("label-merge-strategy-manual")
     }
 
-    private fun getStrategyDescription(): List<Component> {
+    private fun getStrategyDescription(): Words {
         return when (pendingMerge.strategy) {
             sh.pcx.ashlar.inventories.internal.service.MergeStrategy.COMBINE -> messages.lines("gui-merge-strategy-combine")
             sh.pcx.ashlar.inventories.internal.service.MergeStrategy.REPLACE -> messages.lines("gui-merge-strategy-replace")
@@ -378,7 +358,5 @@ class MergePreviewGUI(
         }
     }
 
-    override fun fillEmptySlots(inventory: Inventory) {
-        // Don't fill - we handle all slots explicitly
-    }
+    override val emptySlots: Material? = null
 }

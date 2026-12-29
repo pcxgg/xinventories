@@ -1,15 +1,13 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.Shade
 import kotlinx.coroutines.launch
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import sh.pcx.ashlar.inventories.internal.service.MessageService
-import org.bukkit.inventory.Inventory
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
+import sh.pcx.ashlar.inventories.internal.gui.Field
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
@@ -19,8 +17,6 @@ import sh.pcx.ashlar.inventories.internal.model.ImportPreview
 import sh.pcx.ashlar.inventories.internal.model.ImportResult
 import sh.pcx.ashlar.inventories.internal.model.ImportGroup
 import sh.pcx.ashlar.inventories.internal.model.ImportSource
-import sh.pcx.ashlar.inventories.internal.platform.lore
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Multi-step import wizard GUI for importing data from other inventory plugins.
@@ -42,7 +38,7 @@ class ImportWizardGUI(
     private val result: ImportResult? = null
 ) : AbstractGUI(
     plugin,
-    getStepTitle(plugin.serviceManager.messageService, step),
+    getStepTitle(step),
     54
 ) {
     enum class ImportStep {
@@ -55,17 +51,17 @@ class ImportWizardGUI(
     }
 
     companion object {
-        private fun getStepTitle(messages: MessageService, step: ImportStep): Component {
+        private fun getStepTitle(step: ImportStep): Words {
             val stepNum = step.ordinal + 1
             val title = when (step) {
-                ImportStep.DETECT_SOURCES -> messages.getRaw("gui-import-step-detect")
-                ImportStep.SELECT_SOURCE -> messages.getRaw("gui-import-step-select")
-                ImportStep.PREVIEW -> messages.getRaw("gui-import-step-preview")
-                ImportStep.CONFIGURE_MAPPING -> messages.getRaw("gui-import-step-mapping")
-                ImportStep.IMPORTING -> messages.getRaw("gui-import-step-importing")
-                ImportStep.RESULTS -> messages.getRaw("gui-import-step-results")
+                ImportStep.DETECT_SOURCES -> Words.of("gui-import-step-detect")
+                ImportStep.SELECT_SOURCE -> Words.of("gui-import-step-select")
+                ImportStep.PREVIEW -> Words.of("gui-import-step-preview")
+                ImportStep.CONFIGURE_MAPPING -> Words.of("gui-import-step-mapping")
+                ImportStep.IMPORTING -> Words.of("gui-import-step-importing")
+                ImportStep.RESULTS -> Words.of("gui-import-step-results")
             }
-            return messages.get("gui-import-title", "step" to stepNum.toString(), "steps" to ImportStep.entries.size.toString(), "title" to title)
+            return Words.of("gui-import-title", "step" to stepNum, "steps" to ImportStep.entries.size, "title" to title)
         }
     }
 
@@ -113,7 +109,7 @@ class ImportWizardGUI(
         } else {
             setItem(2, 4, GUIItemBuilder()
                 .material(Material.EMERALD)
-                .name(messages.get("gui-import-source-s-found", "count" to detectedSources.size.toString()))
+                .name(messages.get("gui-import-source-s-found", "count" to detectedSources.size))
                 .lore(messages.lines("gui-import-source-s-found-lore"))
                 .build()
             )
@@ -123,7 +119,7 @@ class ImportWizardGUI(
             for (source in detectedSources.take(5)) {
                 setItem(slot, GUIItemBuilder()
                     .material(getSourceMaterial(source.id))
-                    .name(Component.text(source.name, NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false))
+                    .name(Words.plain(source.name).or(Shade.YELLOW))
                     .lore(messages.lines(if (source.hasApiAccess) "gui-import-api-available" else "gui-import-file-based"))
                     .build()
                 )
@@ -163,14 +159,14 @@ class ImportWizardGUI(
 
             setItem(slot, GUIItemBuilder()
                 .material(getSourceMaterial(source.id))
-                .name(Component.text(source.name, if (isSelected) NamedTextColor.GREEN else NamedTextColor.YELLOW)
-                    .decoration(TextDecoration.ITALIC, false))
+                .name(Words.plain(source.name).or(if (isSelected) Shade.GREEN else Shade.YELLOW)
+                    )
                 .lore(messages.lines("gui-import-source-counts",
-                    "players" to source.getPlayers().size.toString(), "groups" to source.getGroups().size.toString()))
+                    "players" to source.getPlayers().size, "groups" to source.getGroups().size))
                 .lore(messages.lines(if (source.hasApiAccess) "gui-import-using-api" else "gui-import-using-files"))
                 .lore(messages.lines(if (isSelected) "gui-import-selected" else "gui-import-click-to-select"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     ImportWizardGUI(plugin, ImportStep.SELECT_SOURCE, source.id).open(player)
                 }
                 .build()
@@ -224,15 +220,15 @@ class ImportWizardGUI(
         setItem(2, 2, GUIItemBuilder()
             .material(Material.PLAYER_HEAD)
             .name(messages.get("gui-import-players"))
-            .lore(messages.lines("gui-import-preview-players", "total" to p.totalPlayers.toString(),
-                "skip" to p.playersToSkip.toString(), "import" to (p.totalPlayers - p.playersToSkip).toString()))
+            .lore(messages.lines("gui-import-preview-players", "total" to p.totalPlayers,
+                "skip" to p.playersToSkip, "import" to (p.totalPlayers - p.playersToSkip)))
             .build()
         )
 
         setItem(2, 4, GUIItemBuilder()
             .material(Material.CHEST)
             .name(messages.get("gui-import-groups"))
-            .lore(messages.lines("gui-import-preview-groups", "count" to p.groups.size.toString()))
+            .lore(messages.lines("gui-import-preview-groups", "count" to p.groups.size))
             .apply {
                 p.groups.take(5).forEach { group ->
                     lore(messages.lines("gui-import-preview-group", "group" to group.name))
@@ -298,18 +294,12 @@ class ImportWizardGUI(
                 .name(messages.get("gui-import-mapping-entry", "source" to sourceGroup, "target" to targetGroup))
                 .lore(messages.lines("gui-import-lore-click-to-change"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
-                    player.closeInventory()
-                    messages.sendRaw(player, "gui-import-enter-target", "group" to sourceGroup)
-                    plugin.guiManager.registerChatInput(player) { input ->
-                        if (input.lowercase() == "cancel") {
-                            ImportWizardGUI(plugin, ImportStep.CONFIGURE_MAPPING, selectedSourceId, m, p).open(player)
-                        } else {
-                            val newMappings = m.groupMappings.toMutableMap()
-                            newMappings[sourceGroup] = input
-                            val newMapping = m.copy(groupMappings = newMappings)
-                            ImportWizardGUI(plugin, ImportStep.CONFIGURE_MAPPING, selectedSourceId, newMapping, p).open(player)
-                        }
+                    val player = event.player
+                    ask(player, "import-target", messages.get("gui-import-configure-group-mapping"),
+                        Field("group", messages.get("gui-import-enter-target", "group" to sourceGroup), initial = targetGroup)) { answer ->
+                        val input = answer?.text("group")?.trim()?.takeIf { it.isNotEmpty() }
+                        val newMapping = if (input == null) m else m.copy(groupMappings = m.groupMappings + (sourceGroup to input))
+                        ImportWizardGUI(plugin, ImportStep.CONFIGURE_MAPPING, selectedSourceId, newMapping, p).open(player)
                     }
                 }
                 .build()
@@ -324,7 +314,7 @@ class ImportWizardGUI(
             .lore(messages.lines(if (m.options.overwriteExisting) "gui-import-overwrite-on-lore" else "gui-import-overwrite-off-lore"))
             .lore(messages.lines("gui-import-lore-click-to-toggle"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 val newOptions = m.options.copy(overwriteExisting = !m.options.overwriteExisting)
                 val newMapping = m.copy(options = newOptions)
                 ImportWizardGUI(plugin, ImportStep.CONFIGURE_MAPPING, selectedSourceId, newMapping, p).open(player)
@@ -338,7 +328,7 @@ class ImportWizardGUI(
             .lore(messages.lines(if (m.options.createMissingGroups) "gui-import-create-groups-on-lore" else "gui-import-create-groups-off-lore"))
             .lore(messages.lines("gui-import-lore-click-to-toggle-2"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 val newOptions = m.options.copy(createMissingGroups = !m.options.createMissingGroups)
                 val newMapping = m.copy(options = newOptions)
                 ImportWizardGUI(plugin, ImportStep.CONFIGURE_MAPPING, selectedSourceId, newMapping, p).open(player)
@@ -352,7 +342,7 @@ class ImportWizardGUI(
             .lore(messages.lines(if (m.options.importBalances) "gui-import-balances-on-lore" else "gui-import-balances-off-lore"))
             .lore(messages.lines("gui-import-lore-click-to-toggle-3"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 val newOptions = m.options.copy(importBalances = !m.options.importBalances)
                 val newMapping = m.copy(options = newOptions)
                 ImportWizardGUI(plugin, ImportStep.CONFIGURE_MAPPING, selectedSourceId, newMapping, p).open(player)
@@ -403,7 +393,7 @@ class ImportWizardGUI(
         for (i in 0..6) {
             setItem(3, 1 + i, GUIItemBuilder()
                 .material(Material.LIME_STAINED_GLASS_PANE)
-                .name(Component.empty())
+                .name(Words.none)
                 .build()
             )
         }
@@ -420,7 +410,7 @@ class ImportWizardGUI(
         setItem(1, 4, GUIItemBuilder()
             .material(headerMaterial)
             .name(messages.get(if (r.success) "gui-import-complete" else "gui-import-failed-header"))
-            .lore(messages.lines("gui-import-duration", "duration" to r.durationMs.toString()))
+            .lore(messages.lines("gui-import-duration", "duration" to r.durationMs))
             .build()
         )
 
@@ -428,21 +418,21 @@ class ImportWizardGUI(
         setItem(2, 2, GUIItemBuilder()
             .material(Material.EMERALD)
             .name(messages.get("gui-import-imported"))
-            .lore(messages.lines("gui-import-result-players", "count" to r.playersImported.toString()))
+            .lore(messages.lines("gui-import-result-players", "count" to r.playersImported))
             .build()
         )
 
         setItem(2, 4, GUIItemBuilder()
             .material(Material.GOLD_INGOT)
             .name(messages.get("gui-import-skipped"))
-            .lore(messages.lines("gui-import-result-players", "count" to r.playersSkipped.toString()))
+            .lore(messages.lines("gui-import-result-players", "count" to r.playersSkipped))
             .build()
         )
 
         setItem(2, 6, GUIItemBuilder()
             .material(Material.REDSTONE)
             .name(messages.get("gui-import-failed"))
-            .lore(messages.lines("gui-import-result-players", "count" to r.playersFailed.toString()))
+            .lore(messages.lines("gui-import-result-players", "count" to r.playersFailed))
             .build()
         )
 
@@ -456,7 +446,7 @@ class ImportWizardGUI(
                         lore(messages.lines("gui-import-error-entry", "error" to error.message.take(40)))
                     }
                     if (r.errors.size > 5) {
-                        lore(messages.lines("gui-import-errors-more", "count" to (r.errors.size - 5).toString()))
+                        lore(messages.lines("gui-import-errors-more", "count" to (r.errors.size - 5)))
                     }
                 }
                 .build()
@@ -469,7 +459,7 @@ class ImportWizardGUI(
             .name(messages.get("gui-import-close"))
             .lore(messages.lines("gui-import-close-lore"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
@@ -478,7 +468,7 @@ class ImportWizardGUI(
     private fun setupStepNavigation(
         canGoBack: Boolean,
         canGoNext: Boolean,
-        nextText: Component = messages.get("gui-import-next"),
+        nextText: Words = messages.get("gui-import-next"),
         nextMaterial: Material = Material.ARROW,
         onBack: ((Player) -> Unit)? = null,
         onNext: ((Player) -> Unit)? = null
@@ -489,7 +479,7 @@ class ImportWizardGUI(
                 .material(Material.ARROW)
                 .name(messages.get("gui-import-back"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     onBack(player)
                 }
                 .build()
@@ -502,7 +492,7 @@ class ImportWizardGUI(
                 .material(nextMaterial)
                 .name(nextText)
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     onNext(player)
                 }
                 .build()
@@ -510,7 +500,7 @@ class ImportWizardGUI(
         }
 
         // Close button
-        setItem(5, 8, GUIComponents.closeButton(messages))
+        setItem(5, 8, GUIComponents.closeButton())
     }
 
     private fun getSourceMaterial(sourceId: String): Material {
@@ -530,16 +520,6 @@ class ImportWizardGUI(
             bytes < 1024 * 1024 -> "${bytes / 1024} KB"
             bytes < 1024 * 1024 * 1024 -> "${bytes / (1024 * 1024)} MB"
             else -> "${bytes / (1024 * 1024 * 1024)} GB"
-        }
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
         }
     }
 }

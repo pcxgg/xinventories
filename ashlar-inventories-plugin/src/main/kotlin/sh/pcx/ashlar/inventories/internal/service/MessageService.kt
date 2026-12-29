@@ -1,6 +1,7 @@
 package sh.pcx.ashlar.inventories.internal.service
 
 import sh.pcx.ashlar.inventories.PluginContext
+import sh.pcx.ashlar.inventories.internal.util.LabelSource
 import sh.pcx.ashlar.inventories.internal.util.Localized
 import sh.pcx.ashlar.inventories.internal.util.applyPlaceholders
 import sh.pcx.ashlar.inventories.internal.util.miniMessage
@@ -20,7 +21,7 @@ import sh.pcx.ashlar.inventories.internal.platform.ServerPlatform
  * language; otherwise, and for text built without a recipient ([get]), in the configured
  * `language`. See [sh.pcx.ashlar.inventories.internal.config.MessagesConfig] for the fallback order.
  */
-class MessageService(private val plugin: PluginContext) {
+class MessageService(private val plugin: PluginContext) : LabelSource<String> {
 
     private val config get() = plugin.configManager.messagesConfig
 
@@ -32,7 +33,9 @@ class MessageService(private val plugin: PluginContext) {
     /**
      * Gets a raw message string by key.
      */
-    fun getRaw(key: String): String = config.getMessage(key)
+    override fun getRaw(key: String): String = config.getMessage(key)
+
+    override fun asIs(text: String): String = text
 
     /** The raw text of [key] in [recipient]'s language. */
     fun getRawFor(recipient: CommandSender?, key: String): String = config.getMessage(key, localeOf(recipient))

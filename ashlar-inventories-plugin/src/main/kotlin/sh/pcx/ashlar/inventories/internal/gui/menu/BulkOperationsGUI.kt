@@ -1,14 +1,14 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.Shade
 import kotlinx.coroutines.launch
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.inventory.Inventory
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
+import sh.pcx.ashlar.inventories.internal.gui.MenuPart
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import sh.pcx.ashlar.inventories.internal.model.Group
@@ -16,8 +16,6 @@ import sh.pcx.ashlar.inventories.internal.model.InventoryTemplate
 import sh.pcx.ashlar.inventories.internal.service.BulkOperationProgress
 import sh.pcx.ashlar.inventories.internal.service.BulkOperationType
 import java.io.File
-import sh.pcx.ashlar.inventories.internal.platform.lore
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * GUI for performing bulk operations on player inventories.
@@ -35,7 +33,7 @@ class BulkOperationsGUI(
     plugin: PluginContext
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-bulk-title"),
+    Words.of("gui-bulk-title"),
     27
 ) {
 
@@ -52,7 +50,7 @@ class BulkOperationsGUI(
             .name(messages.get("gui-bulk-clear-inventories"))
             .lore(messages.lines("gui-bulk-clear-inventories-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 BulkOperationGroupSelectGUI(plugin, BulkOperationType.CLEAR).open(player)
             }
             .build()
@@ -64,7 +62,7 @@ class BulkOperationsGUI(
             .name(messages.get("gui-bulk-apply-template"))
             .lore(messages.lines("gui-bulk-apply-template-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 BulkOperationGroupSelectGUI(plugin, BulkOperationType.APPLY_TEMPLATE).open(player)
             }
             .build()
@@ -76,7 +74,7 @@ class BulkOperationsGUI(
             .name(messages.get("gui-bulk-reset-stats"))
             .lore(messages.lines("gui-bulk-reset-stats-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 BulkOperationGroupSelectGUI(plugin, BulkOperationType.RESET_STATS).open(player)
             }
             .build()
@@ -88,7 +86,7 @@ class BulkOperationsGUI(
             .name(messages.get("gui-bulk-export-data"))
             .lore(messages.lines("gui-bulk-export-data-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 BulkOperationGroupSelectGUI(plugin, BulkOperationType.EXPORT).open(player)
             }
             .build()
@@ -100,9 +98,9 @@ class BulkOperationsGUI(
             setItem(0, 4, GUIItemBuilder()
                 .material(Material.CLOCK)
                 .name(messages.get("gui-bulk-active-operations"))
-                .lore(messages.lines("gui-bulk-active-operations-lore", "count" to activeOps.size.toString()))
+                .lore(messages.lines("gui-bulk-active-operations-lore", "count" to activeOps.size))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     BulkOperationStatusGUI(plugin).open(player)
                 }
                 .build()
@@ -115,7 +113,7 @@ class BulkOperationsGUI(
             .name(messages.get("gui-bulk-back"))
             .lore(messages.lines("gui-bulk-back-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 MainMenuGUI(plugin).open(player)
             }
             .build()
@@ -126,20 +124,10 @@ class BulkOperationsGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-bulk-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
     }
 }
 
@@ -152,7 +140,7 @@ class BulkOperationGroupSelectGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-bulk-select-group-title", "operation" to operationType.name),
+    Words.of("gui-bulk-select-group-title", "operation" to operationType.name),
     54
 ) {
 
@@ -182,7 +170,7 @@ class BulkOperationGroupSelectGUI(
             .name(messages.get("gui-bulk-back"))
             .lore(messages.lines("gui-bulk-back-to-operations-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 BulkOperationsGUI(plugin).open(player)
             }
             .build()
@@ -194,7 +182,7 @@ class BulkOperationGroupSelectGUI(
                 .material(Material.ARROW)
                 .name(messages.get("gui-bulk-previous-page"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     BulkOperationGroupSelectGUI(plugin, operationType, page - 1).open(player)
                 }
                 .build()
@@ -204,8 +192,8 @@ class BulkOperationGroupSelectGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name(messages.get("gui-bulk-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
-            .lore(messages.lines("gui-bulk-groups-page-lore", "count" to groups.size.toString()))
+            .name(messages.get("gui-bulk-page", "page" to (page + 1), "pages" to (maxPage + 1)))
+            .lore(messages.lines("gui-bulk-groups-page-lore", "count" to groups.size))
             .build()
         )
 
@@ -215,7 +203,7 @@ class BulkOperationGroupSelectGUI(
                 .material(Material.ARROW)
                 .name(messages.get("gui-bulk-next-page"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     BulkOperationGroupSelectGUI(plugin, operationType, page + 1).open(player)
                 }
                 .build()
@@ -227,7 +215,7 @@ class BulkOperationGroupSelectGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-bulk-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
@@ -242,20 +230,20 @@ class BulkOperationGroupSelectGUI(
 
             val playerCount = playerCounts[group.name] ?: 0
             val material = if (group.isDefault) Material.ENDER_CHEST else Material.CHEST
-            val color = if (group.isDefault) NamedTextColor.LIGHT_PURPLE else NamedTextColor.AQUA
+            val color = if (group.isDefault) Shade.LIGHT_PURPLE else Shade.AQUA
 
             setItem(slot, GUIItemBuilder()
                 .material(material)
                 .name(group.name, color)
-                .lore(messages.lines("gui-bulk-group-lore", "players" to playerCount.toString(), "worlds" to group.worlds.size.toString()))
+                .lore(messages.lines("gui-bulk-group-lore", "players" to playerCount, "worlds" to group.worlds.size))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     when (operationType) {
                         BulkOperationType.APPLY_TEMPLATE -> {
                             BulkTemplateSelectGUI(plugin, group).open(player)
                         }
                         else -> {
-                            BulkOperationConfirmGUI(plugin, group, operationType).open(player)
+                            BulkOperation(plugin, group, operationType).ask(player)
                         }
                     }
                 }
@@ -264,16 +252,6 @@ class BulkOperationGroupSelectGUI(
         }
     }
 
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
-    }
 }
 
 /**
@@ -285,7 +263,7 @@ class BulkTemplateSelectGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-bulk-select-template-title", "group" to group.name),
+    Words.of("gui-bulk-select-template-title", "group" to group.name),
     54
 ) {
 
@@ -311,7 +289,7 @@ class BulkTemplateSelectGUI(
             .name(messages.get("gui-bulk-back"))
             .lore(messages.lines("gui-bulk-back-to-groups-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 BulkOperationGroupSelectGUI(plugin, BulkOperationType.APPLY_TEMPLATE).open(player)
             }
             .build()
@@ -333,7 +311,7 @@ class BulkTemplateSelectGUI(
                 .material(Material.ARROW)
                 .name(messages.get("gui-bulk-previous-page"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     BulkTemplateSelectGUI(plugin, group, page - 1).open(player)
                 }
                 .build()
@@ -343,8 +321,8 @@ class BulkTemplateSelectGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name(messages.get("gui-bulk-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
-            .lore(messages.lines("gui-bulk-templates-page-lore", "count" to templates.size.toString()))
+            .name(messages.get("gui-bulk-page", "page" to (page + 1), "pages" to (maxPage + 1)))
+            .lore(messages.lines("gui-bulk-templates-page-lore", "count" to templates.size))
             .build()
         )
 
@@ -354,7 +332,7 @@ class BulkTemplateSelectGUI(
                 .material(Material.ARROW)
                 .name(messages.get("gui-bulk-next-page"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     BulkTemplateSelectGUI(plugin, group, page + 1).open(player)
                 }
                 .build()
@@ -366,7 +344,7 @@ class BulkTemplateSelectGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-bulk-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
@@ -381,132 +359,48 @@ class BulkTemplateSelectGUI(
 
             setItem(slot, GUIItemBuilder()
                 .material(Material.CHEST)
-                .name(template.getEffectiveDisplayName(), NamedTextColor.GOLD)
+                .name(template.getEffectiveDisplayName(), Shade.GOLD)
                 .lore(messages.lines("gui-bulk-template-id", "template" to template.name))
                 .apply {
                     template.description?.let { lore(it) }
                 }
                 .lore(messages.lines("gui-bulk-click-to-select"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
-                    BulkOperationConfirmGUI(plugin, group, BulkOperationType.APPLY_TEMPLATE, template).open(player)
+                    val player = event.player
+                    BulkOperation(plugin, group, BulkOperationType.APPLY_TEMPLATE, template).ask(player)
                 }
                 .build()
             )
         }
     }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
-    }
 }
 
-/**
- * GUI for confirming a bulk operation.
- */
-class BulkOperationConfirmGUI(
+/** One bulk operation on [group]: asked about first, with how many players it touches, then run. */
+class BulkOperation(
     plugin: PluginContext,
     private val group: Group,
     private val operationType: BulkOperationType,
     private val template: InventoryTemplate? = null
-) : AbstractGUI(
-    plugin,
-    plugin.serviceManager.messageService.get("gui-bulk-confirm-title", "operation" to operationType.name),
-    27
-) {
+) : MenuPart(plugin) {
 
-    private var playerCount: Int = 0
-
-    override fun open(player: Player) = openAfterLoading(player) {
-        playerCount = offThread { playerCountsByGroup(plugin)[group.name] ?: 0 }
-        setupItems()
+    fun ask(player: Player) = launchFor(player) {
+        val players = offThread { playerCountsByGroup(plugin)[group.name] ?: 0 }
+        val what = listOfNotNull(
+            messages.lines("gui-bulk-confirm-group", "group" to group.name, "players" to players),
+            template?.let { messages.lines("gui-bulk-confirm-template", "template" to it.name) },
+            Words.none,
+            messages.lines(when (operationType) {
+                BulkOperationType.CLEAR -> "gui-bulk-warning-clear"
+                BulkOperationType.APPLY_TEMPLATE -> "gui-bulk-warning-template"
+                BulkOperationType.RESET_STATS -> "gui-bulk-warning-stats"
+                BulkOperationType.EXPORT -> "gui-bulk-warning-export"
+            })
+        ).reduce(Words::below)
+        confirm(player, "bulk", messages.get("gui-bulk-confirm-title", "operation" to getOperationName()), what,
+            no = { BulkOperationsGUI(plugin).open(player) }) { executeOperation(player) }
     }
 
-
-    private fun setupItems() {
-        val warningColor = when (operationType) {
-            BulkOperationType.CLEAR -> Material.RED_STAINED_GLASS_PANE
-            else -> Material.YELLOW_STAINED_GLASS_PANE
-        }
-
-        fillBorder(GUIComponents.filler(warningColor))
-
-        // Operation info
-        val infoMaterial = when (operationType) {
-            BulkOperationType.CLEAR -> Material.TNT
-            BulkOperationType.APPLY_TEMPLATE -> Material.CHEST
-            BulkOperationType.RESET_STATS -> Material.EXPERIENCE_BOTTLE
-            BulkOperationType.EXPORT -> Material.WRITABLE_BOOK
-        }
-
-        val infoColor = when (operationType) {
-            BulkOperationType.CLEAR -> NamedTextColor.RED
-            BulkOperationType.APPLY_TEMPLATE -> NamedTextColor.GREEN
-            BulkOperationType.RESET_STATS -> NamedTextColor.YELLOW
-            BulkOperationType.EXPORT -> NamedTextColor.AQUA
-        }
-
-        setItem(1, 4, GUIItemBuilder()
-            .material(infoMaterial)
-            .name(messages.get("gui-bulk-confirm-operation", "operation" to getOperationName()).colorIfAbsent(infoColor))
-            .lore(messages.lines("gui-bulk-confirm-group", "group" to group.name, "players" to playerCount.toString()))
-            .apply {
-                if (template != null) {
-                    lore(messages.lines("gui-bulk-confirm-template", "template" to template.name))
-                }
-            }
-            .lore(messages.lines("gui-bulk-blank"))
-            .apply {
-                when (operationType) {
-                    BulkOperationType.CLEAR -> {
-                        lore(messages.lines("gui-bulk-warning-clear"))
-                    }
-                    BulkOperationType.APPLY_TEMPLATE -> {
-                        lore(messages.lines("gui-bulk-warning-template"))
-                    }
-                    BulkOperationType.RESET_STATS -> {
-                        lore(messages.lines("gui-bulk-warning-stats"))
-                    }
-                    BulkOperationType.EXPORT -> {
-                        lore(messages.lines("gui-bulk-warning-export"))
-                    }
-                }
-            }
-            .build()
-        )
-
-        // Confirm button
-        setItem(1, 2, GUIItemBuilder()
-            .material(Material.LIME_WOOL)
-            .name(messages.get("gui-bulk-confirm"))
-            .lore(messages.lines("gui-bulk-confirm-lore"))
-            .onClick { event ->
-                val player = event.whoClicked as Player
-                executeOperation(player)
-            }
-            .build()
-        )
-
-        // Cancel button
-        setItem(1, 6, GUIItemBuilder()
-            .material(Material.RED_WOOL)
-            .name(messages.get("gui-bulk-cancel"))
-            .lore(messages.lines("gui-bulk-cancel-lore"))
-            .onClick { event ->
-                val player = event.whoClicked as Player
-                BulkOperationsGUI(plugin).open(player)
-            }
-            .build()
-        )
-    }
-
-    private fun getOperationName(): String = when (operationType) {
+    private fun getOperationName(): Words = when (operationType) {
         BulkOperationType.CLEAR -> messages.getRaw("gui-bulk-operation-clear")
         BulkOperationType.APPLY_TEMPLATE -> messages.getRaw("gui-bulk-operation-template")
         BulkOperationType.RESET_STATS -> messages.getRaw("gui-bulk-operation-stats")
@@ -514,7 +408,6 @@ class BulkOperationConfirmGUI(
     }
 
     private fun executeOperation(player: Player) {
-        player.closeInventory()
         messages.sendRaw(player, "gui-bulk-starting", "operation" to getOperationName().lowercase())
 
         // The operation runs in the background; its report comes back on the player's thread.
@@ -538,32 +431,18 @@ class BulkOperationConfirmGUI(
             }
 
             val counts = arrayOf(
-                "operation" to getOperationName(), "success" to result.successCount.toString(),
-                "total" to result.totalPlayers.toString(), "duration" to result.durationMs.toString()
+                "operation" to getOperationName(), "success" to result.successCount,
+                "total" to result.totalPlayers, "duration" to result.durationMs.toString()
             )
             if (result.failCount > 0) {
                 messages.sendRaw(player, "gui-bulk-complete-with-failures", *counts)
-                messages.sendRaw(player, "gui-bulk-failed-players", "count" to result.failCount.toString())
+                messages.sendRaw(player, "gui-bulk-failed-players", "count" to result.failCount)
             } else {
                 messages.sendRaw(player, "gui-bulk-complete", *counts)
             }
 
             if (result.error != null) {
                 messages.sendRaw(player, "gui-bulk-error", "error" to messages.describe(player, result.problem))
-            }
-        }
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val warningColor = when (operationType) {
-            BulkOperationType.CLEAR -> Material.RED_STAINED_GLASS_PANE
-            else -> Material.YELLOW_STAINED_GLASS_PANE
-        }
-        val filler = GUIComponents.filler(warningColor)
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
             }
         }
     }
@@ -576,7 +455,7 @@ class BulkOperationStatusGUI(
     plugin: PluginContext
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-bulk-status-title"),
+    Words.of("gui-bulk-status-title"),
     27
 ) {
 
@@ -611,7 +490,7 @@ class BulkOperationStatusGUI(
             .name(messages.get("gui-bulk-back"))
             .lore(messages.lines("gui-bulk-back-to-operations-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 BulkOperationsGUI(plugin).open(player)
             }
             .build()
@@ -623,7 +502,7 @@ class BulkOperationStatusGUI(
             .name(messages.get("gui-bulk-refresh"))
             .lore(messages.lines("gui-bulk-refresh-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 BulkOperationStatusGUI(plugin).open(player)
             }
             .build()
@@ -634,7 +513,7 @@ class BulkOperationStatusGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-bulk-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
@@ -642,10 +521,10 @@ class BulkOperationStatusGUI(
 
     private fun createOperationItem(progress: BulkOperationProgress) = GUIItemBuilder()
         .material(Material.CLOCK)
-        .name(progress.operationType.name, NamedTextColor.GOLD)
-        .lore(messages.lines("gui-bulk-progress-lore", "group" to progress.group, "percent" to progress.percentComplete.toString(), "processed" to progress.processed.toString(), "total" to progress.totalPlayers.toString(), "successful" to progress.successful.toString(), "failed" to progress.failed.toString()))
+        .name(progress.operationType.name, Shade.GOLD)
+        .lore(messages.lines("gui-bulk-progress-lore", "group" to progress.group, "percent" to progress.percentComplete, "processed" to progress.processed, "total" to progress.totalPlayers, "successful" to progress.successful, "failed" to progress.failed))
         .onClick { event ->
-            val player = event.whoClicked as Player
+            val player = event.player
             plugin.scope.launch(plugin.dispatcherFor(player)) {
                 val cancelled = plugin.serviceManager.bulkOperationService.cancelOperation(progress.operationId)
                 if (cancelled) {
@@ -657,16 +536,6 @@ class BulkOperationStatusGUI(
             }
         }
         .build()
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
-    }
 }
 
 /** How many stored players have data in each group (reads every stored player: call off-thread). */

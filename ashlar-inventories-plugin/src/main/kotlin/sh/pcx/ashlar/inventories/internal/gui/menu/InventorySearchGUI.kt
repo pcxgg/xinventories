@@ -1,29 +1,26 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.Shade
 import sh.pcx.ashlar.inventories.internal.util.modernMaterials
 import kotlinx.coroutines.launch
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Bukkit
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.enchantments.Enchantment
 import org.bukkit.entity.Player
-import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.SkullMeta
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
+import sh.pcx.ashlar.inventories.internal.platform.customName
+import sh.pcx.ashlar.inventories.internal.gui.Field
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import sh.pcx.ashlar.inventories.internal.model.Group
 import java.io.File
 import java.util.UUID
-import sh.pcx.ashlar.inventories.internal.platform.displayName
-import sh.pcx.ashlar.inventories.internal.platform.lore
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * GUI for searching player inventories.
@@ -42,7 +39,7 @@ class InventorySearchGUI(
     plugin: PluginContext
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-search-title"),
+    Words.of("gui-search-title"),
     27
 ) {
 
@@ -59,7 +56,7 @@ class InventorySearchGUI(
             .name(messages.get("gui-search-search-by-material"))
             .lore(messages.lines("gui-search-search-by-material-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 MaterialSelectorGUI(plugin).open(player)
             }
             .build()
@@ -71,7 +68,7 @@ class InventorySearchGUI(
             .name(messages.get("gui-search-search-by-enchantment"))
             .lore(messages.lines("gui-search-search-by-enchantment-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 EnchantmentSelectorGUI(plugin).open(player)
             }
             .build()
@@ -82,6 +79,14 @@ class InventorySearchGUI(
             .material(Material.NAME_TAG)
             .name(messages.get("gui-search-search-by-name"))
             .lore(messages.lines("gui-search-search-by-name-lore"))
+            .onClick { event ->
+                val player = event.player
+                ask(player, "search-name", messages.get("gui-search-search-by-name"), Field("text", messages.get("gui-search-enter-name"))) { answer ->
+                    val text = answer?.text("text")?.trim().orEmpty()
+                    if (text.isEmpty()) InventorySearchGUI(plugin).open(player)
+                    else SearchScopeSelectGUI(plugin, SearchType.NAME, nameQuery = text).open(player)
+                }
+            }
             .build()
         )
 
@@ -91,7 +96,7 @@ class InventorySearchGUI(
             .name(messages.get("gui-search-back"))
             .lore(messages.lines("gui-search-back-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 MainMenuGUI(plugin).open(player)
             }
             .build()
@@ -102,20 +107,10 @@ class InventorySearchGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-search-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
     }
 }
 
@@ -128,7 +123,7 @@ class MaterialSelectorGUI(
     private val category: MaterialCategory = MaterialCategory.ALL
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-search-select-material-title"),
+    Words.of("gui-search-select-material-title"),
     54
 ) {
 
@@ -184,7 +179,7 @@ class MaterialSelectorGUI(
             .name(messages.get("gui-search-back"))
             .lore(messages.lines("gui-search-back-to-search-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 InventorySearchGUI(plugin).open(player)
             }
             .build()
@@ -200,7 +195,7 @@ class MaterialSelectorGUI(
                 .material(Material.ARROW)
                 .name(messages.get("gui-search-previous-page"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     MaterialSelectorGUI(plugin, page - 1, category).open(player)
                 }
                 .build()
@@ -210,8 +205,8 @@ class MaterialSelectorGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name(messages.get("gui-search-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
-            .lore(messages.lines("gui-search-materials-page-lore", "category" to category.name.toString(), "count" to materials.size.toString()))
+            .name(messages.get("gui-search-page", "page" to (page + 1), "pages" to (maxPage + 1)))
+            .lore(messages.lines("gui-search-materials-page-lore", "category" to category.name, "count" to materials.size))
             .build()
         )
 
@@ -221,7 +216,7 @@ class MaterialSelectorGUI(
                 .material(Material.ARROW)
                 .name(messages.get("gui-search-next-page"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     MaterialSelectorGUI(plugin, page + 1, category).open(player)
                 }
                 .build()
@@ -237,7 +232,7 @@ class MaterialSelectorGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-search-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
@@ -252,10 +247,10 @@ class MaterialSelectorGUI(
 
             setItem(slot, GUIItemBuilder()
                 .material(material)
-                .name(formatMaterialName(material), NamedTextColor.WHITE)
+                .name(formatMaterialName(material), Shade.WHITE)
                 .lore(messages.lines("gui-search-material-click"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     SearchScopeSelectGUI(plugin, SearchType.MATERIAL, material = material).open(player)
                 }
                 .build()
@@ -263,14 +258,14 @@ class MaterialSelectorGUI(
         }
     }
 
-    private fun createCategoryButton(cat: MaterialCategory, material: Material, name: String): GUIItem {
+    private fun createCategoryButton(cat: MaterialCategory, material: Material, name: Words): GUIItem {
         val selected = cat == category
         return GUIItemBuilder()
             .material(material)
-            .name(name, if (selected) NamedTextColor.GREEN else NamedTextColor.GRAY)
+            .name(name, if (selected) Shade.GREEN else Shade.GRAY)
             .lore(messages.lines(if (selected) "gui-search-category-selected" else "gui-search-category-click"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 MaterialSelectorGUI(plugin, 0, cat).open(player)
             }
             .build()
@@ -280,16 +275,6 @@ class MaterialSelectorGUI(
         return material.name.lowercase().replace('_', ' ')
             .split(' ')
             .joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } }
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
     }
 }
 
@@ -305,7 +290,7 @@ class EnchantmentSelectorGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-search-select-enchantment-title"),
+    Words.of("gui-search-select-enchantment-title"),
     54
 ) {
 
@@ -331,7 +316,7 @@ class EnchantmentSelectorGUI(
             .name(messages.get("gui-search-back"))
             .lore(messages.lines("gui-search-back-to-search-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 InventorySearchGUI(plugin).open(player)
             }
             .build()
@@ -343,7 +328,7 @@ class EnchantmentSelectorGUI(
                 .material(Material.ARROW)
                 .name(messages.get("gui-search-previous-page"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     EnchantmentSelectorGUI(plugin, page - 1).open(player)
                 }
                 .build()
@@ -353,8 +338,8 @@ class EnchantmentSelectorGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name(messages.get("gui-search-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
-            .lore(messages.lines("gui-search-enchantments-page-lore", "count" to enchantments.size.toString()))
+            .name(messages.get("gui-search-page", "page" to (page + 1), "pages" to (maxPage + 1)))
+            .lore(messages.lines("gui-search-enchantments-page-lore", "count" to enchantments.size))
             .build()
         )
 
@@ -364,7 +349,7 @@ class EnchantmentSelectorGUI(
                 .material(Material.ARROW)
                 .name(messages.get("gui-search-next-page"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     EnchantmentSelectorGUI(plugin, page + 1).open(player)
                 }
                 .build()
@@ -376,7 +361,7 @@ class EnchantmentSelectorGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-search-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
@@ -391,10 +376,10 @@ class EnchantmentSelectorGUI(
 
             setItem(slot, GUIItemBuilder()
                 .material(Material.ENCHANTED_BOOK)
-                .name(formatEnchantmentName(enchantment), NamedTextColor.LIGHT_PURPLE)
-                .lore(messages.lines("gui-search-enchantment-lore", "level" to enchantment.maxLevel.toString()))
+                .name(formatEnchantmentName(enchantment), Shade.LIGHT_PURPLE)
+                .lore(messages.lines("gui-search-enchantment-lore", "level" to enchantment.maxLevel))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     SearchScopeSelectGUI(plugin, SearchType.ENCHANTMENT, enchantment = enchantment).open(player)
                 }
                 .build()
@@ -406,16 +391,6 @@ class EnchantmentSelectorGUI(
         return enchantment.key.key.replace('_', ' ')
             .split(' ')
             .joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } }
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
     }
 }
 
@@ -434,7 +409,7 @@ class SearchScopeSelectGUI(
     private val nameQuery: String? = null
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-search-select-scope-title"),
+    Words.of("gui-search-select-scope-title"),
     27
 ) {
 
@@ -447,9 +422,9 @@ class SearchScopeSelectGUI(
 
         // Search info
         val searchDesc = when (searchType) {
-            SearchType.MATERIAL -> messages.lines("gui-search-describe-material", "material" to material?.name?.lowercase()?.replace('_', ' ').toString())
-            SearchType.ENCHANTMENT -> messages.lines("gui-search-describe-enchantment", "enchantment" to enchantment?.key?.key?.replace('_', ' ').toString())
-            SearchType.NAME -> messages.lines("gui-search-describe-name", "text" to nameQuery.toString())
+            SearchType.MATERIAL -> messages.lines("gui-search-describe-material", "material" to material?.name?.lowercase()?.replace('_', ' '))
+            SearchType.ENCHANTMENT -> messages.lines("gui-search-describe-enchantment", "enchantment" to enchantment?.key?.key?.replace('_', ' '))
+            SearchType.NAME -> messages.lines("gui-search-describe-name", "text" to nameQuery)
         }
 
         setItem(0, 4, GUIItemBuilder()
@@ -465,7 +440,7 @@ class SearchScopeSelectGUI(
             .name(messages.get("gui-search-all-players"))
             .lore(messages.lines("gui-search-all-players-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 executeSearch(player, SearchScope.ALL)
             }
             .build()
@@ -477,7 +452,7 @@ class SearchScopeSelectGUI(
             .name(messages.get("gui-search-online-players-only"))
             .lore(messages.lines("gui-search-online-players-only-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 executeSearch(player, SearchScope.ONLINE)
             }
             .build()
@@ -489,7 +464,7 @@ class SearchScopeSelectGUI(
             .name(messages.get("gui-search-specific-group"))
             .lore(messages.lines("gui-search-specific-group-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 SearchGroupSelectGUI(plugin, searchType, material, enchantment, nameQuery).open(player)
             }
             .build()
@@ -500,7 +475,7 @@ class SearchScopeSelectGUI(
             .material(Material.ARROW)
             .name(messages.get("gui-search-back"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 when (searchType) {
                     SearchType.MATERIAL -> MaterialSelectorGUI(plugin).open(player)
                     SearchType.ENCHANTMENT -> EnchantmentSelectorGUI(plugin).open(player)
@@ -515,7 +490,7 @@ class SearchScopeSelectGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-search-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
@@ -566,7 +541,7 @@ class SearchScopeSelectGUI(
                             playerUuid = uuid,
                             playerName = playerName,
                             group = data.group,
-                            location = messages.getRaw("gui-search-location-inventory").replace("{slot}", (slot + 1).toString()),
+                            location = messages.get("gui-search-location-inventory", "slot" to (slot + 1)),
                             item = item.clone(),
                             quantity = item.amount
                         ))
@@ -615,7 +590,7 @@ class SearchScopeSelectGUI(
                             playerUuid = uuid,
                             playerName = playerName,
                             group = data.group,
-                            location = messages.getRaw("gui-search-location-ender-chest").replace("{slot}", (slot + 1).toString()),
+                            location = messages.get("gui-search-location-ender-chest", "slot" to (slot + 1)),
                             item = item.clone(),
                             quantity = item.amount
                         ))
@@ -637,18 +612,7 @@ class SearchScopeSelectGUI(
                                 meta.hasStoredEnchant(enchantment!!))
             }
             SearchType.NAME -> {
-                val meta = item.itemMeta
-                meta?.displayName()?.toString()?.contains(nameQuery!!, ignoreCase = true) == true
-            }
-        }
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
+                item.customName()?.contains(nameQuery!!, ignoreCase = true) == true
             }
         }
     }
@@ -662,7 +626,7 @@ data class SearchResult(
     val playerUuid: UUID,
     val playerName: String,
     val group: String,
-    val location: String,
+    val location: Words,
     val item: ItemStack,
     val quantity: Int
 )
@@ -679,7 +643,7 @@ class SearchGroupSelectGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-search-select-group-title"),
+    Words.of("gui-search-select-group-title"),
     54
 ) {
 
@@ -704,7 +668,7 @@ class SearchGroupSelectGUI(
             .material(Material.ARROW)
             .name(messages.get("gui-search-back"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 SearchScopeSelectGUI(plugin, searchType, material, enchantment, nameQuery).open(player)
             }
             .build()
@@ -716,7 +680,7 @@ class SearchGroupSelectGUI(
                 .material(Material.ARROW)
                 .name(messages.get("gui-search-previous-page"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     SearchGroupSelectGUI(plugin, searchType, material, enchantment, nameQuery, page - 1).open(player)
                 }
                 .build()
@@ -726,8 +690,8 @@ class SearchGroupSelectGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name(messages.get("gui-search-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
-            .lore(messages.lines("gui-search-groups-page-lore", "count" to groups.size.toString()))
+            .name(messages.get("gui-search-page", "page" to (page + 1), "pages" to (maxPage + 1)))
+            .lore(messages.lines("gui-search-groups-page-lore", "count" to groups.size))
             .build()
         )
 
@@ -737,7 +701,7 @@ class SearchGroupSelectGUI(
                 .material(Material.ARROW)
                 .name(messages.get("gui-search-next-page"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     SearchGroupSelectGUI(plugin, searchType, material, enchantment, nameQuery, page + 1).open(player)
                 }
                 .build()
@@ -749,7 +713,7 @@ class SearchGroupSelectGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-search-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
@@ -764,10 +728,10 @@ class SearchGroupSelectGUI(
 
             setItem(slot, GUIItemBuilder()
                 .material(if (group.isDefault) Material.ENDER_CHEST else Material.CHEST)
-                .name(group.name, if (group.isDefault) NamedTextColor.LIGHT_PURPLE else NamedTextColor.AQUA)
+                .name(group.name, if (group.isDefault) Shade.LIGHT_PURPLE else Shade.AQUA)
                 .lore(messages.lines("gui-search-group-click"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     executeGroupSearch(player, group.name)
                 }
                 .build()
@@ -815,7 +779,7 @@ class SearchGroupSelectGUI(
                             playerUuid = uuid,
                             playerName = playerName,
                             group = data.group,
-                            location = messages.getRaw("gui-search-location-inventory").replace("{slot}", (slot + 1).toString()),
+                            location = messages.get("gui-search-location-inventory", "slot" to (slot + 1)),
                             item = item.clone(),
                             quantity = item.amount
                         ))
@@ -864,7 +828,7 @@ class SearchGroupSelectGUI(
                             playerUuid = uuid,
                             playerName = playerName,
                             group = data.group,
-                            location = messages.getRaw("gui-search-location-ender-chest").replace("{slot}", (slot + 1).toString()),
+                            location = messages.get("gui-search-location-ender-chest", "slot" to (slot + 1)),
                             item = item.clone(),
                             quantity = item.amount
                         ))
@@ -886,18 +850,7 @@ class SearchGroupSelectGUI(
                                 meta.hasStoredEnchant(enchantment!!))
             }
             SearchType.NAME -> {
-                val meta = item.itemMeta
-                meta?.displayName()?.toString()?.contains(nameQuery!!, ignoreCase = true) == true
-            }
-        }
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
+                item.customName()?.contains(nameQuery!!, ignoreCase = true) == true
             }
         }
     }
@@ -916,7 +869,7 @@ class SearchResultsGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-search-results-title", "count" to results.size.toString()),
+    Words.of("gui-search-results-title", "count" to results.size),
     54
 ) {
 
@@ -940,7 +893,7 @@ class SearchResultsGUI(
             .name(messages.get("gui-search-back"))
             .lore(messages.lines("gui-search-back-to-results-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 InventorySearchGUI(plugin).open(player)
             }
             .build()
@@ -952,7 +905,7 @@ class SearchResultsGUI(
             .name(messages.get("gui-search-export-results"))
             .lore(messages.lines("gui-search-export-results-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 exportResults(player)
             }
             .build()
@@ -963,7 +916,7 @@ class SearchResultsGUI(
         setItem(47, GUIItemBuilder()
             .material(Material.PAPER)
             .name(messages.get("gui-search-statistics"))
-            .lore(messages.lines("gui-search-statistics-lore", "count" to results.size.toString(), "items" to totalQuantity.toString(), "players" to (results.map { it.playerUuid }.distinct().size).toString()))
+            .lore(messages.lines("gui-search-statistics-lore", "count" to results.size, "items" to totalQuantity, "players" to (results.map { it.playerUuid }.distinct().size)))
             .build()
         )
 
@@ -973,7 +926,7 @@ class SearchResultsGUI(
                 .material(Material.ARROW)
                 .name(messages.get("gui-search-previous-page"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     SearchResultsGUI(plugin, results, searchType, material, enchantment, nameQuery, page - 1).open(player)
                 }
                 .build()
@@ -983,8 +936,8 @@ class SearchResultsGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name(messages.get("gui-search-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
-            .lore(messages.lines("gui-search-results-page-lore", "count" to results.size.toString()))
+            .name(messages.get("gui-search-page", "page" to (page + 1), "pages" to (maxPage + 1)))
+            .lore(messages.lines("gui-search-results-page-lore", "count" to results.size))
             .build()
         )
 
@@ -994,7 +947,7 @@ class SearchResultsGUI(
                 .material(Material.ARROW)
                 .name(messages.get("gui-search-next-page"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     SearchResultsGUI(plugin, results, searchType, material, enchantment, nameQuery, page + 1).open(player)
                 }
                 .build()
@@ -1006,7 +959,7 @@ class SearchResultsGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-search-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
@@ -1024,20 +977,9 @@ class SearchResultsGUI(
     }
 
     private fun createResultItem(result: SearchResult): GUIItem {
-        val item = result.item.clone()
-        val meta = item.itemMeta
-
-        val lore = meta?.lore()?.toMutableList() ?: mutableListOf()
-        // A blank line only to set the result apart from lore the item has.
-        if (lore.isNotEmpty()) lore.add(Component.empty())
-        lore += loreOf("gui-search-result-lore", "player" to result.playerName, "group" to result.group,
-            "location" to result.location, "quantity" to result.quantity.toString())
-
-        meta?.lore(lore)
-        item.itemMeta = meta
-
-        return GUIItem(item) { event ->
-            val player = event.whoClicked as Player
+        return GUIItem(result.item, messages.lines("gui-search-result-lore", "player" to result.playerName, "group" to result.group,
+            "location" to result.location, "quantity" to result.quantity)) { event ->
+            val player = event.player
             InventoryViewGUI(plugin, result.playerUuid, result.playerName, result.group).open(player)
         }
     }
@@ -1050,20 +992,10 @@ class SearchResultsGUI(
         csv.appendLine("Player,UUID,Group,Location,Item,Quantity")
 
         for (result in results) {
-            csv.appendLine("${result.playerName},${result.playerUuid},${result.group},${result.location},${result.item.type.name},${result.quantity}")
+            csv.appendLine("${result.playerName},${result.playerUuid},${result.group},${messages.plain(result.location)},${result.item.type.name},${result.quantity}")
         }
 
         exportFile.writeText(csv.toString())
         messages.sendRaw(player, "gui-search-exported", "file" to exportFile.name)
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
     }
 }

@@ -1,15 +1,13 @@
 package sh.pcx.ashlar.inventories.internal.command.subcommand
 
+import sh.pcx.ashlar.inventories.internal.service.ConfiscationVault
 import sh.pcx.ashlar.inventories.internal.service.MessageService
 import sh.pcx.ashlar.inventories.internal.util.PlayerLookup
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.gui.menu.ConfiscationVaultGUI
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Command for accessing the confiscation vault.
@@ -56,16 +54,9 @@ class VaultCommand : Subcommand {
                         return true
                     }
 
-                    val claimed = restrictionService.claimAllConfiscatedItems(targetPlayer)
-                    messages.sendRaw(player, "vault-claimed-for", "count" to claimed.toString(), "player" to targetPlayer.name)
+                    reportClaim(messages, player, targetPlayer, restrictionService.claimConfiscated(targetPlayer))
                 } else {
-                    // Claim own items
-                    val claimed = restrictionService.claimAllConfiscatedItems(player)
-                    if (claimed > 0) {
-                        messages.sendRaw(player, "vault-claimed", "count" to claimed.toString())
-                    } else {
-                        messages.sendRaw(player, "vault-nothing")
-                    }
+                    reportClaim(messages, player, player, restrictionService.claimConfiscated(player))
                 }
             }
 
@@ -136,5 +127,20 @@ class VaultCommand : Subcommand {
             }
             else -> emptyList()
         }
+    }
+}
+
+/** Tells [reader] what a claim of [owner]'s vault items did. */
+internal fun reportClaim(messages: MessageService, reader: Player, owner: Player, claim: ConfiscationVault.Claim) = when (claim) {
+    ConfiscationVault.Claim.NotNow -> messages.sendRaw(reader, "vault-not-now")
+    is ConfiscationVault.Claim.Given -> {
+        val count = claim.items.size.toString()
+        when {
+            claim.items.isEmpty() && claim.left == 0 -> messages.sendRaw(reader, "vault-nothing")
+            claim.items.isEmpty() -> Unit
+            reader == owner -> messages.sendRaw(reader, "vault-claimed", "count" to count)
+            else -> messages.sendRaw(reader, "vault-claimed-for", "count" to count, "player" to owner.name)
+        }
+        if (claim.left > 0) messages.sendRaw(reader, "vault-kept", "count" to claim.left.toString()) else Unit
     }
 }

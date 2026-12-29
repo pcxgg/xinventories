@@ -1,8 +1,12 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.Shade
+import sh.pcx.mortar.menus.SlotClick
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.util.Labels
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
+import sh.pcx.ashlar.inventories.internal.gui.Field
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
@@ -11,18 +15,9 @@ import sh.pcx.ashlar.inventories.internal.model.RestrictionConfig
 import sh.pcx.ashlar.inventories.internal.model.RestrictionMode
 import sh.pcx.ashlar.inventories.internal.model.RestrictionViolationAction
 import sh.pcx.ashlar.inventories.internal.util.Logging
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.event.inventory.ClickType
-import org.bukkit.event.inventory.InventoryClickEvent
-import org.bukkit.event.inventory.InventoryCloseEvent
-import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
-import sh.pcx.ashlar.inventories.internal.platform.lore
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * GUI for editing item restrictions for a group.
@@ -31,7 +26,7 @@ import sh.pcx.ashlar.inventories.internal.platform.sendMessage
  * - Select group to configure
  * - Toggle between whitelist/blacklist mode
  * - Visual list of restricted items
- * - Drag items into GUI to add restrictions
+ * - Choose one of your own items, or type a pattern, to add a restriction
  * - Click to remove restrictions
  * - Set violation action (REMOVE, DROP, PREVENT)
  * - Save/cancel buttons
@@ -42,7 +37,7 @@ class ItemRestrictionsGUI(
     private val groupName: String
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-restrictions-title", "group" to groupName),
+    Words.of("gui-restrictions-title", "group" to groupName),
     54
 ) {
     private val group: Group? = plugin.serviceManager.groupService.getGroup(groupName)
@@ -52,6 +47,9 @@ class ItemRestrictionsGUI(
 
     // Track if changes have been made
     private var hasChanges: Boolean = false
+
+    // True while an item is chosen in another menu: this one comes back with its changes
+    private var keeping: Boolean = false
 
     // Current page for pattern list
     private var currentPage: Int = 0
@@ -78,10 +76,10 @@ class ItemRestrictionsGUI(
             setItem(22, GUIItemBuilder()
                 .material(Material.BARRIER)
                 .name(messages.get("gui-restrictions-group-not-found"))
-                .lore(messages.lines("gui-restrictions-group-not-found-lore", "group" to groupName.toString()))
+                .lore(messages.lines("gui-restrictions-group-not-found-lore", "group" to groupName))
                 .build()
             )
-            setItem(49, GUIComponents.closeButton(messages))
+            setItem(49, GUIComponents.closeButton())
             return
         }
 
@@ -113,10 +111,10 @@ class ItemRestrictionsGUI(
 
         // Previous page (slot 45)
         if (currentPage > 0) {
-            setItem(45, GUIComponents.previousPageButton(messages, currentPage + 1) {
+            setItem(45, GUIComponents.previousPageButton(currentPage + 1) {
                 currentPage--
                 setupItems()
-                refreshInventory()
+                redraw()
             })
         } else {
             setItem(45, GUIComponents.filler())
@@ -129,7 +127,7 @@ class ItemRestrictionsGUI(
             .lore(messages.lines("gui-restrictions-back-lore"))
             .lore(messages.lines(if (hasChanges) "gui-conditions-unsaved-warning" else "gui-conditions-no-unsaved"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 GroupListGUI(plugin).open(player)
             }
             .build()
@@ -144,8 +142,8 @@ class ItemRestrictionsGUI(
                 hasChanges = false
                 workingConfig = group.restrictions?.copy() ?: RestrictionConfig.disabled()
                 setupItems()
-                refreshInventory()
-                val player = event.whoClicked as Player
+                redraw()
+                val player = event.player
                 messages.sendRaw(player, "gui-conditions-discarded")
             }
             .build()
@@ -159,10 +157,10 @@ class ItemRestrictionsGUI(
             .onClick { event ->
                 if (hasChanges) {
                     saveChanges()
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     messages.sendRaw(player, "gui-restrictions-saved")
                     setupItems()
-                    refreshInventory()
+                    redraw()
                 }
             }
             .build()
@@ -172,17 +170,17 @@ class ItemRestrictionsGUI(
         val totalPatterns = workingConfig.getActivePatterns().size + workingConfig.stripOnExit.size
         val totalPages = (totalPatterns + patternsPerPage - 1) / patternsPerPage
         if (currentPage < totalPages - 1) {
-            setItem(52, GUIComponents.nextPageButton(messages, currentPage + 1) {
+            setItem(52, GUIComponents.nextPageButton(currentPage + 1) {
                 currentPage++
                 setupItems()
-                refreshInventory()
+                redraw()
             })
         } else {
             setItem(52, GUIComponents.filler())
         }
 
         // Close button (slot 53)
-        setItem(53, GUIComponents.closeButton(messages))
+        setItem(53, GUIComponents.closeButton())
 
         // Add item drop zone indicator (slot 49)
         setItem(49, GUIItemBuilder()
@@ -190,29 +188,23 @@ class ItemRestrictionsGUI(
             .name(messages.get("gui-restrictions-add-restriction"))
             .lore(messages.lines("gui-restrictions-add-restriction-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
-                // Open an anvil GUI for manual pattern input
-                player.closeInventory()
-                messages.sendRaw(player, "gui-restrictions-enter-pattern")
-                plugin.inputManager.awaitChatInput(player) { input ->
-                    addPattern(input.trim().uppercase())
-                    ItemRestrictionsGUI(plugin, groupName).apply {
-                        this.workingConfig = this@ItemRestrictionsGUI.workingConfig
-                        this.hasChanges = this@ItemRestrictionsGUI.hasChanges
-                    }.open(player)
+                val player = event.player
+                if (event.isRightClick) typePattern(player) else {
+                    keeping = true
+                    ItemPickGUI(plugin, player, back = { back(player) }, left = { keeping = false; onClose(player) }) { type -> add(player, type.name) }.open(player)
                 }
             }
             .build()
         )
     }
 
-    private fun modeName(mode: RestrictionMode): String = when (mode) {
+    private fun modeName(mode: RestrictionMode): Words = when (mode) {
         RestrictionMode.BLACKLIST -> messages.getRaw("gui-restrictions-mode-blacklist")
         RestrictionMode.WHITELIST -> messages.getRaw("gui-restrictions-mode-whitelist")
         RestrictionMode.NONE -> messages.getRaw("gui-restrictions-mode-disabled")
     }
 
-    private fun actionName(action: RestrictionViolationAction): String = when (action) {
+    private fun actionName(action: RestrictionViolationAction): Words = when (action) {
         RestrictionViolationAction.REMOVE -> messages.getRaw("label-violation-remove")
         RestrictionViolationAction.DROP -> messages.getRaw("label-violation-drop")
         RestrictionViolationAction.PREVENT -> messages.getRaw("label-violation-prevent")
@@ -221,14 +213,14 @@ class ItemRestrictionsGUI(
 
     private fun createModeToggleButton(): GUIItem {
         val (material, color, modeName) = when (workingConfig.mode) {
-            RestrictionMode.BLACKLIST -> Triple(Material.BLACK_WOOL, NamedTextColor.RED, messages.getRaw("gui-restrictions-mode-blacklist"))
-            RestrictionMode.WHITELIST -> Triple(Material.WHITE_WOOL, NamedTextColor.GREEN, messages.getRaw("gui-restrictions-mode-whitelist"))
-            RestrictionMode.NONE -> Triple(Material.GRAY_WOOL, NamedTextColor.GRAY, messages.getRaw("gui-restrictions-mode-disabled"))
+            RestrictionMode.BLACKLIST -> Triple(Material.BLACK_WOOL, Shade.RED, messages.getRaw("gui-restrictions-mode-blacklist"))
+            RestrictionMode.WHITELIST -> Triple(Material.WHITE_WOOL, Shade.GREEN, messages.getRaw("gui-restrictions-mode-whitelist"))
+            RestrictionMode.NONE -> Triple(Material.GRAY_WOOL, Shade.GRAY, messages.getRaw("gui-restrictions-mode-disabled"))
         }
 
         return GUIItemBuilder()
             .material(material)
-            .name(messages.get("gui-restrictions-mode", "mode" to modeName).colorIfAbsent(color))
+            .name(messages.get("gui-restrictions-mode", "mode" to modeName).or(color))
             .lore(when (workingConfig.mode) {
                 RestrictionMode.BLACKLIST -> messages.lines("gui-restrictions-mode-blacklist-lore")
                 RestrictionMode.WHITELIST -> messages.lines("gui-restrictions-mode-whitelist-lore")
@@ -237,14 +229,14 @@ class ItemRestrictionsGUI(
             .lore(messages.lines("gui-restrictions-lore-left-click-toggle"))
             .onClick { event ->
                 workingConfig = when {
-                    event.click == ClickType.RIGHT -> workingConfig.copy(mode = RestrictionMode.NONE)
+                    event.click == SlotClick.RIGHT -> workingConfig.copy(mode = RestrictionMode.NONE)
                     workingConfig.mode == RestrictionMode.NONE -> workingConfig.copy(mode = RestrictionMode.BLACKLIST)
                     workingConfig.mode == RestrictionMode.BLACKLIST -> workingConfig.copy(mode = RestrictionMode.WHITELIST)
                     else -> workingConfig.copy(mode = RestrictionMode.BLACKLIST)
                 }
                 hasChanges = true
                 setupItems()
-                refreshInventory()
+                redraw()
             }
             .build()
     }
@@ -259,7 +251,7 @@ class ItemRestrictionsGUI(
 
         return GUIItemBuilder()
             .material(material)
-            .name(messages.get("gui-restrictions-action", "action" to actionName.toString()))
+            .name(messages.get("gui-restrictions-action", "action" to actionName))
             .lore(description)
             .lore(messages.lines("gui-restrictions-action-lore"))
             .onClick { event ->
@@ -269,7 +261,7 @@ class ItemRestrictionsGUI(
                 workingConfig = workingConfig.copy(onViolation = actions[nextIndex])
                 hasChanges = true
                 setupItems()
-                refreshInventory()
+                redraw()
             }
             .build()
     }
@@ -281,15 +273,15 @@ class ItemRestrictionsGUI(
         return GUIItemBuilder()
             .material(Material.BELL)
             .name(messages.get("gui-restrictions-notifications"))
-            .lore(messages.lines("gui-restrictions-notifications-lore", "player" to playerStatus.toString(), "admin" to adminStatus.toString()))
+            .lore(messages.lines("gui-restrictions-notifications-lore", "player" to playerStatus, "admin" to adminStatus))
             .onClick { event ->
                 workingConfig = when (event.click) {
-                    ClickType.RIGHT -> workingConfig.copy(notifyAdmins = !workingConfig.notifyAdmins)
+                    SlotClick.RIGHT -> workingConfig.copy(notifyAdmins = !workingConfig.notifyAdmins)
                     else -> workingConfig.copy(notifyPlayer = !workingConfig.notifyPlayer)
                 }
                 hasChanges = true
                 setupItems()
-                refreshInventory()
+                redraw()
             }
             .build()
     }
@@ -337,7 +329,7 @@ class ItemRestrictionsGUI(
             Material.PAPER
         }
 
-        val typeColor = if (isStripOnExit) NamedTextColor.LIGHT_PURPLE else NamedTextColor.RED
+        val typeColor = if (isStripOnExit) Shade.LIGHT_PURPLE else Shade.RED
         val typeName = messages.lines(if (isStripOnExit) "gui-restrictions-type-strip" else "gui-restrictions-type-restricted")
 
         // An exact material shows Minecraft's name for it (in the viewer's language); a wildcard or
@@ -345,13 +337,13 @@ class ItemRestrictionsGUI(
         val exact = displayMaterial != Material.PAPER && displayMaterial.name == pattern
         return GUIItemBuilder()
             .material(displayMaterial)
-            .name(if (exact) Labels.itemName(displayMaterial).color(typeColor) else Component.text(pattern, typeColor))
+            .name(if (exact) Words.item(displayMaterial) or typeColor else Words.plain(pattern).or(typeColor))
             .lore(typeName)
             .lore(messages.lines("gui-restrictions-pattern", "pattern" to pattern))
             .lore(messages.lines("gui-restrictions-lore-left-click-remove"))
             .onClick { event ->
                 when (event.click) {
-                    ClickType.RIGHT -> {
+                    SlotClick.RIGHT -> {
                         // Toggle between normal restriction and strip-on-exit
                         if (isStripOnExit) {
                             workingConfig = workingConfig
@@ -386,7 +378,7 @@ class ItemRestrictionsGUI(
                 }
                 hasChanges = true
                 setupItems()
-                refreshInventory()
+                redraw()
             }
             .build()
     }
@@ -398,39 +390,36 @@ class ItemRestrictionsGUI(
         return GUIItemBuilder()
             .material(Material.BOOK)
             .name(messages.get("gui-restrictions-restriction-info"))
-            .lore(messages.lines("gui-restrictions-restriction-info-lore", "mode" to modeName(workingConfig.mode), "patterns" to totalPatterns.toString(), "strip" to stripPatterns.toString(), "action" to actionName(workingConfig.onViolation)))
+            .lore(messages.lines("gui-restrictions-restriction-info-lore", "mode" to modeName(workingConfig.mode), "patterns" to totalPatterns, "strip" to stripPatterns, "action" to actionName(workingConfig.onViolation)))
             .build()
     }
 
-    /**
-     * Handles item being dragged into the GUI for restriction addition.
-     */
-    override fun onClick(event: InventoryClickEvent): Boolean {
-        val slot = event.rawSlot
-
-        // Check if clicking the hopper slot with a cursor item
-        if (slot == 49 && event.cursor != null && !event.cursor!!.type.isAir) {
-            val cursorItem = event.cursor!!
-            val pattern = cursorItem.type.name
-            addPattern(pattern)
-            event.isCancelled = true
-            setupItems()
-            refreshInventory()
-            val player = event.whoClicked as Player
-            messages.sendRaw(player, "gui-restrictions-added", "pattern" to pattern)
-            return true
-        }
-
-        // Default behavior
-        return super.onClick(event)
+    private fun typePattern(player: Player) = ask(
+        player, "restriction", messages.get("gui-restrictions-add-restriction"), Field("pattern", messages.get("gui-restrictions-enter-pattern"), 128)
+    ) { answer ->
+        val pattern = answer?.text("pattern")?.trim()?.uppercase().orEmpty()
+        if (pattern.isEmpty()) back(player) else add(player, pattern)
     }
 
-    private fun addPattern(pattern: String) {
+    private fun add(player: Player, pattern: String) {
+        if (addPattern(pattern)) messages.sendRaw(player, "gui-restrictions-added", "pattern" to pattern)
+        else messages.sendRaw(player, "gui-restrictions-invalid", "pattern" to pattern)
+        back(player)
+    }
+
+    /** Shows this menu again, its changes kept. */
+    private fun back(player: Player) {
+        keeping = false
+        setupItems()
+        plugin.guiManager.open(player, this)
+    }
+
+    private fun addPattern(pattern: String): Boolean {
         // Validate the pattern
         val validation = plugin.serviceManager.restrictionService.validatePattern(pattern)
         if (validation.isFailure) {
             Logging.debug { "Invalid pattern: $pattern - ${validation.exceptionOrNull()?.message}" }
-            return
+            return false
         }
 
         // Add to the appropriate list based on mode
@@ -443,6 +432,7 @@ class ItemRestrictionsGUI(
             }
         }
         hasChanges = true
+        return true
     }
 
     private fun saveChanges() {
@@ -461,78 +451,48 @@ class ItemRestrictionsGUI(
         Logging.info("Saved restriction config for group '$groupName'")
     }
 
-    private fun refreshInventory() {
-        val inv = inventory ?: return
-
-        // Clear and repopulate
-        for (i in 0 until size) {
-            val guiItem = items[i]
-            inv.setItem(i, guiItem?.itemStack)
-        }
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
-    }
-
-    override fun onClose(event: InventoryCloseEvent) {
-        if (hasChanges) {
-            val player = event.player as? Player ?: return
+    override fun onClose(player: Player) {
+        if (hasChanges && !keeping) {
             messages.sendRaw(player, "gui-restrictions-unsaved-close")
         }
     }
 }
 
 /**
- * Input manager extension for chat input handling.
- * This should be part of PluginContext.
+ * The kinds of item [viewer] carries, one button each. Only the kind is read: their items stay in
+ * their inventory. [left] runs when the menu is closed without a choice.
  */
-val PluginContext.inputManager: InputManager
-    get() = InputManager.getInstance(this)
-
-/**
- * Simple input manager for awaiting chat input from players.
- */
-class InputManager private constructor(private val plugin: PluginContext) {
-    private val pendingInputs = mutableMapOf<java.util.UUID, (String) -> Unit>()
+class ItemPickGUI(
+    plugin: PluginContext,
+    viewer: Player,
+    private val back: () -> Unit,
+    private val left: () -> Unit,
+    private val picked: (Material) -> Unit
+) : AbstractGUI(plugin, Words.of("gui-restrictions-pick-title"), 54) {
 
     init {
-        plugin.plugin.server.pluginManager.registerEvents(object : org.bukkit.event.Listener {
-            // Deprecated but kept intentionally for Spigot compatibility (no AsyncChatEvent there);
-            // still present in paper-api 26.1.2. See GUIManager.onPlayerChat for the rationale.
-            @Suppress("DEPRECATION")
-            @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.LOWEST)
-            fun onChat(event: org.bukkit.event.player.AsyncPlayerChatEvent) {
-                val callback = pendingInputs.remove(event.player.uniqueId) ?: return
-                event.isCancelled = true
-                // Chat arrives off-thread; the callback touches the player and opens menus.
-                plugin.scheduler.runForEntity(event.player, null) {
-                    callback(event.message)
-                }
-            }
-
-            @org.bukkit.event.EventHandler
-            fun onQuit(event: org.bukkit.event.player.PlayerQuitEvent) {
-                pendingInputs.remove(event.player.uniqueId)
-            }
-        }, plugin.plugin)
-    }
-
-    fun awaitChatInput(player: Player, callback: (String) -> Unit) {
-        pendingInputs[player.uniqueId] = callback
-    }
-
-    companion object {
-        private var instance: InputManager? = null
-
-        fun getInstance(plugin: PluginContext): InputManager {
-            return instance ?: InputManager(plugin).also { instance = it }
+        val kinds = viewer.inventory.contents.mapNotNull { it?.type }.filterNot { it.isAir }.distinct()
+        kinds.take(KINDS).forEachIndexed { slot, type ->
+            setItem(slot, GUIItemBuilder(type).name(Words.item(type)).lore(messages.lines("gui-restrictions-pick-lore")).onClick { answered { picked(type) } }.build())
         }
+        if (kinds.isEmpty()) setItem(22, GUIItemBuilder(Material.BARRIER).name(messages.get("gui-restrictions-pick-empty")).build())
+        fillRow(5, GUIComponents.filler())
+        setItem(45, GUIComponents.backButton { answered(back) })
+        setItem(53, GUIComponents.closeButton())
+    }
+
+    private var done = false
+
+    private fun answered(then: () -> Unit) {
+        done = true
+        then()
+    }
+
+    override fun onClose(player: Player) {
+        if (!done) left()
+    }
+
+    private companion object {
+        const val KINDS = 45
     }
 }

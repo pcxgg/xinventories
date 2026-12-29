@@ -22,7 +22,7 @@ import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.command.subcommand.MineCommand
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import sh.pcx.ashlar.inventories.internal.config.SelfServiceConfig
-import sh.pcx.ashlar.inventories.internal.gui.GUI
+import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.menu.SelfViewGUI
 import sh.pcx.ashlar.inventories.internal.model.Group
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
@@ -41,7 +41,7 @@ class MineCommandTest {
     private val messages = mockk<MessageService>(relaxed = true)
     private val storage = mockk<sh.pcx.ashlar.inventories.internal.service.StorageService>(relaxed = true)
     private val sent = mutableListOf<String>()
-    private val opened = mutableListOf<GUI>()
+    private val opened = mutableListOf<AbstractGUI>()
     private var config = MainConfig(selfService = SelfServiceConfig(viewEnabled = true))
 
     @BeforeEach
@@ -58,7 +58,7 @@ class MineCommandTest {
         every { plugin.serviceManager.groupService.getGroup("creative") } returns Group("creative")
         every { plugin.serviceManager.groupService.getGroup("nope") } returns null
         every { plugin.serviceManager.inventoryService.getCurrentGroup(any()) } returns "survival"
-        every { plugin.guiManager.open(any(), any()) } answers { opened += secondArg<GUI>() }
+        every { plugin.guiManager.open(any(), any()) } answers { opened += secondArg<AbstractGUI>() }
         coEvery { storage.loadPlayerDataResult(any(), "creative", any()) } returns
             LoadResult.Found(PlayerData(player.uniqueId, player.name, "creative", GameMode.SURVIVAL).apply {
                 mainInventory[0] = ItemStack(Material.DIAMOND)

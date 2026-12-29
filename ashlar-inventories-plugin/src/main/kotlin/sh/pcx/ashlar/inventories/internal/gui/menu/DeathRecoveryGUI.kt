@@ -1,31 +1,24 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.mortar.menus.SlotClick
 import sh.pcx.ashlar.inventories.internal.util.HistoryText
 import kotlinx.coroutines.launch
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Bukkit
 import sh.pcx.ashlar.inventories.internal.platform.ServerPlatform
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.event.inventory.ClickType
-import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
-import sh.pcx.ashlar.inventories.internal.gui.hideDefaultTooltip
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import sh.pcx.ashlar.inventories.internal.model.DeathRecord
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.*
-import sh.pcx.ashlar.inventories.internal.platform.displayName
-import sh.pcx.ashlar.inventories.internal.platform.lore
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * GUI for viewing and recovering player death records.
@@ -38,7 +31,7 @@ class DeathRecoveryGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-deaths-title", "player" to targetName),
+    Words.of("gui-deaths-title", "player" to targetName),
     54
 ) {
 
@@ -65,7 +58,7 @@ class DeathRecoveryGUI(
         setItem(4, GUIItemBuilder()
             .material(Material.SKELETON_SKULL)
             .name(messages.get("gui-deaths-death-recovery"))
-            .lore(messages.lines("gui-deaths-death-recovery-lore", "player" to targetName, "count" to deathRecords.size.toString()))
+            .lore(messages.lines("gui-deaths-death-recovery-lore", "player" to targetName, "count" to deathRecords.size))
             .build()
         )
 
@@ -111,9 +104,9 @@ class DeathRecoveryGUI(
             setItem(48, GUIItemBuilder()
                 .material(Material.ARROW)
                 .name(messages.get("gui-deaths-previous-page"))
-                .lore(messages.lines("gui-deaths-previous-page-lore", "page" to page.toString()))
+                .lore(messages.lines("gui-deaths-previous-page-lore", "page" to page))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     DeathRecoveryGUI(plugin, targetUUID, targetName, page - 1).open(player)
                 }
                 .build()
@@ -122,8 +115,8 @@ class DeathRecoveryGUI(
 
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name(messages.get("gui-deaths-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
-            .lore(messages.lines("gui-deaths-page-lore", "count" to deathRecords.size.toString()))
+            .name(messages.get("gui-deaths-page", "page" to (page + 1), "pages" to (maxPage + 1)))
+            .lore(messages.lines("gui-deaths-page-lore", "count" to deathRecords.size))
             .build()
         )
 
@@ -131,9 +124,9 @@ class DeathRecoveryGUI(
             setItem(50, GUIItemBuilder()
                 .material(Material.ARROW)
                 .name(messages.get("gui-deaths-next-page"))
-                .lore(messages.lines("gui-deaths-next-page-lore", "page" to (page + 2).toString()))
+                .lore(messages.lines("gui-deaths-next-page-lore", "page" to (page + 2)))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     DeathRecoveryGUI(plugin, targetUUID, targetName, page + 1).open(player)
                 }
                 .build()
@@ -157,32 +150,28 @@ class DeathRecoveryGUI(
             else -> Material.BONE
         }
 
-        val item = ItemStack(material)
-        val meta = item.itemMeta!!.hideDefaultTooltip()
-
-        meta.displayName(nameOf("gui-deaths-entry", "number" to displayNumber.toString()))
-        meta.lore(loreOf("gui-deaths-entry-lore",
+        return GUIItemBuilder(material)
+            .name(messages.get("gui-deaths-entry", "number" to displayNumber))
+            .lore(messages.lines("gui-deaths-entry-lore",
             "time" to dateTime(deathRecord.timestamp),
-            "relative" to HistoryText.age(messages, null, deathRecord.timestamp),
-            "cause" to HistoryText.deathCause(messages, null, deathRecord),
+            "relative" to messages.age(deathRecord.timestamp),
+            "cause" to messages.deathCause(deathRecord),
             "location" to deathRecord.getLocationString(),
             "group" to deathRecord.group,
-            "contents" to HistoryText.contents(messages, null, deathRecord.inventoryData)))
-        item.itemMeta = meta
-
-        return GUIItem(item) { event ->
-            val player = event.whoClicked as Player
+            "contents" to messages.contents(deathRecord.inventoryData)))
+            .build().onClick { event ->
+            val player = event.player
 
             when (event.click) {
-                ClickType.LEFT -> {
+                SlotClick.LEFT -> {
                     // Preview death inventory
                     DeathPreviewGUI(plugin, targetUUID, targetName, deathRecord).open(player)
                 }
-                ClickType.RIGHT -> {
+                SlotClick.RIGHT -> {
                     // Restore death inventory - show confirmation
                     showRestoreConfirmation(player, deathRecord)
                 }
-                ClickType.SHIFT_RIGHT -> {
+                SlotClick.SHIFT_RIGHT -> {
                     // Delete death record - show confirmation
                     showDeleteConfirmation(player, deathRecord)
                 }
@@ -201,18 +190,13 @@ class DeathRecoveryGUI(
             return
         }
 
-        ConfirmationGUI(
-            plugin,
-            messages.get("gui-deaths-restore-title"),
-            messages.get("gui-deaths-restore-line1", "time" to HistoryText.age(messages, null, deathRecord.timestamp)),
-            messages.get("gui-versions-restore-line2"),
-            onConfirm = {
-                restoreDeathInventory(player, deathRecord, targetPlayer)
-            },
-            onCancel = {
-                DeathRecoveryGUI(plugin, targetUUID, targetName, page).open(player)
-            }
-        ).open(player)
+        confirm(
+            player, "death-restore", messages.get("gui-deaths-restore-title"),
+            messages.get("gui-deaths-restore-line1", "time" to messages.age(deathRecord.timestamp)).below(messages.get("gui-versions-restore-line2")),
+            no = { DeathRecoveryGUI(plugin, targetUUID, targetName, page).open(player) }
+        ) {
+            restoreDeathInventory(player, deathRecord, targetPlayer)
+        }
     }
 
     private fun restoreDeathInventory(admin: Player, deathRecord: DeathRecord, targetPlayer: Player) {
@@ -225,7 +209,7 @@ class DeathRecoveryGUI(
 
                 kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     if (result.isSuccess) {
-                        messages.sendRaw(admin, "gui-deaths-restored", "time" to HistoryText.age(messages, admin, deathRecord.timestamp))
+                        messages.sendRaw(admin, "gui-deaths-restored", "time" to messages.age(deathRecord.timestamp))
                         messages.sendRaw(targetPlayer, "gui-deaths-restored-target", "admin" to admin.name)
 
                         // Log to audit
@@ -254,18 +238,13 @@ class DeathRecoveryGUI(
     }
 
     private fun showDeleteConfirmation(player: Player, deathRecord: DeathRecord) {
-        ConfirmationGUI(
-            plugin,
-            messages.get("gui-deaths-delete-title"),
-            messages.get("gui-deaths-delete-line1", "time" to HistoryText.age(messages, null, deathRecord.timestamp)),
-            messages.get("gui-versions-delete-line2"),
-            onConfirm = {
-                deleteDeathRecord(player, deathRecord)
-            },
-            onCancel = {
-                DeathRecoveryGUI(plugin, targetUUID, targetName, page).open(player)
-            }
-        ).open(player)
+        confirm(
+            player, "death-delete", messages.get("gui-deaths-delete-title"),
+            messages.get("gui-deaths-delete-line1", "time" to messages.age(deathRecord.timestamp)).below(messages.get("gui-versions-delete-line2")),
+            no = { DeathRecoveryGUI(plugin, targetUUID, targetName, page).open(player) }
+        ) {
+            deleteDeathRecord(player, deathRecord)
+        }
     }
 
     private fun deleteDeathRecord(admin: Player, deathRecord: DeathRecord) {
@@ -300,7 +279,7 @@ class DeathRecoveryGUI(
             .name(messages.get("gui-deaths-back"))
             .lore(messages.lines("gui-deaths-back-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 PlayerDetailGUI(plugin, targetUUID, targetName).open(player)
             }
             .build()
@@ -310,9 +289,9 @@ class DeathRecoveryGUI(
         setItem(46, GUIItemBuilder()
             .material(Material.BOOK)
             .name(messages.get("gui-deaths-death-statistics"))
-            .lore(messages.lines("gui-deaths-death-statistics-lore", "count" to deathRecords.size.toString()))
+            .lore(messages.lines("gui-deaths-death-statistics-lore", "count" to deathRecords.size))
             .lore(if (deathRecords.isNotEmpty()) {
-                messages.lines("gui-deaths-most-recent", "time" to HistoryText.age(messages, null, deathRecords.first().timestamp))
+                messages.lines("gui-deaths-most-recent", "time" to messages.age(deathRecords.first().timestamp))
             } else {
                 messages.lines("gui-deaths-none-recorded")
             })
@@ -327,7 +306,7 @@ class DeathRecoveryGUI(
                 .name(messages.get("gui-deaths-teleport-to-death-location"))
                 .lore(messages.lines("gui-deaths-teleport-to-death-location-lore", "location" to mostRecent.getLocationString()))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     teleportToDeathLocation(player, mostRecent)
                 }
                 .build()
@@ -339,7 +318,7 @@ class DeathRecoveryGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-deaths-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
@@ -365,16 +344,6 @@ class DeathRecoveryGUI(
             }
         }
     }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
-    }
 }
 
 /**
@@ -387,7 +356,7 @@ class DeathPreviewGUI(
     private val deathRecord: DeathRecord
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-deaths-preview-title", "time" to HistoryText.stamp(plugin.serviceManager.messageService, deathRecord.timestamp)),
+    Words.of("gui-deaths-preview-title", "time" to Words.stamp(deathRecord.timestamp)),
     54
 ) {
 
@@ -400,50 +369,10 @@ class DeathPreviewGUI(
         val data = deathRecord.inventoryData
 
         // Display inventory contents
-        // Main inventory (slots 0-35)
-        for (i in 0..35) {
-            val item = data.mainInventory[i]
-            if (item != null && item.type != Material.AIR) {
-                setItem(i, GUIItem(item.clone()))
-            }
-        }
-
-        // Armor slots
-        val armorSlots = listOf(39, 38, 37, 36)
-        for ((index, armorSlot) in armorSlots.withIndex()) {
-            val item = data.armorInventory[3 - index]
-            if (item != null && item.type != Material.AIR) {
-                setItem(armorSlot, GUIItem(item.clone()))
-            } else {
-                val placeholder = when (index) {
-                    0 -> createArmorPlaceholder(nameOf("gui-empty-helmet"), Material.LEATHER_HELMET)
-                    1 -> createArmorPlaceholder(nameOf("gui-empty-chestplate"), Material.LEATHER_CHESTPLATE)
-                    2 -> createArmorPlaceholder(nameOf("gui-empty-leggings"), Material.LEATHER_LEGGINGS)
-                    3 -> createArmorPlaceholder(nameOf("gui-empty-boots"), Material.LEATHER_BOOTS)
-                    else -> GUIComponents.filler()
-                }
-                setItem(armorSlot, placeholder)
-            }
-        }
-
-        // Offhand
-        val offhandItem = data.offhand
-        if (offhandItem != null && offhandItem.type != Material.AIR) {
-            setItem(40, GUIItem(offhandItem.clone()))
-        } else {
-            setItem(40, createArmorPlaceholder(nameOf("gui-empty-offhand"), Material.SHIELD))
-        }
+        setStoredItems(data)
 
         // Info panel
         setupInfoPanel()
-    }
-
-    private fun createArmorPlaceholder(name: Component, material: Material): GUIItem {
-        val item = ItemStack(material)
-        val meta = item.itemMeta!!.hideDefaultTooltip()
-        meta.displayName(name)
-        item.itemMeta = meta
-        return GUIItem(item)
     }
 
     private fun setupInfoPanel() {
@@ -456,7 +385,7 @@ class DeathPreviewGUI(
         setItem(45, GUIItemBuilder()
             .material(Material.SKELETON_SKULL)
             .name(messages.get("gui-deaths-death-info"))
-            .lore(messages.lines("gui-deaths-death-info-lore", "time" to dateTime(deathRecord.timestamp), "cause" to HistoryText.deathCause(messages, null, deathRecord), "location" to deathRecord.getLocationString()))
+            .lore(messages.lines("gui-deaths-death-info-lore", "time" to dateTime(deathRecord.timestamp), "cause" to messages.deathCause(deathRecord), "location" to deathRecord.getLocationString()))
             .build()
         )
 
@@ -465,7 +394,7 @@ class DeathPreviewGUI(
         setItem(46, GUIItemBuilder()
             .material(Material.EXPERIENCE_BOTTLE)
             .name(messages.get("gui-deaths-player-stats-at-death"))
-            .lore(messages.lines("gui-deaths-player-stats-at-death-lore", "level" to data.level.toString(), "xp" to String.format("%.1f", data.experience * 100), "health" to String.format("%.1f", data.health), "food" to data.foodLevel.toString()))
+            .lore(messages.lines("gui-deaths-player-stats-at-death-lore", "level" to data.level, "xp" to String.format("%.1f", data.experience * 100), "health" to String.format("%.1f", data.health), "food" to data.foodLevel))
             .build()
         )
 
@@ -474,7 +403,7 @@ class DeathPreviewGUI(
         setItem(47, GUIItemBuilder()
             .material(Material.CHEST)
             .name(messages.get("gui-deaths-inventory-contents"))
-            .lore(messages.lines("gui-deaths-inventory-contents-lore", "main" to data.mainInventory.size.toString(), "armor" to data.armorInventory.size.toString(), "offhand" to messages.getRaw(if (data.offhand != null) "gui-yes" else "gui-no"), "total" to totalItems.toString()))
+            .lore(messages.lines("gui-deaths-inventory-contents-lore", "main" to data.mainInventory.size, "armor" to data.armorInventory.size, "offhand" to messages.getRaw(if (data.offhand != null) "gui-yes" else "gui-no"), "total" to totalItems))
             .build()
         )
 
@@ -484,7 +413,7 @@ class DeathPreviewGUI(
             .name(messages.get("gui-deaths-back-to-deaths"))
             .lore(messages.lines("gui-deaths-back-to-deaths-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 DeathRecoveryGUI(plugin, targetUUID, targetName).open(player)
             }
             .build()
@@ -498,7 +427,7 @@ class DeathPreviewGUI(
                 .name(messages.get("gui-deaths-restore-this-death"))
                 .lore(messages.lines("gui-deaths-restore-this-death-lore"))
                 .onClick { event ->
-                    val admin = event.whoClicked as Player
+                    val admin = event.player
                     showRestoreConfirmation(admin, targetPlayer)
                 }
                 .build()
@@ -510,25 +439,20 @@ class DeathPreviewGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-deaths-close-2"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
     }
 
     private fun showRestoreConfirmation(admin: Player, targetPlayer: Player) {
-        ConfirmationGUI(
-            plugin,
-            messages.get("gui-deaths-restore-title"),
-            messages.get("gui-deaths-restore-line1", "time" to HistoryText.age(messages, null, deathRecord.timestamp)),
-            messages.get("gui-versions-restore-line2"),
-            onConfirm = {
-                restoreDeathInventory(admin, targetPlayer)
-            },
-            onCancel = {
-                DeathPreviewGUI(plugin, targetUUID, targetName, deathRecord).open(admin)
-            }
-        ).open(admin)
+        confirm(
+            admin, "death-restore", messages.get("gui-deaths-restore-title"),
+            messages.get("gui-deaths-restore-line1", "time" to messages.age(deathRecord.timestamp)).below(messages.get("gui-versions-restore-line2")),
+            no = { DeathPreviewGUI(plugin, targetUUID, targetName, deathRecord).open(admin) }
+        ) {
+            restoreDeathInventory(admin, targetPlayer)
+        }
     }
 
     private fun restoreDeathInventory(admin: Player, targetPlayer: Player) {
@@ -541,7 +465,7 @@ class DeathPreviewGUI(
 
                 kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     if (result.isSuccess) {
-                        messages.sendRaw(admin, "gui-deaths-restored", "time" to HistoryText.age(messages, admin, deathRecord.timestamp))
+                        messages.sendRaw(admin, "gui-deaths-restored", "time" to messages.age(deathRecord.timestamp))
                         messages.sendRaw(targetPlayer, "gui-deaths-restored-target", "admin" to admin.name)
 
                         // Log to audit
@@ -569,13 +493,5 @@ class DeathPreviewGUI(
         }
     }
 
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler(Material.LIGHT_GRAY_STAINED_GLASS_PANE)
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
-    }
+    override val emptySlots: Material? = Material.LIGHT_GRAY_STAINED_GLASS_PANE
 }

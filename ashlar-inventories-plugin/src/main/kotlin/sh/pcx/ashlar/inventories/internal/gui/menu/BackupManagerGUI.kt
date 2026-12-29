@@ -1,12 +1,10 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.Shade
 import kotlinx.coroutines.launch
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.inventory.Inventory
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.model.legacy.model.BackupMetadata
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
@@ -16,8 +14,6 @@ import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import sh.pcx.ashlar.inventories.internal.util.toReadableSize
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import sh.pcx.ashlar.inventories.internal.platform.lore
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Backup manager GUI for viewing and managing backups.
@@ -32,12 +28,10 @@ import sh.pcx.ashlar.inventories.internal.platform.sendMessage
  */
 class BackupManagerGUI(
     plugin: PluginContext,
-    private var currentPage: Int = 0,
-    private val confirmingRestore: String? = null,
-    private val confirmingDelete: String? = null
+    private var currentPage: Int = 0
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-backups-title"),
+    Words.of("gui-backups-title"),
     54
 ) {
     companion object {
@@ -68,13 +62,7 @@ class BackupManagerGUI(
         setupActionButtons()
 
         // Main content - backup list
-        if (confirmingRestore != null) {
-            setupRestoreConfirmation()
-        } else if (confirmingDelete != null) {
-            setupDeleteConfirmation()
-        } else {
-            setupBackupList()
-        }
+        setupBackupList()
 
         // Bottom row - navigation
         setupNavigation()
@@ -87,7 +75,7 @@ class BackupManagerGUI(
             .name(messages.get("gui-backups-create-new-backup"))
             .lore(messages.lines("gui-backups-create-new-backup-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 createBackup(player)
             }
             .build()
@@ -100,7 +88,7 @@ class BackupManagerGUI(
             .name(messages.get("gui-backups-backup-statistics"))
             .lore(messages.lines(
                 if (plugin.configManager.mainConfig.backup.autoBackup) "gui-backups-statistics-auto" else "gui-backups-statistics-manual",
-                "count" to backups.size.toString(), "size" to totalSize.toReadableSize()))
+                "count" to backups.size, "size" to totalSize.toReadableSize()))
             .build()
         )
 
@@ -108,7 +96,7 @@ class BackupManagerGUI(
         setItem(0, 6, GUIItemBuilder()
             .material(Material.LAVA_BUCKET)
             .name(messages.get("gui-backups-cleanup-old-backups"))
-            .lore(messages.lines("gui-backups-cleanup-old-backups-lore", "max" to plugin.configManager.mainConfig.backup.maxBackups.toString()))
+            .lore(messages.lines("gui-backups-cleanup-old-backups-lore", "max" to plugin.configManager.mainConfig.backup.maxBackups))
             .build()
         )
     }
@@ -146,134 +134,62 @@ class BackupManagerGUI(
 
         return GUIItemBuilder()
             .material(material)
-            .name(Component.text(backup.name, NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false))
+            .name(Words.plain(backup.name).or(Shade.YELLOW))
             // A backup from before 1.3.1 does not say how many players it holds: no line for it.
             .lore(messages.lines(if (backup.playerCount >= 0) "gui-backups-entry-lore" else "gui-backups-entry-lore-no-count",
                 "date" to dateStr, "size" to backup.sizeBytes.toReadableSize(),
-                "players" to backup.playerCount.toString(),
+                "players" to backup.playerCount,
                 "compressed" to messages.getRaw(if (backup.compressed) "gui-yes" else "gui-no")))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 if (event.isRightClick) {
-                    BackupManagerGUI(plugin, currentPage, null, backup.id).open(player)
+                    askDelete(player, backup)
                 } else {
-                    BackupManagerGUI(plugin, currentPage, backup.id, null).open(player)
+                    askRestore(player, backup)
                 }
             }
             .build()
     }
 
-    private fun setupRestoreConfirmation() {
-        val backup = backups.find { it.id == confirmingRestore }
-        if (backup == null) {
-            setupBackupList()
-            return
-        }
+    private fun askRestore(player: Player, backup: BackupMetadata) = confirm(
+        player, "backup-restore", messages.get("gui-backups-restore-backup"),
+        messages.lines("gui-backups-restore-lore", "backup" to backup.name, "date" to dateTime(backup.timestamp)),
+        no = { BackupManagerGUI(plugin, currentPage).open(player) }
+    ) { restoreBackup(player, backup.id) }
 
-        // Warning message
-        setItem(2, 4, GUIItemBuilder()
-            .material(Material.NETHER_STAR)
-            .name(messages.get("gui-backups-restore-backup"))
-            .lore(messages.lines("gui-backups-restore-lore",
-                "backup" to backup.name, "date" to dateTime(backup.timestamp)))
-            .build()
-        )
-
-        // Confirm button
-        setItem(3, 2, GUIComponents.confirmButton(messages) {
-            // Handled in custom onClick
-        }.let { item ->
-            GUIItem(item.itemStack) { event ->
-                val player = event.whoClicked as Player
-                confirmingRestore?.let { backupId -> restoreBackup(player, backupId) }
-            }
-        })
-
-        // Cancel button
-        setItem(3, 6, GUIComponents.cancelButton(messages) {
-            // Handled in custom onClick
-        }.let { item ->
-            GUIItem(item.itemStack) { event ->
-                val player = event.whoClicked as Player
-                BackupManagerGUI(plugin, currentPage).open(player)
-            }
-        })
-    }
-
-    private fun setupDeleteConfirmation() {
-        val backup = backups.find { it.id == confirmingDelete }
-        if (backup == null) {
-            setupBackupList()
-            return
-        }
-
-        // Warning message
-        setItem(2, 4, GUIItemBuilder()
-            .material(Material.TNT)
-            .name(messages.get("gui-backups-delete-backup"))
-            .lore(messages.lines("gui-backups-delete-confirm-lore",
-                "backup" to backup.name, "date" to dateTime(backup.timestamp)))
-            .build()
-        )
-
-        // Confirm button
-        setItem(3, 2, GUIItemBuilder()
-            .material(Material.RED_WOOL)
-            .name(messages.get("gui-backups-delete"))
-            .lore(messages.lines("gui-backups-delete-lore"))
-            .onClick { event ->
-                val player = event.whoClicked as Player
-                confirmingDelete?.let { backupId -> deleteBackup(player, backupId) }
-            }
-            .build()
-        )
-
-        // Cancel button
-        setItem(3, 6, GUIComponents.cancelButton(messages) {
-            // Handled below
-        }.let { item ->
-            GUIItem(item.itemStack) { event ->
-                val player = event.whoClicked as Player
-                BackupManagerGUI(plugin, currentPage).open(player)
-            }
-        })
-    }
+    private fun askDelete(player: Player, backup: BackupMetadata) = confirm(
+        player, "backup-delete", messages.get("gui-backups-delete-backup"),
+        messages.lines("gui-backups-delete-confirm-lore", "backup" to backup.name, "date" to dateTime(backup.timestamp)),
+        messages.get("gui-backups-delete"), no = { BackupManagerGUI(plugin, currentPage).open(player) }
+    ) { deleteBackup(player, backup.id) }
 
     private fun setupNavigation() {
         // Page info
         setItem(5, 4, GUIItemBuilder()
             .material(Material.BOOK)
-            .name(messages.get("gui-backups-page-of", "page" to (currentPage + 1).toString(), "pages" to totalPages.toString()))
-            .lore(messages.lines("gui-backups-page-of-lore", "count" to backups.size.toString()))
+            .name(messages.get("gui-backups-page-of", "page" to (currentPage + 1), "pages" to totalPages))
+            .lore(messages.lines("gui-backups-page-of-lore", "count" to backups.size))
             .build()
         )
 
         // Previous page
-        if (currentPage > 0 && confirmingRestore == null && confirmingDelete == null) {
-            setItem(5, 3, GUIComponents.previousPageButton(messages, currentPage + 1) {
-                // Handled below
-            }.let { item ->
-                GUIItem(item.itemStack) { event ->
-                    val player = event.whoClicked as Player
+        if (currentPage > 0) {
+            setItem(5, 3, GUIComponents.previousPageButton(currentPage + 1) { event ->
+                    val player = event.player
                     BackupManagerGUI(plugin, currentPage - 1).open(player)
-                }
-            })
+                })
         }
 
         // Next page
-        if (currentPage < totalPages - 1 && confirmingRestore == null && confirmingDelete == null) {
-            setItem(5, 5, GUIComponents.nextPageButton(messages, currentPage + 1) {
-                // Handled below
-            }.let { item ->
-                GUIItem(item.itemStack) { event ->
-                    val player = event.whoClicked as Player
+        if (currentPage < totalPages - 1) {
+            setItem(5, 5, GUIComponents.nextPageButton(currentPage + 1) { event ->
+                    val player = event.player
                     BackupManagerGUI(plugin, currentPage + 1).open(player)
-                }
-            })
+                })
         }
 
         // Close button
-        setItem(5, 8, GUIComponents.closeButton(messages))
+        setItem(5, 8, GUIComponents.closeButton())
     }
 
     private fun createBackup(player: Player) {
@@ -324,16 +240,6 @@ class BackupManagerGUI(
 
             result.onFailure { error ->
                 messages.sendRaw(player, "gui-backups-delete-failed", "error" to messages.describe(player, error))
-            }
-        }
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
             }
         }
     }

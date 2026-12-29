@@ -1,162 +1,127 @@
 package sh.pcx.ashlar.inventories.unit.gui
 
 import io.mockk.every
-import io.mockk.just
 import io.mockk.mockk
-import io.mockk.mockkObject
-import io.mockk.Runs
-import io.mockk.unmockkAll
-import net.kyori.adventure.text.Component
+import io.mockk.verify
 import org.bukkit.Material
-import org.bukkit.event.inventory.ClickType
-import org.bukkit.event.inventory.InventoryAction
-import org.bukkit.event.inventory.InventoryClickEvent
-import org.bukkit.event.inventory.InventoryType
-import org.bukkit.inventory.ItemStack
+import org.bukkit.entity.Player
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
-import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
-import sh.pcx.ashlar.inventories.internal.gui.GUIItem
+import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import sh.pcx.ashlar.inventories.internal.gui.GUIManager
-import sh.pcx.ashlar.inventories.internal.gui.XInvGuiHolder
-import sh.pcx.ashlar.inventories.internal.util.Logging
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
+import sh.pcx.ashlar.inventories.testsupport.useRealMessages
+import sh.pcx.mortar.bukkit.menus.BukkitMenus
+import sh.pcx.mortar.menus.CloseReason
+import sh.pcx.mortar.menus.SlotClick
+import sh.pcx.mortar.menus.plan.ChestPlan
+import sh.pcx.mortar.menus.plan.PlanEvent
+import sh.pcx.mortar.menus.plan.RenderPlan
+import sh.pcx.mortar.menus.runtime.SessionCore
+import sh.pcx.mortar.menus.plan.PlanListener
 
-/**
- * Tests for the GUI item-leak fix: GUI inventories carry an [XInvGuiHolder], and [GUIManager]
- * cancels every click/drag while one of our GUIs is the top inventory - even when the manager's
- * tracking maps are empty (the post-reload / navigation desync that previously let items leak out).
- */
-@DisplayName("GUIManager click cancellation")
+/** One Mortar session per player, from menu to menu, and which of its clicks press a button. */
+@DisplayName("GUIManager")
 class GUIManagerTest {
 
     private lateinit var server: ServerMock
-    private lateinit var plugin: PluginContext
+    private lateinit var player: PlayerMock
     private lateinit var manager: GUIManager
+    private val plugin = mockk<MockedPlugin>(relaxed = true)
+    private val menus = mockk<BukkitMenus>(relaxed = true)
+    private val shown = mutableListOf<Pair<RenderPlan, PlanListener>>()
+    private var sessionOpen = true
+    private val session = mockk<SessionCore>(relaxed = true) {
+        every { open() } answers { sessionOpen }
+        every { show(any(), any()) } answers { shown += firstArg<RenderPlan>() to secondArg<PlanListener>() }
+    }
 
-    /** Minimal concrete GUI with one button at slot 13 that records the slot it was clicked at. */
-    private class TestGUI(plugin: PluginContext) : AbstractGUI(plugin, Component.text("Test GUI"), 27) {
-        var handlerFiredSlot: Int? = null
+    private class TestGUI(plugin: MockedPlugin, name: String) : AbstractGUI(plugin, Words.plain(name), 27) {
+        val pressed = mutableListOf<SlotClick>()
+        var closed = 0
+
         init {
-            setItem(13, GUIItem(ItemStack(Material.DIAMOND)) { e -> handlerFiredSlot = e.rawSlot })
+            setItem(13, GUIItemBuilder(Material.DIAMOND).onClick { pressed += it.click }.build())
+            setItem(14, GUIItemBuilder(Material.PAPER).build())
+        }
+
+        override fun onClose(player: Player) {
+            closed++
         }
     }
 
     @BeforeEach
     fun setUp() {
-        mockkObject(Logging)
-        every { Logging.debug(any<() -> String>()) } just Runs
-        every { Logging.debug(any<String>()) } just Runs
-        every { Logging.info(any()) } just Runs
-        every { Logging.warning(any()) } just Runs
-        every { Logging.error(any<String>()) } just Runs
-        every { Logging.error(any<String>(), any()) } just Runs
-
         server = MockBukkit.mock()
-        plugin = mockk(relaxed = true)
-        manager = GUIManager(plugin)
+        player = server.addPlayer()
+        plugin.useRealMessages()
+        every { plugin.scheduler.isOwnedByCurrentThread(any<org.bukkit.entity.Entity>()) } returns true
+        every { menus.sessions().begin(player.uniqueId) } returns session
+        manager = GUIManager(plugin) { menus }
     }
 
     @AfterEach
-    fun tearDown() {
-        MockBukkit.unmock()
-        unmockkAll()
-    }
+    fun tearDown() = MockBukkit.unmock()
 
-    private fun clickEvent(
-        player: PlayerMock,
-        gui: TestGUI,
-        rawSlot: Int,
-        action: InventoryAction = InventoryAction.PICKUP_ALL,
-        click: ClickType = ClickType.LEFT,
-    ): InventoryClickEvent {
-        // Build the inventory directly via the GUI (NOT through manager.open), so the manager's
-        // tracking maps are deliberately empty - this reproduces the desync condition.
-        val inv = gui.createInventory(player)
-        val view = player.openInventory(inv)!!
-        return InventoryClickEvent(view, InventoryType.SlotType.CONTAINER, rawSlot, click, action)
+    @Test
+    fun `a menu is drawn whole, and only its buttons can be pressed`() {
+        manager.open(player, TestGUI(plugin, "First"))
+        val plan = shown.single().first as ChestPlan
+        assertEquals(3, plan.rows())
+        assertEquals((0 until 27).toSet(), plan.icons().keys)
+        assertEquals(setOf(13), plan.clickable())
     }
 
     @Test
-    @DisplayName("GUI inventory carries an XInvGuiHolder pointing back to the GUI")
-    fun inventoryHasHolder() {
-        val player = server.addPlayer()
-        val gui = TestGUI(plugin)
-        val inv = gui.createInventory(player)
-
-        val holder = assertInstanceOf(XInvGuiHolder::class.java, inv.holder)
-        assertEquals(gui, holder.gui)
+    fun `the next menu takes the place of the one before in the same session`() {
+        val first = TestGUI(plugin, "First")
+        val second = TestGUI(plugin, "Second")
+        manager.open(player, first)
+        manager.open(player, second)
+        assertEquals(2, shown.size)
+        assertEquals(1, first.closed)
+        assertEquals(0, second.closed)
+        assertSame(second, manager.getOpenGUI(player))
+        verify(exactly = 1) { menus.sessions().begin(player.uniqueId) }
+        verify(exactly = 0) { session.close(any()) }
     }
 
     @Test
-    @DisplayName("click inside the GUI is cancelled even with empty tracking maps (reload desync)")
-    fun clickCancelledWithoutTracking() {
-        val player = server.addPlayer()
-        val gui = TestGUI(plugin)
-        val event = clickEvent(player, gui, rawSlot = 13)
-
-        manager.onInventoryClick(event)
-
-        assertTrue(event.isCancelled, "click must be cancelled via holder identity, not tracking maps")
-        assertEquals(13, gui.handlerFiredSlot, "the slot's click handler should still fire")
+    fun `only the two mouse buttons press, with or without shift`() {
+        val gui = TestGUI(plugin, "First")
+        SlotClick.entries.forEach { gui.press(player, 13, it) }
+        assertEquals(setOf(SlotClick.LEFT, SlotClick.RIGHT, SlotClick.SHIFT_LEFT, SlotClick.SHIFT_RIGHT), gui.pressed.toSet())
+        assertEquals(4, gui.pressed.size)
     }
 
     @Test
-    @DisplayName("shift-click from the player's inventory is cancelled and does not fire a handler")
-    fun shiftClickFromBottomCancelled() {
-        val player = server.addPlayer()
-        val gui = TestGUI(plugin)
-        // rawSlot 31 is in the bottom (player) inventory for a 27-slot top inventory.
-        val event = clickEvent(
-            player, gui, rawSlot = 31,
-            action = InventoryAction.MOVE_TO_OTHER_INVENTORY, click = ClickType.SHIFT_LEFT,
-        )
-
-        manager.onInventoryClick(event)
-
-        assertTrue(event.isCancelled, "shift-click moving items must be cancelled")
-        assertNull(gui.handlerFiredSlot, "bottom-inventory clicks must not trigger button handlers")
+    fun `a closed menu is told once and forgotten, and the next one gets a new session`() {
+        val gui = TestGUI(plugin, "First")
+        manager.open(player, gui)
+        val closed = mockk<PlanEvent.Closed>(relaxed = true)
+        shown.single().second.on(closed)
+        shown.single().second.on(closed)
+        assertEquals(1, gui.closed)
+        assertNull(manager.getOpenGUI(player))
+        sessionOpen = false
+        manager.open(player, gui)
+        verify(exactly = 2) { menus.sessions().begin(player.uniqueId) }
     }
 
     @Test
-    @DisplayName("number-key / collect-to-cursor / double-click move actions are cancelled")
-    fun moveActionsCancelled() {
-        val player = server.addPlayer()
-        val gui = TestGUI(plugin)
-
-        for (action in listOf(
-            InventoryAction.HOTBAR_SWAP,
-            InventoryAction.HOTBAR_MOVE_AND_READD,
-            InventoryAction.COLLECT_TO_CURSOR,
-        )) {
-            val event = clickEvent(player, gui, rawSlot = 13, action = action, click = ClickType.NUMBER_KEY)
-            manager.onInventoryClick(event)
-            assertTrue(event.isCancelled, "$action must be cancelled")
-        }
-    }
-
-    @Test
-    @DisplayName("click in an unrelated (non-Ashlar Inventories) inventory is left untouched")
-    fun foreignInventoryIgnored() {
-        val player = server.addPlayer()
-        val chest = server.createInventory(null, InventoryType.CHEST)
-        val view = player.openInventory(chest)!!
-        val event = InventoryClickEvent(
-            view, InventoryType.SlotType.CONTAINER, 0, ClickType.LEFT, InventoryAction.PICKUP_ALL,
-        )
-
-        manager.onInventoryClick(event)
-
-        assertFalse(event.isCancelled, "non-Ashlar Inventories inventories must not be cancelled by us")
+    fun `close asks Mortar to close the menu`() {
+        manager.open(player, TestGUI(plugin, "First"))
+        manager.close(player)
+        verify { session.close(CloseReason.PLUGIN) }
     }
 }

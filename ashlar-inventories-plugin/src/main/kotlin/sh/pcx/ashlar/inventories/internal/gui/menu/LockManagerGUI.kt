@@ -1,11 +1,15 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.Shade
+import sh.pcx.mortar.menus.SlotClick
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.util.Labels
 import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventoryUnlockEvent
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
+import sh.pcx.ashlar.inventories.internal.gui.Field
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
@@ -13,20 +17,14 @@ import sh.pcx.ashlar.inventories.internal.model.InventoryLock
 import sh.pcx.ashlar.inventories.internal.model.LockScope
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import sh.pcx.ashlar.inventories.internal.util.PlayerLookup
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.event.inventory.ClickType
-import org.bukkit.inventory.Inventory
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
-import sh.pcx.ashlar.inventories.internal.platform.lore
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * GUI for managing inventory locks.
@@ -45,7 +43,7 @@ class LockManagerGUI(
     private var filterMode: FilterMode = FilterMode.ALL
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-locks-title"),
+    Words.of("gui-locks-title"),
     54
 ) {
     enum class FilterMode {
@@ -92,7 +90,7 @@ class LockManagerGUI(
             .name(messages.get("gui-locks-create-new-lock"))
             .lore(messages.lines("gui-locks-create-new-lock-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 startCreateLock(player)
             }
             .build()
@@ -104,12 +102,12 @@ class LockManagerGUI(
             .name(messages.get("gui-locks-bulk-unlock"))
             .lore(messages.lines("gui-locks-bulk-unlock-lore"))
             .onClick { event ->
-                if (event.click == ClickType.SHIFT_LEFT || event.click == ClickType.SHIFT_RIGHT) {
-                    val player = event.whoClicked as Player
+                if (event.click == SlotClick.SHIFT_LEFT || event.click == SlotClick.SHIFT_RIGHT) {
+                    val player = event.player
                     bulkUnlock(player)
                     messages.sendRaw(player, "gui-locks-all-removed")
                     setupItems()
-                    refreshInventory()
+                    redraw()
                 }
             }
             .build()
@@ -122,7 +120,7 @@ class LockManagerGUI(
             .lore(messages.lines("gui-locks-refresh-lore"))
             .onClick { event ->
                 setupItems()
-                refreshInventory()
+                redraw()
             }
             .build()
         )
@@ -134,10 +132,10 @@ class LockManagerGUI(
 
         // Previous page
         if (currentPage > 0) {
-            setItem(45, GUIComponents.previousPageButton(messages, currentPage + 1) {
+            setItem(45, GUIComponents.previousPageButton(currentPage + 1) {
                 currentPage--
                 setupItems()
-                refreshInventory()
+                redraw()
             })
         } else {
             setItem(45, GUIComponents.filler())
@@ -148,42 +146,42 @@ class LockManagerGUI(
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
             .name(messages.get("gui-locks-lock-statistics"))
-            .lore(messages.lines("gui-locks-lock-statistics-lore", "total" to plugin.serviceManager.lockingService.getLockedPlayers().size.toString(), "count" to locks.size.toString(), "filter" to filterName(filterMode), "page" to (currentPage + 1).toString()))
+            .lore(messages.lines("gui-locks-lock-statistics-lore", "total" to plugin.serviceManager.lockingService.getLockedPlayers().size, "count" to locks.size, "filter" to filterName(filterMode), "page" to (currentPage + 1)))
             .build()
         )
 
         // Next page
         val totalPages = (locks.size + locksPerPage - 1) / locksPerPage
         if (currentPage < totalPages - 1) {
-            setItem(53, GUIComponents.nextPageButton(messages, currentPage + 1) {
+            setItem(53, GUIComponents.nextPageButton(currentPage + 1) {
                 currentPage++
                 setupItems()
-                refreshInventory()
+                redraw()
             })
         } else {
             setItem(53, GUIComponents.filler())
         }
 
         // Close button
-        setItem(52, GUIComponents.closeButton(messages))
+        setItem(52, GUIComponents.closeButton())
     }
 
-    private fun createFilterButton(mode: FilterMode, material: Material, name: String): GUIItem {
+    private fun createFilterButton(mode: FilterMode, material: Material, name: Words): GUIItem {
         val isActive = filterMode == mode
         return GUIItemBuilder()
             .material(if (isActive) Material.LIME_DYE else material)
-            .name(name, if (isActive) NamedTextColor.GREEN else NamedTextColor.WHITE)
+            .name(name, if (isActive) Shade.GREEN else Shade.WHITE)
             .lore(messages.lines(if (isActive) "gui-locks-filter-selected" else "gui-locks-filter-click"))
             .onClick { event ->
                 filterMode = mode
                 currentPage = 0
                 setupItems()
-                refreshInventory()
+                redraw()
             }
             .build()
     }
 
-    private fun filterName(mode: FilterMode): String = when (mode) {
+    private fun filterName(mode: FilterMode): Words = when (mode) {
         FilterMode.ALL -> messages.getRaw("gui-locks-filter-all")
         FilterMode.EXPIRING_SOON -> messages.getRaw("gui-locks-filter-expiring")
         FilterMode.PERMANENT -> messages.getRaw("gui-locks-filter-permanent")
@@ -247,9 +245,9 @@ class LockManagerGUI(
         }
 
         val color = when {
-            lock.expiresAt == null -> NamedTextColor.DARK_PURPLE
-            lock.expiresAt.isBefore(Instant.now().plus(Duration.ofMinutes(30))) -> NamedTextColor.GOLD
-            else -> NamedTextColor.RED
+            lock.expiresAt == null -> Shade.DARK_PURPLE
+            lock.expiresAt.isBefore(Instant.now().plus(Duration.ofMinutes(30))) -> Shade.GOLD
+            else -> Shade.RED
         }
 
         val builder = GUIItemBuilder()
@@ -279,9 +277,9 @@ class LockManagerGUI(
 
         return builder
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 when (event.click) {
-                    ClickType.RIGHT, ClickType.SHIFT_RIGHT -> {
+                    SlotClick.RIGHT, SlotClick.SHIFT_RIGHT -> {
                         // View player inventory
                         val targetName = Bukkit.getOfflinePlayer(lock.playerUuid).name ?: lock.playerUuid.toString()
                         PlayerDetailGUI(plugin, lock.playerUuid, targetName).open(player)
@@ -299,67 +297,50 @@ class LockManagerGUI(
                             messages.sendRaw(player, "gui-locks-unlock-failed", "player" to playerName)
                         }
                         setupItems()
-                        refreshInventory()
+                        redraw()
                     }
                 }
             }
             .build()
     }
 
-    private fun startCreateLock(player: Player) {
-        player.closeInventory()
-        messages.sendRaw(player, "gui-locks-enter-player")
-
-        plugin.inputManager.awaitChatInput(player) { playerName ->
-            // Online or known to the server; a chat callback cannot wait for a storage lookup
-            val targetPlayer = PlayerLookup.known(playerName)
-            if (targetPlayer == null) {
-                messages.sendRaw(player, "gui-locks-player-not-found", "player" to playerName)
+    private fun startCreateLock(player: Player) = ask(
+        player, "lock", messages.get("gui-locks-create-new-lock"),
+        Field("player", messages.get("gui-locks-enter-player"), 16),
+        Field("duration", messages.get("gui-locks-enter-duration"), 16, "permanent"),
+        Field("reason", messages.get("gui-locks-enter-reason"), 128, required = false)
+    ) { answer ->
+        val name = answer?.text("player")?.trim()
+        // Online or known to the server: this cannot wait for a storage lookup
+        val target = name?.let(PlayerLookup::known)
+        val written = answer?.text("duration")?.trim().orEmpty()
+        val permanent = written.equals("permanent", ignoreCase = true)
+        val duration = if (permanent) null else InventoryLock.parseDuration(written)
+        when {
+            name == null -> LockManagerGUI(plugin, filterMode).open(player)
+            target == null -> {
+                messages.sendRaw(player, "gui-locks-player-not-found", "player" to name)
                 LockManagerGUI(plugin, filterMode).open(player)
-                return@awaitChatInput
             }
-            val targetName = PlayerLookup.shownName(targetPlayer, playerName)
-
-            messages.sendRaw(player, "gui-locks-enter-duration")
-
-            plugin.inputManager.awaitChatInput(player) { durationStr ->
-                val duration = if (durationStr.equals("permanent", ignoreCase = true)) {
-                    null
+            duration == null && !permanent -> {
+                messages.sendRaw(player, "gui-locks-invalid-duration")
+                LockManagerGUI(plugin, filterMode).open(player)
+            }
+            else -> launchFor(player) {
+                // The lock event fires on the target's thread; this comes back to the admin's after.
+                val lock = plugin.serviceManager.lockingService.lockInventoryAsync(
+                    playerUuid = target.uniqueId,
+                    lockedBy = player.uniqueId,
+                    duration = duration,
+                    reason = answer.text("reason").trim().ifEmpty { null },
+                    scope = LockScope.ALL
+                )
+                if (lock != null) {
+                    messages.sendRaw(player, "gui-locks-locked", "player" to PlayerLookup.shownName(target, name))
                 } else {
-                    InventoryLock.parseDuration(durationStr)
+                    messages.sendRaw(player, "gui-locks-lock-failed")
                 }
-
-                if (duration == null && !durationStr.equals("permanent", ignoreCase = true)) {
-                    messages.sendRaw(player, "gui-locks-invalid-duration")
-                    LockManagerGUI(plugin, filterMode).open(player)
-                    return@awaitChatInput
-                }
-
-                messages.sendRaw(player, "gui-locks-enter-reason")
-
-                plugin.inputManager.awaitChatInput(player) { reasonStr ->
-                    val reason = if (reasonStr.equals("none", ignoreCase = true)) null else reasonStr
-
-                    // The lock event fires on the target's thread; come back to the admin's after.
-                    plugin.scope.launch(plugin.dispatcherFor(player)) {
-                        val lock = plugin.serviceManager.lockingService.lockInventoryAsync(
-                            playerUuid = targetPlayer.uniqueId,
-                            lockedBy = player.uniqueId,
-                            duration = duration,
-                            reason = reason,
-                            scope = LockScope.ALL
-                        )
-                        withContext(plugin.dispatcherFor(player)) {
-                            if (lock != null) {
-                                messages.sendRaw(player, "gui-locks-locked", "player" to targetName)
-                            } else {
-                                messages.sendRaw(player, "gui-locks-lock-failed")
-                            }
-
-                            LockManagerGUI(plugin, filterMode).open(player)
-                        }
-                    }
-                }
+                LockManagerGUI(plugin, filterMode).open(player)
             }
         }
     }
@@ -379,23 +360,5 @@ class LockManagerGUI(
         }
 
         Logging.info("Bulk unlocked $count players")
-    }
-
-    private fun refreshInventory() {
-        val inv = inventory ?: return
-        for (i in 0 until size) {
-            val guiItem = items[i]
-            inv.setItem(i, guiItem?.itemStack)
-        }
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
     }
 }

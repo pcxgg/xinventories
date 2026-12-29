@@ -1,5 +1,6 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.util.Labels
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
@@ -7,14 +8,11 @@ import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import java.util.*
-import sh.pcx.ashlar.inventories.internal.platform.lore
 
 /**
  * GUI for viewing a player's stored ender chest contents.
@@ -27,7 +25,7 @@ class EnderChestViewGUI(
     private val gameMode: GameMode
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-ender-title", "player" to targetName),
+    Words.of("gui-ender-title", "player" to targetName),
     36
 ) {
 
@@ -63,7 +61,7 @@ class EnderChestViewGUI(
                 .name(messages.get("gui-ender-back"))
                 .lore(messages.lines("gui-ender-back-lore"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     InventoryViewGUI(plugin, targetUUID, targetName, groupName, gameMode).open(player)
                 }
                 .build()
@@ -73,10 +71,7 @@ class EnderChestViewGUI(
 
         // Display ender chest contents (27 slots)
         for (i in 0..26) {
-            val item = data.enderChest[i] ?: ItemStack(Material.AIR)
-            if (item.type != Material.AIR) {
-                setItem(i, GUIItem(item.clone()))
-            }
+            data.enderChest[i]?.takeUnless { it.type.isAir }?.let { setItem(i, GUIItem(it)) }
         }
 
         // Bottom row - controls
@@ -88,7 +83,7 @@ class EnderChestViewGUI(
         setItem(27, GUIItemBuilder()
             .material(Material.PAPER)
             .name(messages.get("gui-ender-ender-chest"))
-            .lore(messages.lines("gui-ender-ender-chest-lore", "group" to groupName.toString(), "gamemode" to Labels.gameMode(messages, gameMode)))
+            .lore(messages.lines("gui-ender-ender-chest-lore", "group" to groupName, "gamemode" to Labels.gameMode(messages, gameMode)))
             .build()
         )
 
@@ -98,7 +93,7 @@ class EnderChestViewGUI(
             .name(messages.get("gui-ender-back"))
             .lore(messages.lines("gui-ender-back-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 InventoryViewGUI(plugin, targetUUID, targetName, groupName, gameMode).open(player)
             }
             .build()
@@ -109,20 +104,11 @@ class EnderChestViewGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-ender-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
     }
 
-    override fun fillEmptySlots(inventory: org.bukkit.inventory.Inventory) {
-        // Fill any remaining empty slots both visually AND in the items map
-        val filler = GUIComponents.filler(Material.LIGHT_GRAY_STAINED_GLASS_PANE)
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
-    }
+    override val emptySlots: Material? = Material.LIGHT_GRAY_STAINED_GLASS_PANE
 }

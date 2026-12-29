@@ -1,13 +1,10 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.Shade
 import kotlinx.coroutines.launch
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import sh.pcx.ashlar.inventories.internal.service.MessageService
-import org.bukkit.inventory.Inventory
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
@@ -15,8 +12,6 @@ import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import sh.pcx.ashlar.inventories.internal.model.Group
 import java.util.UUID
-import sh.pcx.ashlar.inventories.internal.platform.lore
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Export tool GUI for exporting player inventory data.
@@ -40,7 +35,7 @@ class ExportToolGUI(
     private val currentPage: Int = 0
 ) : AbstractGUI(
     plugin,
-    getTitle(plugin.serviceManager.messageService, scope, selectedPlayerName, selectedGroup),
+    getTitle(scope, selectedPlayerName, selectedGroup),
     54
 ) {
     enum class ExportScope {
@@ -53,14 +48,14 @@ class ExportToolGUI(
     companion object {
         private const val ITEMS_PER_PAGE = 21
 
-        private fun getTitle(messages: MessageService, scope: ExportScope, playerName: String?, groupName: String?): Component {
+        private fun getTitle(scope: ExportScope, playerName: String?, groupName: String?): Words {
             return when (scope) {
-                ExportScope.SELECT -> messages.get("gui-export-title")
-                ExportScope.SINGLE_PLAYER -> messages.get("gui-export-title-target",
-                    "target" to (playerName ?: messages.getRaw("gui-export-select-player")))
-                ExportScope.GROUP -> messages.get("gui-export-title-target",
-                    "target" to (groupName ?: messages.getRaw("gui-export-select-group")))
-                ExportScope.ALL -> messages.get("gui-export-title-all")
+                ExportScope.SELECT -> Words.of("gui-export-title")
+                ExportScope.SINGLE_PLAYER -> Words.of("gui-export-title-target",
+                    "target" to (playerName?.let(Words::plain) ?: Words.of("gui-export-select-player")))
+                ExportScope.GROUP -> Words.of("gui-export-title-target",
+                    "target" to (groupName?.let(Words::plain) ?: Words.of("gui-export-select-group")))
+                ExportScope.ALL -> Words.of("gui-export-title-all")
             }
         }
     }
@@ -123,7 +118,7 @@ class ExportToolGUI(
             .name(messages.get("gui-export-single-player"))
             .lore(messages.lines("gui-export-single-player-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 ExportToolGUI(plugin, ExportScope.SINGLE_PLAYER).open(player)
             }
             .build()
@@ -135,7 +130,7 @@ class ExportToolGUI(
             .name(messages.get("gui-export-entire-group"))
             .lore(messages.lines("gui-export-entire-group-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 ExportToolGUI(plugin, ExportScope.GROUP).open(player)
             }
             .build()
@@ -147,26 +142,22 @@ class ExportToolGUI(
             .name(messages.get("gui-export-all-data"))
             .lore(messages.lines("gui-export-all-data-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 ExportToolGUI(plugin, ExportScope.ALL).open(player)
             }
             .build()
         )
 
         // Close button
-        setItem(5, 4, GUIComponents.closeButton(messages))
+        setItem(5, 4, GUIComponents.closeButton())
     }
 
     private fun setupPlayerSelection() {
         // Back button
-        setItem(0, 0, GUIComponents.backButton(messages) {
-            // Handled below
-        }.let { item ->
-            GUIItem(item.itemStack) { event ->
-                val player = event.whoClicked as Player
+        setItem(0, 0, GUIComponents.backButton { event ->
+                val player = event.player
                 ExportToolGUI(plugin, ExportScope.SELECT).open(player)
-            }
-        })
+            })
 
         if (selectedPlayer == null) {
             // Player list
@@ -183,11 +174,11 @@ class ExportToolGUI(
 
                 setItem(slot, GUIItemBuilder()
                     .material(Material.PLAYER_HEAD)
-                    .name(Component.text(name, NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false))
-                    .lore(Component.text(uuid.toString().take(16) + "...", NamedTextColor.DARK_GRAY))
+                    .name(Words.plain(name).or(Shade.YELLOW))
+                    .lore(Words.plain(uuid.toString().take(16) + "...").or(Shade.DARK_GRAY))
                     .lore(messages.lines("gui-export-click-to-select"))
                     .onClick { event ->
-                        val player = event.whoClicked as Player
+                        val player = event.player
                         ExportToolGUI(plugin, ExportScope.SINGLE_PLAYER, uuid, name).open(player)
                     }
                     .build()
@@ -205,14 +196,10 @@ class ExportToolGUI(
 
     private fun setupGroupSelection() {
         // Back button
-        setItem(0, 0, GUIComponents.backButton(messages) {
-            // Handled below
-        }.let { item ->
-            GUIItem(item.itemStack) { event ->
-                val player = event.whoClicked as Player
+        setItem(0, 0, GUIComponents.backButton { event ->
+                val player = event.player
                 ExportToolGUI(plugin, ExportScope.SELECT).open(player)
-            }
-        })
+            })
 
         if (selectedGroup == null) {
             // Group list
@@ -226,11 +213,11 @@ class ExportToolGUI(
 
                 setItem(slot, GUIItemBuilder()
                     .material(Material.CHEST)
-                    .name(Component.text(group.name, NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false))
-                    .lore(messages.lines("gui-export-group-worlds", "count" to group.worlds.size.toString()))
+                    .name(Words.plain(group.name).or(Shade.AQUA))
+                    .lore(messages.lines("gui-export-group-worlds", "count" to group.worlds.size))
                     .lore(messages.lines("gui-export-click-to-select"))
                     .onClick { event ->
-                        val player = event.whoClicked as Player
+                        val player = event.player
                         ExportToolGUI(plugin, ExportScope.GROUP, selectedGroup = group.name).open(player)
                     }
                     .build()
@@ -245,14 +232,10 @@ class ExportToolGUI(
 
     private fun setupAllExport() {
         // Back button
-        setItem(0, 0, GUIComponents.backButton(messages) {
-            // Handled below
-        }.let { item ->
-            GUIItem(item.itemStack) { event ->
-                val player = event.whoClicked as Player
+        setItem(0, 0, GUIComponents.backButton { event ->
+                val player = event.player
                 ExportToolGUI(plugin, ExportScope.SELECT).open(player)
-            }
-        })
+            })
 
         // Export configuration
         setupExportConfig()
@@ -261,8 +244,8 @@ class ExportToolGUI(
     private fun setupExportConfig() {
         // Header with selection info
         val headerText = when (scope) {
-            ExportScope.SINGLE_PLAYER -> messages.get("gui-export-header-player", "player" to selectedPlayerName.toString())
-            ExportScope.GROUP -> messages.get("gui-export-header-group", "group" to selectedGroup.toString())
+            ExportScope.SINGLE_PLAYER -> messages.get("gui-export-header-player", "player" to selectedPlayerName)
+            ExportScope.GROUP -> messages.get("gui-export-header-group", "group" to selectedGroup)
             ExportScope.ALL -> messages.get("gui-export-header-all")
             else -> messages.get("gui-export-header")
         }
@@ -289,7 +272,7 @@ class ExportToolGUI(
             .lore(messages.lines(if (includeVersions) "gui-export-versions-on-lore" else "gui-export-versions-off-lore"))
             .lore(messages.lines("gui-export-click-to-toggle"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 ExportToolGUI(plugin, scope, selectedPlayer, selectedPlayerName, selectedGroup, !includeVersions, includeDeaths, currentPage).open(player)
             }
             .build()
@@ -302,7 +285,7 @@ class ExportToolGUI(
             .lore(messages.lines(if (includeDeaths) "gui-export-deaths-on-lore" else "gui-export-deaths-off-lore"))
             .lore(messages.lines("gui-export-click-to-toggle"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 ExportToolGUI(plugin, scope, selectedPlayer, selectedPlayerName, selectedGroup, includeVersions, !includeDeaths, currentPage).open(player)
             }
             .build()
@@ -314,50 +297,42 @@ class ExportToolGUI(
             .name(messages.get("gui-export-export-now"))
             .lore(messages.lines("gui-export-export-now-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 executeExport(player)
             }
             .build()
         )
 
         // Close button
-        setItem(5, 8, GUIComponents.closeButton(messages))
+        setItem(5, 8, GUIComponents.closeButton())
     }
 
     private fun setupPagination() {
         // Page info
         setItem(5, 4, GUIItemBuilder()
             .material(Material.BOOK)
-            .name(messages.get("gui-export-page-of", "page" to (currentPage + 1).toString(), "pages" to totalPages.toString()))
+            .name(messages.get("gui-export-page-of", "page" to (currentPage + 1), "pages" to totalPages))
             .build()
         )
 
         // Previous page
         if (currentPage > 0) {
-            setItem(5, 3, GUIComponents.previousPageButton(messages, currentPage + 1) {
-                // Handled below
-            }.let { item ->
-                GUIItem(item.itemStack) { event ->
-                    val player = event.whoClicked as Player
+            setItem(5, 3, GUIComponents.previousPageButton(currentPage + 1) { event ->
+                    val player = event.player
                     ExportToolGUI(plugin, scope, selectedPlayer, selectedPlayerName, selectedGroup, includeVersions, includeDeaths, currentPage - 1).open(player)
-                }
-            })
+                })
         }
 
         // Next page
         if (currentPage < totalPages - 1) {
-            setItem(5, 5, GUIComponents.nextPageButton(messages, currentPage + 1) {
-                // Handled below
-            }.let { item ->
-                GUIItem(item.itemStack) { event ->
-                    val player = event.whoClicked as Player
+            setItem(5, 5, GUIComponents.nextPageButton(currentPage + 1) { event ->
+                    val player = event.player
                     ExportToolGUI(plugin, scope, selectedPlayer, selectedPlayerName, selectedGroup, includeVersions, includeDeaths, currentPage + 1).open(player)
-                }
-            })
+                })
         }
 
         // Close button
-        setItem(5, 8, GUIComponents.closeButton(messages))
+        setItem(5, 8, GUIComponents.closeButton())
     }
 
     private fun executeExport(player: Player) {
@@ -390,7 +365,7 @@ class ExportToolGUI(
                             success = false,
                             filePath = null,
                             playerCount = 0,
-                            message = messages.getRaw("gui-export-no-group")
+                            message = messages.text(player, "gui-export-no-group")
                         )
                     }
                 }
@@ -420,25 +395,15 @@ class ExportToolGUI(
                     success = false,
                     filePath = null,
                     playerCount = 0,
-                    message = messages.getRaw("gui-export-invalid-scope")
+                    message = messages.text(player, "gui-export-invalid-scope")
                 )
             }
 
             if (result.success) {
                 messages.sendRaw(player, "gui-export-complete",
-                    "file" to (result.filePath ?: messages.getRaw("gui-export-unknown")), "players" to result.playerCount.toString())
+                    "file" to (result.filePath ?: messages.getRaw("gui-export-unknown")), "players" to result.playerCount)
             } else {
-                messages.sendRaw(player, "gui-export-failed", "error" to result.message.toString())
-            }
-        }
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
+                messages.sendRaw(player, "gui-export-failed", "error" to result.message)
             }
         }
     }

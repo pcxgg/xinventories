@@ -1,15 +1,13 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.Shade
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.inventory.Inventory
-import sh.pcx.ashlar.inventories.internal.platform.lore
 
 /**
  * GUI showing details of a specific group.
@@ -19,7 +17,7 @@ class GroupDetailGUI(
     private val groupName: String
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-browser-group-title", "group" to groupName),
+    Words.of("gui-browser-group-title", "group" to groupName),
     45
 ) {
 
@@ -38,7 +36,7 @@ class GroupDetailGUI(
                 .name(messages.get("gui-groupdetail-group-not-found"))
                 .build()
             )
-            setItem(40, GUIComponents.backButton(messages) {})
+            setItem(40, GUIComponents.backButton {})
             return
         }
 
@@ -48,7 +46,7 @@ class GroupDetailGUI(
         // Group info
         setItem(1, 1, GUIItemBuilder()
             .material(if (group.isDefault) Material.ENDER_CHEST else Material.CHEST)
-            .name(group.name, NamedTextColor.GOLD)
+            .name(group.name, Shade.GOLD)
             .lore(messages.lines(if (group.isDefault) "gui-groupdetail-default" else "gui-groupedit-custom"))
             .build()
         )
@@ -57,7 +55,7 @@ class GroupDetailGUI(
         setItem(1, 3, GUIItemBuilder()
             .material(Material.COMPARATOR)
             .name(messages.get("gui-groupdetail-settings"))
-            .lore(messages.lines("gui-groupdetail-settings-lore", "separate" to group.settings.separateGameModeInventories.toString(), "ender_chest" to group.settings.saveEnderChest.toString()))
+            .lore(messages.lines("gui-groupdetail-settings-lore", "separate" to group.settings.separateGameModeInventories, "ender_chest" to group.settings.saveEnderChest))
             .build()
         )
 
@@ -65,13 +63,13 @@ class GroupDetailGUI(
         val worldsLore = if (group.worlds.isEmpty()) {
             messages.lines("gui-groupdetail-no-worlds")
         } else {
-            group.worlds.take(10).flatMap { messages.lines("gui-groupdetail-entry", "value" to it) } +
-                    if (group.worlds.size > 10) messages.lines("gui-groupdetail-more", "count" to (group.worlds.size - 10).toString()) else emptyList()
+            (group.worlds.take(10).map { messages.lines("gui-groupdetail-entry", "value" to it) } +
+                listOfNotNull(if (group.worlds.size > 10) messages.lines("gui-groupdetail-more", "count" to (group.worlds.size - 10)) else null)).reduce(Words::below)
         }
 
         setItem(1, 5, GUIItemBuilder()
             .material(Material.GRASS_BLOCK)
-            .name(messages.get("gui-groupdetail-worlds", "worlds" to group.worlds.size.toString()))
+            .name(messages.get("gui-groupdetail-worlds", "worlds" to group.worlds.size))
             .apply {
                 lore(worldsLore)
             }
@@ -82,13 +80,13 @@ class GroupDetailGUI(
         val patternsLore = if (group.patterns.isEmpty()) {
             messages.lines("gui-patterns-none-defined-lore")
         } else {
-            group.patterns.take(10).flatMap { messages.lines("gui-groupdetail-entry", "value" to it.toString()) } +
-                    if (group.patterns.size > 10) messages.lines("gui-groupdetail-more", "count" to (group.patterns.size - 10).toString()) else emptyList()
+            (group.patterns.take(10).map { messages.lines("gui-groupdetail-entry", "value" to it) } +
+                listOfNotNull(if (group.patterns.size > 10) messages.lines("gui-groupdetail-more", "count" to (group.patterns.size - 10)) else null)).reduce(Words::below)
         }
 
         setItem(1, 7, GUIItemBuilder()
             .material(Material.PAPER)
-            .name(messages.get("gui-groupdetail-patterns", "patterns" to group.patterns.size.toString()))
+            .name(messages.get("gui-groupdetail-patterns", "patterns" to group.patterns.size))
             .apply {
                 lore(patternsLore)
             }
@@ -109,7 +107,7 @@ class GroupDetailGUI(
             .name(messages.get("gui-groupdetail-back"))
             .lore(messages.lines("gui-groupdetail-back-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 GroupListGUI(plugin).open(player)
             }
             .build()
@@ -120,20 +118,9 @@ class GroupDetailGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-groupdetail-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        // Fill any remaining empty slots both visually AND in the items map
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
     }
 }

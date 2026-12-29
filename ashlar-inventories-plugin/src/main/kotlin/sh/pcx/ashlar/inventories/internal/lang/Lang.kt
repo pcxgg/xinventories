@@ -285,6 +285,12 @@ interface Lang {
     @Msg(value = "<yellow>You have no confiscated items to claim", prefixed = false)
     fun vaultNothing(): Message
 
+    @Msg(value = "<yellow><count> items stay in the vault: they do not fit or cannot be read.", prefixed = false)
+    fun vaultKept(count: String): Message
+
+    @Msg(value = "<red>Items cannot be claimed right now. They are still in the vault.", prefixed = false)
+    fun vaultNotNow(): Message
+
     @Msg(value = "<gold>You have <count> confiscated items", prefixed = false)
     fun vaultCountSelf(count: String): Message
 
@@ -416,6 +422,9 @@ interface Lang {
 
     @Msg("<gray>Everything you dropped was picked up again; there is nothing to restore.")
     fun selfDeathNothingLeft(): Message
+
+    @Msg("<red>Your items could not be restored right now. Nothing was given or paid.")
+    fun selfDeathNotRecorded(): Message
 
     // ---- group ---------------------------------------------------------------------------
 
@@ -1102,23 +1111,11 @@ interface Lang {
     @Msg(value = "<red>Cancel", prefixed = false)
     fun guiCancel(): Message
 
-    @Msg(value = "<yellow>Confirmation Required", prefixed = false)
-    fun guiConfirmRequired(): Message
-
-    @Msg(value = "Click to confirm", prefixed = false)
-    fun guiConfirmClick(): Message
-
-    @Msg(value = "Click to cancel", prefixed = false)
-    fun guiCancelClick(): Message
-
     @Msg(value = "Yes", prefixed = false)
     fun guiYes(): Message
 
     @Msg(value = "No", prefixed = false)
     fun guiNo(): Message
-
-    @Msg(value = "<dark_gray>Empty Unknown Slot", prefixed = false)
-    fun guiEmptyUnknown(): Message
 
     @Msg(value = "<aqua>Manage Groups", prefixed = false)
     fun guiMainManageGroups(): Message
@@ -1693,7 +1690,7 @@ interface Lang {
     @Msg(value = "All changes saved", prefixed = false)
     fun guiEditorNoChangesLore(): Message
 
-    @Msg(value = "<player> is online in this group:\ntheir inventory is replaced on save.", prefixed = false)
+    @Msg(value = "<player> carries this inventory:\nwhat you change reaches them on save.", prefixed = false)
     fun guiEditorInstructionsOnline(player: String): Message
 
     @Msg(value = "<dark_gray>View only", prefixed = false)
@@ -1725,6 +1722,21 @@ interface Lang {
 
     @Msg(value = "<red>Failed to save changes: <error>", prefixed = false)
     fun guiEditorSaveFailed(error: String): Message
+
+    @Msg(value = "<red>Someone is already editing <player>'s inventory, or <player> is editing one.", prefixed = false)
+    fun guiEditorBusy(player: String): Message
+
+    @Msg(value = "<red>You carry this inventory: change it directly.", prefixed = false)
+    fun guiEditorOwn(): Message
+
+    @Msg(value = "<red><player>'s inventory cannot be changed right now. Try again in a moment.", prefixed = false)
+    fun guiEditorNotNow(player: String): Message
+
+    @Msg(value = "<red><player>'s inventory changed while you edited it. Nothing was saved, and your items are as before.", prefixed = false)
+    fun guiEditorChanged(player: String): Message
+
+    @Msg(value = "<yellow>Nothing was saved, and your items are as before.", prefixed = false)
+    fun guiEditorReverted(): Message
 
     @Msg(value = "Click to view main inventory comparison", prefixed = false)
     fun guiCompareLoreClickToView(): Message
@@ -1966,9 +1978,6 @@ interface Lang {
     @Msg(value = "<red>Delete", prefixed = false)
     fun guiBackupsDelete(): Message
 
-    @Msg(value = "Click to permanently delete", prefixed = false)
-    fun guiBackupsDeleteLore(): Message
-
     @Msg(value = "<white>Page <page> of <pages>", prefixed = false)
     fun guiBackupsPageOf(page: String, pages: String): Message
 
@@ -2107,16 +2116,16 @@ interface Lang {
     @Msg(value = "<gray>Empty Slot", prefixed = false)
     fun guiConditionsEmptySlot(): Message
 
-    @Msg(value = "<yellow>Enter the permission node (e.g., ashlar.inventories.group.vip):", prefixed = false)
+    @Msg(value = "Permission, such as ashlar.inventories.group.vip", prefixed = false)
     fun guiConditionsEnterPermission(): Message
 
     @Msg(value = "<green>Permission set: <permission>", prefixed = false)
     fun guiConditionsPermissionSet(permission: String): Message
 
-    @Msg(value = "<yellow>Enter the schedule start time (yyyy-MM-dd'T'HH:mm:ss or YYYY-MM-DD HH:mm):", prefixed = false)
+    @Msg(value = "Start, as YYYY-MM-DD HH:mm", prefixed = false)
     fun guiConditionsEnterStart(): Message
 
-    @Msg(value = "<yellow>Enter the schedule end time:", prefixed = false)
+    @Msg(value = "End, as YYYY-MM-DD HH:mm", prefixed = false)
     fun guiConditionsEnterEnd(): Message
 
     @Msg(value = "<green>Schedule added!", prefixed = false)
@@ -2125,7 +2134,7 @@ interface Lang {
     @Msg(value = "<red>Invalid date format. Use yyyy-MM-dd'T'HH:mm:ss", prefixed = false)
     fun guiConditionsInvalidDate(): Message
 
-    @Msg(value = "<yellow>Enter the cron expression (minute hour day month weekday):", prefixed = false)
+    @Msg(value = "Cron expression: minute hour day month weekday", prefixed = false)
     fun guiConditionsEnterCron(): Message
 
     @Msg(value = "<gray>Example: 0 18-22 * * FRI,SAT", prefixed = false)
@@ -2134,16 +2143,13 @@ interface Lang {
     @Msg(value = "<green>Cron expression set: <cron>", prefixed = false)
     fun guiConditionsCronSet(cron: String): Message
 
-    @Msg(value = "<yellow>Enter the placeholder (e.g., %player_level%):", prefixed = false)
+    @Msg(value = "Placeholder, such as %player_level%", prefixed = false)
     fun guiConditionsEnterPlaceholder(): Message
 
-    @Msg(value = "<yellow>Enter the operator (=, !=, >, <, >=, <=, contains):", prefixed = false)
+    @Msg(value = "Operator", prefixed = false)
     fun guiConditionsEnterOperator(): Message
 
-    @Msg(value = "<red>Invalid operator. Use: =, !=, >, <, >=, <=, contains", prefixed = false)
-    fun guiConditionsInvalidOperator(): Message
-
-    @Msg(value = "<yellow>Enter the comparison value:", prefixed = false)
+    @Msg(value = "Value to compare with", prefixed = false)
     fun guiConditionsEnterValue(): Message
 
     @Msg(value = "<green>Placeholder condition added: <condition>", prefixed = false)
@@ -2320,7 +2326,7 @@ interface Lang {
     @Msg(value = "<red>Failed to generate preview.", prefixed = false)
     fun guiImportPreviewFailed(): Message
 
-    @Msg(value = "<yellow>Enter the target group name for '<group>' (or 'cancel'):", prefixed = false)
+    @Msg(value = "Target group for '<group>'", prefixed = false)
     fun guiImportEnterTarget(group: String): Message
 
     @Msg(value = "<dark_aqua>Import <step>/<steps>: <title>", prefixed = false)
@@ -2476,7 +2482,7 @@ interface Lang {
     @Msg(value = "<count> total entries", prefixed = false)
     fun guiAuditPageOfLore(count: String): Message
 
-    @Msg(value = "<yellow>Enter a player name to filter by (or 'cancel'):", prefixed = false)
+    @Msg(value = "Player name", prefixed = false)
     fun guiAuditEnterPlayer(): Message
 
     @Msg(value = "<red>Player not found: <player>", prefixed = false)
@@ -2563,8 +2569,11 @@ interface Lang {
     @Msg(value = "<yellow>Search by Name", prefixed = false)
     fun guiSearchSearchByName(): Message
 
-    @Msg(value = "Find items containing a\nspecific text in their name\n\nUse command:\n/ashinv gui search name \\<text>", prefixed = false)
+    @Msg(value = "Find items containing a\nspecific text in their name\n\nClick to enter the text", prefixed = false)
     fun guiSearchSearchByNameLore(): Message
+
+    @Msg(value = "Text in the item's name", prefixed = false)
+    fun guiSearchEnterName(): Message
 
     @Msg(value = "<gray>Back", prefixed = false)
     fun guiSearchBack(): Message
@@ -2731,7 +2740,7 @@ interface Lang {
     @Msg(value = "<green>Claim All Items", prefixed = false)
     fun guiVaultClaimAllItems(): Message
 
-    @Msg(value = "Retrieve all <count> items\nto your inventory\n\nItems that don't fit will\nbe dropped at your feet", prefixed = false)
+    @Msg(value = "Retrieve all <count> items\nto your inventory\n\nWhat does not fit\nstays here", prefixed = false)
     fun guiVaultClaimAllItemsLore(count: String): Message
 
     @Msg(value = "<gold>Confiscated Items", prefixed = false)
@@ -2776,17 +2785,8 @@ interface Lang {
     @Msg(value = "<red>Target player is not online!", prefixed = false)
     fun guiVaultTargetOffline(): Message
 
-    @Msg(value = "<green>Claimed <count> confiscated items", prefixed = false)
-    fun guiVaultClaimedAll(count: String): Message
-
     @Msg(value = "<yellow>Deleted confiscated item", prefixed = false)
     fun guiVaultDeleted(): Message
-
-    @Msg(value = "<green>Claimed <item> x<amount>", prefixed = false)
-    fun guiVaultClaimed(item: String, amount: String): Message
-
-    @Msg(value = "<red>Failed to claim item", prefixed = false)
-    fun guiVaultClaimFailed(): Message
 
     @Msg(value = "<dark_aqua>Your Confiscated Items", prefixed = false)
     fun guiVaultTitle(): Message
@@ -2808,6 +2808,51 @@ interface Lang {
 
     @Msg(value = "<red>Right-click to delete", prefixed = false)
     fun guiVaultItemDelete(): Message
+
+    @Msg(value = "<dark_aqua>My Inventories", prefixed = false)
+    fun guiMineTitle(): Message
+
+    @Msg(value = "You carry the inventory of <group>", prefixed = false)
+    fun guiMineCurrent(group: String): Message
+
+    @Msg(value = "Click to see what you\nhave stored in this group", prefixed = false)
+    fun guiMineViewLore(): Message
+
+    @Msg(value = "<red>Restore Last Death", prefixed = false)
+    fun guiMineDeath(): Message
+
+    @Msg(value = "Get back what you lost\nat your last death", prefixed = false)
+    fun guiMineDeathLore(): Message
+
+    @Msg(value = "Get back what you lost at your last death and nobody picked up? This works once for each death.", prefixed = false)
+    fun guiMineDeathConfirm(): Message
+
+    @Msg(value = "<light_purple>Go Back", prefixed = false)
+    fun guiMineReturn(): Message
+
+    @Msg(value = "Return to where you were\nin your previous group", prefixed = false)
+    fun guiMineReturnLore(): Message
+
+    @Msg(value = "<yellow>Reset Inventory", prefixed = false)
+    fun guiMineReset(): Message
+
+    @Msg(value = "Start again with this\ngroup's template", prefixed = false)
+    fun guiMineResetLore(): Message
+
+    @Msg(value = "The group's template replaces what you carry. This cannot be undone!", prefixed = false)
+    fun guiMineResetConfirm(): Message
+
+    @Msg(value = "<gold>Balances", prefixed = false)
+    fun guiMineBalance(): Message
+
+    @Msg(value = "Show your money\nin each group", prefixed = false)
+    fun guiMineBalanceLore(): Message
+
+    @Msg(value = "<aqua>Confiscated Items", prefixed = false)
+    fun guiMineVault(): Message
+
+    @Msg(value = "Claim items that a group\ndid not allow", prefixed = false)
+    fun guiMineVaultLore(): Message
 
     @Msg(value = "<gold>Create New Lock", prefixed = false)
     fun guiLocksCreateNewLock(): Message
@@ -2854,19 +2899,19 @@ interface Lang {
     @Msg(value = "<red>Failed to unlock <player>", prefixed = false)
     fun guiLocksUnlockFailed(player: String): Message
 
-    @Msg(value = "<yellow>Enter the player name to lock:", prefixed = false)
+    @Msg(value = "Player name", prefixed = false)
     fun guiLocksEnterPlayer(): Message
 
     @Msg(value = "<red>Player not found: <player>", prefixed = false)
     fun guiLocksPlayerNotFound(player: String): Message
 
-    @Msg(value = "<yellow>Enter lock duration (e.g., 30m, 1h, 1d, or 'permanent'):", prefixed = false)
+    @Msg(value = "Duration, such as 30m, 1h, 1d or 'permanent'", prefixed = false)
     fun guiLocksEnterDuration(): Message
 
     @Msg(value = "<red>Invalid duration format. Use: 30s, 5m, 1h, 1d, 1w, or 'permanent'", prefixed = false)
     fun guiLocksInvalidDuration(): Message
 
-    @Msg(value = "<yellow>Enter lock reason (or 'none' for no reason):", prefixed = false)
+    @Msg(value = "Reason (may stay empty)", prefixed = false)
     fun guiLocksEnterReason(): Message
 
     @Msg(value = "<green>Locked <player>'s inventory!", prefixed = false)
@@ -2992,38 +3037,14 @@ interface Lang {
     @Msg(value = "<count> online players", prefixed = false)
     fun guiTemplatesPlayersPageLore(count: String): Message
 
-    @Msg(value = "<gold>Apply Template?", prefixed = false)
-    fun guiTemplatesApplyTemplate(): Message
-
     @Msg(value = "Template: <template>\nTarget: <player>\n\nThis will replace the player's\ncurrent inventory!", prefixed = false)
     fun guiTemplatesApplyTemplateLore(template: String, player: String): Message
-
-    @Msg(value = "<green>Confirm", prefixed = false)
-    fun guiTemplatesConfirm(): Message
-
-    @Msg(value = "Apply the template", prefixed = false)
-    fun guiTemplatesConfirmLore(): Message
-
-    @Msg(value = "<red>Cancel", prefixed = false)
-    fun guiTemplatesCancel(): Message
-
-    @Msg(value = "Go back", prefixed = false)
-    fun guiTemplatesCancelLore(): Message
-
-    @Msg(value = "<red>Delete Template?", prefixed = false)
-    fun guiTemplatesDeleteConfirm(): Message
 
     @Msg(value = "Template: <template>\n\nThis action cannot be undone!\nThe template will be permanently deleted.", prefixed = false)
     fun guiTemplatesDeleteConfirmLore(template: String): Message
 
     @Msg(value = "<green>Confirm Delete", prefixed = false)
     fun guiTemplatesConfirmDelete(): Message
-
-    @Msg(value = "Permanently delete this template", prefixed = false)
-    fun guiTemplatesConfirmDeleteLore(): Message
-
-    @Msg(value = "Keep the template", prefixed = false)
-    fun guiTemplatesCancelDeleteLore(): Message
 
     @Msg(value = "<green>Experience", prefixed = false)
     fun guiTemplatesExperience(): Message
@@ -3337,18 +3358,6 @@ interface Lang {
     @Msg(value = "Group: <group>\nAffected players: <players>", prefixed = false)
     fun guiBulkConfirmGroup(group: String, players: String): Message
 
-    @Msg(value = "<green>Confirm", prefixed = false)
-    fun guiBulkConfirm(): Message
-
-    @Msg(value = "Execute operation", prefixed = false)
-    fun guiBulkConfirmLore(): Message
-
-    @Msg(value = "<red>Cancel", prefixed = false)
-    fun guiBulkCancel(): Message
-
-    @Msg(value = "Go back", prefixed = false)
-    fun guiBulkCancelLore(): Message
-
     @Msg(value = "<gray>No Active Operations", prefixed = false)
     fun guiBulkNoActiveOperations(): Message
 
@@ -3379,14 +3388,8 @@ interface Lang {
     @Msg(value = "<dark_aqua>Operation Status", prefixed = false)
     fun guiBulkStatusTitle(): Message
 
-    @Msg(value = "Confirm <operation>", prefixed = false)
-    fun guiBulkConfirmOperation(operation: String): Message
-
     @Msg(value = "Template: <template>", prefixed = false)
     fun guiBulkConfirmTemplate(template: String): Message
-
-    @Msg(value = "", prefixed = false)
-    fun guiBulkBlank(): Message
 
     @Msg(value = "WARNING: This will DELETE\nall inventory data!\nThis cannot be undone!", prefixed = false)
     fun guiBulkWarningClear(): Message
@@ -3499,23 +3502,11 @@ interface Lang {
     @Msg(value = "Return to group browser", prefixed = false)
     fun guiBrowserBackToBrowserLore(): Message
 
-    @Msg(value = "<red>Clear All Inventories?", prefixed = false)
-    fun guiBrowserClearConfirm(): Message
-
     @Msg(value = "Group: <group>\n\nThis will DELETE all inventory\ndata for every player in this group!\n\nThis action cannot be undone!", prefixed = false)
     fun guiBrowserClearConfirmLore(group: String): Message
 
     @Msg(value = "<green>Confirm Clear", prefixed = false)
     fun guiBrowserConfirmClear(): Message
-
-    @Msg(value = "Clear all inventories", prefixed = false)
-    fun guiBrowserConfirmClearLore(): Message
-
-    @Msg(value = "<red>Cancel", prefixed = false)
-    fun guiBrowserCancel(): Message
-
-    @Msg(value = "Go back", prefixed = false)
-    fun guiBrowserCancelLore(): Message
 
     @Msg(value = "Return to group actions", prefixed = false)
     fun guiBrowserBackToActionsLore(): Message
@@ -3535,17 +3526,8 @@ interface Lang {
     @Msg(value = "\nClick to apply to group", prefixed = false)
     fun guiBrowserTemplateClick(): Message
 
-    @Msg(value = "<gold>Apply Template?", prefixed = false)
-    fun guiBrowserApplyConfirm(): Message
-
     @Msg(value = "Template: <template>\nGroup: <group>\n\nThis will apply the template\nto ALL players in this group!", prefixed = false)
     fun guiBrowserApplyConfirmLore(template: String, group: String): Message
-
-    @Msg(value = "<green>Confirm", prefixed = false)
-    fun guiBrowserConfirm(): Message
-
-    @Msg(value = "Apply template to all players", prefixed = false)
-    fun guiBrowserConfirmApplyLore(): Message
 
     @Msg(value = "<dark_aqua>Group Browser", prefixed = false)
     fun guiBrowserTitle(): Message
@@ -3670,11 +3652,8 @@ interface Lang {
     @Msg(value = "Status: Offline\n\n<yellow>Click to view details", prefixed = false)
     fun guiLookupEntryOffline(): Message
 
-    @Msg(value = "<green>Enter a player name to search (in chat):\n<gray>Type 'cancel' to abort.", prefixed = false)
+    @Msg(value = "Player name, or how it starts", prefixed = false)
     fun guiLookupEnterName(): Message
-
-    @Msg(value = "<yellow>Or use: /ashinv gui lookup \\<name>", prefixed = false)
-    fun guiLookupCommandHint(): Message
 
     @Msg(value = "<red>Group Not Found", prefixed = false)
     fun guiRestrictionsGroupNotFound(): Message
@@ -3697,7 +3676,7 @@ interface Lang {
     @Msg(value = "<gold>Add Restriction", prefixed = false)
     fun guiRestrictionsAddRestriction(): Message
 
-    @Msg(value = "Drag an item here to add\nit to the restriction list\n\nOr click to enter pattern manually", prefixed = false)
+    @Msg(value = "<yellow>Left-click: <gray>choose from your items\n<yellow>Right-click: <gray>type a pattern", prefixed = false)
     fun guiRestrictionsAddRestrictionLore(): Message
 
     @Msg(value = "\nLeft-click: Toggle mode\nRight-click: Disable", prefixed = false)
@@ -3739,7 +3718,7 @@ interface Lang {
     @Msg(value = "<green>Restrictions saved!", prefixed = false)
     fun guiRestrictionsSaved(): Message
 
-    @Msg(value = "<yellow>Enter the material pattern in chat (e.g., DIAMOND_SWORD, *_SWORD, etc.):", prefixed = false)
+    @Msg(value = "Material pattern, such as DIAMOND_SWORD or *_SWORD", prefixed = false)
     fun guiRestrictionsEnterPattern(): Message
 
     @Msg(value = "Blocklist", prefixed = false)
@@ -3793,14 +3772,35 @@ interface Lang {
     @Msg(value = "<green>Added restriction: <pattern>", prefixed = false)
     fun guiRestrictionsAdded(pattern: String): Message
 
+    @Msg(value = "<red>Not a valid pattern: <pattern>", prefixed = false)
+    fun guiRestrictionsInvalid(pattern: String): Message
+
+    @Msg(value = "<dark_aqua>Choose an item", prefixed = false)
+    fun guiRestrictionsPickTitle(): Message
+
+    @Msg(value = "Click to add it to the restrictions\n<dark_gray>Your item stays with you", prefixed = false)
+    fun guiRestrictionsPickLore(): Message
+
+    @Msg(value = "<red>You carry no items", prefixed = false)
+    fun guiRestrictionsPickEmpty(): Message
+
     @Msg(value = "<yellow>Warning: You have unsaved changes to restrictions!", prefixed = false)
     fun guiRestrictionsUnsavedClose(): Message
 
     @Msg(value = "<green>Add Pattern", prefixed = false)
     fun guiPatternsAddPattern(): Message
 
-    @Msg(value = "Use command to add patterns:\n/ashinv pattern add <group> \\<regex>\n\nExample patterns:\n  ^survival_.*  (starts with survival_)\n  .*_nether\$    (ends with _nether)\n  ^(hub|lobby)\$ (exactly hub or lobby)", prefixed = false)
-    fun guiPatternsAddPatternLore(group: String): Message
+    @Msg(value = "Click to enter a pattern\n\nExample patterns:\n  ^survival_.*  (starts with survival_)\n  .*_nether\$    (ends with _nether)\n  ^(hub|lobby)\$ (exactly hub or lobby)", prefixed = false)
+    fun guiPatternsAddPatternLore(): Message
+
+    @Msg(value = "Pattern for world names (a regular expression)", prefixed = false)
+    fun guiPatternsEnterPattern(): Message
+
+    @Msg(value = "<green>Pattern added: <pattern>", prefixed = false)
+    fun guiPatternsAdded(pattern: String): Message
+
+    @Msg(value = "<red>Failed to add the pattern: <error>", prefixed = false)
+    fun guiPatternsAddFailed(error: String): Message
 
     @Msg(value = "<aqua>Pattern Info", prefixed = false)
     fun guiPatternsPatternInfo(): Message
@@ -3910,7 +3910,7 @@ interface Lang {
     @Msg(value = "<red>Delete Group", prefixed = false)
     fun guiGroupeditDeleteGroup(): Message
 
-    @Msg(value = "WARNING: This cannot be undone!\n\nShift+click to delete", prefixed = false)
+    @Msg(value = "WARNING: This cannot be undone!\n\nClick to delete", prefixed = false)
     fun guiGroupeditDeleteGroupLore(): Message
 
     @Msg(value = "<red>Close", prefixed = false)
@@ -3949,8 +3949,8 @@ interface Lang {
     @Msg(value = "<red>Failed to delete group: <error>", prefixed = false)
     fun guiGroupeditDeleteFailed(error: String): Message
 
-    @Msg(value = "<gray>Shift+click to confirm deletion", prefixed = false)
-    fun guiGroupeditDeleteConfirm(): Message
+    @Msg(value = "Group: <group>\n\nThis cannot be undone!", prefixed = false)
+    fun guiGroupeditDeleteConfirm(group: String): Message
 
     @Msg(value = "<gold>Player: <player>", prefixed = false)
     fun guiMergePlayer(player: String): Message

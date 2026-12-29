@@ -1,12 +1,10 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextDecoration
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.Shade
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.util.Labels
@@ -16,7 +14,6 @@ import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import java.util.UUID
-import sh.pcx.ashlar.inventories.internal.platform.lore
 
 /**
  * View mode for inventory comparison.
@@ -43,7 +40,7 @@ class InventoryComparisonGUI(
     private val viewMode: ComparisonViewMode = ComparisonViewMode.MAIN_INVENTORY
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-compare-title", "player" to player1Name, "other" to player2Name),
+    Words.of("gui-compare-title", "player" to player1Name, "other" to player2Name),
     54
 ) {
 
@@ -196,7 +193,7 @@ class InventoryComparisonGUI(
             .lore(messages.lines("gui-compare-lore-click-to-view"))
             .onClick { event ->
                 if (viewMode != ComparisonViewMode.MAIN_INVENTORY) {
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     InventoryComparisonGUI(plugin, player1Uuid, player1Name, player2Uuid, player2Name, groupName, gameMode, ComparisonViewMode.MAIN_INVENTORY).open(player)
                 }
             }
@@ -210,7 +207,7 @@ class InventoryComparisonGUI(
             .lore(messages.lines("gui-compare-lore-click-to-view-2"))
             .onClick { event ->
                 if (viewMode != ComparisonViewMode.ARMOR) {
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     InventoryComparisonGUI(plugin, player1Uuid, player1Name, player2Uuid, player2Name, groupName, gameMode, ComparisonViewMode.ARMOR).open(player)
                 }
             }
@@ -224,7 +221,7 @@ class InventoryComparisonGUI(
             .lore(messages.lines("gui-compare-lore-click-to-view-3"))
             .onClick { event ->
                 if (viewMode != ComparisonViewMode.ENDER_CHEST) {
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     InventoryComparisonGUI(plugin, player1Uuid, player1Name, player2Uuid, player2Name, groupName, gameMode, ComparisonViewMode.ENDER_CHEST).open(player)
                 }
             }
@@ -237,7 +234,7 @@ class InventoryComparisonGUI(
             .name(messages.get("gui-compare-gamemode", "gamemode" to Labels.gameMode(messages, gameMode)))
             .lore(messages.lines("gui-compare-gamemode-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 val nextMode = getNextGameMode(gameMode)
                 InventoryComparisonGUI(plugin, player1Uuid, player1Name, player2Uuid, player2Name, groupName, nextMode, viewMode).open(player)
             }
@@ -248,15 +245,15 @@ class InventoryComparisonGUI(
         setItem(5, 6, createStatsComparisonItem())
 
         // Close button
-        setItem(5, 8, GUIComponents.closeButton(messages))
+        setItem(5, 8, GUIComponents.closeButton())
     }
 
     private fun createPlayerHeader(name: String, hasData: Boolean): GUIItem {
         return GUIItemBuilder()
             .material(Material.PLAYER_HEAD)
-            .name(Component.text(name, if (hasData) NamedTextColor.GREEN else NamedTextColor.RED))
+            .name(Words.plain(name).or(if (hasData) Shade.GREEN else Shade.RED))
             .lore(messages.lines(if (hasData) "gui-compare-data-loaded" else "gui-compare-no-data"))
-            .lore(messages.lines("gui-compare-lore-group-gamemode", "group" to groupName.toString(), "gamemode" to Labels.gameMode(messages, gameMode)))
+            .lore(messages.lines("gui-compare-lore-group-gamemode", "group" to groupName, "gamemode" to Labels.gameMode(messages, gameMode)))
             .build()
     }
 
@@ -268,7 +265,7 @@ class InventoryComparisonGUI(
                 return GUIItemBuilder()
                     .material(Material.RED_STAINED_GLASS_PANE)
                     .name(messages.get("gui-compare-empty"))
-                    .lore(messages.lines("gui-compare-other-has", "amount" to otherItem.amount.toString()).map { Labels.withItem(it, otherItem.type, "") })
+                    .lore(messages.lines("gui-compare-other-has", "amount" to otherItem.amount).withItem(otherItem.type, ""))
                     .build()
             } else {
                 // Both empty
@@ -277,47 +274,37 @@ class InventoryComparisonGUI(
         }
 
         // Has item
-        val itemClone = thisItem.clone()
-        val meta = itemClone.itemMeta!!
-
-        val lore = meta.lore()?.toMutableList() ?: mutableListOf()
-        if (lore.isNotEmpty()) lore.add(Component.empty())
-        lore += loreOf("gui-compare-heading")
-
-        if (otherItem == null || otherItem.type.isAir) {
+        val difference = if (otherItem == null || otherItem.type.isAir) {
             // Only this player has the item
-            lore += loreOf("gui-compare-unique-missing")
+            messages.lines("gui-compare-unique-missing")
         } else if (thisItem.isSimilar(otherItem)) {
             if (thisItem.amount == otherItem.amount) {
                 // Identical
-                lore += loreOf("gui-compare-match-identical")
+                messages.lines("gui-compare-match-identical")
             } else {
                 // Same item, different amount
                 val diff = thisItem.amount - otherItem.amount
                 val diffStr = if (diff > 0) "+$diff" else "$diff"
-                lore += loreOf("gui-compare-differ-amount", "difference" to diffStr)
+                messages.lines("gui-compare-differ-amount", "difference" to diffStr)
             }
         } else if (thisItem.type == otherItem.type) {
             // Same type, different metadata
-            lore += loreOf("gui-compare-differ-metadata")
+            messages.lines("gui-compare-differ-metadata")
         } else {
             // Different item entirely
-            lore += loreOf("gui-compare-differ-type").map { Labels.withItem(it, otherItem.type, "") }
+            messages.lines("gui-compare-differ-type").withItem(otherItem.type, "")
         }
 
-        meta.lore(lore)
-        itemClone.itemMeta = meta
-
-        return GUIItem(itemClone)
+        return GUIItem(thisItem, messages.lines("gui-compare-heading").below(difference))
     }
 
-    private fun createArmorComparisonItem(thisItem: ItemStack?, otherItem: ItemStack?, slotName: String, isPlayer1: Boolean): GUIItem {
+    private fun createArmorComparisonItem(thisItem: ItemStack?, otherItem: ItemStack?, slotName: Words, isPlayer1: Boolean): GUIItem {
         if (thisItem == null || thisItem.type.isAir) {
             if (otherItem != null && !otherItem.type.isAir) {
                 return GUIItemBuilder()
                     .material(Material.RED_STAINED_GLASS_PANE)
                     .name(messages.get("gui-compare-empty-slot-missing", "slot" to slotName))
-                    .lore(messages.lines("gui-compare-lore-other-player-has").map { Labels.withItem(it, otherItem.type, "", "{type}") })
+                    .lore(messages.lines("gui-compare-lore-other-player-has").withItem(otherItem.type, "", "{type}"))
                     .build()
             }
             return GUIItemBuilder()
@@ -326,22 +313,13 @@ class InventoryComparisonGUI(
                 .build()
         }
 
-        val item = thisItem.clone()
-        val meta = item.itemMeta!!
-        val lore = meta.lore()?.toMutableList() ?: mutableListOf()
-        if (lore.isNotEmpty()) lore.add(Component.empty())
-
-        if (otherItem == null || otherItem.type.isAir) {
-            lore += loreOf("gui-compare-unique")
+        return GUIItem(thisItem, if (otherItem == null || otherItem.type.isAir) {
+            messages.lines("gui-compare-unique")
         } else if (thisItem.isSimilar(otherItem)) {
-            lore += loreOf("gui-compare-match")
+            messages.lines("gui-compare-match")
         } else {
-            lore += loreOf("gui-compare-differ")
-        }
-
-        meta.lore(lore)
-        item.itemMeta = meta
-        return GUIItem(item)
+            messages.lines("gui-compare-differ")
+        })
     }
 
     private fun createOffhandComparisonItem(thisItem: ItemStack?, otherItem: ItemStack?, isPlayer1: Boolean): GUIItem {
@@ -379,7 +357,5 @@ class InventoryComparisonGUI(
         GameMode.SPECTATOR -> GameMode.SURVIVAL
     }
 
-    override fun fillEmptySlots(inventory: Inventory) {
-        // Already filled in setupItems
-    }
+    override val emptySlots: Material? = null
 }

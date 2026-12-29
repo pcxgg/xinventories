@@ -23,6 +23,7 @@ import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
+import sh.pcx.ashlar.inventories.testsupport.slotOf
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIManager
 import sh.pcx.ashlar.inventories.internal.gui.menu.BackupManagerGUI
@@ -98,16 +99,7 @@ class MenuWiringTest {
     }
 
     private fun click(gui: AbstractGUI, name: String, player: Player = admin) {
-        val inventory = gui.createInventory(player)
-        val slot = (0 until gui.size).firstOrNull { slot ->
-            val meta = inventory.getItem(slot)?.itemMeta ?: return@firstOrNull false
-            meta.hasDisplayName() && PlainTextComponentSerializer.plainText().serialize(meta.displayName()!!) == name
-        } ?: error("no '$name' button")
-        val event = mockk<InventoryClickEvent>(relaxed = true) {
-            every { rawSlot } returns slot
-            every { whoClicked } returns player
-        }
-        gui.onClick(event)
+        gui.press(player, gui.slotOf(player, name), sh.pcx.mortar.menus.SlotClick.LEFT)
     }
 
     @ParameterizedTest

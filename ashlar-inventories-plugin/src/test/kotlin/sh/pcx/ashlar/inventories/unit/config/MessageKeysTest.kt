@@ -19,16 +19,16 @@ class MessageKeysTest {
         .filterNot { it.startsWith("mortar.") }.toSet() // sent by Mortar
 
     /** Calls whose key is the second argument (after the recipient). */
-    private val recipientFirst = setOf("send", "sendRaw", "getFor", "getRawFor", "getWithPrefixFor", "broadcast")
+    private val recipientFirst = setOf("send", "sendRaw", "getFor", "getRawFor", "getWithPrefixFor", "broadcast", "text")
 
     /**
      * Calls whose key is the first argument (a PCX service Notice is sent by ServiceNoticeListener;
      * `lines` is a menu item's lore, `getRaw` a word put into another message).
      */
-    private val keyFirst = setOf("get", "getRaw", "lines", "getWithPrefix", "broadcastAll", "alertAdmins", "Notice", "nameOf", "loreOf")
+    private val keyFirst = setOf("get", "getRaw", "lines", "getWithPrefix", "broadcastAll", "alertAdmins", "Notice", "of")
 
-    /** `nameOf` and `loreOf` are a menu's own shorthands for an item name and lore (AbstractGUI). */
-    private val call = Regex("""(?:\b(?:messages|messageService)\??\.(\w+)|(?<![.\w])(getFor|getRawFor|getWithPrefixFor|Notice|nameOf|loreOf))\(""")
+    /** `Words.of` is a menu's text (Words); `text` one put into another message. */
+    private val call = Regex("""(?:\b(?:messages|messageService)\??\.(\w+)|(?<![.\w])(getFor|getRawFor|getWithPrefixFor|Notice)|\bWords\.(of))\(""")
 
     /** The top-level arguments of the call whose opening parenthesis ends at [start]. */
     private fun arguments(text: String, start: Int): List<String> {
@@ -61,7 +61,7 @@ class MessageKeysTest {
             .forEach { file ->
                 val text = file.readText()
                 call.findAll(text).forEach { match ->
-                    val method = match.groupValues[1].ifEmpty { match.groupValues[2] }
+                    val method = match.groupValues.drop(1).first { it.isNotEmpty() }
                     val index = when (method) {
                         in recipientFirst -> 1
                         in keyFirst -> 0

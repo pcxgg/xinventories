@@ -6,6 +6,8 @@ import org.bukkit.GameMode
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import sh.pcx.ashlar.inventories.PluginContext
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.menu.MineGUI
 import sh.pcx.ashlar.inventories.internal.gui.menu.SelfViewGUI
 import sh.pcx.ashlar.inventories.internal.service.DeathRestoreService
 import sh.pcx.ashlar.inventories.internal.service.DeathRestoreService.Result
@@ -13,6 +15,7 @@ import sh.pcx.ashlar.inventories.internal.storage.LoadResult
 
 /**
  * A player's own inventories (`self-service` in config.yml):
+ * - `/ashinv mine`: the menu of everything a player can do with their own inventories.
  * - `/ashinv mine view <group>`: look at what they have stored in another group (read-only menu).
  * - `/ashinv mine death`: get back what they lost at their last death (see [DeathRestoreService]).
  */
@@ -41,6 +44,7 @@ class MineCommand : Subcommand {
                 }
                 restoreDeath(plugin, player)
             }
+            null -> withContext(plugin.dispatcherFor(player)) { MineGUI(plugin, player).open(player) }
             else -> usage(plugin, player)
         }
         return true
@@ -49,14 +53,10 @@ class MineCommand : Subcommand {
     private fun usage(plugin: PluginContext, player: Player): Boolean {
         val messages = plugin.serviceManager.messageService
         messages.send(player, "self-view-usage")
-        messages.sendRaw(player, "self-view-groups", "groups" to otherGroups(plugin, player).joinToString(", "))
+        messages.sendRaw(player, "self-view-groups", "groups" to MineGUI.otherGroups(plugin, player).joinToString(", "))
         return true
     }
 
-    private fun otherGroups(plugin: PluginContext, player: Player): List<String> {
-        val current = plugin.serviceManager.inventoryService.getCurrentGroup(player)
-        return plugin.serviceManager.groupService.getAllGroups().map { it.name }.filter { it != current }.sorted()
-    }
 
     private suspend fun view(plugin: PluginContext, player: Player, groupName: String) {
         val messages = plugin.serviceManager.messageService
@@ -90,7 +90,7 @@ class MineCommand : Subcommand {
                 return@withContext
             }
             if (player.gameMode == GameMode.CREATIVE) return@withContext messages.send(player, "self-view-creative")
-            val title = messages.getFor(player, "self-view-title", "group" to group.name)
+            val title = Words.of("self-view-title", "group" to group.name)
             SelfViewGUI(plugin, title, data).open(player)
         }
     }
@@ -110,6 +110,7 @@ class MineCommand : Subcommand {
             Result.NO_ECONOMY -> messages.send(player, "self-death-no-economy")
             Result.CANNOT_PAY -> messages.send(player, "self-death-cannot-pay", "cost" to cost)
             Result.NOTHING_LEFT -> messages.send(player, "self-death-nothing-left")
+            Result.NOT_RECORDED -> messages.send(player, "self-death-not-recorded")
             Result.RESTORED -> {
                 messages.send(player, "self-death-restored", "count" to value)
                 if (outcome.cost > 0) messages.sendRaw(player, "self-death-paid", "cost" to cost)
@@ -125,7 +126,7 @@ class MineCommand : Subcommand {
         return when (args.size) {
             1 -> listOf("view", "death").filter { it.startsWith(args[0], ignoreCase = true) }
             2 -> if (args[0].equals("view", ignoreCase = true)) {
-                otherGroups(plugin, player).filter { it.startsWith(args[1], ignoreCase = true) }
+                MineGUI.otherGroups(plugin, player).filter { it.startsWith(args[1], ignoreCase = true) }
             } else emptyList()
             else -> emptyList()
         }

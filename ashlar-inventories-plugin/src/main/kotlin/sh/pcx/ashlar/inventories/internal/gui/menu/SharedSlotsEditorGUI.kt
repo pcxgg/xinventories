@@ -1,5 +1,8 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.Shade
+import sh.pcx.mortar.menus.SlotClick
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.util.Labels
 import sh.pcx.ashlar.inventories.internal.config.SharedSlotConfigEntry
@@ -12,15 +15,8 @@ import sh.pcx.ashlar.inventories.internal.model.SharedSlotEntry
 import sh.pcx.ashlar.inventories.internal.model.SharedSlotsConfig
 import sh.pcx.ashlar.inventories.internal.model.SlotMode
 import sh.pcx.ashlar.inventories.internal.util.Logging
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.event.inventory.ClickType
-import org.bukkit.event.inventory.InventoryCloseEvent
-import org.bukkit.inventory.Inventory
-import sh.pcx.ashlar.inventories.internal.platform.lore
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * GUI for editing shared inventory slots configuration.
@@ -37,7 +33,7 @@ class SharedSlotsEditorGUI(
     plugin: PluginContext
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-shared-title"),
+    Words.of("gui-shared-title"),
     54
 ) {
     // Working copy of shared slots config for editing (using internal model)
@@ -108,7 +104,7 @@ class SharedSlotsEditorGUI(
                 togglePreset(0..8)
                 hasChanges = true
                 setupItems()
-                refreshInventory()
+                redraw()
             }
             .build()
         )
@@ -122,7 +118,7 @@ class SharedSlotsEditorGUI(
                 togglePreset(36..39)
                 hasChanges = true
                 setupItems()
-                refreshInventory()
+                redraw()
             }
             .build()
         )
@@ -136,7 +132,7 @@ class SharedSlotsEditorGUI(
                 togglePreset(0..40)
                 hasChanges = true
                 setupItems()
-                refreshInventory()
+                redraw()
             }
             .build()
         )
@@ -152,7 +148,7 @@ class SharedSlotsEditorGUI(
                 }
                 hasChanges = true
                 setupItems()
-                refreshInventory()
+                redraw()
             }
             .build()
         )
@@ -174,10 +170,10 @@ class SharedSlotsEditorGUI(
             .onClick { event ->
                 if (hasChanges) {
                     saveChanges()
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     messages.sendRaw(player, "gui-shared-saved")
                     setupItems()
-                    refreshInventory()
+                    redraw()
                 }
             }
             .build()
@@ -193,15 +189,15 @@ class SharedSlotsEditorGUI(
                 workingConfig = plugin.configManager.mainConfig.sharedSlots.toSharedSlotsConfig()
                 loadCurrentConfig()
                 setupItems()
-                refreshInventory()
-                val player = event.whoClicked as Player
+                redraw()
+                val player = event.player
                 messages.sendRaw(player, "gui-conditions-discarded")
             }
             .build()
         )
 
         // Close button
-        setItem(53, GUIComponents.closeButton(messages))
+        setItem(53, GUIComponents.closeButton())
     }
 
     private fun createEnabledToggle(): GUIItem {
@@ -213,20 +209,20 @@ class SharedSlotsEditorGUI(
                 workingConfig = workingConfig.copy(enabled = !workingConfig.enabled)
                 hasChanges = true
                 setupItems()
-                refreshInventory()
+                redraw()
             }
             .build()
     }
 
     private fun setupMainInventorySlots() {
         for ((guiSlot, invSlot) in mainInventorySlots) {
-            setItem(guiSlot, createSlotButton(invSlot, messages.getRaw("gui-shared-inv-slot").replace("{slot}", (invSlot - 8).toString())))
+            setItem(guiSlot, createSlotButton(invSlot, messages.get("gui-shared-inv-slot", "slot" to (invSlot - 8))))
         }
     }
 
     private fun setupHotbarSlots() {
         for ((guiSlot, invSlot) in hotbarSlots) {
-            setItem(guiSlot, createSlotButton(invSlot, messages.getRaw("gui-shared-hotbar-slot").replace("{slot}", (invSlot + 1).toString())))
+            setItem(guiSlot, createSlotButton(invSlot, messages.get("gui-shared-hotbar-slot", "slot" to (invSlot + 1))))
         }
     }
 
@@ -251,7 +247,7 @@ class SharedSlotsEditorGUI(
         )
     }
 
-    private fun createSlotButton(invSlot: Int, name: String, forceMaterial: Material? = null): GUIItem {
+    private fun createSlotButton(invSlot: Int, name: Words, forceMaterial: Material? = null): GUIItem {
         val isShared = workingConfig.isSharedSlot(invSlot)
         val mode = slotModes[invSlot]
 
@@ -263,22 +259,22 @@ class SharedSlotsEditorGUI(
         }
 
         val color = when {
-            !isShared -> NamedTextColor.GRAY
-            mode == SlotMode.LOCK -> NamedTextColor.RED
-            mode == SlotMode.SYNC -> NamedTextColor.BLUE
-            else -> NamedTextColor.GREEN
+            !isShared -> Shade.GRAY
+            mode == SlotMode.LOCK -> Shade.RED
+            mode == SlotMode.SYNC -> Shade.BLUE
+            else -> Shade.GREEN
         }
 
-        val statusText = if (isShared) messages.getRaw("gui-shared-status-shared").replace("{mode}", Labels.slotMode(messages, mode ?: SlotMode.PRESERVE))
+        val statusText = if (isShared) messages.get("gui-shared-status-shared", "mode" to Labels.slotMode(messages, mode ?: SlotMode.PRESERVE))
             else messages.getRaw("gui-shared-status-not-shared")
 
         return GUIItemBuilder()
             .material(material)
             .name(name, color)
-            .lore(messages.lines("gui-shared-lore-status-left-click", "status" to statusText.toString()))
+            .lore(messages.lines("gui-shared-lore-status-left-click", "status" to statusText))
             .onClick { event ->
                 when (event.click) {
-                    ClickType.RIGHT -> {
+                    SlotClick.RIGHT -> {
                         // Cycle through modes
                         if (isShared) {
                             val modes = SlotMode.entries.toTypedArray()
@@ -303,7 +299,7 @@ class SharedSlotsEditorGUI(
                 rebuildWorkingConfig()
                 hasChanges = true
                 setupItems()
-                refreshInventory()
+                redraw()
             }
             .build()
     }
@@ -376,27 +372,8 @@ class SharedSlotsEditorGUI(
         Logging.info("Saved shared slots configuration")
     }
 
-    private fun refreshInventory() {
-        val inv = inventory ?: return
-        for (i in 0 until size) {
-            val guiItem = items[i]
-            inv.setItem(i, guiItem?.itemStack)
-        }
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
-    }
-
-    override fun onClose(event: InventoryCloseEvent) {
+    override fun onClose(player: Player) {
         if (hasChanges) {
-            val player = event.player as? Player ?: return
             messages.sendRaw(player, "gui-shared-unsaved-close")
         }
     }

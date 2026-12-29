@@ -1,253 +1,177 @@
 package sh.pcx.ashlar.inventories.internal.gui
 
+import org.bukkit.entity.Player
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.util.Logging
-import org.bukkit.entity.Player
-import org.bukkit.event.EventHandler
-import org.bukkit.event.EventPriority
-import org.bukkit.event.Listener
-import org.bukkit.event.inventory.InventoryAction
-import org.bukkit.event.inventory.InventoryClickEvent
-import org.bukkit.event.inventory.InventoryCloseEvent
-import org.bukkit.event.inventory.InventoryDragEvent
-import org.bukkit.event.player.AsyncPlayerChatEvent
-import org.bukkit.inventory.Inventory
-import java.util.*
+import sh.pcx.mortar.bukkit.menus.BukkitMenus
+import sh.pcx.mortar.menus.CloseReason
+import sh.pcx.mortar.menus.Confirmation
+import sh.pcx.mortar.menus.Form
+import sh.pcx.mortar.menus.FormValues
+import sh.pcx.mortar.menus.MenuRequest
+import sh.pcx.mortar.menus.MenuResult
+import sh.pcx.mortar.menus.input.OptionInput
+import sh.pcx.mortar.menus.input.TextInput
+import sh.pcx.mortar.menus.plan.ChestPlan
+import sh.pcx.mortar.menus.plan.PlanEvent
+import sh.pcx.mortar.menus.session.MenuSession
+import java.time.Duration
+import java.util.Optional
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Manages GUI instances and handles inventory events.
+ * Shows the plugin's menus through Mortar, which draws them, cancels every click and drag in them
+ * and closes them. A player keeps one Mortar session from menu to menu, so the next menu replaces
+ * the chest in place and the mouse stays where it is.
  */
-class GUIManager(private val plugin: PluginContext) : Listener {
+class GUIManager(private val plugin: PluginContext, private val menus: () -> BukkitMenus) {
 
-    private val openGUIs = ConcurrentHashMap<UUID, GUI>()
-    private val openInventories = ConcurrentHashMap<UUID, Inventory>()
-    private val chatInputHandlers = ConcurrentHashMap<UUID, (String) -> Unit>()
+    private class Open(val gui: AbstractGUI, val session: MenuSession)
 
-    fun initialize() {
-        plugin.plugin.server.pluginManager.registerEvents(this, plugin.plugin)
-        Logging.debug("GUIManager initialized and events registered")
+    private val open = ConcurrentHashMap<UUID, Open>()
+
+    /** The inventory editors: the one kind of menu in which items really move. */
+    val editors = Editors(plugin)
+
+    /** Shows [gui] to [player] in place of whatever menu they have open. */
+    fun open(player: Player, gui: AbstractGUI) = onThreadOf(player) {
+        if (!player.isOnline) return@onThreadOf
+        val before = open[player.uniqueId]?.takeIf { it.session.open() }
+        val now = Open(gui, before?.session ?: menus().sessions().begin(player.uniqueId))
+        open[player.uniqueId] = now
+        if (before != null && before.gui !== gui) left(before.gui, player)
+        show(player, now)
     }
 
-    /**
-     * Opens a GUI for a player.
-     */
-    fun open(player: Player, gui: GUI) {
-        Logging.debug("Opening GUI ${gui.javaClass.simpleName} for ${player.name}")
-
-        // Create the inventory first
-        val inventory = gui.createInventory(player)
-
-        // Track the GUI BEFORE opening the inventory
-        openGUIs[player.uniqueId] = gui
-        openInventories[player.uniqueId] = inventory
-
-        // Open for player - this may trigger InventoryCloseEvent for any previous inventory
-        player.openInventory(inventory)
-
-        Logging.debug("GUI opened, tracking ${openGUIs.size} GUIs")
+    /** Draws [gui] again for everyone who has it open. */
+    fun redraw(gui: AbstractGUI) {
+        open.forEach { (id, shown) ->
+            if (shown.gui !== gui) return@forEach
+            val player = plugin.plugin.server.getPlayer(id) ?: return@forEach
+            onThreadOf(player) { if (open[id] === shown) show(player, shown) }
+        }
     }
 
-    /**
-     * Closes any GUI the player has open.
-     */
+    /** Closes the menu [player] has open, if any. */
     fun close(player: Player) {
-        openGUIs.remove(player.uniqueId)
-        openInventories.remove(player.uniqueId)
+        open[player.uniqueId]?.session?.close(CloseReason.PLUGIN)
     }
 
-    /**
-     * Gets the GUI a player has open, if any.
-     */
-    fun getOpenGUI(player: Player): GUI? = openGUIs[player.uniqueId]
+    /** The menu [player] has open, if any. */
+    fun getOpenGUI(player: Player): AbstractGUI? = open[player.uniqueId]?.gui
 
-    /**
-     * Checks if a player has a GUI open.
-     */
-    fun hasGUIOpen(player: Player): Boolean = openGUIs.containsKey(player.uniqueId)
-
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = false)
-    fun onInventoryClick(event: InventoryClickEvent) {
-        val player = event.whoClicked as? Player ?: return
-
-        // Identify our GUI from the TOP inventory's holder. This identity is intrinsic to the
-        // inventory, so it stays correct even when the tracking maps are out of sync (after a
-        // reload, during navigation, or on rapid re-open) - which is what previously let items
-        // leak out with no handler firing.
-        // event.inventory is the view's top inventory (InventoryView itself changed shape in 1.21)
-        val top = event.inventory
-        val holder = top.holder as? XInvGuiHolder ?: return
-        val gui = holder.gui
-        val editable = gui.editableSlots()
-        val action = event.action
-
-        // Two actions can pull items out of the GUI no matter which slot was clicked: a
-        // double-click gathers matching stacks from both inventories, and a creative middle-click
-        // clones whatever is under the cursor. Neither has a legitimate use in any of our GUIs.
-        if (action == InventoryAction.COLLECT_TO_CURSOR || action == InventoryAction.CLONE_STACK) {
-            deny(event)
-            return
-        }
-
-        val clicked = event.clickedInventory
-        if (clicked == null) {
-            // Click outside the window: drops whatever is on the cursor. The cursor can only hold
-            // the player's own items, or items from an editable slot the admin is deliberately
-            // discarding, so this is fine for an editor and pointless for a read-only menu.
-            if (editable.isEmpty()) deny(event)
-            return
-        }
-
-        if (clicked != top) {
-            // The player's own inventory. Rearranging it is allowed (it is what lets an admin
-            // pick an item up to drop into an editor or onto the restriction hopper), but a
-            // shift-click would push the item into the GUI, which only an editor may accept.
-            if (action == InventoryAction.MOVE_TO_OTHER_INVENTORY) {
-                if (editable.isEmpty()) {
-                    deny(event)
-                } else {
-                    scheduleChanged(gui, player)
-                }
-            }
-            return
-        }
-
-        val slot = event.rawSlot
-        if (slot in editable) {
-            // A real item slot of an editor: let vanilla move things, then tell the GUI.
-            scheduleChanged(gui, player)
-            return
-        }
-
-        // A button or display item. Cancel ALL clicks unconditionally and FIRST, before any further
-        // branching. Shift-click, number-key swaps, drops and plain pickups must never move it.
-        deny(event)
-
-        // Pure item-move actions are never treated as a button activation.
-        if (action == InventoryAction.MOVE_TO_OTHER_INVENTORY ||
-            action == InventoryAction.HOTBAR_SWAP ||
-            action == InventoryAction.HOTBAR_MOVE_AND_READD) {
-            return
-        }
-
-        // Let the GUI handle the click for its logic
-        try {
-            gui.onClick(event)
-        } catch (e: Exception) {
-            Logging.error("Error handling GUI click for ${player.name}", e)
-        }
+    private fun show(player: Player, shown: Open) {
+        val drawing = shown.gui.draw(player)
+        val stamp = shown.session.stamp()
+        shown.session.show(
+            ChestPlan(stamp, drawing.title, drawing.rows, drawing.icons, drawing.buttons, emptySet(), Optional.empty())
+        ) { event -> heard(player, shown, event) }
     }
 
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = false)
-    fun onInventoryDrag(event: InventoryDragEvent) {
-        val player = event.whoClicked as? Player ?: return
-        val top = event.inventory
-        val holder = top.holder as? XInvGuiHolder ?: return
-        val editable = holder.gui.editableSlots()
-
-        // A drag may touch the player's own slots and an editor's item slots; anything that would
-        // land on a button or display item cancels the whole drag.
-        val touchesGui = event.rawSlots.any { it < top.size }
-        val allowed = event.rawSlots.all { it >= top.size || it in editable }
-        if (!allowed) {
-            deny(event)
-            return
-        }
-        if (touchesGui) scheduleChanged(holder.gui, player)
-    }
-
-    private fun deny(event: org.bukkit.event.Cancellable) {
-        event.isCancelled = true
-        if (event is InventoryClickEvent) event.result = org.bukkit.event.Event.Result.DENY
-        if (event is InventoryDragEvent) event.result = org.bukkit.event.Event.Result.DENY
-    }
-
-    /** The inventory only reflects a vanilla click after the event, so notify on the next tick. */
-    private fun scheduleChanged(gui: GUI, player: Player) {
-        plugin.scheduler.runForEntity(player, null) {
-            try {
-                gui.onEditableSlotsChanged(player)
+    /** On the player's thread. */
+    private fun heard(player: Player, shown: Open, event: PlanEvent) {
+        when (event) {
+            is PlanEvent.SlotClicked -> try {
+                shown.gui.press(player, event.slot, event.click)
             } catch (e: Exception) {
-                Logging.error("Error handling GUI edit for ${player.name}", e)
+                Logging.error("Error in ${shown.gui.javaClass.simpleName}, slot ${event.slot}, for ${player.name}", e)
             }
+            is PlanEvent.Closed -> if (open.remove(player.uniqueId, shown)) left(shown.gui, player)
+            is PlanEvent.Failed -> {
+                Logging.error("Could not show ${shown.gui.javaClass.simpleName} to ${player.name}", event.error)
+                shown.session.close(CloseReason.PLUGIN)
+            }
+            else -> Unit
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = false)
-    fun onInventoryClose(event: InventoryCloseEvent) {
-        val player = event.player as? Player ?: return
-
-        // Resolve the GUI from the closing inventory's own holder (robust to tracking desync).
-        val holder = event.inventory.holder as? XInvGuiHolder ?: return
-
-        // Only clear tracking if it still points at the inventory being closed. During navigation
-        // (opening GUI B over GUI A), A's close fires *after* tracking already points at B - we must
-        // not clear B's entry here.
-        if (openInventories[player.uniqueId] == event.inventory) {
-            openGUIs.remove(player.uniqueId)
-            openInventories.remove(player.uniqueId)
-        }
-
-        // Always notify the GUI that actually closed.
+    private fun left(gui: AbstractGUI, player: Player) {
         try {
-            holder.gui.onClose(event)
+            gui.onClose(player)
         } catch (e: Exception) {
-            Logging.error("Error handling GUI close for ${player.name}", e)
+            Logging.error("Error closing ${gui.javaClass.simpleName} for ${player.name}", e)
         }
-
-        Logging.debug { "GUI closed for ${player.name}, tracking ${openGUIs.size} GUIs" }
     }
 
+    // ---- questions ------------------------------------------------------------------------------
+
+    /** What a yes or no question of the plugin says. */
+    class Question(val id: String, val title: Words, val body: Words, val yes: Words, val no: Words)
+
     /**
-     * Registers a chat input handler for a player.
-     * The handler will be called with the player's next chat message.
+     * Asks [player] a yes or no question, as a dialog where their client has them. [answer] runs on
+     * their thread; closing the question is no. Nothing runs when they left, or when something else
+     * took the question off their screen.
      */
-    fun registerChatInput(player: Player, handler: (String) -> Unit) {
-        chatInputHandlers[player.uniqueId] = handler
-        Logging.debug("Registered chat input handler for ${player.name}")
+    fun confirm(player: Player, question: Question, answer: (Boolean) -> Unit) = onThreadOf(player) {
+        val text = { Writing(plugin.serviceManager.messageService, player) }
+        val request = Confirmation(
+            Optional.of("$ID:${question.id}"), text().text(question.title), text().lines(question.body), text().text(question.yes),
+            text().text(question.no), Optional.empty(), ANSWER_TIME
+        )
+        request(player, request) { result -> if (result is MenuResult.Submitted) answer(result.value) }
     }
 
-    /**
-     * Cancels any pending chat input handler for a player.
-     */
-    fun cancelChatInput(player: Player) {
-        chatInputHandlers.remove(player.uniqueId)
-    }
+    /** What a form of the plugin asks for. */
+    class Questions(val id: String, val title: Words, val body: Words?, val fields: List<Field>)
 
     /**
-     * Checks if a player has a chat input handler registered.
+     * Asks [player] to fill in [form]. [answer] runs on their thread, with null when they closed it
+     * without an answer; not at all when they left or something else took it off their screen.
      */
-    fun hasChatInput(player: Player): Boolean = chatInputHandlers.containsKey(player.uniqueId)
-
-    // NOTE: We intentionally use the deprecated AsyncPlayerChatEvent rather than Paper's
-    // AsyncChatEvent. Ashlar Inventories supports Spigot as well, where AsyncChatEvent does not exist;
-    // AsyncPlayerChatEvent is the only chat event available on both platforms and is still present
-    // (deprecated) in paper-api 26.1.2.
-    @Suppress("DEPRECATION")
-    @EventHandler(priority = EventPriority.LOWEST)
-    fun onPlayerChat(event: AsyncPlayerChatEvent) {
-        val handler = chatInputHandlers.remove(event.player.uniqueId) ?: return
-
-        // Cancel the chat event so the message isn't broadcast
-        event.isCancelled = true
-
-        // Run the handler on the player's thread (chat arrives off-thread)
-        plugin.scheduler.runForEntity(event.player, null) {
-            try {
-                handler(event.message)
-            } catch (e: Exception) {
-                Logging.error("Error in chat input handler for ${event.player.name}", e)
+    fun ask(player: Player, form: Questions, answer: (FormValues?) -> Unit) = onThreadOf(player) {
+        val text = { Writing(plugin.serviceManager.messageService, player) }
+        val inputs = form.fields.map { field ->
+            val label = text().text(field.label)
+            if (field.options.isNotEmpty()) {
+                OptionInput.of(field.key, label, field.options.map { (id, name) -> OptionInput.Option(id, text().text(name)) }, null)
+            } else {
+                TextInput.builder(field.key, label).maxLength(field.maxLength).initial(field.initial.take(field.maxLength))
+                    .apply { if (field.required) required() }.build()
+            }
+        }
+        val request = Form(
+            Optional.of("$ID:${form.id}"), text().text(form.title), form.body?.let { text().lines(it) } ?: emptyList(), inputs,
+            text().text(Words.of("gui-confirm")), Optional.of(text().text(Words.of("gui-cancel"))), Optional.empty(), ANSWER_TIME
+        )
+        request(player, request) { result ->
+            when (result) {
+                is MenuResult.Submitted -> answer(result.value)
+                is MenuResult.TimedOut -> answer(null)
+                is MenuResult.Cancelled -> if (result.reason in ASKED_OUT) answer(null)
+                else -> Unit
             }
         }
     }
 
-    fun shutdown() {
-        // Close all open GUIs
-        openGUIs.keys.toList().forEach { uuid ->
-            plugin.plugin.server.getPlayer(uuid)?.closeInventory()
+    /** The menu that asks is not told it closed: it comes back with the answer. */
+    private fun <V : Any> request(player: Player, request: MenuRequest<V>, answered: (MenuResult<V>) -> Unit) {
+        open.remove(player.uniqueId)
+        menus().ask(player, request).thenOnPlayer { result ->
+            if (result is MenuResult.Unavailable) {
+                Logging.warning("Could not ask ${player.name} ${request.id().orElse("")}: ${result.detail}")
+                plugin.serviceManager.messageService.sendRaw(player, "gui-load-failed")
+            }
+            if (player.isOnline) answered(result)
         }
-        openGUIs.clear()
-        openInventories.clear()
-        chatInputHandlers.clear()
+    }
+
+    private fun onThreadOf(player: Player, task: () -> Unit) {
+        if (plugin.scheduler.isOwnedByCurrentThread(player)) task() else plugin.scheduler.runForEntity(player, null) { task() }
+    }
+
+    private companion object {
+        const val ID = "ashinv"
+
+        /** The player closed the form themselves. */
+        val ASKED_OUT = setOf(CloseReason.ESCAPE, CloseReason.BUTTON, CloseReason.CANCEL_WORD)
+        val ANSWER_TIME: Duration = Duration.ofMinutes(5)
     }
 }
+
+/** One thing a form asks for: typed text, or one of [options] (id and words) when there are any. */
+class Field(
+    val key: String, val label: Words, val maxLength: Int = 64, val initial: String = "", val required: Boolean = true,
+    val options: List<Pair<String, Words>> = emptyList()
+)

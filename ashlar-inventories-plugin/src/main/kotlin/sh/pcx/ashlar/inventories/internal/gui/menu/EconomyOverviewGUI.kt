@@ -1,12 +1,10 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.Shade
 import kotlinx.coroutines.launch
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.inventory.Inventory
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
@@ -15,7 +13,6 @@ import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import java.text.NumberFormat
 import java.util.Locale
 import java.util.UUID
-import sh.pcx.ashlar.inventories.internal.platform.lore
 
 /**
  * Economy overview GUI showing per-group balance totals and leaderboards.
@@ -33,8 +30,8 @@ class EconomyOverviewGUI(
     private var currentPage: Int = 0
 ) : AbstractGUI(
     plugin,
-    if (selectedGroup != null) plugin.serviceManager.messageService.get("gui-economy-title-group", "group" to selectedGroup)
-    else plugin.serviceManager.messageService.get("gui-economy-title"),
+    if (selectedGroup != null) Words.of("gui-economy-title-group", "group" to selectedGroup)
+    else Words.of("gui-economy-title"),
     54
 ) {
     companion object {
@@ -111,7 +108,7 @@ class EconomyOverviewGUI(
             .build()
         )
 
-        setItem(4, 4, GUIComponents.closeButton(messages))
+        setItem(4, 4, GUIComponents.closeButton())
     }
 
     private fun setupItems() {
@@ -132,8 +129,8 @@ class EconomyOverviewGUI(
         setItem(0, 4, GUIItemBuilder()
             .material(Material.GOLD_BLOCK)
             .name(messages.get("gui-economy-total-economy-value"))
-            .lore(Component.text(formatCurrency(totalEconomyValue), NamedTextColor.YELLOW))
-            .lore(messages.lines("gui-economy-group-count", "count" to groupTotals.size.toString()))
+            .lore(Words.plain(formatCurrency(totalEconomyValue)).or(Shade.YELLOW))
+            .lore(messages.lines("gui-economy-group-count", "count" to groupTotals.size))
             .build()
         )
 
@@ -154,11 +151,11 @@ class EconomyOverviewGUI(
 
             setItem(slot, GUIItemBuilder()
                 .material(material)
-                .name(Component.text(group, NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false))
-                .lore(messages.get("gui-economy-total").append(Component.text(formatCurrency(total), healthColor)))
+                .name(Words.plain(group).or(Shade.AQUA))
+                .lore(messages.get("gui-economy-total") + Words.plain(formatCurrency(total)).or(healthColor))
                 .lore(messages.lines("gui-economy-click-leaderboard"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     EconomyOverviewGUI(plugin, group, 0).open(player)
                 }
                 .build()
@@ -169,9 +166,9 @@ class EconomyOverviewGUI(
         // Economy health indicator
         val wealthDistribution = calculateWealthDistribution()
         val healthColor = when {
-            wealthDistribution < 0.3 -> NamedTextColor.GREEN
-            wealthDistribution < 0.6 -> NamedTextColor.YELLOW
-            else -> NamedTextColor.RED
+            wealthDistribution < 0.3 -> Shade.GREEN
+            wealthDistribution < 0.6 -> Shade.YELLOW
+            else -> Shade.RED
         }
         val healthText = when {
             wealthDistribution < 0.3 -> messages.get("gui-economy-health-balanced")
@@ -182,7 +179,7 @@ class EconomyOverviewGUI(
         setItem(4, 4, GUIItemBuilder()
             .material(Material.HEART_OF_THE_SEA)
             .name(messages.get("gui-economy-economy-health"))
-            .lore(healthText.colorIfAbsent(healthColor))
+            .lore(healthText.or(healthColor))
             .lore(messages.lines("gui-economy-gini", "gini" to String.format("%.2f", wealthDistribution)))
             .build()
         )
@@ -194,9 +191,9 @@ class EconomyOverviewGUI(
 
         setItem(0, 4, GUIItemBuilder()
             .material(Material.GOLD_INGOT)
-            .name(Component.text(selectedGroup!!, NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false))
-            .lore(messages.get("gui-economy-total").append(Component.text(formatCurrency(groupTotal), NamedTextColor.YELLOW)))
-            .lore(messages.lines("gui-economy-player-count", "count" to topPlayers.size.toString()))
+            .name(Words.plain(selectedGroup!!).or(Shade.GOLD))
+            .lore(messages.get("gui-economy-total") + Words.plain(formatCurrency(groupTotal)).or(Shade.YELLOW))
+            .lore(messages.lines("gui-economy-player-count", "count" to topPlayers.size))
             .build()
         )
 
@@ -215,10 +212,10 @@ class EconomyOverviewGUI(
             }
 
             val rankColor = when (rank) {
-                1 -> NamedTextColor.GOLD
-                2 -> NamedTextColor.GRAY
-                3 -> NamedTextColor.GOLD
-                else -> NamedTextColor.WHITE
+                1 -> Shade.GOLD
+                2 -> Shade.GRAY
+                3 -> Shade.GOLD
+                else -> Shade.WHITE
             }
             val rankMaterial = when (rank) {
                 1 -> Material.GOLD_NUGGET
@@ -229,8 +226,8 @@ class EconomyOverviewGUI(
 
             setItem(slot, GUIItemBuilder()
                 .material(rankMaterial)
-                .name(messages.get("gui-economy-rank", "rank" to rank.toString(), "player" to name).colorIfAbsent(rankColor))
-                .lore(Component.text(formatCurrency(balance), NamedTextColor.GREEN))
+                .name(messages.get("gui-economy-rank", "rank" to rank, "player" to name).or(rankColor))
+                .lore(Words.plain(formatCurrency(balance)).or(Shade.GREEN))
                 .build()
             )
             slot++
@@ -241,14 +238,10 @@ class EconomyOverviewGUI(
     private fun setupNavigation() {
         // Back button
         if (selectedGroup != null) {
-            setItem(5, 0, GUIComponents.backButton(messages) {
-                // Handled in onClick
-            }.let { item ->
-                GUIItem(item.itemStack) { event ->
-                    val player = event.whoClicked as Player
+            setItem(5, 0, GUIComponents.backButton { event ->
+                    val player = event.player
                     EconomyOverviewGUI(plugin, null, 0).open(player)
-                }
-            })
+                })
         }
 
         // Refresh
@@ -257,7 +250,7 @@ class EconomyOverviewGUI(
             .name(messages.get("gui-economy-refresh"))
             .lore(messages.lines("gui-economy-refresh-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 EconomyOverviewGUI(plugin, selectedGroup, currentPage).open(player)
             }
             .build()
@@ -267,50 +260,42 @@ class EconomyOverviewGUI(
             // Page info
             setItem(5, 4, GUIItemBuilder()
                 .material(Material.BOOK)
-                .name(messages.get("gui-economy-page-of", "page" to (currentPage + 1).toString(), "pages" to totalPages.toString()))
-                .lore(messages.lines("gui-economy-page-of-lore", "count" to topPlayers.size.toString()))
+                .name(messages.get("gui-economy-page-of", "page" to (currentPage + 1), "pages" to totalPages))
+                .lore(messages.lines("gui-economy-page-of-lore", "count" to topPlayers.size))
                 .build()
             )
 
             // Previous page
             if (currentPage > 0) {
-                setItem(5, 3, GUIComponents.previousPageButton(messages, currentPage + 1) {
-                    // Handled below
-                }.let { item ->
-                    GUIItem(item.itemStack) { event ->
-                        val player = event.whoClicked as Player
+                setItem(5, 3, GUIComponents.previousPageButton(currentPage + 1) { event ->
+                        val player = event.player
                         EconomyOverviewGUI(plugin, selectedGroup, currentPage - 1).open(player)
-                    }
-                })
+                    })
             }
 
             // Next page
             if (currentPage < totalPages - 1) {
-                setItem(5, 5, GUIComponents.nextPageButton(messages, currentPage + 1) {
-                    // Handled below
-                }.let { item ->
-                    GUIItem(item.itemStack) { event ->
-                        val player = event.whoClicked as Player
+                setItem(5, 5, GUIComponents.nextPageButton(currentPage + 1) { event ->
+                        val player = event.player
                         EconomyOverviewGUI(plugin, selectedGroup, currentPage + 1).open(player)
-                    }
-                })
+                    })
             }
         }
 
         // Close button
-        setItem(5, 8, GUIComponents.closeButton(messages))
+        setItem(5, 8, GUIComponents.closeButton())
     }
 
     private fun formatCurrency(amount: Double): String {
         return CURRENCY_FORMAT.format(amount)
     }
 
-    private fun getEconomyHealthColor(total: Double): NamedTextColor {
+    private fun getEconomyHealthColor(total: Double): Shade {
         return when {
-            total < 1000 -> NamedTextColor.WHITE
-            total < 100000 -> NamedTextColor.GREEN
-            total < 1000000 -> NamedTextColor.YELLOW
-            else -> NamedTextColor.GOLD
+            total < 1000 -> Shade.WHITE
+            total < 100000 -> Shade.GREEN
+            total < 1000000 -> Shade.YELLOW
+            else -> Shade.GOLD
         }
     }
 
@@ -344,15 +329,5 @@ class EconomyOverviewGUI(
         }
 
         return sumDifferences / (2 * n * n * mean)
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
     }
 }

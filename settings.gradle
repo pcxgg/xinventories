@@ -14,11 +14,35 @@
 // -PpcxTestKit=false leaves the kit out, -PpcxTestKit=true insists on it (the build stops without a
 // token), and -PpcxTestKit=local takes the kit's groups from mavenLocal (publishToMavenLocal from a
 // live plugwright checkout) and links the e2e runner to that checkout's runner-package
-// (-PpcxKitDir=<checkout>, by default ../plugwright): gradle/e2e.gradle.
+// (-PpcxKitDir=<checkout>, by default ../plugwright): ashlar-inventories-plugin/e2e.gradle.
 //
 // Defined inside pluginManagement, which runs before the rest of this file and cannot see its
-// variables, and shared through gradle.ext with build.gradle and velocity-companion.
+// variables, and shared through gradle.ext with the modules' build files and velocity-companion.
+//
+// Mortar (sh.pcx.mortar: the convention plugin and the library modules) is PRIVATE and comes from a
+// Maven folder on this machine, -PmortarRepo=<dir>, by default ../harness/m2-mortar; nothing else comes
+// from there and sh.pcx.mortar from nowhere else. ../harness/m2-mortar-refresh.sh [ref] builds that
+// folder again from ../mortar (its BUILT-FROM file names the commit). CI is local-only: without the
+// folder nothing builds.
 pluginManagement {
+    def mortarDir = new File(providers.gradleProperty('mortarRepo').getOrElse(new File(rootDir, '../harness/m2-mortar').path))
+    if (!new File(mortarDir, 'sh/pcx/mortar').isDirectory()) {
+        throw new GradleException("Mortar is not in ${mortarDir}: run ../harness/m2-mortar-refresh.sh, or set -PmortarRepo=<Maven folder>")
+    }
+    def mortarRepository = { RepositoryHandler repos ->
+        repos.maven {
+            name = 'mortar'
+            url = mortarDir.toURI()
+            content { includeGroupByRegex 'sh\\.pcx\\.mortar.*' }
+        }
+    }
+    gradle.ext.mortarRepository = mortarRepository
+    plugins {
+        id 'org.jetbrains.kotlin.jvm' version '2.5.0'
+        id 'org.jetbrains.kotlin.plugin.serialization' version '2.5.0'
+        id 'com.google.devtools.ksp' version '2.3.15'
+        id 'sh.pcx.mortar' version providers.gradleProperty('mortarVersion').getOrElse('0.4.4-SNAPSHOT')
+    }
     def kitVersion = '3.2.0-pcx.1'
     def kitWanted = providers.gradleProperty('pcxTestKit').getOrNull()
     def pcxToken = providers.environmentVariable('PCX_REPO_TOKEN').getOrNull() ?: providers.gradleProperty('pcxPassword').getOrNull()
@@ -34,6 +58,7 @@ pluginManagement {
 
     // The groups only the kit's repository may serve. exclusiveContent both ways: these groups never
     // come from any other repository, and that repository serves nothing else.
+    // (Mortar's group never comes from a public repository either: excluded below.)
     def kitGroups = ['io.github.drownek', 'io.github.drownek.plugwright', 'org.mockbukkit.mockbukkit']
     def pcxRepo = { RepositoryHandler repos, String name, String path ->
         repos.maven {
@@ -59,7 +84,7 @@ pluginManagement {
             }
             added << repos.mavenCentral()
         }
-        added.each { repo -> repo.content { kitGroups.each { excludeGroup it } } }
+        added.each { repo -> repo.content { kitGroups.each { excludeGroup it }; excludeGroupByRegex 'sh\\.pcx\\.mortar.*' } }
     }
     // A build's repositories (plugins: also the Plugin Portal, for the buildscript classpath): the
     // kit's groups only from repo.pcx.sh/private (with a token) or mavenLocal (without one, or with
@@ -71,10 +96,12 @@ pluginManagement {
             }
             filter { kitGroups.each { includeGroup it } }
         }
+        mortarRepository(repos)
         publicRepos(repos, plugins)
     }
     // The plugins {} block asks for no kit group (the kit is applied from the buildscript classpath,
     // build.gradle); Gradle refuses exclusiveContent here next to buildscript repositories.
+    mortarRepository(repositories)
     publicRepos(repositories, true)
 }
 
@@ -87,7 +114,11 @@ if (!gradle.ext.pcxTestKit) {
     logger.lifecycle("PCX test kit (plugwright ${kitVersion}) from mavenLocal and the live checkout (-PpcxTestKit=local)")
 }
 
-rootProject.name = 'xInventories'
+rootProject.name = 'Ashlar-Inventories'
+
+// The plugin, and its public API for other plugins (Java, empty until the API slice fills it).
+include 'ashlar-inventories-api'
+include 'ashlar-inventories-plugin'
 
 // Optional Velocity plugin that tells the backend servers when a player switches (see its README section).
 include 'velocity-companion'

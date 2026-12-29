@@ -47,4 +47,38 @@ jar {
 }
 
 // The companion ships its plain jar (no libraries) and must load on Velocity's oldest Java, 17.
-rootProject.verifyShadedJar(project, [jarTask: 'jar', release: 17])
+def verifyCompanionJar = tasks.register('verifyCompanionJar') {
+    group = 'verification'
+    description = 'Checks the shipped jar: own classes only, compiled for Java 17'
+    def jarFile = tasks.named('jar').flatMap { it.archiveFile }
+    inputs.file(jarFile)
+    def done = layout.buildDirectory.file('verify/companion-jar.txt')
+    outputs.file(done)
+    doLast {
+        def problems = []
+        int classes = 0
+        new java.util.zip.ZipFile(jarFile.get().asFile).withCloseable { zip ->
+            zip.entries().findAll { it.name.endsWith('.class') }.each { entry ->
+                classes++
+                if (!entry.name.startsWith('sh/pcx/xinventories/velocity/')) {
+                    problems << "${entry.name}: not the companion's own class"
+                }
+                byte[] bytes = zip.getInputStream(entry).bytes
+                int major = ((bytes[6] & 0xff) << 8) | (bytes[7] & 0xff)
+                if (major > 44 + 17) {
+                    problems << "${entry.name}: compiled for Java ${major - 44}, above Java 17"
+                }
+            }
+        }
+        if (classes == 0) {
+            problems << 'the jar holds no classes'
+        }
+        if (problems) {
+            throw new GradleException("the companion jar failed its check:\n  " + problems.join('\n  '))
+        }
+        def out = done.get().asFile
+        out.parentFile.mkdirs()
+        out.text = "${classes} classes checked\n"
+    }
+}
+tasks.named('check') { dependsOn verifyCompanionJar }

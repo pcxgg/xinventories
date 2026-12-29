@@ -1,0 +1,26 @@
+// The public API other plugins compile against (sh.pcx.ashlar:ashlar-inventories-api): Java only, no
+// Kotlin, Mortar or Adventure type in a signature. Empty until the API slice fills it; that slice
+// also makes the plugin module depend on it and names the package in the plugin's mortar { apiPackage }.
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+repositories {
+    gradle.ext.pcxRepositories(delegate, false)
+}
+
+java {
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+
+publishing {
+    publications {
+        maven(MavenPublication) { from components.java }
+    }
+}

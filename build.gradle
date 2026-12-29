@@ -1,0 +1,38 @@
+// The modules:
+//   ashlar-inventories-api      the public API other plugins compile against (Java)
+//   ashlar-inventories-plugin   the plugin, on Mortar (Kotlin)
+//   velocity-companion          the optional Velocity plugin (plain Java, off Mortar)
+// Where everything resolves from, Mortar included, is settings.gradle.
+//
+// Built here:  ./gradlew build
+//   ashlar-inventories-plugin/build/libs/Ashlar-Inventories-<version>-bundled.jar   everything inside
+//   ashlar-inventories-plugin/build/libs/Ashlar-Inventories-<version>-slim.jar      Mortar and libraries downloaded
+plugins {
+    // Declared once, so every module sees the same plugin classes.
+    id 'org.jetbrains.kotlin.jvm' apply false
+    id 'org.jetbrains.kotlin.plugin.serialization' apply false
+    id 'com.google.devtools.ksp' apply false
+    id 'sh.pcx.mortar' apply false
+}
+
+allprojects {
+    group = 'sh.pcx.ashlar'
+    version = '2.0.0'
+}
+
+// Resolves every dependency the build, the tests and the jars need into the Gradle home, so those
+// tasks can then run with --offline (the checks beside a server run without the repo.pcx.sh token).
+def offlineSkip = ~/(?i).*(detekt|dokka|plugwright|e2e).*/
+allprojects { p ->
+    p.tasks.register('resolveDependencies') {
+        group = 'build setup'
+        description = 'Resolves what build, test and the jars need, so they can run --offline.'
+        notCompatibleWithConfigurationCache('resolves the project\'s configurations')
+        def confs = p.configurations
+        doLast {
+            def wanted = confs.findAll { it.canBeResolved && !(it.name ==~ offlineSkip) }
+            wanted.each { it.resolve() }
+            logger.lifecycle("${p.name}: resolved ${wanted.size()} configurations")
+        }
+    }
+}

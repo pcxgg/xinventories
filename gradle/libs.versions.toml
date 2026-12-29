@@ -1,0 +1,16 @@
+# What Mortar's convention plugin reads from the plugin's own catalog: the floor APIs mortarApi
+# compiles against (the same pins as Mortar's catalog) and JUnit for the tests.
+[versions]
+spigot-api-floor = "1.20.6-R0.1-20240613.150924-57"
+paper-api-floor = "1.20.6-R0.1-20241030.191541-127"
+paper-api-backend = "26.1.2.build.71-stable"
+junit = "6.1.3"
+
+[libraries]
+spigot-api-floor = { module = "org.spigotmc:spigot-api", version.ref = "spigot-api-floor" }
+paper-api-floor = { module = "io.papermc.paper:paper-api", version.ref = "paper-api-floor" }
+# src/paper: the oldest 26.x, never the newest (Adventure 5 descriptors)
+paper-api-backend = { module = "io.papermc.paper:paper-api", version.ref = "paper-api-backend" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }

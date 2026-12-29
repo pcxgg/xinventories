@@ -25,7 +25,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.mockbukkit.mockbukkit.MockBukkit
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.GroupSettings
 import sh.pcx.ashlar.inventories.api.model.StorageType
 import sh.pcx.ashlar.inventories.internal.config.CacheConfig
@@ -92,14 +92,14 @@ class CombinedSlotStorageTest {
 
     private fun dataFolder(name: String) = File(tempDir.toFile(), name).apply { mkdirs() }
 
-    private fun plugin(folder: File, type: StorageType, globalSeparation: Boolean = true): XInventories {
+    private fun plugin(folder: File, type: StorageType, globalSeparation: Boolean = true): MockedPlugin {
         val config = MainConfig(
             storage = StorageConfig(type = type, sqlite = SqliteConfig(file = "data/inventories.db")),
             cache = CacheConfig(enabled = true, maxSize = 100, ttlMinutes = 30, writeBehindSeconds = 0),
             // Synchronous saves: every save is on disk when savePlayerData returns.
             features = FeaturesConfig(asyncSaving = false, separateGamemodeInventories = globalSeparation)
         )
-        return mockk<XInventories>(relaxed = true) {
+        return mockk<MockedPlugin>(relaxed = true) {
             every { this@mockk.plugin } returns this@mockk
             every { this@mockk.dataFolder } returns folder
             every { configManager.mainConfig } returns config

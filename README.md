@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="images/BANNER.png" alt="xInventories" width="800">
+  <img src="images/BANNER.png" alt="Ashlar Inventories" width="800">
 </p>
 
 <p align="center">
@@ -9,12 +9,12 @@
   <img src="https://img.shields.io/badge/Java-21%2B-orange" alt="Java 21+">
 </p>
 
-xInventories keeps a separate inventory for each world, or each group of worlds, on your server. Walk
+Ashlar Inventories keeps a separate inventory for each world, or each group of worlds, on your server. Walk
 from survival into creative and your survival items are put away and waiting when you come back:
 inventory, ender chest, experience, health, hunger and potion effects.
 
 It is built for servers with more than one kind of world: survival next to creative, a minigame lobby,
-a skyblock network. You decide which worlds share an inventory and which stand alone, and xInventories
+a skyblock network. You decide which worlds share an inventory and which stand alone, and Ashlar Inventories
 handles every switch without losing or duplicating anything.
 
 ## Features
@@ -53,7 +53,7 @@ Every jar is attached to each [GitHub release](https://github.com/pcxgg/xinvento
 
 | Jar | Goes on | Needed when |
 |-----|---------|-------------|
-| `xInventories-<version>.jar` | Spigot, Paper or Folia server | Always |
+| `Ashlar-Inventories-<version>.jar` | Spigot, Paper or Folia server | Always |
 | `xInventories-Velocity-<version>.jar` | Velocity proxy | You run a network and want server switches handed off in order |
 
 The SpigotMC page carries the server jar only; the Velocity jar is on GitHub.
@@ -75,144 +75,160 @@ The SpigotMC page carries the server jar only; the Velocity jar is on GitHub.
 
 What differs by platform (also logged at startup):
 - **Spigot**: chat messages are plain coloured text (no click or hover actions); importing MyWorlds player files needs Paper, and Multiverse-Inventories items stored in Paper's byte format are skipped.
-- **Folia**: everything that touches a player runs on the thread of the region they are in, and teleports are asynchronous. Folia does not fire `PlayerChangedWorldEvent` (nor `PlayerTeleportEvent` for a vanilla `/tp` into another dimension), so xInventories checks each player's world once a tick on their own thread and switches when it changed; the switch starts at most one tick after the move. Lock events (`InventoryLockEvent`) fire on the locked player's region thread as well.
+- **Folia**: everything that touches a player runs on the thread of the region they are in, and teleports are asynchronous. Folia does not fire `PlayerChangedWorldEvent` (nor `PlayerTeleportEvent` for a vanilla `/tp` into another dimension), so Ashlar Inventories checks each player's world once a tick on their own thread and switches when it changed; the switch starts at most one tick after the move. Lock events (`InventoryLockEvent`) fire on the locked player's region thread as well.
 
 Paper is recommended: Spigot has no click or hover actions in chat and lacks Paper's item format.
 
 ## Installation
 
-1. Download `xInventories-<version>.jar` (see [Downloads](#downloads)) and put it in your server's
+1. Download `Ashlar-Inventories-<version>.jar` (see [Downloads](#downloads)) and put it in your server's
    `plugins/` folder.
-2. Start the server once. On first start xInventories downloads the libraries the server does not
+2. Start the server once. On first start Ashlar Inventories downloads the libraries the server does not
    already provide from Maven Central and checks each against its SHA-256.
-3. Edit `plugins/xInventories/groups.yml` to say which worlds share an inventory, and
-   `plugins/xInventories/config.yml` for everything else.
-4. Run `/xinv reload`.
-5. Coming from another inventory plugin? Run `/xinv import detect`.
+3. Edit `plugins/Ashlar-Inventories/groups.yml` to say which worlds share an inventory, and
+   `plugins/Ashlar-Inventories/config.yml` for everything else.
+4. Run `/ashinv reload`.
+5. Coming from another inventory plugin? Run `/ashinv import detect`.
+
+### Upgrading from xInventories
+
+Ashlar Inventories is xInventories under a new name, and takes over everything it had:
+
+1. Stop the server, remove the xInventories jar and put the Ashlar Inventories jar in its place. The
+   two do not run beside each other.
+2. Start the server. The first start copies `plugins/xInventories/` into `plugins/Ashlar-Inventories/`
+   and checks every copied file. The old folder is only read, so it stays a complete backup.
+3. Your settings are kept in the new config.yml layout (the file as it was stays beside it as
+   `config.yml.v<number>.bak`), and the message texts you changed are kept in `lang/`.
+
+`/xinventories`, `/xinv` and `/xi` still run the command, every `xinventories.*` permission still
+grants what it did, and the `%xinventories_...%` placeholders still work, all until version 3. Database
+tables, the Redis keys and the Velocity companion keep their names. In a network, change all servers
+in one go.
 
 ## Commands
 
-All commands use `/xinventories` (aliases: `/xinv`, `/xi`)
+All commands use `/ashinv` (aliases: `/xinventories`, `/xinv`, `/xi`)
 
 | Command | Description | Permission |
 |---------|-------------|------------|
-| `/xinv` | Show help menu | `xinventories.command` |
-| `/xinv reload` | Reload configuration | `xinventories.command.reload` |
-| `/xinv save [player]` | Save player inventory | `xinventories.command.save` |
-| `/xinv load <player> [group]` | Load player inventory | `xinventories.command.load` |
-| `/xinv gui [compare\|templates\|groups\|bulk\|search\|lookup\|editor\|versions\|deaths]` | Open admin GUI | `xinventories.command.gui` (sections: `xinventories.admin.<section>`) |
-| `/xinv group <list\|info\|create\|delete> [name]` | Manage groups | `xinventories.command.group` |
-| `/xinv world <assign\|unassign\|list> [world] [group]` | Manage world assignments | `xinventories.command.world` |
-| `/xinv pattern <add\|remove\|list> <group> [pattern]` | Manage regex patterns | `xinventories.command.pattern` |
-| `/xinv cache <stats\|clear> [player]` | Manage cache | `xinventories.command.cache` |
-| `/xinv backup <create\|restore\|list\|delete> [name/id]` | Manage backups | `xinventories.command.backup` |
-| `/xinv convert <from> <to>` | Migrate storage (yaml/sqlite/mysql/mariadb/postgresql) | `xinventories.command.convert` |
-| `/xinv itemformat [status\|verify\|migrate [bukkit\|paper-bytes]]` | Show, check or convert the item format of stored inventories | `xinventories.command.itemformat` |
-| `/xinv debug [info\|player\|storage] [player]` | Debug information | `xinventories.command.debug` |
-| `/xinv status` | Whether storage can be reached, and what waits for it | `xinventories.command.status` |
-| `/xinv history <player> [group]` | Inventory version history | `xinventories.command.history` |
-| `/xinv restore <player> <version>` | Restore a version | `xinventories.command.restore` |
-| `/xinv snapshot <player>` | Create a manual snapshot | `xinventories.command.snapshot` |
-| `/xinv deaths <player> [restore\|view] [death-id]` | Death recovery | `xinventories.command.deaths` (restore: `.restore`) |
-| `/xinv template <list\|view\|create\|apply\|delete\|edit\|reload> [args]` | Inventory templates | `xinventories.command.template` |
-| `/xinv restrict <group> <list\|add\|remove\|mode\|test\|strip> [args]` | Item restrictions | `xinventories.command.restrict` |
-| `/xinv vault [player\|claim]` | View/claim confiscated items | `xinventories.command.vault` (others: `.others`) |
-| `/xinv conditions <group>` | View group conditions | `xinventories.command.group` |
-| `/xinv whoami` | Show current group and match reason | `xinventories.command` |
-| `/xinv mine view <group>` | Look at your own stored inventory in another group (read-only; `self-service.view`) | `xinventories.command.mine` |
-| `/xinv mine death` | Get back what you lost at your last death (`self-service.death-restore`) | `xinventories.command.mine` and `.mine.death` |
-| `/xinv return [group]` | Teleport back to your last location in a group (default: the group you were in before this one; needs `save-location`) | `xinventories.command.return` |
-| `/xinv lock <player> [reason] [duration]\|list\|status <player>` | Lock player inventory, list locks, show a lock | `xinventories.command.lock` |
-| `/xinv unlock <player>` | Unlock player inventory | `xinventories.command.lock` |
-| `/xinv import <detect\|plugin> [args]` | Import from other plugins | `xinventories.command.import` |
-| `/xinv sync <status\|servers\|locks\|lock\|unlock\|invalidate\|stats> [player]` | Network sync status | `xinventories.command.sync` (unlock: `.unlock`) |
-| `/xinv bulk <clear\|apply-template\|reset-stats\|export> <group>` | Bulk operations | `xinventories.admin.bulk` |
-| `/xinv audit <player\|search\|export\|stats> [args]` | View audit log | `xinventories.admin.audit` (export: `.export`) |
-| `/xinv stats [cache\|storage\|performance]` | Plugin statistics | `xinventories.admin.stats` |
-| `/xinv merge <player> <source> <target> [strategy]` | Merge inventories | `xinventories.admin.merge` |
-| `/xinv export <player> [group] [file]` | Export to JSON | `xinventories.admin.export` |
-| `/xinv importjson <player> <file> [group]` | Import from JSON | `xinventories.admin.import` |
-| `/xinv expiration <status\|preview\|run\|exclude>` | Data expiration | `xinventories.admin.expiration` |
-| `/xinv tempgroup <assign\|remove\|list\|extend> [player] [group] [duration]` | Temporary groups | `xinventories.admin.tempgroup` |
-| `/xinv reset [group]` | Reset your inventory to your current group's template (only the group you are in) | `xinventories.reset` |
-| `/xinv changelog` | The recent xInventories releases (`service.changelog`) | `xinventories.changelog` |
-| `/xinv language download <code>` | Download a translation of the messages (`service.languages`) | `xinventories.language` |
-| `/xinv report [notes]`, `/xinv report confirm` | Prepare an error report, then send it (`service.reports`) | `xinventories.report` |
+| `/ashinv` | Show help menu | `ashlar.inventories.command` |
+| `/ashinv reload` | Reload configuration | `ashlar.inventories.command.reload` |
+| `/ashinv save [player]` | Save player inventory | `ashlar.inventories.command.save` |
+| `/ashinv load <player> [group]` | Load player inventory | `ashlar.inventories.command.load` |
+| `/ashinv gui [compare\|templates\|groups\|bulk\|search\|lookup\|editor\|versions\|deaths]` | Open admin GUI | `ashlar.inventories.command.gui` (sections: `ashlar.inventories.admin.<section>`) |
+| `/ashinv group <list\|info\|create\|delete> [name]` | Manage groups | `ashlar.inventories.command.group` |
+| `/ashinv world <assign\|unassign\|list> [world] [group]` | Manage world assignments | `ashlar.inventories.command.world` |
+| `/ashinv pattern <add\|remove\|list> <group> [pattern]` | Manage regex patterns | `ashlar.inventories.command.pattern` |
+| `/ashinv cache <stats\|clear> [player]` | Manage cache | `ashlar.inventories.command.cache` |
+| `/ashinv backup <create\|restore\|list\|delete> [name/id]` | Manage backups | `ashlar.inventories.command.backup` |
+| `/ashinv convert <from> <to>` | Migrate storage (yaml/sqlite/mysql/mariadb/postgresql) | `ashlar.inventories.command.convert` |
+| `/ashinv itemformat [status\|verify\|migrate [bukkit\|paper-bytes]]` | Show, check or convert the item format of stored inventories | `ashlar.inventories.command.itemformat` |
+| `/ashinv debug [info\|player\|storage] [player]` | Debug information | `ashlar.inventories.command.debug` |
+| `/ashinv status` | Whether storage can be reached, and what waits for it | `ashlar.inventories.command.status` |
+| `/ashinv history <player> [group]` | Inventory version history | `ashlar.inventories.command.history` |
+| `/ashinv restore <player> <version>` | Restore a version | `ashlar.inventories.command.restore` |
+| `/ashinv snapshot <player>` | Create a manual snapshot | `ashlar.inventories.command.snapshot` |
+| `/ashinv deaths <player> [restore\|view] [death-id]` | Death recovery | `ashlar.inventories.command.deaths` (restore: `.restore`) |
+| `/ashinv template <list\|view\|create\|apply\|delete\|edit\|reload> [args]` | Inventory templates | `ashlar.inventories.command.template` |
+| `/ashinv restrict <group> <list\|add\|remove\|mode\|test\|strip> [args]` | Item restrictions | `ashlar.inventories.command.restrict` |
+| `/ashinv vault [player\|claim]` | View/claim confiscated items | `ashlar.inventories.command.vault` (others: `.others`) |
+| `/ashinv conditions <group>` | View group conditions | `ashlar.inventories.command.group` |
+| `/ashinv whoami` | Show current group and match reason | `ashlar.inventories.command` |
+| `/ashinv mine view <group>` | Look at your own stored inventory in another group (read-only; `self-service.view`) | `ashlar.inventories.command.mine` |
+| `/ashinv mine death` | Get back what you lost at your last death (`self-service.death-restore`) | `ashlar.inventories.command.mine` and `.mine.death` |
+| `/ashinv return [group]` | Teleport back to your last location in a group (default: the group you were in before this one; needs `save-location`) | `ashlar.inventories.command.return` |
+| `/ashinv lock <player> [reason] [duration]\|list\|status <player>` | Lock player inventory, list locks, show a lock | `ashlar.inventories.command.lock` |
+| `/ashinv unlock <player>` | Unlock player inventory | `ashlar.inventories.command.lock` |
+| `/ashinv import <detect\|plugin> [args]` | Import from other plugins | `ashlar.inventories.command.import` |
+| `/ashinv sync <status\|servers\|locks\|lock\|unlock\|invalidate\|stats> [player]` | Network sync status | `ashlar.inventories.command.sync` (unlock: `.unlock`) |
+| `/ashinv bulk <clear\|apply-template\|reset-stats\|export> <group>` | Bulk operations | `ashlar.inventories.admin.bulk` |
+| `/ashinv audit <player\|search\|export\|stats> [args]` | View audit log | `ashlar.inventories.admin.audit` (export: `.export`) |
+| `/ashinv stats [cache\|storage\|performance]` | Plugin statistics | `ashlar.inventories.admin.stats` |
+| `/ashinv merge <player> <source> <target> [strategy]` | Merge inventories | `ashlar.inventories.admin.merge` |
+| `/ashinv export <player> [group] [file]` | Export to JSON | `ashlar.inventories.admin.export` |
+| `/ashinv importjson <player> <file> [group]` | Import from JSON | `ashlar.inventories.admin.import` |
+| `/ashinv expiration <status\|preview\|run\|exclude>` | Data expiration | `ashlar.inventories.admin.expiration` |
+| `/ashinv tempgroup <assign\|remove\|list\|extend> [player] [group] [duration]` | Temporary groups | `ashlar.inventories.admin.tempgroup` |
+| `/ashinv reset [group]` | Reset your inventory to your current group's template (only the group you are in) | `ashlar.inventories.reset` |
+| `/ashinv changelog` | The recent Ashlar Inventories releases (`service.changelog`) | `ashlar.inventories.changelog` |
+| `/ashinv language download <code>` | Download a translation of the messages (`service.languages`) | `ashlar.inventories.language` |
+| `/ashinv report [notes]`, `/ashinv report confirm` | Prepare an error report, then send it (`service.reports`) | `ashlar.inventories.report` |
 
 ## Permissions
 
 ### Admin Permission
 | Permission | Description | Default |
 |------------|-------------|---------|
-| `xinventories.admin` | Full admin access: `xinventories.command.*`, `xinventories.admin.*`, `xinventories.expiration.exempt`, `xinventories.reset` and the PCX service permissions below (not bypass) | op |
-| `xinventories.command.*` | Every `/xinv` command | op |
-| `xinventories.admin.*` | Every admin tool below | op |
+| `ashlar.inventories.admin` | Full admin access: `ashlar.inventories.command.*`, `ashlar.inventories.admin.*`, `ashlar.inventories.expiration.exempt`, `ashlar.inventories.reset` and the PCX service permissions below (not bypass) | op |
+| `ashlar.inventories.command.*` | Every `/ashinv` command | op |
+| `ashlar.inventories.admin.*` | Every admin tool below | op |
 
 ### Command Permissions
 | Permission | Description | Default |
 |------------|-------------|---------|
-| `xinventories.command` | Use base command | true |
-| `xinventories.command.reload` | Reload configuration | op |
-| `xinventories.command.save` | Save inventories | op |
-| `xinventories.command.save.others` | Save other players | op |
-| `xinventories.command.load` | Load inventories | op |
-| `xinventories.command.group` | Manage groups | op |
-| `xinventories.command.world` | Manage worlds | op |
-| `xinventories.command.pattern` | Manage patterns | op |
-| `xinventories.command.cache` | Manage cache | op |
-| `xinventories.command.backup` | Manage backups | op |
-| `xinventories.command.convert` | Migrate storage | op |
-| `xinventories.command.itemformat` | Show, verify and convert the item format | op |
-| `xinventories.command.debug` | Debug commands | op |
-| `xinventories.command.status` | See whether storage can be reached (`/xinv status`) | op |
-| `xinventories.command.gui` | Open admin GUI (`xinventories.gui`, the old name, still grants it) | op |
-| `xinventories.command.history` | Version history | op |
-| `xinventories.command.restore` | Restore versions | op |
-| `xinventories.command.snapshot` | Manual snapshots | op |
-| `xinventories.command.deaths` | Death records | op |
-| `xinventories.command.deaths.restore` | Restore death inventories | op |
-| `xinventories.command.template` | Manage templates (`.create`, `.apply`, `.delete`, `.edit`, `.reload`) | op |
-| `xinventories.command.restrict` | Manage restrictions | op |
-| `xinventories.command.vault` | Confiscation vault | op |
-| `xinventories.command.vault.others` | Other players' vaults | op |
-| `xinventories.command.balance` | Balances (`.set`, `.transfer`) | op |
-| `xinventories.command.lock` | Lock/unlock inventories | op |
-| `xinventories.command.import` | Import from plugins | op |
-| `xinventories.command.sync` | Network sync | op |
-| `xinventories.command.sync.unlock` | Force-release a network lock | op |
-| `xinventories.command.return` | `/xinv return` (grant it to players who should use it) | op |
-| `xinventories.command.mine` | `/xinv mine view` (also needs `self-service.view.enabled`) | false |
-| `xinventories.command.mine.death` | `/xinv mine death` (also needs `xinventories.command.mine` and `self-service.death-restore.enabled`; only deaths while the player had it count) | false |
-| `xinventories.reset` | `/xinv reset` | true |
+| `ashlar.inventories.command` | Use base command | true |
+| `ashlar.inventories.command.reload` | Reload configuration | op |
+| `ashlar.inventories.command.save` | Save inventories | op |
+| `ashlar.inventories.command.save.others` | Save other players | op |
+| `ashlar.inventories.command.load` | Load inventories | op |
+| `ashlar.inventories.command.group` | Manage groups | op |
+| `ashlar.inventories.command.world` | Manage worlds | op |
+| `ashlar.inventories.command.pattern` | Manage patterns | op |
+| `ashlar.inventories.command.cache` | Manage cache | op |
+| `ashlar.inventories.command.backup` | Manage backups | op |
+| `ashlar.inventories.command.convert` | Migrate storage | op |
+| `ashlar.inventories.command.itemformat` | Show, verify and convert the item format | op |
+| `ashlar.inventories.command.debug` | Debug commands | op |
+| `ashlar.inventories.command.status` | See whether storage can be reached (`/ashinv status`) | op |
+| `ashlar.inventories.command.gui` | Open admin GUI (`ashlar.inventories.gui`, the old name, still grants it) | op |
+| `ashlar.inventories.command.history` | Version history | op |
+| `ashlar.inventories.command.restore` | Restore versions | op |
+| `ashlar.inventories.command.snapshot` | Manual snapshots | op |
+| `ashlar.inventories.command.deaths` | Death records | op |
+| `ashlar.inventories.command.deaths.restore` | Restore death inventories | op |
+| `ashlar.inventories.command.template` | Manage templates (`.create`, `.apply`, `.delete`, `.edit`, `.reload`) | op |
+| `ashlar.inventories.command.restrict` | Manage restrictions | op |
+| `ashlar.inventories.command.vault` | Confiscation vault | op |
+| `ashlar.inventories.command.vault.others` | Other players' vaults | op |
+| `ashlar.inventories.command.balance` | Balances (`.set`, `.transfer`) | op |
+| `ashlar.inventories.command.lock` | Lock/unlock inventories | op |
+| `ashlar.inventories.command.import` | Import from plugins | op |
+| `ashlar.inventories.command.sync` | Network sync | op |
+| `ashlar.inventories.command.sync.unlock` | Force-release a network lock | op |
+| `ashlar.inventories.command.return` | `/ashinv return` (grant it to players who should use it) | op |
+| `ashlar.inventories.command.mine` | `/ashinv mine view` (also needs `self-service.view.enabled`) | false |
+| `ashlar.inventories.command.mine.death` | `/ashinv mine death` (also needs `ashlar.inventories.command.mine` and `self-service.death-restore.enabled`; only deaths while the player had it count) | false |
+| `ashlar.inventories.reset` | `/ashinv reset` | true |
 
 ### Admin Tool Permissions
 | Permission | Description | Default |
 |------------|-------------|---------|
-| `xinventories.admin.audit` | Audit log (`.export` to export it) | op |
-| `xinventories.admin.bulk` | Bulk operations | op |
-| `xinventories.admin.stats` | Statistics | op |
-| `xinventories.admin.import` / `.export` | JSON import / export | op |
-| `xinventories.admin.merge` | Merge inventories | op |
-| `xinventories.admin.expiration` | Data expiration | op |
-| `xinventories.admin.tempgroup` | Temporary groups | op |
-| `xinventories.admin.templates`, `.groups`, `.search`, `.edit`, `.versions`, `.deaths`, `.compare` | GUI sections | op |
-| `xinventories.expiration.exempt` | Stored data never expires | op |
+| `ashlar.inventories.admin.audit` | Audit log (`.export` to export it) | op |
+| `ashlar.inventories.admin.bulk` | Bulk operations | op |
+| `ashlar.inventories.admin.stats` | Statistics | op |
+| `ashlar.inventories.admin.import` / `.export` | JSON import / export | op |
+| `ashlar.inventories.admin.merge` | Merge inventories | op |
+| `ashlar.inventories.admin.expiration` | Data expiration | op |
+| `ashlar.inventories.admin.tempgroup` | Temporary groups | op |
+| `ashlar.inventories.admin.templates`, `.groups`, `.search`, `.edit`, `.versions`, `.deaths`, `.compare` | GUI sections | op |
+| `ashlar.inventories.expiration.exempt` | Stored data never expires | op |
 
 ### PCX Service Permissions
 | Permission | Description | Default |
 |------------|-------------|---------|
-| `xinventories.notify` | Told on join about a newer release, announcements and known problems | op |
-| `xinventories.changelog` | `/xinv changelog` | op |
-| `xinventories.language` | `/xinv language download` | op |
-| `xinventories.report` | `/xinv report` | op |
+| `ashlar.inventories.notify` | Told on join about a newer release, announcements and known problems | op |
+| `ashlar.inventories.changelog` | `/ashinv changelog` | op |
+| `ashlar.inventories.language` | `/ashinv language download` | op |
+| `ashlar.inventories.report` | `/ashinv report` | op |
 
 ### Bypass Permissions
 | Permission | Description | Default |
 |------------|-------------|---------|
-| `xinventories.bypass` | Bypass all inventory switching | false |
-| `xinventories.bypass.<group>` | Bypass switching for specific group | false |
-| `xinventories.lock.bypass` | Bypass inventory locks | false |
-| `xinventories.gamemode.bypass` | Keep your gamemode when entering a group with `enforce-gamemode` | false |
+| `ashlar.inventories.bypass` | Bypass all inventory switching | false |
+| `ashlar.inventories.bypass.<group>` | Bypass switching for specific group | false |
+| `ashlar.inventories.lock.bypass` | Bypass inventory locks | false |
+| `ashlar.inventories.gamemode.bypass` | Keep your gamemode when entering a group with `enforce-gamemode` | false |
 
 ## Configuration
 
@@ -276,7 +292,7 @@ backup:
   auto-backup: true
   interval-hours: 24
 
-# Audit log (/xinv audit and the audit log menu)
+# Audit log (/ashinv audit and the audit log menu)
 audit:
   enabled: true
   retention-days: 30
@@ -387,7 +403,7 @@ The settings below are off by default.
 | `save-persistent-data` | Save/restore the player's persistent data container, filtered by `persistent-data-namespaces` | `false` |
 | `persistent-data-namespaces.allow` / `.deny` | Namespaces kept per group (empty `allow`: all) and never kept | `[]` / `[]` |
 | `save-respawn-point` | Keep a respawn point (bed, anchor, `/spawnpoint`) per group, and respawn inside the group | `false` |
-| `save-location` | Remember the player's last location in the group (used by `restore-location` and `/xinv return`) | `false` |
+| `save-location` | Remember the player's last location in the group (used by `restore-location` and `/ashinv return`) | `false` |
 | `restore-location` | `never`, `at-spawn` or `always`: put the player back at that location on entering the group | `never` |
 | `enforce-gamemode` | Gamemode set on entering the group (`SURVIVAL`, `CREATIVE`, `ADVENTURE`, `SPECTATOR`) | none |
 
@@ -410,7 +426,7 @@ What these do exactly:
   player teleport is left alone. `always` replaces every arrival. A location whose world is not
   loaded or no longer in the group is ignored, and an unsafe one (no solid ground, a block or lava
   where the player would stand) is not used; the player is told and stays where they arrived.
-- **`/xinv return [group]`** teleports to the last location stored for that group (default: the
+- **`/ashinv return [group]`** teleports to the last location stored for that group (default: the
   group the player was in before the current one), after the same safety check; the switch into
   the group then happens as for any world change.
 - **Respawn point.** The point is stored when it lies in the group and given back on entering the
@@ -422,7 +438,7 @@ What these do exactly:
 - **Enforced gamemode.** On join and on a switch into the group, the inventory of the enforced
   gamemode's slot is loaded and the player is put in that gamemode as it is applied; the inventory
   they leave with was saved (and, with versioning on, versioned) before. Later gamemode changes
-  inside the group are not blocked. Players with `xinventories.gamemode.bypass` keep their own.
+  inside the group are not blocked. Players with `ashlar.inventories.gamemode.bypass` keep their own.
 - **Attributes.** Base values of every attribute, and modifiers whose key is outside Minecraft's
   namespace and not from a worn or held item. Modifiers carry keys only from Minecraft 1.21, so on
   1.20.5/1.20.6 only base values are kept. A group entered for the first time keeps the current base
@@ -434,33 +450,27 @@ What these do exactly:
 - **Folia.** Teleport events do not fire there for a vanilla `/tp` into another dimension, so the
   last location left behind is the one seen on the tick before the world change.
 
-### messages.yml
+### Messages
 
-Customize all plugin messages using MiniMessage format for colors and formatting. messages.yml is
-English; translations live next to it (see [Languages](#languages)).
+`lang/en.yml` holds every message in MiniMessage format, `lang/<code>.yml` a translation (see
+[Languages](#languages)).
 
 ```yaml
-prefix: "<gray>[<aqua>xInventories</aqua>]</gray> "
-
-messages:
-  no-permission: "<red>You don't have permission to do that."
-  player-not-found: "<red>Player <yellow>{player}</yellow> not found."
-  reload-success: "<green>Configuration reloaded successfully."
-  # ... more messages
+no-permission: "<red>You don't have permission to do that."
+reloaded: "<green>Configuration reloaded successfully!"
+# ... more messages
 ```
 
 ### A file that cannot be read
 
-config.yml, groups.yml, messages.yml and the `messages_<code>.yml` translations are parsed
-strictly; a file that is not valid YAML is never read as empty or as the defaults. Each file that
-loads is copied to `<name>.last-good.yml` (`config.last-good.yml`, `groups.last-good.yml`,
-`messages.last-good.yml`).
+A file that is not valid YAML is never read as empty or as the defaults. config.yml and groups.yml are
+copied to `config.last-good.yml` and `groups.last-good.yml` each time they load.
 
-- **At startup** a broken file is reported at SEVERE and its last-good copy is used instead. Without
-  a last-good copy, a broken config.yml or groups.yml keeps xInventories disabled until the file is
-  fixed (the defaults would open a different storage backend or put every world in one group); a
-  broken messages.yml uses the bundled messages.
-- **On `/xinv reload`** a broken file cancels the reload: every setting in force is kept, the
+- **At startup** a broken file is reported and its last-good copy is used instead. Without a last-good
+  copy, a broken config.yml or groups.yml keeps Ashlar Inventories from starting until the file is
+  fixed (the defaults would open a different storage backend or put every world in one group). A
+  message that cannot be read is shown as the plugin ships it.
+- **On `/ashinv reload`** a broken file cancels the reload: every setting in force is kept, the
   storage backend is not switched, and the reload command lists what could not be read.
 - While config.yml cannot be read, a change the plugin writes to it (shared slots, expiration
   exemptions) first copies the broken file to `config.yml.unreadable-<time>`; groups.yml does the
@@ -469,7 +479,7 @@ loads is copied to `<name>.last-good.yml` (`config.last-good.yml`, `groups.last-
 ## Storage Backends
 
 ### YAML (Default)
-- Stores data in `plugins/xInventories/data/players/`
+- Stores data in `plugins/Ashlar-Inventories/data/players/`
 - One file per player UUID
 - Human-readable, easy to edit manually
 - Best for small to medium servers
@@ -487,7 +497,7 @@ loads is copied to `<name>.last-good.yml` (`config.last-good.yml`, `groups.last-
 - `type: mysql` uses the MySQL driver the server ships. `type: mariadb` uses the `mysql` settings
   with MariaDB's own driver; `type: postgresql` has a `postgresql` section of its own. The MariaDB
   (4.0.0) and PostgreSQL (42.7.15) drivers are downloaded from Maven Central into
-  `plugins/xInventories/libraries/` the first time they are needed and checked against a SHA-256
+  `plugins/Ashlar-Inventories/libraries/` the first time they are needed and checked against a SHA-256
   checksum before use, so the server needs internet access once.
 - `use-ssl` encrypts the connection. `ssl-verify` (on by default) also checks the database
   server's certificate against the authorities Java trusts and that it is for `host` (MySQL
@@ -504,7 +514,7 @@ loads is copied to `<name>.last-good.yml` (`config.last-good.yml`, `groups.last-
 
 Saves wait in memory for the write-behind flush (`cache.write-behind-seconds`), apart from the
 cache, so the cache's size cap and expiry never drop one. When storage refuses a write (the
-database is down), the waiting saves are also written to `plugins/xInventories/pending-writes.bin`
+database is down), the waiting saves are also written to `plugins/Ashlar-Inventories/pending-writes.bin`
 and retried until storage takes them; saves made during the outage are added to the end of the
 file, every write is forced to disk, and the file is deleted once storage has taken them all. If
 the server stops or crashes first, the next start writes them from that file, each only where
@@ -515,11 +525,11 @@ the console; the saves that could be read from it are still written.
 
 ### When storage cannot be reached
 
-xInventories always finishes starting, also when its database cannot be reached, and keeps running
+Ashlar Inventories always finishes starting, also when its database cannot be reached, and keeps running
 when the connection is lost later. Until storage is back it runs in protected mode:
 
 - A player who joins keeps what they carry; nothing is loaded over it and nothing is saved for them.
-  They are told why, and so are admins (`xinventories.admin`).
+  They are told why, and so are admins (`ashlar.inventories.admin`).
 - World, gamemode, region and condition changes do not switch inventories; the player keeps the one
   they hold and is told it switches once storage is back.
 - Saves of players who were loaded before the connection was lost wait in `pending-writes.bin`, as
@@ -530,15 +540,15 @@ when the connection is lost later. Until storage is back it runs in protected mo
   cannot be reached instead of showing no data. Bulk operations, data expiry, deletes and pruning
   do not run; a scheduled expiry run is skipped.
 - The connection is tried again in the background, 5 seconds after the failure, then twice as long
-  each time up to once a minute. `/xinv status` shows the state, the attempts, the next one and the
-  last error. `/xinv reload` applies corrected storage settings at once.
+  each time up to once a minute. `/ashinv status` shows the state, the attempts, the next one and the
+  last error. `/ashinv reload` applies corrected storage settings at once.
 
 Once storage answers, the waiting saves are written and every online player is brought up to date
 once, without a restart: held switches are made, and a player who joined during the outage keeps
 what they carry now (whatever they did meanwhile included) as long as their stored inventory is
 still the one they arrived with. If it changed meanwhile (another server or an admin saved it), the
 stored one is loaded, as on any join. A player who left before storage came back is checked the
-same way at their next join, also after a restart (`plugins/xInventories/outage-arrivals.yml`),
+same way at their next join, also after a restart (`plugins/Ashlar-Inventories/outage-arrivals.yml`),
 against the group whose inventory they took away: when they left from another group's world while
 their switch was held, what they carry stays that group's and is not saved into the other.
 
@@ -561,21 +571,21 @@ the stored player records are converted once at the next start (`migrate-item-fo
 copy is made: `backups/item-format-<time>/` holds the YAML files or a copy of the SQLite file; on a
 database server a `<prefix>player_data_bak_<time>` table holds the old rows. A record is rewritten only
 when it was read completely and was not saved meanwhile; anything else is left as it is and reported.
-`/xinv itemformat` shows the state, `/xinv itemformat verify` reads every record and counts the
-formats, and `/xinv itemformat migrate [bukkit|paper-bytes]` converts at any time. Inventory versions
+`/ashinv itemformat` shows the state, `/ashinv itemformat verify` reads every record and counts the
+formats, and `/ashinv itemformat migrate [bukkit|paper-bytes]` converts at any time. Inventory versions
 and death records are not converted; they keep the format they were written in.
 
 On Spigot `paper-bytes` falls back to `bukkit` (with a startup warning), and records already stored in
 Paper's format cannot be read there: such a player is told their inventory cannot be loaded and the
 record is left untouched, not emptied. Before moving a server from Paper to Spigot, run
-`/xinv itemformat migrate bukkit` on Paper.
+`/ashinv itemformat migrate bukkit` on Paper.
 
 ### Migrating Storage
 
 ```
-/xinv convert yaml sqlite         # YAML to SQLite
-/xinv convert sqlite postgresql   # SQLite to PostgreSQL
-/xinv convert mysql yaml          # MySQL to YAML
+/ashinv convert yaml sqlite         # YAML to SQLite
+/ashinv convert sqlite postgresql   # SQLite to PostgreSQL
+/ashinv convert mysql yaml          # MySQL to YAML
 ```
 
 ## Network Sync
@@ -601,7 +611,7 @@ On the backends, set `sync.proxy-companion: true` (off by default; only with the
 - the server being left saves the player and writes the save to the database as the switch starts, so a crash before its quit handler runs loses less;
 - a server a player switches to while sync is off logs an error once, since servers sharing a database without sync overwrite each other's saves.
 
-The handoff above does not depend on the companion; xInventories works the same without it.
+The handoff above does not depend on the companion; Ashlar Inventories works the same without it.
 
 ## Region groups and live checks
 
@@ -637,11 +647,11 @@ Region lookups use WorldGuard's region query on the player's thread (their regio
 
 Both parts are off by default and each also needs a permission (default false).
 
-- **`/xinv mine view <group>`** (`self-service.view.enabled`, `xinventories.command.mine`) opens a
+- **`/ashinv mine view <group>`** (`self-service.view.enabled`, `ashlar.inventories.command.mine`) opens a
   read-only copy of the player's stored inventory in another group (for their current gamemode).
   Every click, drag, shift-click, number-key swap, drop, double-click and middle-click in it is
   cancelled, and it is refused in creative mode, so nothing can be taken out or copied.
-- **`/xinv mine death`** (`self-service.death-restore`, `xinventories.command.mine` and
+- **`/ashinv mine death`** (`self-service.death-restore`, `ashlar.inventories.command.mine` and
   `.mine.death`) gives back what the player dropped at their last death and nobody picked up: items that despawned, burned or
   fell out of the world. At the death, each dropped stack is marked; a stack picked up by anyone
   (a player, a mob, a hopper; a pickup another plugin cancels does not count) is left out of the
@@ -670,32 +680,26 @@ Each has a `title`, `description` and `color` with placeholders (listed in confi
 
 ## Languages
 
-`language` in config.yml picks the language of player messages: `en` (messages.yml) or the code of
-a `messages_<code>.yml` in the plugin folder. With `per-player-language: true` each player gets the
-file for their own client language (`de_de`, then `de`) when there is one, otherwise `language`.
-A key a translation lacks is taken from messages.yml, and console messages stay in English. Add a
-language by copying messages.yml to `messages_<code>.yml` and translating the values, or download
-one with `/xinv language download <code>` when the PCX service has it (see below). Codes are read
-without regard to case or hyphens (`pt-BR` is `pt_br`), and each language is one file, named in
-lower case with an underscore (`messages_pt_br.yml`). When two files name the same language, the
-one named that way is read, or, when neither is, the first by name (`messages_pt-BR.yml` before
-`messages_pt-br.yml`); the console names the file that is not read.
+`language` in config.yml picks the language of player messages: `en` or the code of a translation.
+With `per-player-language: true` each player gets their own client's language (`de_de`, then `de`)
+when there is a translation, otherwise `language`. A message a translation lacks is shown in English,
+and console messages stay in English.
 
-| File | Language | Status |
+| Code | Language | Status |
 |------|----------|--------|
-| `messages.yml` | English | Written by hand |
-| `messages_de.yml` | German | **Machine-drafted** (by an AI model), not yet checked by a native speaker |
-| `messages_es.yml` | Spanish | **Machine-drafted** (by an AI model), not yet checked by a native speaker |
-| `messages_fr.yml` | French | **Machine-drafted** (by an AI model), not yet checked by a native speaker |
+| `en` | English | Written by hand |
+| `de` | German | **Machine-drafted** (by an AI model), not yet checked by a native speaker |
+| `es` | Spanish | **Machine-drafted** (by an AI model), not yet checked by a native speaker |
+| `fr` | French | **Machine-drafted** (by an AI model), not yet checked by a native speaker |
 
-The bundled files are written to the plugin folder when missing and never over an edited copy;
-delete one to get the version of a newer release. Some text is not in messages.yml yet and stays
-English in every language: menu item names and lore, and some command output written directly in
-the code.
+The translations are in the jar. To change a text, write its key into
+`plugins/Ashlar-Inventories/lang/<code>.yml`: what that file has wins, and everything else follows the
+plugin. A `lang/<code>.yml` with a new code adds a language. `/ashinv language download <code>` gets
+one from the PCX service when it has it (see below); it saves `pt-BR` as `lang/pt_br.yml`.
 
 ## Importing from other plugins
 
-`/xinv import detect` lists the sources that have data; `/xinv import <source>` previews and runs an import.
+`/ashinv import detect` lists the sources that have data; `/ashinv import <source>` previews and runs an import.
 
 | Source | Versions | Where the data is read from | Groups |
 |---|---|---|---|
@@ -711,26 +715,28 @@ MySQLPlayerDataBridge: inventory, armor, off-hand, ender chest and experience. M
 
 ## PlaceholderAPI Placeholders
 
+The placeholders start with `ashinv`; `%xinventories_...%`, their name until 1.3, still works.
+
 | Placeholder | Description |
 |-------------|-------------|
-| `%xinventories_group%` | Player's current inventory group |
-| `%xinventories_group_display%` | Current group display name |
-| `%xinventories_bypass%` | Whether player has bypass enabled |
-| `%xinventories_groups_count%` | Total number of configured groups |
-| `%xinventories_item_count%` | Total items in inventory |
-| `%xinventories_empty_slots%` | Empty inventory slots |
-| `%xinventories_armor_count%` | Equipped armor pieces |
-| `%xinventories_version_count%` | Number of saved versions |
-| `%xinventories_death_count%` | Number of death records |
-| `%xinventories_balance%` | Per-group economy balance |
-| `%xinventories_last_save%` | Last save timestamp |
-| `%xinventories_locked%` | Whether inventory is locked |
-| `%xinventories_lock_reason%` | Lock reason if locked |
-| `%xinventories_storage_type%` | Current storage backend type |
-| `%xinventories_cache_size%` | Current cache entry count |
-| `%xinventories_cache_max%` | Maximum cache size |
-| `%xinventories_cache_hit_rate%` | Cache hit rate percentage |
-| `%xinventories_version%` | Plugin version |
+| `%ashinv_group%` | Player's current inventory group |
+| `%ashinv_group_display%` | Current group display name |
+| `%ashinv_bypass%` | Whether player has bypass enabled |
+| `%ashinv_groups_count%` | Total number of configured groups |
+| `%ashinv_item_count%` | Total items in inventory |
+| `%ashinv_empty_slots%` | Empty inventory slots |
+| `%ashinv_armor_count%` | Equipped armor pieces |
+| `%ashinv_version_count%` | Number of saved versions |
+| `%ashinv_death_count%` | Number of death records |
+| `%ashinv_balance%` | Per-group economy balance |
+| `%ashinv_last_save%` | Last save timestamp |
+| `%ashinv_locked%` | Whether inventory is locked |
+| `%ashinv_lock_reason%` | Lock reason if locked |
+| `%ashinv_storage_type%` | Current storage backend type |
+| `%ashinv_cache_size%` | Current cache entry count |
+| `%ashinv_cache_max%` | Maximum cache size |
+| `%ashinv_cache_hit_rate%` | Cache hit rate percentage |
+| `%ashinv_version%` | Plugin version |
 
 ## Developer API
 
@@ -784,12 +790,12 @@ subscription.unsubscribe()
 compileOnly(files("libs/xInventories-1.3.0.jar"))
 ```
 
-Make sure to add `xInventories` as a dependency or soft-dependency in your `plugin.yml`:
+Make sure to add `Ashlar Inventories` as a dependency or soft-dependency in your `plugin.yml`:
 
 ```yaml
-depend: [xInventories]
+depend: [Ashlar Inventories]
 # or
-softdepend: [xInventories]
+softdepend: [Ashlar Inventories]
 ```
 
 ## Screenshots
@@ -848,62 +854,62 @@ A: Point every server at the same MySQL, MariaDB or PostgreSQL database and enab
 A: Yes! Enable `separate-gamemode-inventories: true` in the group settings.
 
 **Q: How do I exclude certain players from inventory switching?**
-A: Give them the `xinventories.bypass` permission, or `xinventories.bypass.<groupname>` for specific groups.
+A: Give them the `ashlar.inventories.bypass` permission, or `ashlar.inventories.bypass.<groupname>` for specific groups.
 
 **Q: What happens when my database goes down?**
-A: Nothing is lost or overwritten: xInventories holds inventories as they are and reconnects on its own; see [When storage cannot be reached](#when-storage-cannot-be-reached). `/xinv status` shows what is going on.
+A: Nothing is lost or overwritten: Ashlar Inventories holds inventories as they are and reconnects on its own; see [When storage cannot be reached](#when-storage-cannot-be-reached). `/ashinv status` shows what is going on.
 
 **Q: My players lost their inventory!**
-A: Check `/xinv debug player <name>` for their data. You can also restore from backup with `/xinv backup restore <id>`.
+A: Check `/ashinv debug player <name>` for their data. You can also restore from backup with `/ashinv backup restore <id>`.
 
 **Q: How do I match multiple worlds with similar names?**
 A: Use regex patterns in groups.yml, e.g., `patterns: ["skyblock_.*"]` matches skyblock_1, skyblock_2, etc.
 
 **Q: Can I edit player inventories through the GUI?**
-A: Yes! Use `/xinv gui`, navigate to Player Management, select a player, and you can view and manage their inventories for each group.
+A: Yes! Use `/ashinv gui`, navigate to Player Management, select a player, and you can view and manage their inventories for each group.
 
 **Q: How do I recover a player's inventory after death?**
-A: Use `/xinv deaths <player>` to see recent deaths, then `/xinv deaths <player> restore <id>` to restore.
+A: Use `/ashinv deaths <player>` to see recent deaths, then `/ashinv deaths <player> restore <id>` to restore.
 
 **Q: Can I have different balances per inventory group?**
-A: Yes, with Vault installed: `economy.separate-by-group` is on by default. xInventories then registers itself as the server's Vault economy, and each group's balance starts at 0.
+A: Yes, with Vault installed: `economy.separate-by-group` is on by default. Ashlar Inventories then registers itself as the server's Vault economy, and each group's balance starts at 0.
 
 **Q: How do I import data from PerWorldInventory?**
-A: Run `/xinv import detect` to check for compatible plugins, then `/xinv import pwi` to start the import.
+A: Run `/ashinv import detect` to check for compatible plugins, then `/ashinv import pwi` to start the import.
 
 **Q: How do I set up conditional groups?**
 A: In groups.yml, add a `conditions` section with permission, schedule, cron, or placeholder requirements. Conditions are checked when a player joins and when they change worlds. A player whose conditions change while they stay in one world (a permission granted, a schedule starting) is moved on their next world change or rejoin, or within `group-checks.condition-recheck-seconds` when that is set (see [Region groups and live checks](#region-groups-and-live-checks)).
 
 ## Update notices and the PCX service
 
-xInventories asks the PCX service (api.pcx.sh) what is new for xInventories once at start-up and
-then every six hours. The question is a plain request for xInventories' public record: nothing about
+Ashlar Inventories asks the PCX service (api.pcx.sh) what is new for Ashlar Inventories once at start-up and
+then every six hours. The question is a plain request for Ashlar Inventories' public record: nothing about
 your server is sent, nothing is downloaded or installed on its own, and the plugin works the same
 when the service is slow, down or blocked. What the answer says goes to the console, and players
-with `xinventories.notify` are told when they join:
+with `ashlar.inventories.notify` are told when they join:
 
 - a newer release, with its download link;
 - announcements from the author, each shown once (a critical one on every start);
-- a warning when this Minecraft version needs a newer xInventories, or when the running version has
+- a warning when this Minecraft version needs a newer Ashlar Inventories, or when the running version has
   a known problem.
 
 Three commands use the service only when an admin runs them:
 
-- `/xinv changelog` lists the recent releases.
-- `/xinv language download <code>` saves a translation as `messages_<code>.yml` (the code in lower
-  case with an underscore: `pt-BR` gives `messages_pt_br.yml`) after checking it against its
-  checksum. Another file for the same language (`messages_pt-br.yml`) is removed, even when the
+- `/ashinv changelog` lists the recent releases.
+- `/ashinv language download <code>` saves a translation as `lang/<code>.yml` (the code in lower
+  case with an underscore: `pt-BR` gives `lang/pt_br.yml`) after checking it against its
+  checksum. Another file for the same language (`lang/pt-br.yml`) is removed, even when the
   file itself is already up to date, and the command says so. A file you edited, including one
   under another spelling of the code, is kept as a backup first. To use it, set `language` to
-  that code (or turn on `per-player-language`) and run `/xinv reload`.
-- `/xinv report [notes]` prepares an error report: the plugin's last error, config.yml with
+  that code (or turn on `per-player-language`) and run `/ashinv reload`.
+- `/ashinv report [notes]` prepares an error report: the plugin's last error, config.yml with
   passwords, addresses and links stripped, and your notes. It shows a summary and writes every line
-  to `report-preview.txt`; nothing is sent until you run `/xinv report confirm` within five minutes.
+  to `report-preview.txt`; nothing is sent until you run `/ashinv report confirm` within five minutes.
   You get a private link to the report, which is kept for 30 days.
 
 Each part has its own switch under `service:` in config.yml (`updates`, `announcements`,
 `compatibility`, `changelog`, `languages`, `reports`), and `service.enabled: false` stops every
-request to the service. `/xinv reload` applies the switches at once; switching `updates`,
+request to the service. `/ashinv reload` applies the switches at once; switching `updates`,
 `announcements` or `compatibility` on asks the service right away. A command whose part is
 switched off is left out of help and tab completion, and when typed it names the setting to turn
 on (`service.enabled` or its own switch); a player without its permission is refused as usual.
@@ -911,7 +917,7 @@ Announcements already shown are listed in `announcements-shown.txt`.
 
 ## Metrics
 
-xInventories uses bStats to collect anonymous usage statistics (server count, versions and so on).
+Ashlar Inventories uses bStats to collect anonymous usage statistics (server count, versions and so on).
 No personal or server-identifying data is collected. To opt out, set `enabled: false` in
 `plugins/bStats/config.yml`.
 
@@ -919,7 +925,7 @@ No personal or server-identifying data is collected. To opt out, set `enabled: f
 
 Found a bug or want a feature? [Open an issue](https://github.com/pcxgg/xinventories/issues).
 
-xInventories is free and open source. If it is useful on your server, a donation helps keep it
+Ashlar Inventories is free and open source. If it is useful on your server, a donation helps keep it
 maintained.
 
 <p align="center">

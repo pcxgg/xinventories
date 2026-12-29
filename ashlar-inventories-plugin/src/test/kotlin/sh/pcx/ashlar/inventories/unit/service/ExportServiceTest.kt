@@ -15,7 +15,7 @@ import org.bukkit.inventory.ItemStack
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.io.TempDir
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.service.*
 import sh.pcx.ashlar.inventories.internal.util.InventorySerializer
@@ -42,7 +42,7 @@ class ExportServiceTest {
     @TempDir
     lateinit var tempDir: Path
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var storageService: StorageService
     private lateinit var exportService: ExportService
     private lateinit var scope: CoroutineScope
@@ -493,9 +493,9 @@ class ExportServiceTest {
                 exportService.exportPlayer(playerUUID, "survival").message
             )
 
-            val german = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(java.io.File("src/main/resources/messages_de.yml"))
+            val german = sh.pcx.ashlar.inventories.testsupport.bundledTexts("de")
             val messages = mockk<sh.pcx.ashlar.inventories.internal.service.MessageService>(relaxed = true) {
-                every { getRawFor(any(), any()) } answers { german.getString("messages.${secondArg<String>()}")!! }
+                every { getRawFor(any(), any()) } answers { german.getValue(secondArg<String>()) }
             }
             every { plugin.serviceManager.messageService } returns messages
             assertEquals(

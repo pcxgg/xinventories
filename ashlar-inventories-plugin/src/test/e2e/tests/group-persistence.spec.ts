@@ -29,7 +29,7 @@ describe.serial('runtime group changes persist', LOCAL_ONLY, () => {
         await expect(player).toHaveReceivedMessage(`World world_the_end assigned to group ${GROUP}.`, { since: marker, timeout: 10000 });
 
         // On disk at once, with the world moved out of the group that had it.
-        const groupsYml = runFile(ENV, 'plugins', 'xInventories', 'groups.yml');
+        const groupsYml = runFile(ENV, 'plugins', 'Ashlar-Inventories', 'groups.yml');
         await waitFor(() => fs.readFileSync(groupsYml, 'utf8').includes(`${GROUP}:`), `${GROUP} in groups.yml`, 10000);
 
         await reloadXinv(player);
@@ -48,7 +48,7 @@ describe.serial('runtime group changes persist', LOCAL_ONLY, () => {
         let marker = player.getMessageBufferIndex();
         player.chat(`/xinv group delete ${GROUP}`);
         await expect(player).toHaveReceivedMessage(new RegExp(`Group ${GROUP} .*deleted`), { since: marker, timeout: 10000 });
-        const groupsYml = runFile(ENV, 'plugins', 'xInventories', 'groups.yml');
+        const groupsYml = runFile(ENV, 'plugins', 'Ashlar-Inventories', 'groups.yml');
         expect(fs.readFileSync(groupsYml, 'utf8').includes(`${GROUP}:`)).toBe(false);
 
         await reloadXinv(player);

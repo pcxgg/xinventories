@@ -47,7 +47,7 @@ describe.serial('MyWorlds import from files (plugin removed)', { environments: [
         await saveAndWait(server, vanillaFile(uuid));
 
         writeRunFile(ENV, 'plugins/My_Worlds/config.yml', 'useWorldInventories: true\n');
-        writeRunFile(ENV, 'plugins/xInventories/import-mapping.yml', [
+        writeRunFile(ENV, 'plugins/Ashlar-Inventories/import-mapping.yml', [
             'source: myworlds',
             'mappings:',
             '  world: survival',

@@ -66,7 +66,7 @@ class SyncSupportTest {
         val message = records.single().message
         assertTrue(message.contains("Network sync could not start"), message)
         assertTrue(message.contains("NoClassDefFoundError") && message.contains("redis/clients/authentication/core/Token"), message)
-        assertTrue(message.contains("network sync is OFF") && message.contains("The rest of xInventories runs normally"), message)
+        assertTrue(message.contains("network sync is OFF") && message.contains("The rest of Ashlar Inventories runs normally"), message)
     }
 
     @Test

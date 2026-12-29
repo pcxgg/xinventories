@@ -7,7 +7,6 @@ import io.mockk.verify
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.command.CommandSender
-import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.entity.Player
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -16,7 +15,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.MessagesConfig
 import sh.pcx.ashlar.inventories.internal.platform.PlatformBridge
@@ -63,7 +62,7 @@ class PerPlayerLanguageTest {
     private fun player(locale: String) = mockk<Player>(relaxed = true).also { locales[it] = locale }
 
     private fun service(config: MessagesConfig): MessageService {
-        val plugin = mockk<XInventories>(relaxed = true)
+        val plugin = mockk<MockedPlugin>(relaxed = true)
         every { plugin.configManager.messagesConfig } returns config
         return MessageService(plugin)
     }
@@ -124,14 +123,10 @@ class PerPlayerLanguageTest {
         val folder = tempDir.resolve("plugin").toFile().apply { mkdirs() }
         File(folder, "messages_de.yml").writeText("prefix: \"[DE] \"\nmessages:\n  reloaded: \"Neu geladen\"\n")
         File(folder, "messages_pt_BR.yml").writeText("messages:\n  reloaded: \"Recarregado\"\n")
-        val mainYaml = YamlConfiguration().apply {
-            set("language", "de")
-            set("per-player-language", true)
-        }
-        val plugin = mockk<XInventories>(relaxed = true)
+        File(folder, "config.yml").writeText("language: de\nper-player-language: true\n")
+        val plugin = mockk<MockedPlugin>(relaxed = true)
         every { plugin.plugin } returns plugin
         every { plugin.dataFolder } returns folder
-        every { plugin.config } returns mainYaml
         every { plugin.saveResource(any(), any()) } answers {
             File(folder, firstArg<String>()).let { if (!it.exists()) it.writeText("") }
         }
@@ -145,9 +140,10 @@ class PerPlayerLanguageTest {
         assertEquals("Recarregado", cfg.getMessage("reloaded", "pt_br"))
         assertEquals("[DE] ", cfg.prefixFor("pt_br"))
 
-        mainYaml.set("language", "xx")
-        manager.loadAll()
-        assertEquals("en", manager.messagesConfig.defaultLanguage)
+        val file = File(folder, "config.yml")
+        file.writeText(file.readText().replace("language: de", "language: xx"))
+        manager.reloadAll()
+        assertEquals(MessagesConfig.defaultMessages()["reloaded"], manager.messagesConfig.getMessage("reloaded"))
     }
 
     @Test
@@ -165,10 +161,10 @@ class PerPlayerLanguageTest {
         val folder = tempDir.resolve("spellings").toFile().apply { mkdirs() }
         File(folder, "messages_pt-br.yml").writeText("messages:\n  reloaded: \"minusculas\"\n")
         File(folder, "messages_pt-BR.yml").writeText("messages:\n  reloaded: \"maiusculas\"\n")
-        val plugin = mockk<XInventories>(relaxed = true)
+        val plugin = mockk<MockedPlugin>(relaxed = true)
         every { plugin.plugin } returns plugin
         every { plugin.dataFolder } returns folder
-        every { plugin.config } returns YamlConfiguration().apply { set("language", "pt_br") }
+        File(folder, "config.yml").writeText("language: pt_br\n")
         every { plugin.saveResource(any(), any()) } answers {
             File(folder, firstArg<String>()).let { if (!it.exists()) it.writeText("") }
         }
@@ -177,10 +173,9 @@ class PerPlayerLanguageTest {
         manager.loadAll()
 
         assertEquals("maiusculas", manager.messagesConfig.getMessage("reloaded"))
-        val warnings = records.filter { it.level == java.util.logging.Level.WARNING }.map { it.message }
         assertTrue(
-            warnings.any { it.startsWith("messages_pt-br.yml is not read: messages_pt-BR.yml") && it.contains("messages_pt_br.yml") },
-            warnings.toString()
+            records.any { it.message.startsWith("messages_pt-br.yml was not taken over") && "lang/pt_br.yml" in it.message },
+            records.map { it.message }.toString()
         )
     }
 }

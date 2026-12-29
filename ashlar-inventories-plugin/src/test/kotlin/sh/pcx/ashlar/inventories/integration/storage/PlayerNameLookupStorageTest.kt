@@ -14,7 +14,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockbukkit.mockbukkit.MockBukkit
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.storage.SqliteStorage
 import sh.pcx.ashlar.inventories.internal.storage.Storage
@@ -54,7 +54,7 @@ class PlayerNameLookupStorageTest {
 
     private fun storage(kind: String, dir: Path): Storage {
         val folder = dir.resolve("plugin").toFile().apply { mkdirs() }
-        val plugin = mockk<XInventories>(relaxed = true)
+        val plugin = mockk<MockedPlugin>(relaxed = true)
         every { plugin.plugin } returns plugin
         every { plugin.dataFolder } returns folder
         return if (kind == "yaml") YamlStorage(plugin) else SqliteStorage(plugin, "xinventories.db")
@@ -145,7 +145,7 @@ class PlayerNameLookupStorageTest {
         storage.savePlayerData(record(uuid, "StoredSteve", 1_000))
         storage.shutdown()
 
-        val plugin = mockk<XInventories>(relaxed = true)
+        val plugin = mockk<MockedPlugin>(relaxed = true)
         every { plugin.configManager.mainConfig } returns MainConfig()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val service = StorageService(plugin, scope)

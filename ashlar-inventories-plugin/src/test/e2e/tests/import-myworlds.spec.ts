@@ -75,7 +75,7 @@ describe.serial('MyWorlds import', { environments: [ENV] }, () => {
         await expect(player).toHaveReceivedMessage('Default mapping file created.', { since: marker });
 
         // The operator then points the MyWorlds inventories at xInventories' groups.
-        writeRunFile(ENV, 'plugins/xInventories/import-mapping.yml', [
+        writeRunFile(ENV, 'plugins/Ashlar-Inventories/import-mapping.yml', [
             'source: myworlds',
             'mappings:',
             '  world: survival',

@@ -20,7 +20,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.storage.SqliteStorage
 import sh.pcx.ashlar.inventories.internal.util.Logging
@@ -64,10 +64,10 @@ class SqliteStorageTest {
     private val testTimestamp = Instant.ofEpochMilli(1700000000000L)
 
     /**
-     * Creates a mock XInventories plugin with a custom data folder.
+     * Creates a mock MockedPlugin plugin with a custom data folder.
      */
-    private fun createMockPlugin(dataFolder: File): XInventories {
-        return mockk<XInventories>(relaxed = true) {
+    private fun createMockPlugin(dataFolder: File): MockedPlugin {
+        return mockk<MockedPlugin>(relaxed = true) {
             every { this@mockk.plugin } returns this@mockk
             every { this@mockk.dataFolder } returns dataFolder
         }

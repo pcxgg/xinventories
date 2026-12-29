@@ -21,7 +21,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.StorageType
 import sh.pcx.ashlar.inventories.internal.config.CacheConfig
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
@@ -93,7 +93,7 @@ class StorageOutageTest {
         scope.cancel()
     }
 
-    private fun plugin(): XInventories {
+    private fun plugin(): MockedPlugin {
         val dataFolder = folder.toFile()
         return mockk(relaxed = true) {
             every { this@mockk.plugin } returns this@mockk
@@ -151,7 +151,7 @@ class StorageOutageTest {
         outage.downMessage = "Connection refused."
         val service = start()
         assertEquals(Availability.CONNECTING, service.availability)
-        assertTrue(log.has("ERROR Could not connect to YAML storage: Connection refused. xInventories is"), log.toString())
+        assertTrue(log.has("ERROR Could not connect to YAML storage: Connection refused. Ashlar Inventories is"), log.toString())
         assertFalse(log.toString().contains("refused.."), log.toString())
         assertEquals("Connection refused", service.unavailableReason())
     }

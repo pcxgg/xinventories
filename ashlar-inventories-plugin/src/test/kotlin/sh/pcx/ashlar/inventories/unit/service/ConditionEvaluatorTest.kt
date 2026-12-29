@@ -7,7 +7,7 @@ import org.bukkit.entity.Player
 import org.bukkit.plugin.PluginManager
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.integration.PlaceholderAPIIntegration
 import sh.pcx.ashlar.inventories.internal.model.*
 import sh.pcx.ashlar.inventories.internal.service.ConditionEvaluationResult
@@ -39,7 +39,7 @@ import java.util.logging.Logger
 @DisplayName("ConditionEvaluator Unit Tests")
 class ConditionEvaluatorTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var conditionEvaluator: ConditionEvaluator
     private lateinit var player: Player
     private lateinit var placeholderIntegration: PlaceholderAPIIntegration

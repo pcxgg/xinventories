@@ -58,7 +58,7 @@ class AdminCommandTextTest {
     fun `balance set without its arguments shows the usage`() {
         val economy = mockk<EconomyService>(relaxed = true) { every { isEnabled() } returns true }
         run(BalanceCommand(economy, mockk(relaxed = true)), "set")
-        assertEquals(listOf("Usage: /xinv balance set <player> <group> <amount>"), lines)
+        assertEquals(listOf("Usage: /ashinv balance set <player> <group> <amount>"), lines)
     }
 
     @Test
@@ -72,7 +72,7 @@ class AdminCommandTextTest {
     fun `export and merge without arguments show their help`() {
         run(ExportCommand())
         assertEquals("Export inventory data to JSON:", lines.first())
-        assertEquals("Files are saved to: plugins/xInventories/exports/", lines.last())
+        assertEquals("Files are saved to: plugins/Ashlar-Inventories/exports/", lines.last())
         lines.clear()
         run(MergeCommand())
         assertEquals("Merge inventories between groups:", lines.first())

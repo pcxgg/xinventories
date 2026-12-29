@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import kotlin.test.assertNull
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.CacheStatistics
 import sh.pcx.ashlar.inventories.api.model.PlayerInventorySnapshot
 import sh.pcx.ashlar.inventories.api.model.StorageType
@@ -36,24 +36,24 @@ import java.util.UUID
  * Unit tests for PlaceholderAPIHook.
  *
  * Tests cover all placeholders:
- * - %xinventories_group% - Current group name
- * - %xinventories_group_display% - Current group display name
- * - %xinventories_bypass% - Bypass status
- * - %xinventories_groups_count% - Total groups
- * - %xinventories_storage_type% - Storage backend
- * - %xinventories_cache_size% - Cache size
- * - %xinventories_cache_max% - Maximum cache size
- * - %xinventories_cache_hit_rate% - Cache hit rate
- * - %xinventories_version% - Plugin version
- * - %xinventories_item_count% - Inventory items
- * - %xinventories_empty_slots% - Empty slots
- * - %xinventories_armor_count% - Armor pieces
- * - %xinventories_version_count% - Saved versions
- * - %xinventories_death_count% - Death records
- * - %xinventories_balance% - Economy balance
- * - %xinventories_last_save% - Last save time
- * - %xinventories_locked% - Lock status
- * - %xinventories_lock_reason% - Lock reason
+ * - %ashinv_group% - Current group name
+ * - %ashinv_group_display% - Current group display name
+ * - %ashinv_bypass% - Bypass status
+ * - %ashinv_groups_count% - Total groups
+ * - %ashinv_storage_type% - Storage backend
+ * - %ashinv_cache_size% - Cache size
+ * - %ashinv_cache_max% - Maximum cache size
+ * - %ashinv_cache_hit_rate% - Cache hit rate
+ * - %ashinv_version% - Plugin version
+ * - %ashinv_item_count% - Inventory items
+ * - %ashinv_empty_slots% - Empty slots
+ * - %ashinv_armor_count% - Armor pieces
+ * - %ashinv_version_count% - Saved versions
+ * - %ashinv_death_count% - Death records
+ * - %ashinv_balance% - Economy balance
+ * - %ashinv_last_save% - Last save time
+ * - %ashinv_locked% - Lock status
+ * - %ashinv_lock_reason% - Lock reason
  */
 @DisplayName("PlaceholderAPIHook")
 class PlaceholderAPIHookTest {
@@ -78,7 +78,7 @@ class PlaceholderAPIHookTest {
         }
     }
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var hook: PlaceholderAPIHook
     private lateinit var serviceManager: ServiceManager
     private lateinit var configManager: ConfigManager
@@ -129,7 +129,7 @@ class PlaceholderAPIHookTest {
         )
 
         // Unconfined: the background count reads finish before onRequest returns.
-        hook = PlaceholderAPIHook(plugin, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
+        hook = PlaceholderAPIHook(plugin, refreshScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
     }
 
     @AfterEach
@@ -146,9 +146,10 @@ class PlaceholderAPIHookTest {
     inner class MetadataTests {
 
         @Test
-        @DisplayName("identifier should be 'xinventories'")
+        @DisplayName("identifier is 'ashinv', and the name of 1.x beside it")
         fun identifierIsCorrect() {
-            assertEquals("xinventories", hook.identifier)
+            assertEquals("ashinv", hook.identifier)
+            assertEquals("xinventories", PlaceholderAPIHook(plugin, "xinventories").identifier)
         }
 
         @Test

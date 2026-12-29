@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertDoesNotThrow
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.FeaturesConfig
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
@@ -43,7 +43,7 @@ import java.util.logging.Logger
 @DisplayName("MessageService Unit Tests")
 class MessageServiceTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var configManager: ConfigManager
     private lateinit var mainConfig: MainConfig
     private lateinit var messagesConfig: MessagesConfig
@@ -105,7 +105,7 @@ class MessageServiceTest {
         uuid: UUID = UUID.randomUUID(),
         name: String = "TestPlayer",
         hasPermission: Boolean = false,
-        permission: String = "xinventories.admin"
+        permission: String = "ashlar.inventories.admin"
     ): Player {
         return mockk<Player>(relaxed = true).apply {
             every { uniqueId } returns uuid
@@ -136,8 +136,8 @@ class MessageServiceTest {
             val prefix = messageService.prefix
 
             assertNotNull(prefix)
-            // The default prefix contains "xInventories"
-            assertTrue(prefix.toPlainText().contains("xInventories"))
+            // The default prefix contains "Ashlar Inventories"
+            assertTrue(prefix.toPlainText().contains("Ashlar Inventories"))
         }
 
         @Test
@@ -357,7 +357,7 @@ class MessageServiceTest {
             val component = messageService.getWithPrefix("reloaded")
 
             val text = component.toPlainText()
-            assertTrue(text.contains("xInventories"))
+            assertTrue(text.contains("Ashlar Inventories"))
             assertTrue(text.contains("Configuration reloaded successfully!"))
         }
 
@@ -367,7 +367,7 @@ class MessageServiceTest {
             val component = messageService.getWithPrefix("player-not-found", "player" to "TestPlayer")
 
             val text = component.toPlainText()
-            assertTrue(text.contains("xInventories"))
+            assertTrue(text.contains("Ashlar Inventories"))
             assertTrue(text.contains("TestPlayer"))
             assertFalse(text.contains("{player}"))
         }
@@ -382,7 +382,7 @@ class MessageServiceTest {
             )
 
             val text = component.toPlainText()
-            assertTrue(text.contains("xInventories"))
+            assertTrue(text.contains("Ashlar Inventories"))
             assertTrue(text.contains("survival"))
             assertTrue(text.contains("creative"))
         }
@@ -408,7 +408,7 @@ class MessageServiceTest {
 
             verify { sender.sendMessage(any<Component>()) }
             val text = messageSlot.captured.toPlainText()
-            assertTrue(text.contains("xInventories"))
+            assertTrue(text.contains("Ashlar Inventories"))
             assertTrue(text.contains("Configuration reloaded successfully!"))
         }
 
@@ -469,7 +469,7 @@ class MessageServiceTest {
 
             verify { sender.sendMessage(any<Component>()) }
             val text = messageSlot.captured.toPlainText()
-            assertFalse(text.startsWith("xInventories")) // No prefix at start
+            assertFalse(text.startsWith("Ashlar Inventories")) // No prefix at start
             assertTrue(text.contains("Configuration reloaded successfully!"))
         }
 
@@ -622,13 +622,13 @@ class MessageServiceTest {
         @Test
         @DisplayName("Should broadcast to players with specific permission")
         fun broadcastToPlayersWithPermission() {
-            val player1 = createMockPlayer(name = "Admin1", hasPermission = true, permission = "xinventories.notify")
-            val player2 = createMockPlayer(name = "User1", hasPermission = false, permission = "xinventories.notify")
-            val player3 = createMockPlayer(name = "Admin2", hasPermission = true, permission = "xinventories.notify")
+            val player1 = createMockPlayer(name = "Admin1", hasPermission = true, permission = "ashlar.inventories.notify")
+            val player2 = createMockPlayer(name = "User1", hasPermission = false, permission = "ashlar.inventories.notify")
+            val player3 = createMockPlayer(name = "Admin2", hasPermission = true, permission = "ashlar.inventories.notify")
 
             every { server.onlinePlayers } returns listOf(player1, player2, player3)
 
-            messageService.broadcast("xinventories.notify", "reloaded")
+            messageService.broadcast("ashlar.inventories.notify", "reloaded")
 
             verify(exactly = 1) { player1.sendMessage(any<Component>()) }
             verify(exactly = 0) { player2.sendMessage(any<Component>()) }
@@ -638,13 +638,13 @@ class MessageServiceTest {
         @Test
         @DisplayName("Should broadcast with placeholders")
         fun broadcastWithPlaceholders() {
-            val player = createMockPlayer(hasPermission = true, permission = "xinventories.admin")
+            val player = createMockPlayer(hasPermission = true, permission = "ashlar.inventories.admin")
             val messageSlot = slot<Component>()
 
             every { server.onlinePlayers } returns listOf(player)
             every { player.sendMessage(capture(messageSlot)) } just Runs
 
-            messageService.broadcast("xinventories.admin", "player-not-found", "player" to "MissingPlayer")
+            messageService.broadcast("ashlar.inventories.admin", "player-not-found", "player" to "MissingPlayer")
 
             verify { player.sendMessage(any<Component>()) }
             val text = messageSlot.captured.toPlainText()
@@ -654,12 +654,12 @@ class MessageServiceTest {
         @Test
         @DisplayName("Should not broadcast when no players have permission")
         fun noBroadcastWhenNoPlayersHavePermission() {
-            val player1 = createMockPlayer(name = "User1", hasPermission = false, permission = "xinventories.admin")
-            val player2 = createMockPlayer(name = "User2", hasPermission = false, permission = "xinventories.admin")
+            val player1 = createMockPlayer(name = "User1", hasPermission = false, permission = "ashlar.inventories.admin")
+            val player2 = createMockPlayer(name = "User2", hasPermission = false, permission = "ashlar.inventories.admin")
 
             every { server.onlinePlayers } returns listOf(player1, player2)
 
-            messageService.broadcast("xinventories.admin", "reloaded")
+            messageService.broadcast("ashlar.inventories.admin", "reloaded")
 
             verify(exactly = 0) { player1.sendMessage(any<Component>()) }
             verify(exactly = 0) { player2.sendMessage(any<Component>()) }
@@ -672,7 +672,7 @@ class MessageServiceTest {
 
             // Should not throw
             assertDoesNotThrow {
-                messageService.broadcast("xinventories.admin", "reloaded")
+                messageService.broadcast("ashlar.inventories.admin", "reloaded")
             }
         }
 
@@ -688,7 +688,7 @@ class MessageServiceTest {
             messageService.broadcast("xinventories.test", "reloaded")
 
             val text = messageSlot.captured.toPlainText()
-            assertTrue(text.contains("xInventories"))
+            assertTrue(text.contains("Ashlar Inventories"))
         }
     }
 
@@ -754,7 +754,7 @@ class MessageServiceTest {
             messageService.broadcastAll("reloaded")
 
             val text = messageSlot.captured.toPlainText()
-            assertTrue(text.contains("xInventories"))
+            assertTrue(text.contains("Ashlar Inventories"))
         }
     }
 
@@ -811,13 +811,13 @@ class MessageServiceTest {
         }
 
         @Test
-        @DisplayName("Should only notify players with xinventories.admin permission")
+        @DisplayName("Should only notify players with ashlar.inventories.admin permission")
         fun onlyNotifyAdminPermission() {
             val adminPlayer = createMockPlayer(name = "Admin")
-            every { adminPlayer.hasPermission("xinventories.admin") } returns true
+            every { adminPlayer.hasPermission("ashlar.inventories.admin") } returns true
 
             val moderator = createMockPlayer(name = "Mod")
-            every { moderator.hasPermission("xinventories.admin") } returns false
+            every { moderator.hasPermission("ashlar.inventories.admin") } returns false
 
             every { mainConfig.features } returns FeaturesConfig(adminNotifications = true)
             every { server.onlinePlayers } returns listOf(adminPlayer, moderator)
@@ -894,13 +894,13 @@ class MessageServiceTest {
         }
 
         @Test
-        @DisplayName("Should only warn players with xinventories.admin permission")
+        @DisplayName("Should only warn players with ashlar.inventories.admin permission")
         fun onlyWarnAdminPermission() {
             val adminPlayer = createMockPlayer(name = "Admin")
-            every { adminPlayer.hasPermission("xinventories.admin") } returns true
+            every { adminPlayer.hasPermission("ashlar.inventories.admin") } returns true
 
             val moderator = createMockPlayer(name = "Mod")
-            every { moderator.hasPermission("xinventories.admin") } returns false
+            every { moderator.hasPermission("ashlar.inventories.admin") } returns false
 
             every { mainConfig.features } returns FeaturesConfig(adminNotifications = true)
             every { server.onlinePlayers } returns listOf(adminPlayer, moderator)
@@ -1220,7 +1220,7 @@ class MessageServiceTest {
         fun useUpdatedPrefixWhenPrefixChanges() {
             // Get initial prefix
             val prefix1 = messageService.prefix.toPlainText()
-            assertTrue(prefix1.contains("xInventories"))
+            assertTrue(prefix1.contains("Ashlar Inventories"))
 
             // Update prefix
             val newConfig = MessagesConfig(prefix = "<red>[NewPrefix]</red> ")
@@ -1402,13 +1402,13 @@ class MessageServiceTest {
         @DisplayName("formatting from the template still applies")
         fun templateFormattingKept() {
             val component = messageService.parse(
-                "<click:run_command:'/xinv help'><aqua>{player}</aqua></click>",
+                "<click:run_command:'/ashinv help'><aqua>{player}</aqua></click>",
                 "player" to evil
             )
 
             val clicks = component.allClickEvents()
             assertTrue(clicks.isNotEmpty())
-            assertTrue(clicks.all { "/xinv help" in it.toString() && "/op" !in it.toString() }, clicks.toString())
+            assertTrue(clicks.all { "/ashinv help" in it.toString() && "/op" !in it.toString() }, clicks.toString())
             assertTrue(component.allColors().all { it == net.kyori.adventure.text.format.NamedTextColor.AQUA })
             assertEquals(evil, plainSerializer.serialize(component))
         }

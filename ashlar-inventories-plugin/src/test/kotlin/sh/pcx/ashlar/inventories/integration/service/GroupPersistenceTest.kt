@@ -2,7 +2,6 @@ package sh.pcx.ashlar.inventories.integration.service
 
 import io.mockk.every
 import io.mockk.mockk
-import org.bukkit.configuration.file.FileConfiguration
 import org.bukkit.configuration.file.YamlConfiguration
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -13,7 +12,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.LocationRestoreMode
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.model.RestrictionConfig
@@ -49,15 +48,13 @@ class GroupPersistenceTest {
 
     /** Starts the plugin's config and groups over [dataFolder], as on server start. */
     private fun start(configYml: String = ""): Server {
-        val plugin = mockk<XInventories>(relaxed = true)
-        val mainConfig: FileConfiguration = YamlConfiguration().apply { loadFromString(configYml.trimIndent()) }
+        val plugin = mockk<MockedPlugin>(relaxed = true)
         every { plugin.plugin } returns plugin
         every { plugin.dataFolder } returns dataFolder
-        every { plugin.config } returns mainConfig
         every { plugin.saveResource("groups.yml", false) } answers {
             File(dataFolder, "groups.yml").writeText(File("src/main/resources/groups.yml").readText())
         }
-        every { plugin.saveResource("messages.yml", false) } answers { File(dataFolder, "messages.yml").createNewFile() }
+        if (configYml.isNotEmpty()) File(dataFolder, "config.yml").writeText(configYml.trimIndent() + "\n")
         val config = ConfigManager(plugin)
         every { plugin.configManager } returns config
         assertTrue(config.loadAll())

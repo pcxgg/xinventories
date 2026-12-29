@@ -1,6 +1,5 @@
 package sh.pcx.ashlar.inventories.unit.config
 
-import sh.pcx.ashlar.inventories.internal.config.ConfigMigrator
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
@@ -14,7 +13,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.GroupSettings
 import sh.pcx.ashlar.inventories.api.model.StorageType
 import sh.pcx.ashlar.inventories.internal.config.*
@@ -38,7 +37,7 @@ class ConfigManagerTest {
     @TempDir
     lateinit var tempDir: Path
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var configManager: ConfigManager
     private lateinit var mockConfig: FileConfiguration
 
@@ -58,8 +57,6 @@ class ConfigManagerTest {
 
         every { plugin.plugin } returns plugin
         every { plugin.dataFolder } returns dataFolder
-        every { plugin.config } returns mockConfig
-        every { plugin.reloadConfig() } returns Unit
         every { plugin.saveResource(any(), any()) } answers {
             // Simulate saving default resource
             val resourceName = firstArg<String>()
@@ -75,13 +72,23 @@ class ConfigManagerTest {
         unmockkAll()
     }
 
+    /** Writes what the test set as an owner's config.yml, and reads it. */
+    private fun load(): Boolean = written { configManager.loadAll() }
+    private fun reload(): Boolean = written { configManager.reloadAll() }
+
+    private fun written(read: () -> Boolean): Boolean {
+        val keys = mockConfig.saveToString()
+        if (mockConfig.getKeys(false).isNotEmpty()) tempDir.resolve("plugin/config.yml").toFile().writeText(keys)
+        return read()
+    }
+
     // ==================== Main Config Tests ====================
 
     @Test
     @DisplayName("Should load main configuration with default values")
     fun loadMainConfigWithDefaults() {
         configManager = ConfigManager(plugin)
-        val result = configManager.loadAll()
+        val result = load()
 
         assertTrue(result)
         assertNotNull(configManager.mainConfig)
@@ -94,7 +101,7 @@ class ConfigManagerTest {
         mockConfig.set("storage.type", "YAML")
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         assertEquals(StorageType.YAML, configManager.mainConfig.storage.type)
     }
@@ -105,7 +112,7 @@ class ConfigManagerTest {
         mockConfig.set("storage.type", "SQLITE")
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         assertEquals(StorageType.SQLITE, configManager.mainConfig.storage.type)
     }
@@ -116,7 +123,7 @@ class ConfigManagerTest {
         mockConfig.set("storage.type", "MYSQL")
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         assertEquals(StorageType.MYSQL, configManager.mainConfig.storage.type)
     }
@@ -126,14 +133,15 @@ class ConfigManagerTest {
     fun parseServerTypes() {
         mockConfig.set("storage.type", "mariadb")
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
         assertEquals(StorageType.MARIADB, configManager.mainConfig.storage.type)
 
         mockConfig.set("storage.type", "postgresql")
         mockConfig.set("storage.postgresql.host", "pg.example.com")
         mockConfig.set("storage.postgresql.use-ssl", true)
         mockConfig.set("storage.postgresql.pool.maximum-pool-size", 4)
-        configManager.loadAll()
+        configManager = ConfigManager(plugin)
+        load()
 
         val pg = configManager.mainConfig.storage.postgresql
         assertEquals(StorageType.POSTGRESQL, configManager.mainConfig.storage.type)
@@ -149,11 +157,11 @@ class ConfigManagerTest {
     @DisplayName("Should parse the table prefix, keeping the old one by default")
     fun parseTablePrefix() {
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
         assertEquals("xinventories_", configManager.mainConfig.storage.tablePrefix)
 
         mockConfig.set("storage.table-prefix", "Lobby_")
-        configManager.loadAll()
+        load()
         assertEquals("lobby_", configManager.mainConfig.storage.tablePrefix)
     }
 
@@ -163,11 +171,11 @@ class ConfigManagerTest {
         mockConfig.set("storage.table-prefix", "x; DROP TABLE y")
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         assertEquals("xinventories_", configManager.mainConfig.storage.tablePrefix)
-        verify { Logging.warning(match { it.startsWith("config.yml: storage.table-prefix") }) }
-        assertTrue(configManager.problems.any { it.startsWith("config.yml: storage.table-prefix") })
+        verify { Logging.warning(match { it.startsWith("config.yml line") && "storage.table-prefix" in it }) }
+        assertTrue(configManager.problems.any { it.startsWith("config.yml") && "storage.table-prefix" in it })
     }
 
     @Test
@@ -176,7 +184,7 @@ class ConfigManagerTest {
         mockConfig.set("storage.type", "INVALID")
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         assertEquals(StorageType.YAML, configManager.mainConfig.storage.type)
     }
@@ -187,7 +195,7 @@ class ConfigManagerTest {
         mockConfig.set("storage.sqlite.file", "custom/path.db")
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         assertEquals("custom/path.db", configManager.mainConfig.storage.sqlite.file)
     }
@@ -202,7 +210,7 @@ class ConfigManagerTest {
         mockConfig.set("storage.mysql.password", "secret")
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         val mysql = configManager.mainConfig.storage.mysql
         assertEquals("db.example.com", mysql.host)
@@ -216,15 +224,15 @@ class ConfigManagerTest {
     @DisplayName("Should parse MySQL TLS and extra JDBC properties, off and empty by default")
     fun parseMysqlSslConfig() {
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
         assertEquals(false, configManager.mainConfig.storage.mysql.useSsl)
         assertEquals("", configManager.mainConfig.storage.mysql.properties)
 
-        mockConfig.set("config-version", ConfigMigrator.CURRENT_VERSION)
+        mockConfig.set("config-version", 4)
         mockConfig.set("storage.mysql.use-ssl", true)
         mockConfig.set("storage.mysql.properties", "sslMode=VERIFY_IDENTITY")
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         assertEquals(true, configManager.mainConfig.storage.mysql.useSsl)
         assertEquals(true, configManager.mainConfig.storage.mysql.sslVerify, "verified unless turned off")
@@ -233,7 +241,7 @@ class ConfigManagerTest {
         mockConfig.set("storage.mysql.ssl-verify", false)
         mockConfig.set("storage.postgresql.ssl-verify", false)
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
         assertEquals(false, configManager.mainConfig.storage.mysql.sslVerify)
         assertEquals(false, configManager.mainConfig.storage.postgresql.sslVerify)
     }
@@ -248,7 +256,7 @@ class ConfigManagerTest {
         mockConfig.set("storage.mysql.pool.max-lifetime", 900000L)
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         val pool = configManager.mainConfig.storage.mysql.pool
         assertEquals(20, pool.maximumPoolSize)
@@ -267,7 +275,7 @@ class ConfigManagerTest {
         mockConfig.set("cache.write-behind-seconds", 10)
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         val cache = configManager.mainConfig.cache
         assertFalse(cache.enabled)
@@ -287,7 +295,7 @@ class ConfigManagerTest {
         mockConfig.set("features.admin-notifications", false)
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         val features = configManager.mainConfig.features
         assertFalse(features.separateGamemodeInventories)
@@ -308,7 +316,7 @@ class ConfigManagerTest {
         mockConfig.set("backup.directory", "custom-backups")
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         val backup = configManager.mainConfig.backup
         assertFalse(backup.autoBackup)
@@ -326,7 +334,7 @@ class ConfigManagerTest {
         mockConfig.set("performance.save-delay-ticks", 5)
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         val performance = configManager.mainConfig.performance
         assertEquals(200, performance.batchSize)
@@ -340,7 +348,7 @@ class ConfigManagerTest {
         mockConfig.set("debug", true)
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         assertTrue(configManager.mainConfig.debug)
     }
@@ -351,7 +359,7 @@ class ConfigManagerTest {
     @DisplayName("Should load groups configuration with defaults when file missing")
     fun loadGroupsConfigWithDefaultsWhenMissing() {
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         assertNotNull(configManager.groupsConfig)
         assertTrue(configManager.groupsConfig.groups.isNotEmpty())
@@ -384,7 +392,7 @@ class ConfigManagerTest {
         """.trimIndent())
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         val group = configManager.groupsConfig.groups["test-group"]
         assertNotNull(group)
@@ -409,7 +417,7 @@ class ConfigManagerTest {
         """.trimIndent())
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         // When groups are empty, a default survival group should be created
         assertTrue(configManager.groupsConfig.groups.containsKey("survival"))
@@ -432,7 +440,7 @@ class ConfigManagerTest {
         """.trimIndent())
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         assertFalse(configManager.groupsConfig.groups["shared"]!!.settings.separateEconomy)
         assertTrue("separateEconomy" in configManager.groupsConfig.groups["shared"]!!.explicitSettings)
@@ -457,7 +465,7 @@ class ConfigManagerTest {
         """.trimIndent())
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         val childGroup = configManager.groupsConfig.groups["child-group"]
         assertNotNull(childGroup)
@@ -490,7 +498,7 @@ class ConfigManagerTest {
         """.trimIndent())
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         val settings = configManager.groupsConfig.groups["full-settings"]?.settings
         assertNotNull(settings)
@@ -540,7 +548,7 @@ class ConfigManagerTest {
         """.trimIndent())
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         val settings = configManager.groupsConfig.groups["state"]!!.settings
         assertTrue(settings.saveAbsorption)
@@ -583,7 +591,7 @@ class ConfigManagerTest {
     @DisplayName("Should load messages configuration with defaults")
     fun loadMessagesConfigWithDefaults() {
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         assertNotNull(configManager.messagesConfig)
         assertTrue(configManager.messagesConfig.messages.isNotEmpty())
@@ -597,15 +605,13 @@ class ConfigManagerTest {
         messagesFile.writeText("""
             prefix: "[CustomPrefix] "
             messages:
-              custom-key: "Custom message value"
               no-permission: "Custom no permission message"
         """.trimIndent())
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         assertEquals("[CustomPrefix] ", configManager.messagesConfig.prefix)
-        assertEquals("Custom message value", configManager.messagesConfig.getMessage("custom-key"))
         assertEquals("Custom no permission message", configManager.messagesConfig.getMessage("no-permission"))
     }
 
@@ -620,7 +626,7 @@ class ConfigManagerTest {
         """.trimIndent())
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         // Custom message should override default
         assertEquals("Custom permission message", configManager.messagesConfig.getMessage("no-permission"))
@@ -634,24 +640,23 @@ class ConfigManagerTest {
     @DisplayName("Should reload all configurations")
     fun reloadAllConfigurations() {
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
-        val result = configManager.reloadAll()
+        val result = reload()
 
         assertTrue(result)
-        verify { plugin.reloadConfig() }
     }
 
     @Test
     @DisplayName("Should update configuration after reload")
     fun updateConfigAfterReload() {
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         // Change config
         mockConfig.set("debug", true)
 
-        configManager.reloadAll()
+        reload()
 
         assertTrue(configManager.mainConfig.debug)
     }
@@ -662,7 +667,7 @@ class ConfigManagerTest {
     @DisplayName("Should save groups configuration to file")
     fun saveGroupsConfigToFile() {
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         configManager.saveGroupsConfig(configManager.groupsConfig)
 
@@ -686,7 +691,7 @@ class ConfigManagerTest {
         """.trimIndent())
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
         configManager.saveGroupsConfig(configManager.groupsConfig)
 
         // Verify saved file
@@ -713,7 +718,7 @@ class ConfigManagerTest {
         """.trimIndent())
 
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
         configManager.saveGroupsConfig(configManager.groupsConfig)
 
         // Verify saved file
@@ -728,7 +733,7 @@ class ConfigManagerTest {
     @DisplayName("Should create default groups when file missing")
     fun createDefaultGroupsWhenFileMissing() {
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         // Should have default survival group
         assertTrue(configManager.groupsConfig.groups.containsKey("survival"))
@@ -739,11 +744,11 @@ class ConfigManagerTest {
     @DisplayName("Should create default messages when file missing")
     fun createDefaultMessagesWhenFileMissing() {
         configManager = ConfigManager(plugin)
-        configManager.loadAll()
+        load()
 
         // Should have default messages
         assertTrue(configManager.messagesConfig.messages.isNotEmpty())
-        verify { plugin.saveResource("messages.yml", false) }
+        assertTrue(tempDir.resolve("plugin/lang/en.yml").toFile().exists())
     }
 }
 

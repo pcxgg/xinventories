@@ -19,7 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.storage.YamlStorage
 import sh.pcx.ashlar.inventories.internal.util.Logging
@@ -65,8 +65,8 @@ class YamlStorageTest {
     /**
      * Creates a mock plugin with a specified data folder.
      */
-    private fun createMockPlugin(dataFolder: File): XInventories {
-        val plugin = mockk<XInventories>(relaxed = true)
+    private fun createMockPlugin(dataFolder: File): MockedPlugin {
+        val plugin = mockk<MockedPlugin>(relaxed = true)
         every { plugin.plugin } returns plugin
         every { plugin.dataFolder } returns dataFolder
         return plugin
@@ -75,7 +75,7 @@ class YamlStorageTest {
     /**
      * Creates a YamlStorage instance with a temporary directory.
      */
-    private fun createStorage(tempDir: Path): Pair<YamlStorage, XInventories> {
+    private fun createStorage(tempDir: Path): Pair<YamlStorage, MockedPlugin> {
         val dataFolder = tempDir.resolve("plugin").toFile()
         dataFolder.mkdirs()
         val plugin = createMockPlugin(dataFolder)

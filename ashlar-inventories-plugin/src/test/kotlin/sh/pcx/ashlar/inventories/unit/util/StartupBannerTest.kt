@@ -12,7 +12,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.StorageType
 import sh.pcx.ashlar.inventories.internal.config.*
 import sh.pcx.ashlar.inventories.internal.model.Group
@@ -28,7 +28,7 @@ import kotlin.test.assertTrue
 @DisplayName("StartupBanner Tests")
 class StartupBannerTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var configManager: ConfigManager
     private lateinit var serviceManager: ServiceManager
     private lateinit var groupService: GroupService
@@ -246,10 +246,10 @@ class StartupBannerTest {
     inner class BannerContent {
 
         @Test
-        @DisplayName("Banner should have 6 logo lines")
-        fun bannerHasSixLines() {
+        @DisplayName("Banner should have 7 logo lines")
+        fun bannerHasSevenLines() {
             val bannerLines = StartupBanner.getBannerLines()
-            assertEquals(6, bannerLines.size, "Banner should have 6 logo lines")
+            assertEquals(7, bannerLines.size, "Banner should have 7 logo lines")
         }
 
         @Test
@@ -261,10 +261,9 @@ class StartupBannerTest {
         }
 
         @Test
-        @DisplayName("Banner should contain 'Xinventories' pattern")
-        fun bannerContainsXinventoriesPattern() {
+        @DisplayName("Banner is drawn with box-drawing characters")
+        fun bannerIsDrawn() {
             val bannerLines = StartupBanner.getBannerLines()
-            // The ASCII art should spell out something resembling Xinventories using box-drawing characters
             val fullBanner = bannerLines.joinToString("")
             assertTrue(fullBanner.contains("██") && fullBanner.contains("╔") && fullBanner.contains("╗"),
                 "Banner should contain ASCII art box-drawing characters")

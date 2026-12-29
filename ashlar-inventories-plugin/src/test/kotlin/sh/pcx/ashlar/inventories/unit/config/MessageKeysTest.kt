@@ -1,22 +1,21 @@
 package sh.pcx.ashlar.inventories.unit.config
 
-import org.bukkit.configuration.file.YamlConfiguration
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import sh.pcx.ashlar.inventories.internal.config.MessagesConfig
 import java.io.File
 
 /**
- * The message keys main code sends (through MessageService) against messages.yml: a key the code
+ * The message keys main code sends (through MessageService) against Lang: a key the code
  * sends but the file lacks shows players "Missing message: <key>", and a key nothing sends is
  * text a server owner edits for nothing. The translations and the built-in defaults are held to
- * messages.yml's keys by [TranslationFilesTest].
+ * Lang's keys by [TranslationFilesTest].
  */
 @DisplayName("Message keys sent by the code")
 class MessageKeysTest {
 
-    private val fileKeys: Set<String> = YamlConfiguration.loadConfiguration(File("src/main/resources/messages.yml"))
-        .getConfigurationSection("messages")!!.getKeys(false)
+    private val fileKeys: Set<String> = MessagesConfig.defaultMessages().keys
 
     /** Calls whose key is the second argument (after the recipient). */
     private val recipientFirst = setOf("send", "sendRaw", "getFor", "getRawFor", "getWithPrefixFor", "broadcast")
@@ -57,7 +56,7 @@ class MessageKeysTest {
     private fun sentKeys(): Map<String, Set<String>> {
         val keys = mutableMapOf<String, MutableSet<String>>()
         File("src/main/kotlin").walkTopDown()
-            .filter { it.isFile && it.extension == "kt" && it.name != "MessagesConfig.kt" }
+            .filter { it.isFile && it.extension == "kt" && it.name != "Lang.kt" }
             .forEach { file ->
                 val text = file.readText()
                 call.findAll(text).forEach { match ->
@@ -75,7 +74,7 @@ class MessageKeysTest {
         // an ItemPattern.Invalid's key) and MessageService.describe shows it: every failure-* and
         // merge-msg-* literal in main code is a key sent that way.
         File("src/main/kotlin").walkTopDown()
-            .filter { it.isFile && it.extension == "kt" && it.name != "AdminMessageDefaults.kt" }
+            .filter { it.isFile && it.extension == "kt" && it.name != "Lang.kt" }
             .forEach { file ->
                 Regex(""""((?:failure|merge-msg)-[a-z0-9-]+)"""").findAll(file.readText())
                     .forEach { keys.getOrPut(it.groupValues[1]) { mutableSetOf() } += file.name }
@@ -95,14 +94,14 @@ class MessageKeysTest {
     }
 
     @Test
-    fun `every key the code sends is in messages_yml`() {
+    fun `every key the code sends is in the bundle`() {
         val missing = sentKeys().filterKeys { it !in fileKeys }
-        assertTrue(missing.isEmpty(), "sent but not in messages.yml: $missing")
+        assertTrue(missing.isEmpty(), "sent but not in Lang: $missing")
     }
 
     @Test
-    fun `every key in messages_yml is sent by the code`() {
+    fun `every key in the bundle is sent by the code`() {
         val unused = fileKeys - sentKeys().keys
-        assertTrue(unused.isEmpty(), "in messages.yml but sent by nothing: $unused")
+        assertTrue(unused.isEmpty(), "in Lang but sent by nothing: $unused")
     }
 }

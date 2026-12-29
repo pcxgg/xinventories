@@ -1,6 +1,6 @@
 # Release checklist
 
-What to run and check before tagging a release of xInventories. The unit tests and the end-to-end
+What to run and check before tagging a release of Ashlar Inventories. The unit tests and the end-to-end
 suites cover a lot (docs/TESTING.md says exactly what), but some things only a person with the
 real setup can check. The README promises that every release is tested by hand and by the
 end-to-end suite; this list is what that means. Tick it off for every release, and note anything
@@ -59,9 +59,9 @@ Ports, the throwaway database and the Spigot jars each task needs are in docs/TE
 - [ ] **The Discord webhook.** Point `webhooks` at a test channel: one message per enabled event,
       none when off.
 - [ ] **The PCX service.** On a test server with internet access: the start-up check is silent
-      when there is nothing to say; `/xinv changelog` lists the releases on api.pcx.sh;
-      `/xinv language download <code>` saves a file; `/xinv report` shows the stripped config and
-      only `/xinv report confirm` returns a paste.pcx.sh link (delete that test report
+      when there is nothing to say; `/ashinv changelog` lists the releases on api.pcx.sh;
+      `/ashinv language download <code>` saves a file; `/ashinv report` shows the stripped config and
+      only `/ashinv report confirm` returns a paste.pcx.sh link (delete that test report
       afterwards). With `service.enabled: false` nothing reaches the service.
 - [ ] **PostgreSQL.** `storage.type: postgresql` against a real PostgreSQL: start, a join, a world
       change, a restart.

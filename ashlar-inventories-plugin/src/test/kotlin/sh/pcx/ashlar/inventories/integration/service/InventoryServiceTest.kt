@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Assertions
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.event.InventoryLoadEvent
 import sh.pcx.ashlar.inventories.api.event.InventorySaveEvent
 import sh.pcx.ashlar.inventories.api.event.InventorySwitchEvent
@@ -101,7 +101,7 @@ class InventoryServiceTest {
     }
 
     private lateinit var server: ServerMock
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var inventoryService: InventoryService
     private lateinit var storageService: StorageService
     private lateinit var groupService: GroupService
@@ -255,7 +255,7 @@ class InventoryServiceTest {
         @DisplayName("should skip inventory load when player has bypass permission")
         fun skipLoadWithBypassPermission() = testScope.runTest {
             val player = mockk<PlayerMock>(relaxed = true)
-            every { player.hasPermission("xinventories.bypass") } returns true
+            every { player.hasPermission("ashlar.inventories.bypass") } returns true
             every { player.uniqueId } returns testUuid1
             every { player.name } returns "TestPlayer"
 
@@ -269,8 +269,8 @@ class InventoryServiceTest {
         @DisplayName("should skip inventory load when player has runtime bypass")
         fun skipLoadWithRuntimeBypass() = testScope.runTest {
             val player = mockk<PlayerMock>(relaxed = true)
-            every { player.hasPermission("xinventories.bypass") } returns false
-            every { player.hasPermission("xinventories.bypass.survival") } returns false
+            every { player.hasPermission("ashlar.inventories.bypass") } returns false
+            every { player.hasPermission("ashlar.inventories.bypass.survival") } returns false
             every { player.uniqueId } returns testUuid1
             every { player.name } returns "TestPlayer"
 
@@ -365,7 +365,7 @@ class InventoryServiceTest {
         @DisplayName("should skip inventory save when player has bypass")
         fun skipSaveWithBypass() = testScope.runTest {
             val player = mockk<PlayerMock>(relaxed = true)
-            every { player.hasPermission("xinventories.bypass") } returns true
+            every { player.hasPermission("ashlar.inventories.bypass") } returns true
             every { player.uniqueId } returns testUuid1
             every { player.name } returns "TestPlayer"
 
@@ -784,7 +784,7 @@ class InventoryServiceTest {
         @DisplayName("should skip world change handling when player has bypass")
         fun skipWorldChangeWithBypass() = testScope.runTest {
             val player = mockk<PlayerMock>(relaxed = true)
-            every { player.hasPermission("xinventories.bypass") } returns true
+            every { player.hasPermission("ashlar.inventories.bypass") } returns true
             every { player.uniqueId } returns testUuid1
 
             inventoryService.handleWorldChange(player, "world", "creative")
@@ -872,7 +872,7 @@ class InventoryServiceTest {
         @DisplayName("should skip gamemode change handling when player has bypass")
         fun skipGameModeChangeWithBypass() = testScope.runTest {
             val player = mockk<PlayerMock>(relaxed = true)
-            every { player.hasPermission("xinventories.bypass") } returns true
+            every { player.hasPermission("ashlar.inventories.bypass") } returns true
             every { player.uniqueId } returns testUuid1
 
             inventoryService.handleGameModeChange(player, GameMode.SURVIVAL, GameMode.CREATIVE)
@@ -933,8 +933,8 @@ class InventoryServiceTest {
         @DisplayName("should detect global bypass permission")
         fun detectGlobalBypassPermission() {
             val player = mockk<Player>()
-            every { player.hasPermission("xinventories.bypass") } returns true
-            every { player.hasPermission("xinventories.bypass.survival") } returns false
+            every { player.hasPermission("ashlar.inventories.bypass") } returns true
+            every { player.hasPermission("ashlar.inventories.bypass.survival") } returns false
             every { player.uniqueId } returns testUuid1
 
             assertTrue(inventoryService.hasBypass(player))
@@ -944,9 +944,22 @@ class InventoryServiceTest {
         @DisplayName("should detect group-specific bypass permission")
         fun detectGroupBypassPermission() {
             val player = mockk<Player>()
-            every { player.hasPermission("xinventories.bypass") } returns false
-            every { player.hasPermission("xinventories.bypass.survival") } returns true
+            every { player.hasPermission("ashlar.inventories.bypass") } returns false
+            every { player.hasPermission("ashlar.inventories.bypass.survival") } returns true
+            every { player.hasPermission("ashlar.inventories.bypass.creative") } returns false
             every { player.hasPermission("xinventories.bypass.creative") } returns false
+            every { player.uniqueId } returns testUuid1
+
+            assertTrue(inventoryService.hasBypass(player, "survival"))
+            assertFalse(inventoryService.hasBypass(player, "creative"))
+        }
+
+        @Test
+        @DisplayName("should detect the group bypass permission of 1.x")
+        fun detectOldGroupBypassPermission() {
+            val player = mockk<Player>()
+            every { player.hasPermission(any<String>()) } returns false
+            every { player.hasPermission("xinventories.bypass.survival") } returns true
             every { player.uniqueId } returns testUuid1
 
             assertTrue(inventoryService.hasBypass(player, "survival"))
@@ -957,7 +970,8 @@ class InventoryServiceTest {
         @DisplayName("should return false when no bypass permission")
         fun noBypassPermission() {
             val player = mockk<Player>()
-            every { player.hasPermission("xinventories.bypass") } returns false
+            every { player.hasPermission("ashlar.inventories.bypass") } returns false
+            every { player.hasPermission("ashlar.inventories.bypass.survival") } returns false
             every { player.hasPermission("xinventories.bypass.survival") } returns false
             every { player.uniqueId } returns testUuid1
 
@@ -1033,8 +1047,8 @@ class InventoryServiceTest {
         @DisplayName("should check bypass via Player object with runtime bypass")
         fun checkBypassViaPlayerWithRuntimeBypass() {
             val player = mockk<Player>()
-            every { player.hasPermission("xinventories.bypass") } returns false
-            every { player.hasPermission("xinventories.bypass.survival") } returns false
+            every { player.hasPermission("ashlar.inventories.bypass") } returns false
+            every { player.hasPermission("ashlar.inventories.bypass.survival") } returns false
             every { player.uniqueId } returns testUuid1
 
             inventoryService.addBypass(testUuid1)

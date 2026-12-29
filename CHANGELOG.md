@@ -1,9 +1,22 @@
 # Changelog
 
-All notable changes to xInventories will be documented in this file.
+All notable changes to Ashlar Inventories (xInventories until 1.3) will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.0.0] - Unreleased
+
+### Changed
+- **xInventories is now Ashlar Inventories** - The jar and folder are `Ashlar-Inventories`, the command is `/ashinv`, permissions are `ashlar.inventories.*` and placeholders `%ashinv_...%`. `/xinventories`, `/xinv`, `/xi`, every `xinventories.*` permission, the `%xinventories_...%` placeholders and the LuckPerms context `xinventories:group` keep working until version 3. Database tables, Redis keys and the Velocity companion keep their names.
+- **The xInventories folder is taken over** - The first start copies `plugins/xInventories/` to `plugins/Ashlar-Inventories/` and compares every file; the old folder is only read. An interrupted copy is made again, and a copy that cannot be completed stops the plugin instead of starting with empty inventories. The plugin does not start beside the old jar.
+- **config.yml layout 5** - One connection pool, `ssl` for `use-ssl`, and settings that did nothing are gone. Every earlier layout is migrated with the owner's values and comments; the old file stays as a `.bak`.
+- **Messages in `lang/`** - Texts an owner changed in `messages.yml` and `messages_<code>.yml` are taken over into `lang/<code>.yml`; everything else follows the plugin's own wording from now on.
+- **`/ashinv help`** - Help lists the subcommands the reader may run, by page. `/ashinv mortar` has the pages about the plugin itself.
+- **A config.yml that cannot be read and has no last-good copy** - The plugin stays enabled without running, and its command says why, instead of disabling itself.
+
+### Fixed
+- **Saving to a database on Spigot 26.3** - Failed because that server's SnakeYAML no longer has the Base64 class the item text used. The text is written with Java's own Base64 now and is the same, letter by letter.
 
 ## [1.3.1] - Unreleased
 

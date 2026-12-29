@@ -5,7 +5,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import org.bukkit.configuration.file.YamlConfiguration
+import sh.pcx.ashlar.inventories.testsupport.bundledTexts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
@@ -20,7 +20,6 @@ import sh.pcx.ashlar.inventories.internal.util.LocalizedArgumentException
 import sh.pcx.ashlar.inventories.internal.util.LocalizedException
 import sh.pcx.ashlar.inventories.testsupport.recordingSender
 import sh.pcx.ashlar.inventories.testsupport.useRealMessages
-import java.io.InputStreamReader
 import java.util.UUID
 
 /**
@@ -31,15 +30,9 @@ import java.util.UUID
 @DisplayName("Service failures shown from the message files")
 class LocalizedFailuresTest {
 
-    private fun bundled(name: String): Map<String, String> {
-        val stream = javaClass.classLoader.getResourceAsStream(name) ?: error("$name is not in the jar")
-        val yaml = InputStreamReader(stream, Charsets.UTF_8).use { YamlConfiguration.loadConfiguration(it) }
-        return yaml.getConfigurationSection("messages")!!.getKeys(false).associateWith { yaml.getString("messages.$it")!! }
-    }
-
     /** Messages as a server whose `language` is German has them. */
     private val german = MessagesConfig(
-        languages = mapOf("de" to MessagesConfig.Language(null, bundled("messages_de.yml"))),
+        languages = mapOf("de" to MessagesConfig.Language(null, bundledTexts("de"))),
         defaultLanguage = "de"
     )
 
@@ -88,7 +81,7 @@ class LocalizedFailuresTest {
         assertEquals("merge-msg-no-pending", result.messageKey)
         assertEquals("merge-msg-no-pending", result.failure.key)
         val messages = plugin.useRealMessages(german)
-        assertEquals("keine Zusammenführung wartet; mit /xinv merge eine beginnen", messages.describe(null, result.failure))
+        assertEquals("keine Zusammenführung wartet; mit /ashinv merge eine beginnen", messages.describe(null, result.failure))
     }
 
     @Test

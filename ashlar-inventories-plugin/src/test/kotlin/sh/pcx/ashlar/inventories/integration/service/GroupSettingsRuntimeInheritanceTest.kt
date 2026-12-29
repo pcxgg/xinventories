@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.GroupSettings
 import sh.pcx.ashlar.inventories.api.model.LocationRestoreMode
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
@@ -35,7 +35,7 @@ class GroupSettingsRuntimeInheritanceTest {
             every { groupsConfig } answers { groups }
             every { mainConfig } returns MainConfig()
         }
-        val plugin = mockk<XInventories>(relaxed = true) { every { this@mockk.configManager } returns this@GroupSettingsRuntimeInheritanceTest.configManager }
+        val plugin = mockk<MockedPlugin>(relaxed = true) { every { this@mockk.configManager } returns this@GroupSettingsRuntimeInheritanceTest.configManager }
         groups = GroupsConfig(
             groups = mapOf(
                 "parent" to GroupConfig(

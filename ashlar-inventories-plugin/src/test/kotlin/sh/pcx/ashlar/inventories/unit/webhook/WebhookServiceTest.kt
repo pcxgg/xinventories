@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import sh.pcx.ashlar.inventories.internal.config.WebhookConfig
 import sh.pcx.ashlar.inventories.internal.model.AuditAction
@@ -25,7 +25,7 @@ import java.util.UUID
 class WebhookServiceTest {
 
     private val webhook = mockk<DiscordWebhook>(relaxed = true)
-    private val plugin = mockk<XInventories>(relaxed = true)
+    private val plugin = mockk<MockedPlugin>(relaxed = true)
     private var config = MainConfig(webhooks = WebhookConfig(enabled = true, url = "https://x.example/hook", serverName = "lobby"))
     private lateinit var service: WebhookService
     private val target = UUID.randomUUID()

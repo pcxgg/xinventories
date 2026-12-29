@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.model.SyncMessage
 import sh.pcx.ashlar.inventories.internal.service.DistributedLockManager
 import sh.pcx.ashlar.inventories.internal.service.HANDOFF_TTL_SECONDS
@@ -87,7 +87,7 @@ class RedisSyncLockTest {
 
     private fun service(): RedisSyncService {
         val server = mockk<Server>(relaxed = true) { every { onlinePlayers } returns emptyList() }
-        val plugin = mockk<XInventories>(relaxed = true) { every { this@mockk.server } returns server }
+        val plugin = mockk<MockedPlugin>(relaxed = true) { every { this@mockk.server } returns server }
         val config = SyncConfig(
             enabled = true,
             serverId = "here",

@@ -4,7 +4,7 @@ import * as net from 'node:net';
 import { runFile, writeRunFile } from './run-dir.js';
 
 /**
- * The MySQL environment's database, as the staged config.yml names it (plugins/xInventories/
+ * The MySQL environment's database, as the staged config.yml names it (plugins/Ashlar-Inventories/
  * config.yml in the run directory): a throwaway MariaDB, see `e2eDatabase` in gradle/e2e.gradle.
  */
 export interface Database {
@@ -15,7 +15,7 @@ export interface Database {
     password: string;
 }
 
-const CONFIG = 'plugins/xInventories/config.yml';
+const CONFIG = 'plugins/Ashlar-Inventories/config.yml';
 
 /** The `storage.mysql` settings of [environment]'s config.yml. */
 export function databaseOf(environment: string): Database {

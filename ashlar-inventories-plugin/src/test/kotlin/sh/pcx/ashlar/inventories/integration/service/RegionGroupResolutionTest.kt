@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.ConditionsConfig
 import sh.pcx.ashlar.inventories.internal.config.GroupChecksConfig
 import sh.pcx.ashlar.inventories.internal.config.GroupConfig
@@ -27,7 +27,7 @@ import java.util.logging.Logger
 @DisplayName("Region groups in group resolution")
 class RegionGroupResolutionTest {
 
-    private val plugin = mockk<XInventories>(relaxed = true)
+    private val plugin = mockk<MockedPlugin>(relaxed = true)
     private var mainConfig = MainConfig()
     private val conditionEvaluator = mockk<ConditionEvaluator>()
     private val regionsAt = mutableMapOf<String, Set<String>>() // world -> regions at the player

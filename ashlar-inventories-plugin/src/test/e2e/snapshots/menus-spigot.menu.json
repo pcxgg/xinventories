@@ -17,7 +17,7 @@
   "menus": [
     {
       "id": "xinventories-admin",
-      "title": "xInventories Admin",
+      "title": "Ashlar Inventories Admin",
       "size": 54,
       "windowType": "minecraft:generic_NxN",
       "depth": 0,

@@ -18,7 +18,7 @@ import java.util.Locale
 data class WebhookConfig(
     val enabled: Boolean = false,
     val url: String = "",
-    val username: String = "xInventories",
+    val username: String = "Ashlar Inventories",
     val avatarUrl: String = "",
     val serverName: String = "",
     val maxPerMinute: Int = 20,

@@ -9,7 +9,7 @@ import org.bukkit.entity.Player
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Assertions
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.event.*
 import sh.pcx.ashlar.inventories.api.model.*
 import sh.pcx.ashlar.inventories.internal.api.XInventoriesAPIImpl
@@ -32,7 +32,7 @@ import java.util.logging.Logger
 @DisplayName("XInventoriesAPI")
 class XInventoriesAPITest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var api: XInventoriesAPIImpl
     private lateinit var serviceManager: ServiceManager
     private lateinit var storageService: StorageService

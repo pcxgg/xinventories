@@ -7,7 +7,7 @@ import org.bukkit.inventory.ItemStack
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Assertions
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.model.*
 import sh.pcx.ashlar.inventories.internal.service.GroupService
 import sh.pcx.ashlar.inventories.internal.service.RestrictionService
@@ -16,7 +16,7 @@ import sh.pcx.ashlar.inventories.internal.service.ServiceManager
 @DisplayName("RestrictionAPIImpl")
 class RestrictionAPIImplTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var api: RestrictionAPIImpl
     private lateinit var serviceManager: ServiceManager
     private lateinit var restrictionService: RestrictionService

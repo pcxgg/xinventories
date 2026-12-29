@@ -4,7 +4,7 @@ import io.mockk.*
 import org.bukkit.entity.Player
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.service.EconomyService
 import sh.pcx.ashlar.inventories.internal.service.ServiceManager
 import java.util.*
@@ -12,7 +12,7 @@ import java.util.*
 @DisplayName("EconomyAPIImpl")
 class EconomyAPIImplTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var api: EconomyAPIImpl
     private lateinit var serviceManager: ServiceManager
     private lateinit var economyService: EconomyService

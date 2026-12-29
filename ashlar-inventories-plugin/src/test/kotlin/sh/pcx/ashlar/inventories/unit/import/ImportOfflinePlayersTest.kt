@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.import.ImportService
 import sh.pcx.ashlar.inventories.internal.model.ImportGroup
 import sh.pcx.ashlar.inventories.internal.model.ImportMapping
@@ -46,7 +46,7 @@ class ImportOfflinePlayersTest {
             every { getPlayerData(any(), any(), any()) } returns mockk<ImportedPlayerData>(relaxed = true)
         }
         service = ImportService(
-            mockk<XInventories>(relaxed = true), CoroutineScope(Dispatchers.Unconfined),
+            mockk<MockedPlugin>(relaxed = true), CoroutineScope(Dispatchers.Unconfined),
             mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true)
         ) { it == online }
         service.registerSource(source)
@@ -72,7 +72,7 @@ class ImportOfflinePlayersTest {
             every { requireAvailable() } throws StorageUnavailableException("MYSQL storage cannot be reached right now")
         }
         val down = ImportService(
-            mockk<XInventories>(relaxed = true), CoroutineScope(Dispatchers.Unconfined),
+            mockk<MockedPlugin>(relaxed = true), CoroutineScope(Dispatchers.Unconfined),
             storage, mockk(relaxed = true), mockk(relaxed = true)
         ) { true }
         down.registerSource(source)

@@ -1,6 +1,5 @@
 package sh.pcx.ashlar.inventories.internal.config
 
-import org.bukkit.configuration.ConfigurationSection
 
 /**
  * The `service` section of config.yml: what Ashlar Inventories asks the PCX service (api.pcx.sh) for.
@@ -50,20 +49,4 @@ data class ServiceConfig(
         (updatesOn && !previous.updatesOn) ||
             (announcementsOn && !previous.announcementsOn) ||
             (compatibilityOn && !previous.compatibilityOn)
-
-    companion object {
-        /** Reads `service.*` from [config]; a missing key is on. */
-        fun read(config: ConfigurationSection): ServiceConfig {
-            val defaults = ServiceConfig()
-            return ServiceConfig(
-                enabled = config.getBoolean("service.enabled", defaults.enabled),
-                updates = config.getBoolean("service.updates", defaults.updates),
-                announcements = config.getBoolean("service.announcements", defaults.announcements),
-                compatibility = config.getBoolean("service.compatibility", defaults.compatibility),
-                changelog = config.getBoolean("service.changelog", defaults.changelog),
-                languages = config.getBoolean("service.languages", defaults.languages),
-                reports = config.getBoolean("service.reports", defaults.reports)
-            )
-        }
-    }
 }

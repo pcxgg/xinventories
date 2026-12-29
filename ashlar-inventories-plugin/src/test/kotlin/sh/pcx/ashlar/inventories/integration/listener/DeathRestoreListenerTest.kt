@@ -23,7 +23,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import sh.pcx.ashlar.inventories.internal.config.SelfServiceConfig
 import sh.pcx.ashlar.inventories.internal.listener.DeathRestoreListener
@@ -61,7 +61,7 @@ class DeathRestoreListenerTest {
         val inventoryService = mockk<InventoryService>(relaxed = true) {
             every { getCurrentGroup(any()) } returns "survival"
         }
-        val plugin = mockk<XInventories>(relaxed = true)
+        val plugin = mockk<MockedPlugin>(relaxed = true)
         every { plugin.plugin } returns mockPlugin
         every { plugin.configManager.mainConfig } returns
             MainConfig(selfService = SelfServiceConfig(deathRestoreEnabled = true, deathRestoreMaxAgeSeconds = 300))

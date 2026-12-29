@@ -17,7 +17,7 @@
   "menus": [
     {
       "id": "xinventories-admin",
-      "title": "xInventories Admin",
+      "title": "Ashlar Inventories Admin",
       "size": 54,
       "windowType": "minecraft:generic_NxN",
       "depth": 0,
@@ -17081,7 +17081,7 @@
             "Permission conditions check if a player",
             "has a specific permission node.",
             "",
-            "Example: xinventories.group.vip"
+            "Example: ashlar.inventories.group.vip"
           ],
           "leadsTo": {
             "kind": "skipped",

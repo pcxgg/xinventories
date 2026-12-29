@@ -13,7 +13,7 @@ import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.service.*
 import sh.pcx.ashlar.inventories.internal.util.Logging
@@ -35,7 +35,7 @@ import java.util.logging.Logger
 class MergeServiceTest {
 
     private lateinit var server: ServerMock
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var storageService: StorageService
     private lateinit var mergeService: MergeService
     private lateinit var scope: CoroutineScope

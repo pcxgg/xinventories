@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.cache.PlayerDataCache
 import sh.pcx.ashlar.inventories.internal.config.CacheConfig
 import sh.pcx.ashlar.inventories.internal.config.FeaturesConfig
@@ -43,7 +43,7 @@ class RecordVersionTest {
     private val uuid = UUID.fromString("00000000-0000-0000-0000-0000000000f3")
     private val stored = ConcurrentHashMap<String, PlayerData>()
     private lateinit var storage: Storage
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private var now = 1_000L
 
     private fun key(group: String, mode: GameMode?) = "${group}_${mode?.name ?: "DEFAULT"}"

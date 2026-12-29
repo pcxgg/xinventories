@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.io.TempDir
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.StorageType
 import sh.pcx.ashlar.inventories.internal.config.*
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
@@ -50,7 +50,7 @@ class MigrationServiceTest {
     @TempDir
     lateinit var tempDir: Path
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var configManager: ConfigManager
     private lateinit var storageService: StorageService
     private lateinit var migrationService: MigrationService
@@ -1226,7 +1226,7 @@ class MigrationServiceEdgeCaseTests {
     @TempDir
     lateinit var tempDir: Path
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var configManager: ConfigManager
     private lateinit var storageService: StorageService
 

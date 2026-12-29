@@ -37,7 +37,7 @@ class ConfigManager(
     /** config.yml: read, checked, migrated and changed line by line by Mortar. */
     val settingsFile: ConfigFile<Settings> by lazy {
         mortarFile ?: run {
-            LegacyConfig.prepare(folder.toPath(), Logging::info)
+            LegacyConfig.prepare(folder.toPath(), Logging::warning)
             ConfigFile.builder(SettingsGen.SPEC, folder.toPath(), BukkitYaml.INSTANCE)
                 .registries(BukkitRegistries.INSTANCE)
                 .build()

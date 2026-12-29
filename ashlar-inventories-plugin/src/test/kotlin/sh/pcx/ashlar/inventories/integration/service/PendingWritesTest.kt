@@ -21,7 +21,7 @@ import sh.pcx.ashlar.inventories.internal.service.PendingJournal
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.CacheConfig
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.FeaturesConfig
@@ -51,7 +51,7 @@ import kotlin.test.assertTrue
 class PendingWritesTest {
 
     private lateinit var scope: CoroutineScope
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var storage: Storage
     private lateinit var configManager: ConfigManager
 

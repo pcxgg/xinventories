@@ -19,20 +19,20 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.gui.GUIManager
 import sh.pcx.ashlar.inventories.internal.gui.menu.SelfViewGUI
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.util.logging.Logger
 
-/** The read-only view of a player's own inventory in another group (/xinv mine view). */
+/** The read-only view of a player's own inventory in another group (/ashinv mine view). */
 @DisplayName("Self-service inventory view")
 class SelfViewGUITest {
 
     private lateinit var server: ServerMock
     private lateinit var manager: GUIManager
-    private val plugin = mockk<XInventories>(relaxed = true)
+    private val plugin = mockk<MockedPlugin>(relaxed = true)
 
     @BeforeEach
     fun setUp() {

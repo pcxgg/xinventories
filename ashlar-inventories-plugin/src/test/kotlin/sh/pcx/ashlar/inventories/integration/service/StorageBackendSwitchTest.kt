@@ -9,7 +9,7 @@ import kotlinx.coroutines.test.runTest
 import org.bukkit.GameMode
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.storage.LoadResult
 import sh.pcx.ashlar.inventories.api.model.StorageType
 import sh.pcx.ashlar.inventories.internal.config.*
@@ -22,7 +22,7 @@ import java.util.UUID
 import java.util.logging.Logger
 
 /**
- * Storage backend changes after `/xinv convert`: /xinv reload switches the running backend
+ * Storage backend changes after `/ashinv convert`: /ashinv reload switches the running backend
  * (StorageService.switchToConfiguredBackend), and a conversion includes saves that were still
  * waiting in the write-behind cache (MigrationService flushes them first).
  */
@@ -32,7 +32,7 @@ class StorageBackendSwitchTest {
     @org.junit.jupiter.api.io.TempDir
     lateinit var dataFolder: java.nio.file.Path
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var configManager: ConfigManager
     private lateinit var scope: CoroutineScope
     private var config = config(StorageType.YAML)

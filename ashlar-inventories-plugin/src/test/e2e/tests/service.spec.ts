@@ -68,7 +68,7 @@ test('/xinv changelog asks the service and lists its releases', LOCAL_ONLY, asyn
     await player.makeOp();
     const seen = await withStandIn(async () => {
         player.chat('/xinv changelog');
-        await expect(player).toHaveReceivedMessage('xInventories releases (this server runs ', { timeout: 10000 });
+        await expect(player).toHaveReceivedMessage('Ashlar Inventories releases (this server runs ', { timeout: 10000 });
         await expect(player).toHaveReceivedMessage('9.9.9 2027-01-01');
         await expect(player).toHaveReceivedMessage('A note from the stand-in.');
     });
@@ -78,7 +78,7 @@ test('/xinv changelog asks the service and lists its releases', LOCAL_ONLY, asyn
 
 test('/xinv language download saves a checked translation', LOCAL_ONLY, async ({ player }) => {
     await player.makeOp();
-    const file = runFile('local', 'plugins', 'xInventories', 'messages_pt_br.yml');
+    const file = runFile('local', 'plugins', 'Ashlar-Inventories', 'messages_pt_br.yml');
     fs.rmSync(file, { force: true });
     try {
         await withStandIn(async () => {
@@ -97,9 +97,9 @@ test('/xinv report shows the report first and sends it only on confirm', LOCAL_O
     await player.makeOp();
     const seen = await withStandIn(async (asked) => {
         player.chat('/xinv report e2e notes');
-        await expect(player).toHaveReceivedMessage('This error report would be sent to the xInventories author:', { timeout: 10000 });
+        await expect(player).toHaveReceivedMessage('This error report would be sent to the Ashlar Inventories author:', { timeout: 10000 });
         await expect(player).toHaveReceivedMessage('Run /xinv report confirm within 5 minutes to send it.');
-        const preview = fs.readFileSync(runFile('local', 'plugins', 'xInventories', 'report-preview.txt'), 'utf8');
+        const preview = fs.readFileSync(runFile('local', 'plugins', 'Ashlar-Inventories', 'report-preview.txt'), 'utf8');
         expect(preview).toContain('e2e notes');
         expect(asked.length).toBe(0);
 

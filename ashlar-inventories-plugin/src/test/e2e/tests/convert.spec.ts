@@ -9,10 +9,10 @@ import { countItem, listFiles, offlineUuid, reloadXinv, runFile, waitFor, writeR
 // /xinv convert between YAML and SQLite on the 'local' server, then running on the converted
 // backend: storage.type is edited in the run directory's config.yml and applied with /xinv reload.
 const ENV = 'local';
-const PLAYERS_DIR = runFile(ENV, 'plugins', 'xInventories', 'data', 'players');
-const YAML_BACKUP_DIR = runFile(ENV, 'plugins', 'xInventories', 'data', 'players-before-sqlite');
-const SQLITE_FILE = runFile(ENV, 'plugins', 'xInventories', 'data', 'inventories.db');
-const CONFIG = 'plugins/xInventories/config.yml';
+const PLAYERS_DIR = runFile(ENV, 'plugins', 'Ashlar-Inventories', 'data', 'players');
+const YAML_BACKUP_DIR = runFile(ENV, 'plugins', 'Ashlar-Inventories', 'data', 'players-before-sqlite');
+const SQLITE_FILE = runFile(ENV, 'plugins', 'Ashlar-Inventories', 'data', 'inventories.db');
+const CONFIG = 'plugins/Ashlar-Inventories/config.yml';
 
 type Player = TestContext['player'];
 
@@ -122,7 +122,7 @@ describe.serial('storage conversion YAML -> SQLite -> YAML', LOCAL_ONLY, () => {
         const counts = yamlStorageCounts();
         expect(counts.players).toBeGreaterThanOrEqual(2);
         await expect(server).toHaveReceivedMessage(
-            `[xInventories] Migration complete: ${counts.players} players, ${counts.entries} entries`, { timeout: 10000 });
+            `[Ashlar-Inventories] Migration complete: ${counts.players} players, ${counts.entries} entries`, { timeout: 10000 });
         await expect(player).toHaveReceivedMessage(`Conversion complete! ${counts.players} players migrated.`, { since: marker });
         await expect(server).not.toHaveReceivedMessage(/Failed to migrate data for/, { timeout: 500 });
 
@@ -143,7 +143,7 @@ describe.serial('storage conversion YAML -> SQLite -> YAML', LOCAL_ONLY, () => {
         const marker = player.getMessageBufferIndex();
         await reloadXinv(player);
         await expect(player).toHaveReceivedMessage('Storage backend switched: YAML -> SQLITE', { since: marker, timeout: 10000 });
-        await expect(server).toHaveReceivedMessage('[xInventories] Storage backend switched from YAML to SQLITE', { timeout: 10000 });
+        await expect(server).toHaveReceivedMessage('[Ashlar-Inventories] Storage backend switched from YAML to SQLITE', { timeout: 10000 });
     });
 
     test('/xinv load restores both players\' items from SQLite', async ({ player, server, createPlayer }) => {

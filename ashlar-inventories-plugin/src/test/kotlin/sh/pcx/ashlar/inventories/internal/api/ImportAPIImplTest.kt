@@ -5,7 +5,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Assertions
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.ImportAPI
 import sh.pcx.ashlar.inventories.internal.import.ImportService
 import sh.pcx.ashlar.inventories.internal.model.*
@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 @DisplayName("ImportAPIImpl")
 class ImportAPIImplTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var api: ImportAPIImpl
     private lateinit var serviceManager: ServiceManager
     private lateinit var importService: ImportService

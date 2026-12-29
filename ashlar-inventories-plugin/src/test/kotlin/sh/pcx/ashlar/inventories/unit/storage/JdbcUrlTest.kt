@@ -1,12 +1,12 @@
 package sh.pcx.ashlar.inventories.unit.storage
 
-import sh.pcx.ashlar.inventories.internal.config.ConfigMigrator
+import sh.pcx.ashlar.inventories.internal.config.ImportSourceConfig
+import sh.pcx.ashlar.inventories.internal.config.SqlServerConfig
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import org.bukkit.configuration.file.YamlConfiguration
 import sh.pcx.ashlar.inventories.internal.config.MysqlConfig
 import sh.pcx.ashlar.inventories.internal.import.ImportDatabase
 import sh.pcx.ashlar.inventories.internal.storage.SqlServer
@@ -116,7 +116,7 @@ class JdbcUrlTest {
     fun postgresql() {
         val plain = SqlServer.POSTGRESQL.jdbcUrl(MysqlConfig(host = "pg", port = 5432, database = "inv"))
         assertTrue(plain.startsWith("jdbc:postgresql://pg:5432/inv?"), plain)
-        assertEquals(mapOf("sslmode" to "disable", "ApplicationName" to "xInventories"), params(plain))
+        assertEquals(mapOf("sslmode" to "disable", "ApplicationName" to "Ashlar Inventories"), params(plain))
 
         // Verified against Java's trusted authorities, not ~/.postgresql/root.crt.
         val tls = params(SqlServer.POSTGRESQL.jdbcUrl(MysqlConfig(useSsl = true)))
@@ -124,7 +124,7 @@ class JdbcUrlTest {
         assertEquals("org.postgresql.ssl.DefaultJavaSSLFactory", tls["sslfactory"])
 
         val unchecked = params(SqlServer.POSTGRESQL.jdbcUrl(MysqlConfig(useSsl = true, sslVerify = false)))
-        assertEquals(mapOf("sslmode" to "require", "ApplicationName" to "xInventories"), unchecked)
+        assertEquals(mapOf("sslmode" to "require", "ApplicationName" to "Ashlar Inventories"), unchecked)
 
         // The owner's own authority: the driver's default factory reads sslrootcert.
         val ownCa = params(SqlServer.POSTGRESQL.jdbcUrl(MysqlConfig(useSsl = true, properties = "sslrootcert=/srv/ca.pem")))
@@ -140,22 +140,11 @@ class JdbcUrlTest {
 
     @Test
     @DisplayName("import sources read ssl-verify, on unless turned off")
-    fun importSources() {
-        val yaml = YamlConfiguration().apply {
-            // At the current version: a missing ssl-verify is the new default (an older file keeps
-            // unchecked TLS, see SslVerifyUpgradeRuleTest).
-            set("config-version", ConfigMigrator.CURRENT_VERSION)
-            set("a.host", "db")
-            set("a.use-ssl", true)
-            set("b.host", "db")
-            set("b.type", "MARIADB")
-            set("b.use-ssl", true)
-            set("b.ssl-verify", false)
-        }
-        val a = ImportDatabase.from(yaml.getConfigurationSection("a"))!!
+    fun importSourceDatabases() {
+        val a = ImportDatabase.from(ImportSourceConfig("MYSQL", SqlServerConfig(host = "db", useSsl = true)))!!
         assertTrue(a.config.sslVerify)
         assertEquals("VERIFY_IDENTITY", params(a.server.jdbcUrl(a.config))["sslMode"])
-        val b = ImportDatabase.from(yaml.getConfigurationSection("b"))!!
+        val b = ImportDatabase.from(ImportSourceConfig("MARIADB", SqlServerConfig(host = "db", useSsl = true, sslVerify = false)))!!
         assertFalse(b.config.sslVerify)
         assertEquals("trust", params(b.server.jdbcUrl(b.config))["sslMode"])
     }

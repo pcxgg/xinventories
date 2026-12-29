@@ -11,7 +11,7 @@ import org.bukkit.command.CommandSender
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import sh.pcx.ashlar.inventories.internal.config.PerformanceConfig
 import sh.pcx.ashlar.inventories.internal.service.BulkOperationService
@@ -32,7 +32,7 @@ class BulkOperationBatchSizeTest {
             coEvery { getAllPlayerUUIDs() } returns uuids
             coEvery { getPlayerGroups(any()) } returns setOf("survival")
         }
-        val plugin = mockk<XInventories>(relaxed = true) {
+        val plugin = mockk<MockedPlugin>(relaxed = true) {
             every { serviceManager.storageService } returns storage
             every { serviceManager.auditService } returns null
             every { configManager.mainConfig } returns MainConfig(performance = PerformanceConfig(batchSize = batchSize))

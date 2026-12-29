@@ -4,7 +4,7 @@ import io.mockk.*
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Assertions
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import sh.pcx.ashlar.inventories.internal.config.NetworkSyncConfig
@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
 @DisplayName("SyncAPIImpl")
 class SyncAPIImplTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var api: SyncAPIImpl
     private lateinit var serviceManager: ServiceManager
     private lateinit var syncService: SyncService

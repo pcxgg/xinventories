@@ -18,7 +18,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.mockbukkit.mockbukkit.MockBukkit
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.StorageType
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.platform.ServerPlatform
@@ -67,7 +67,7 @@ class ItemFormatStorageTest {
     }
 
     private suspend fun storage(type: StorageType, folder: File): Storage {
-        val plugin = mockk<XInventories>(relaxed = true) {
+        val plugin = mockk<MockedPlugin>(relaxed = true) {
             every { this@mockk.plugin } returns this@mockk
             every { this@mockk.dataFolder } returns folder
         }

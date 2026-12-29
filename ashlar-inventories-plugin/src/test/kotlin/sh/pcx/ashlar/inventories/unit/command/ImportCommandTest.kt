@@ -20,7 +20,7 @@ import sh.pcx.ashlar.inventories.testsupport.plain
 import sh.pcx.ashlar.inventories.testsupport.useRealMessages
 import java.io.File
 
-@DisplayName("/xinv import: mapping syntax and the list of sources")
+@DisplayName("/ashinv import: mapping syntax and the list of sources")
 class ImportCommandTest {
 
     private val ids = listOf("pwi" to "PerWorldInventory", "mvi" to "Multiverse-Inventories",
@@ -63,7 +63,7 @@ class ImportCommandTest {
     @DisplayName("help and usage name 'mapping <plugin>' and every registered source")
     fun helpListsSourcesAndMappingSyntax() {
         run()
-        assertTrue(sent.contains("  /xinv import mapping <plugin>"), sent.toString())
+        assertTrue(sent.contains("  /ashinv import mapping <plugin>"), sent.toString())
         val supported = sent.first { it.startsWith("Supported plugins:") }
         ids.forEach { (id, _) -> assertTrue(id in supported, "$id missing from: $supported") }
         assertTrue(command.usage(englishRawMessages(), null).contains("mapping <plugin>"))

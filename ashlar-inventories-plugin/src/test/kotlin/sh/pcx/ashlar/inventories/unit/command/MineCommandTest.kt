@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.command.subcommand.MineCommand
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import sh.pcx.ashlar.inventories.internal.config.SelfServiceConfig
@@ -32,12 +32,12 @@ import sh.pcx.ashlar.inventories.internal.storage.LoadResult
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.util.logging.Logger
 
-@DisplayName("/xinv mine")
+@DisplayName("/ashinv mine")
 class MineCommandTest {
 
     private lateinit var server: ServerMock
     private lateinit var player: PlayerMock
-    private val plugin = mockk<XInventories>(relaxed = true)
+    private val plugin = mockk<MockedPlugin>(relaxed = true)
     private val messages = mockk<MessageService>(relaxed = true)
     private val storage = mockk<sh.pcx.ashlar.inventories.internal.service.StorageService>(relaxed = true)
     private val sent = mutableListOf<String>()

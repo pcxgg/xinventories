@@ -261,7 +261,7 @@ def client(name, shot_list, port, display, work, label=None):
 
 
 def edit_files(folder):
-    plugin = folder / "plugins" / "xInventories"
+    plugin = folder / "plugins" / "Ashlar-Inventories"
     config = plugin / "config.yml"
     text = config.read_text(encoding="utf-8")
     text = re.sub(r"(\n  view:\n(?:\s*#.*\n)*\s*enabled:) false", r"\1 true", text, count=1)
@@ -383,9 +383,9 @@ def copy(args):
             shutil.copytree(seed / name, target / name, ignore=shutil.ignore_patterns("session.lock"))
     if (seed / "usercache.json").is_file():
         shutil.copy(seed / "usercache.json", target / "usercache.json")
-    plugin_dir = target / "plugins" / "xInventories"
+    plugin_dir = target / "plugins" / "Ashlar-Inventories"
     shutil.rmtree(plugin_dir, ignore_errors=True)
-    shutil.copytree(seed / "plugins" / "xInventories", plugin_dir, ignore=shutil.ignore_patterns("libraries"))
+    shutil.copytree(seed / "plugins" / "Ashlar-Inventories", plugin_dir, ignore=shutil.ignore_patterns("libraries"))
 
     newest = times["finished"]
     delta = int(time.time() * 1000) - AGE_MILLIS - newest

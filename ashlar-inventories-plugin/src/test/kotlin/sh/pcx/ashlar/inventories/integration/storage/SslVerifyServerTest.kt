@@ -3,7 +3,6 @@ package sh.pcx.ashlar.inventories.integration.storage
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
-import org.bukkit.configuration.file.YamlConfiguration
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -17,16 +16,14 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.io.TempDir
 import org.mockbukkit.mockbukkit.MockBukkit
-import sh.pcx.ashlar.inventories.XInventories
-import sh.pcx.ashlar.inventories.internal.config.ConfigMigrator
-import sh.pcx.ashlar.inventories.internal.config.MigrationResult
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
+import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.PoolConfig
 import sh.pcx.ashlar.inventories.internal.config.SqlServerConfig
 import sh.pcx.ashlar.inventories.internal.storage.PooledSqlStorage
 import sh.pcx.ashlar.inventories.internal.storage.SqlServer
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.io.File
-import java.net.URLClassLoader
 import java.nio.file.Path
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
@@ -104,14 +101,9 @@ class SslVerifyServerTest {
         properties = properties
     )
 
-    private fun driverLoader(server: SqlServer): ClassLoader? {
-        val dependency = server.driver ?: return null
-        val jar = System.getProperty("jdbcDrivers.jars").orEmpty().split(File.pathSeparator)
-            .map(::File).first { it.name == dependency.fileName }
-        return URLClassLoader(arrayOf(jar.toURI().toURL()), javaClass.classLoader)
-    }
+    private fun driverLoader(server: SqlServer): ClassLoader? = server.feature?.let { javaClass.classLoader }
 
-    private fun plugin(): XInventories = mockk(relaxed = true) {
+    private fun plugin(): MockedPlugin = mockk(relaxed = true) {
         every { this@mockk.plugin } returns this@mockk
         every { this@mockk.dataFolder } returns tempDir.toFile()
     }
@@ -214,25 +206,23 @@ class SslVerifyServerTest {
             """.trimIndent()
         )
         warnings.clear()
-        val result = ConfigMigrator(plugin()).migrate(file)
-        assertTrue(result is MigrationResult.Success, result.toString())
+        val manager = ConfigManager(plugin()).also { assertTrue(it.loadAll()) }
 
         val warning = warnings.single { "ssl-verify" in it }
         assertTrue("storage.mysql.ssl-verify was written as false" in warning && "NOT checked" in warning, warning)
         // What the owner sees in the console, once.
         println("Migration warning: $warning")
 
-        val yaml = YamlConfiguration.loadConfiguration(file)
-        assertFalse(yaml.getBoolean("storage.mysql.ssl-verify", true))
-        val config = settings(verify = yaml.getBoolean("storage.mysql.ssl-verify", true))
+        val read = manager.mainConfig.storage.mysql
+        assertFalse(read.sslVerify)
+        val config = settings(verify = read.sslVerify)
         for (server in listOf(SqlServer.MARIADB, SqlServer.MYSQL)) {
             val storage = open(server, config)
             assertTrue(cipher(storage).isNotBlank(), server.name)
         }
 
         warnings.clear()
-        val again = ConfigMigrator(plugin()).migrate(file)
-        assertEquals(0, (again as MigrationResult.Success).migrationsApplied)
+        assertFalse(ConfigManager(plugin()).also { it.loadAll() }.mainConfig.storage.mysql.sslVerify)
         assertTrue(warnings.none { "ssl-verify" in it }, warnings.toString())
     }
 }

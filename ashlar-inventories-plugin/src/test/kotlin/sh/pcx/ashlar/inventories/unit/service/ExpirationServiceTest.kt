@@ -26,7 +26,7 @@ class ExpirationServiceTest {
 
             assertFalse(config.enabled)
             assertEquals(90, config.inactivityDays)
-            assertEquals("xinventories.expiration.exempt", config.excludePermission)
+            assertEquals("ashlar.inventories.expiration.exempt", config.excludePermission)
             assertTrue(config.backupBeforeDelete)
             assertEquals("0 4 * * 0", config.schedule)
         }
@@ -180,7 +180,7 @@ class ExpirationServiceTest {
             val status = ExpirationStatus(
                 enabled = true,
                 inactivityDays = 90,
-                excludePermission = "xinventories.expiration.exempt",
+                excludePermission = "ashlar.inventories.expiration.exempt",
                 backupBeforeDelete = true,
                 schedule = "0 4 * * 0",
                 excludedPlayerCount = 5,
@@ -190,7 +190,7 @@ class ExpirationServiceTest {
 
             assertTrue(status.enabled)
             assertEquals(90, status.inactivityDays)
-            assertEquals("xinventories.expiration.exempt", status.excludePermission)
+            assertEquals("ashlar.inventories.expiration.exempt", status.excludePermission)
             assertTrue(status.backupBeforeDelete)
             assertEquals("0 4 * * 0", status.schedule)
             assertEquals(5, status.excludedPlayerCount)

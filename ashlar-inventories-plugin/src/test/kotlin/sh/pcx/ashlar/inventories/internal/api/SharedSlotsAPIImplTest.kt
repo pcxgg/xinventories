@@ -5,7 +5,7 @@ import org.bukkit.entity.Player
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Assertions
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import sh.pcx.ashlar.inventories.internal.config.SharedSlotsConfigSection
@@ -19,7 +19,7 @@ import java.util.*
 @DisplayName("SharedSlotsAPIImpl")
 class SharedSlotsAPIImplTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var api: SharedSlotsAPIImpl
     private lateinit var serviceManager: ServiceManager
     private lateinit var sharedSlotService: SharedSlotService

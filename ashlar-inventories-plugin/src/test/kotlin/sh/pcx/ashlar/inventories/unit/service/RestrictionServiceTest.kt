@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.event.ItemRestrictionEvent
 import sh.pcx.ashlar.inventories.api.model.GroupSettings
 import sh.pcx.ashlar.inventories.api.model.InventoryGroup
@@ -51,7 +51,7 @@ import java.util.logging.Logger
 class RestrictionServiceTest {
 
     private lateinit var server: ServerMock
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var messageService: MessageService
     private lateinit var restrictionService: RestrictionService
     private lateinit var confiscationStorage: ConfiscationStorage

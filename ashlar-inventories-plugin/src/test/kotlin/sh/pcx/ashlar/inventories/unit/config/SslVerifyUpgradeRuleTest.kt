@@ -15,15 +15,14 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
+import sh.pcx.ashlar.inventories.testsupport.freshConfig
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
-import sh.pcx.ashlar.inventories.internal.config.ConfigMigrator
 import sh.pcx.ashlar.inventories.internal.config.SqlServerConfig
 import sh.pcx.ashlar.inventories.internal.import.ImportDatabase
 import sh.pcx.ashlar.inventories.internal.storage.SqlServer
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.io.File
-import java.io.InputStreamReader
 import java.util.logging.Handler
 import java.util.logging.Level
 import java.util.logging.LogRecord
@@ -43,8 +42,7 @@ class SslVerifyUpgradeRuleTest {
     @TempDir
     lateinit var dataFolder: File
 
-    private lateinit var plugin: XInventories
-    private lateinit var bukkitConfig: YamlConfiguration
+    private lateinit var plugin: MockedPlugin
     private val config get() = File(dataFolder, "config.yml")
 
     private val logger = Logger.getLogger("SslVerifyUpgradeRuleTest")
@@ -62,11 +60,9 @@ class SslVerifyUpgradeRuleTest {
         logger.useParentHandlers = false
         logger.addHandler(handler)
         Logging.init(logger, false)
-        bukkitConfig = YamlConfiguration()
         plugin = mockk(relaxed = true)
         every { plugin.plugin } returns plugin
         every { plugin.dataFolder } returns dataFolder
-        every { plugin.config } returns bukkitConfig
         every { plugin.saveResource(any(), any()) } answers {
             val target = File(dataFolder, firstArg<String>())
             if (!target.exists()) target.createNewFile()
@@ -122,7 +118,7 @@ class SslVerifyUpgradeRuleTest {
 
         // The file was migrated to 4 and says so; a section the reader takes as TLS on got false.
         val migrated = YamlConfiguration.loadConfiguration(config)
-        assertEquals(ConfigMigrator.CURRENT_VERSION, migrated.getInt("config-version"))
+        assertEquals(5, migrated.getInt("config-version"))
         assertEquals(!mysql.useSsl, migrated.getBoolean("storage.mysql.ssl-verify", !mysql.useSsl))
         assertTrue(migrated.isBoolean("storage.mysql.ssl-verify"))
         assertEquals(if (mysql.useSsl) 1 else 0, sslWarnings().size, warnings.toString())
@@ -179,15 +175,17 @@ class SslVerifyUpgradeRuleTest {
     }
 
     @Test
-    fun `a config-yml that cannot be rewritten keeps the old behaviour and warns`() {
+    fun `a config-yml in a folder that cannot be written keeps the old behaviour and warns`() {
+        // The other files of the folder are there already; only config.yml has to be rewritten.
+        load()
         config.writeText(old("use-ssl: true"))
-        assumeTrue(config.setWritable(false) && !config.canWrite(), "cannot make the file read-only here (root?)")
+        assumeTrue(dataFolder.setWritable(false) && !dataFolder.canWrite(), "cannot make the folder read-only here (root?)")
+        warnings.clear()
         val manager = load()
         assertTrue(manager.mainConfig.storage.mysql.useSsl)
         assertNotSwitchedOn(manager)
         assertEquals(3, YamlConfiguration.loadConfiguration(config).getInt("config-version"), "not rewritten")
-        val kept = sslWarnings().single { "could not be migrated" in it }
-        assertTrue(kept.contains("NOT checked"), kept)
+        assertTrue(warnings.any { "config.yml" in it }, warnings.toString())
     }
 
     @Test
@@ -198,7 +196,15 @@ class SslVerifyUpgradeRuleTest {
         assertTrue(manager.usable)
         assertTrue(manager.mainConfig.storage.mysql.useSsl, "the last-good copy is in force")
         assertNotSwitchedOn(manager)
-        assertTrue(sslWarnings().single().contains("could not be migrated"), warnings.toString())
+        assertTrue(sslWarnings().single().contains("NOT checked"), warnings.toString())
+    }
+
+    @Test
+    fun `a use-ssl 1_x did not read as on stays off`() {
+        for (word in listOf("\"true\"", "\"yes\"", "y", "Y")) {
+            config.writeText(old("use-ssl: $word"))
+            assertFalse(load().mainConfig.storage.mysql.useSsl, word)
+        }
     }
 
     @Test
@@ -222,10 +228,7 @@ class SslVerifyUpgradeRuleTest {
 
     @Test
     fun `a new install verifies`() {
-        val bundled = javaClass.classLoader.getResourceAsStream("config.yml")!!.use { it.readBytes().toString(Charsets.UTF_8) }
-        val withTls = bundled.replace(Regex("(?m)^(\\s*)use-ssl: false"), "$1use-ssl: true")
-        assertTrue(withTls != bundled)
-        config.writeText(withTls)
+        config.writeText(freshConfig().replace(" ssl: false", " ssl: true"))
         val manager = load()
         assertTrue(manager.mainConfig.storage.mysql.useSsl)
         assertTrue(manager.mainConfig.storage.mysql.sslVerify)
@@ -234,22 +237,17 @@ class SslVerifyUpgradeRuleTest {
         assertTrue(warnings.none { "ssl-verify" in it }, warnings.toString())
     }
 
-    @Test
-    fun `import sections follow the same rule, even with Bukkit's bundled defaults on plugin config`() {
-        // JavaPlugin.getConfig() has the jar's config.yml as defaults: ssl-verify true, version 4.
-        val defaults = javaClass.classLoader.getResourceAsStream("config.yml")!!.use {
-            YamlConfiguration.loadConfiguration(InputStreamReader(it, Charsets.UTF_8))
+    @ParameterizedTest(name = "import-sources.{0}")
+    @ValueSource(strings = ["mpdb", "husksync"])
+    fun `import sources follow the same rule`(source: String) {
+        fun verified(version: Int): Boolean {
+            config.writeText("import-sources:\n  $source:\n    host: db.example\n    use-ssl: yes\nconfig-version: $version\n")
+            val sources = load().mainConfig.importSources
+            val database = ImportDatabase.from(if (source == "mpdb") sources.mpdb else sources.husksync)!!.config
+            assertTrue(database.useSsl)
+            return database.sslVerify
         }
-        val old = YamlConfiguration().apply {
-            loadFromString("import-sources:\n  mpdb:\n    host: db.example\n    use-ssl: yes\nconfig-version: 3\n")
-            setDefaults(defaults)
-        }
-        assertFalse(ImportDatabase.from(old.getConfigurationSection("import-sources.mpdb"))!!.config.sslVerify)
-
-        val current = YamlConfiguration().apply {
-            loadFromString("import-sources:\n  mpdb:\n    host: db.example\n    use-ssl: yes\nconfig-version: 4\n")
-            setDefaults(defaults)
-        }
-        assertTrue(ImportDatabase.from(current.getConfigurationSection("import-sources.mpdb"))!!.config.sslVerify)
+        assertFalse(verified(3))
+        assertTrue(verified(4))
     }
 }

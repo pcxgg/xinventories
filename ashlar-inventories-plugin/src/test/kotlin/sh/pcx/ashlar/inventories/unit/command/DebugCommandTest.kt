@@ -11,7 +11,7 @@ import org.bukkit.entity.Player
 import org.bukkit.plugin.PluginDescriptionFile
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.CacheStatistics
 import sh.pcx.ashlar.inventories.api.model.GroupSettings
 import sh.pcx.ashlar.inventories.api.model.InventoryContents
@@ -53,7 +53,7 @@ import java.util.logging.Logger
 @DisplayName("DebugCommand Unit Tests")
 class DebugCommandTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var serviceManager: ServiceManager
     private lateinit var configManager: ConfigManager
     private lateinit var mainConfig: MainConfig
@@ -219,13 +219,13 @@ class DebugCommandTest {
         @Test
         @DisplayName("Should have correct permission")
         fun hasCorrectPermission() {
-            assertEquals("xinventories.command.debug", debugCommand.permission)
+            assertEquals("ashlar.inventories.command.debug", debugCommand.permission)
         }
 
         @Test
         @DisplayName("Should have correct usage")
         fun hasCorrectUsage() {
-            assertEquals("/xinv debug [info|player|storage]", debugCommand.usage(englishRawMessages(), null))
+            assertEquals("/ashinv debug [info|player|storage]", debugCommand.usage(englishRawMessages(), null))
         }
 
         @Test
@@ -895,7 +895,7 @@ class DebugCommandTest {
             assertTrue(result)
             verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Storage Debug Info") } }) }
             verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("Type") && it.contains("YAML") } }) }
-            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("plugins/xInventories/data/players/") } }) }
+            verify { sender.sendMessage(match<Component> { c -> plain(c).let { it.contains("plugins/Ashlar-Inventories/data/players/") } }) }
         }
 
         @Test
@@ -1274,7 +1274,7 @@ class DebugCommandTest {
         @DisplayName("Should return true when sender has permission")
         fun returnTrueWhenHasPermission() {
             val sender = mockk<CommandSender>(relaxed = true)
-            every { sender.hasPermission("xinventories.command.debug") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.debug") } returns true
 
             val result = debugCommand.hasPermission(sender)
 
@@ -1285,7 +1285,7 @@ class DebugCommandTest {
         @DisplayName("Should return false when sender lacks permission")
         fun returnFalseWhenLacksPermission() {
             val sender = mockk<CommandSender>(relaxed = true)
-            every { sender.hasPermission("xinventories.command.debug") } returns false
+            every { sender.hasPermission("ashlar.inventories.command.debug") } returns false
 
             val result = debugCommand.hasPermission(sender)
 
@@ -1300,7 +1300,7 @@ class DebugCommandTest {
 
             debugCommand.hasPermission(sender)
 
-            verify(exactly = 1) { sender.hasPermission("xinventories.command.debug") }
+            verify(exactly = 1) { sender.hasPermission("ashlar.inventories.command.debug") }
         }
     }
 
@@ -1348,9 +1348,9 @@ class DebugCommandTest {
         }
 
         @Test
-        @DisplayName("Should have permission starting with xinventories")
-        fun havePermissionStartingWithXinventories() {
-            assertTrue(debugCommand.permission.startsWith("xinventories."))
+        @DisplayName("Should have permission starting with ashlar.inventories")
+        fun havePermissionStartingWithAshlarInventories() {
+            assertTrue(debugCommand.permission.startsWith("ashlar.inventories."))
         }
 
         @Test

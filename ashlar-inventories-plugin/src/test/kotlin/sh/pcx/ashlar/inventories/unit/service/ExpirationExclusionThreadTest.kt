@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.service.ExpirationService
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -46,7 +46,7 @@ class ExpirationExclusionThreadTest {
         mockkStatic(Bukkit::class)
         every { Bukkit.getPlayer(uuid) } returns player
         every { Bukkit.getOfflinePlayer(uuid) } returns mockk<OfflinePlayer> { every { isOp } returns false }
-        val plugin = mockk<XInventories>(relaxed = true) {
+        val plugin = mockk<MockedPlugin>(relaxed = true) {
             every { dispatcherFor(player) } returns playerThread.asCoroutineDispatcher()
         }
         val service = ExpirationService(plugin, CoroutineScope(Dispatchers.Default), mockk(relaxed = true), mockk(relaxed = true))

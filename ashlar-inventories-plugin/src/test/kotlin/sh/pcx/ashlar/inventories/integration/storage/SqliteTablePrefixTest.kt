@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.io.TempDir
 import org.mockbukkit.mockbukkit.MockBukkit
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.storage.SqliteStorage
 import sh.pcx.ashlar.inventories.internal.util.Logging
@@ -45,7 +45,7 @@ class SqliteTablePrefixTest {
         MockBukkit.unmock()
     }
 
-    private fun plugin(folder: File): XInventories = mockk(relaxed = true) {
+    private fun plugin(folder: File): MockedPlugin = mockk(relaxed = true) {
         every { this@mockk.plugin } returns this@mockk
         every { this@mockk.dataFolder } returns folder
     }

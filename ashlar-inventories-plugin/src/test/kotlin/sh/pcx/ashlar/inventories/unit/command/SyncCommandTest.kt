@@ -13,7 +13,7 @@ import sh.pcx.ashlar.inventories.internal.service.SyncStats
 import sh.pcx.ashlar.inventories.testsupport.recordingSender
 import sh.pcx.ashlar.inventories.testsupport.useRealMessages
 
-@DisplayName("/xinv sync: its text comes from the message files")
+@DisplayName("/ashinv sync: its text comes from the message files")
 class SyncCommandTest {
 
     private val plugin = mockk<PluginContext>(relaxed = true).also { it.useRealMessages() }
@@ -51,6 +51,6 @@ class SyncCommandTest {
         every { plugin.serviceManager.syncService } returns sync
         every { sync.isEnabled } returns true
         run("nope")
-        assertEquals(listOf("Unknown action: nope", "Usage: /xinv sync <status|servers|locks|lock|unlock|invalidate|stats>"), lines)
+        assertEquals(listOf("Unknown action: nope", "Usage: /ashinv sync <status|servers|locks|lock|unlock|invalidate|stats>"), lines)
     }
 }

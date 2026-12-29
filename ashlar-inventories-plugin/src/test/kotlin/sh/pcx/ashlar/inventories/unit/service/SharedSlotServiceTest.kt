@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.bukkit.Server
 import org.bukkit.plugin.PluginManager
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.model.*
 import sh.pcx.ashlar.inventories.internal.service.SharedSlotService
 import sh.pcx.ashlar.inventories.internal.util.Logging
@@ -55,7 +55,7 @@ class SharedSlotServiceTest {
 
     private lateinit var server: Server
     private lateinit var pluginManager: PluginManager
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var scope: CoroutineScope
     private lateinit var service: SharedSlotService
 

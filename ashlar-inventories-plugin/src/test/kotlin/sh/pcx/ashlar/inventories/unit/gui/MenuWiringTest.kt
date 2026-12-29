@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIManager
 import sh.pcx.ashlar.inventories.internal.gui.menu.BackupManagerGUI
@@ -45,7 +45,7 @@ class MenuWiringTest {
 
     private lateinit var server: ServerMock
     private lateinit var admin: PlayerMock
-    private val plugin = mockk<XInventories>(relaxed = true)
+    private val plugin = mockk<MockedPlugin>(relaxed = true)
     private val guiManager = mockk<GUIManager>(relaxed = true)
 
     /** Verifies that one [T] was opened for a player. */

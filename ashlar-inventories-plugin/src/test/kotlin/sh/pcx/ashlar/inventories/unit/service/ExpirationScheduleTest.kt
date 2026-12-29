@@ -4,12 +4,13 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import org.bukkit.configuration.file.YamlConfiguration
+import sh.pcx.ashlar.inventories.internal.config.ExpirationSettings
+import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.service.ExpirationService
 import sh.pcx.ashlar.inventories.internal.util.CronExpression
 import sh.pcx.ashlar.inventories.internal.util.Logging
@@ -43,11 +44,8 @@ class ExpirationScheduleTest {
     @Test
     fun `the next run in the status follows expiration_schedule`() {
         Logging.init(Logger.getLogger("ExpirationScheduleTest"), false)
-        val config = YamlConfiguration().apply {
-            set("expiration.enabled", true)
-            set("expiration.schedule", "0 4 * * 0")
-        }
-        val plugin = mockk<XInventories>(relaxed = true) { every { this@mockk.plugin.config } returns config }
+        val config = MainConfig(expiration = ExpirationSettings(enabled = true, schedule = "0 4 * * 0"))
+        val plugin = mockk<MockedPlugin>(relaxed = true) { every { this@mockk.configManager.mainConfig } returns config }
         val service = ExpirationService(
             plugin, CoroutineScope(Dispatchers.Unconfined), mockk(relaxed = true), mockk(relaxed = true),
             Clock.fixed(wednesday.toInstant(), zone)

@@ -16,7 +16,7 @@ import sh.pcx.ashlar.inventories.testsupport.useRealMessages
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.command.subcommand.ItemFormatCommand
 import sh.pcx.ashlar.inventories.internal.config.StorageConfig
 import sh.pcx.ashlar.inventories.internal.platform.ServerPlatform
@@ -26,13 +26,13 @@ import sh.pcx.ashlar.inventories.internal.util.ItemFormat
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.util.logging.Logger
 
-@DisplayName("/xinv itemformat")
+@DisplayName("/ashinv itemformat")
 class ItemFormatCommandTest {
 
     private val command = ItemFormatCommand()
     private val service = mockk<ItemFormatService>(relaxed = true)
     private val sender = mockk<CommandSender>(relaxed = true)
-    private val plugin = mockk<XInventories>(relaxed = true)
+    private val plugin = mockk<MockedPlugin>(relaxed = true)
     private val shown = mutableListOf<String>()
 
     @BeforeEach

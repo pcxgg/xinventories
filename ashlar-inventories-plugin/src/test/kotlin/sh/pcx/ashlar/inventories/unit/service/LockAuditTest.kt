@@ -18,7 +18,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.event.InventoryUnlockEvent
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import sh.pcx.ashlar.inventories.internal.service.AuditService
@@ -51,7 +51,7 @@ class LockAuditTest {
         target = server.addPlayer("Steve")
         staff = server.addPlayer("Mira")
         audit = mockk(relaxed = true)
-        val plugin = mockk<XInventories>(relaxed = true) {
+        val plugin = mockk<MockedPlugin>(relaxed = true) {
             every { this@mockk.plugin.dataFolder } returns tempDir.toFile()
             every { configManager.mainConfig } returns MainConfig()
             every { serviceManager.auditService } returns audit

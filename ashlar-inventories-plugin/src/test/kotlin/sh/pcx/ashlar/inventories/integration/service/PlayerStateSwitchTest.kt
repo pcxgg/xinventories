@@ -29,7 +29,7 @@ import org.junit.jupiter.params.provider.EnumSource
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.GroupSettings
 import sh.pcx.ashlar.inventories.api.model.StorageType
 import sh.pcx.ashlar.inventories.internal.config.CacheConfig
@@ -129,7 +129,7 @@ class PlayerStateSwitchTest {
         val messageService = mockk<MessageService>(relaxed = true) {
             every { send(any(), any(), *anyVararg()) } answers { messages.add(secondArg()) }
         }
-        val plugin: XInventories = mockk(relaxed = true) {
+        val plugin: MockedPlugin = mockk(relaxed = true) {
             every { this@mockk.plugin } returns this@mockk
             every { dataFolder } returns folder
             every { this@mockk.server } returns this@PlayerStateSwitchTest.server
@@ -264,7 +264,7 @@ class PlayerStateSwitchTest {
         assertEquals(mapOf(0 to Material.GOLD_INGOT), joiner.items())
 
         val bypasser = player(worldA)
-        bypasser.addAttachment(MockBukkit.createMockPlugin(), "xinventories.gamemode.bypass", true)
+        bypasser.addAttachment(MockBukkit.createMockPlugin(), "ashlar.inventories.gamemode.bypass", true)
         storeSlots(fx, bypasser)
         fx.service.handlePlayerJoin(bypasser)
         fx.tick()
@@ -435,7 +435,7 @@ class PlayerStateSwitchTest {
 
     @ParameterizedTest
     @EnumSource(StorageType::class, names = ["YAML"])
-    @DisplayName("/xinv return: back to the previous group's last location, with the usual switch")
+    @DisplayName("/ashinv return: back to the previous group's last location, with the usual switch")
     fun returnCommand(type: StorageType): Unit = runBlocking {
         alphaSettings = GroupSettings(saveLocation = true)
         val fx = fixture(type, "return")
@@ -464,7 +464,7 @@ class PlayerStateSwitchTest {
 
     @ParameterizedTest
     @EnumSource(StorageType::class, names = ["YAML"])
-    @DisplayName("/xinv return and restore-location find the last location after another group enforced a gamemode")
+    @DisplayName("/ashinv return and restore-location find the last location after another group enforced a gamemode")
     fun lastLocationAcrossGameModeSlots(type: StorageType): Unit = runBlocking {
         alphaSettings = GroupSettings(saveLocation = true, restoreLocation = LocationRestoreMode.ALWAYS)
         betaSettings = GroupSettings(enforceGameMode = GameMode.CREATIVE)
@@ -494,7 +494,7 @@ class PlayerStateSwitchTest {
 
     @ParameterizedTest
     @EnumSource(StorageType::class, names = ["YAML"])
-    @DisplayName("/xinv return: a group with no stored location says so")
+    @DisplayName("/ashinv return: a group with no stored location says so")
     fun returnNoLocation(type: StorageType): Unit = runBlocking {
         val fx = fixture(type, "return-none")
         val player = player(worldA)

@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import kotlin.test.assertNull
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.EconomyConfig
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
@@ -68,7 +68,7 @@ class HookManagerTest {
         }
     }
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var server: Server
     private lateinit var pluginManager: PluginManager
     private lateinit var servicesManager: ServicesManager
@@ -773,7 +773,7 @@ class HookManagerTest {
             hookManager.registerHooks()
 
             // Verify economy provider registration was not attempted
-            verify(exactly = 0) { Logging.info("Registered xInventories as Vault economy provider") }
+            verify(exactly = 0) { Logging.info("Registered Ashlar Inventories as Vault economy provider") }
         }
 
         @Test
@@ -794,7 +794,7 @@ class HookManagerTest {
             hookManager.registerHooks()
 
             // Economy provider should not be registered when separateByGroup is false
-            verify(exactly = 0) { Logging.info("Registered xInventories as Vault economy provider") }
+            verify(exactly = 0) { Logging.info("Registered Ashlar Inventories as Vault economy provider") }
         }
 
         @Test

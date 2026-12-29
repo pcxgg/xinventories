@@ -4,7 +4,7 @@ import io.mockk.*
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Assertions
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.LockingConfig
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
@@ -19,7 +19,7 @@ import java.util.*
 @DisplayName("LockingAPIImpl")
 class LockingAPIImplTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var api: LockingAPIImpl
     private lateinit var serviceManager: ServiceManager
     private lateinit var lockingService: LockingService

@@ -14,7 +14,7 @@ import org.bukkit.entity.Player
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.event.InventorySwitchEvent.SwitchReason
 import sh.pcx.ashlar.inventories.internal.config.GroupChecksConfig
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
@@ -67,7 +67,7 @@ class GroupCheckServiceTest {
     private val inventoryService = mockk<InventoryService>(relaxed = true)
     private val world = mockk<World>(relaxed = true)
     private val player = mockk<Player>(relaxed = true)
-    private val plugin = mockk<XInventories>(relaxed = true)
+    private val plugin = mockk<MockedPlugin>(relaxed = true)
     private lateinit var checks: GroupCheckService
 
     private fun at(x: Int) = Location(world, x.toDouble(), 64.0, 0.0)

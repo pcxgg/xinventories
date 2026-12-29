@@ -6,7 +6,7 @@ import kotlinx.coroutines.test.runTest
 import org.bukkit.command.CommandSender
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.GroupSettings
 import sh.pcx.ashlar.inventories.api.model.InventoryGroup
 import sh.pcx.ashlar.inventories.internal.command.subcommand.GroupCommand
@@ -33,7 +33,7 @@ import java.util.logging.Logger
 @DisplayName("GroupCommand Unit Tests")
 class GroupCommandTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var serviceManager: ServiceManager
     private lateinit var groupService: GroupService
     private lateinit var messageService: MessageService
@@ -150,13 +150,13 @@ class GroupCommandTest {
         @Test
         @DisplayName("Should have correct permission")
         fun hasCorrectPermission() {
-            assertEquals("xinventories.command.group", groupCommand.permission)
+            assertEquals("ashlar.inventories.command.group", groupCommand.permission)
         }
 
         @Test
         @DisplayName("Should have correct usage string")
         fun hasCorrectUsage() {
-            assertEquals("/xinv group <create|delete|list|info> [name]", groupCommand.usage(englishRawMessages(), null))
+            assertEquals("/ashinv group <create|delete|list|info> [name]", groupCommand.usage(englishRawMessages(), null))
         }
 
         @Test
@@ -190,7 +190,7 @@ class GroupCommandTest {
                 messageService.send(
                     sender,
                     "invalid-syntax",
-                    "usage" to "/xinv group <create|delete|list|info> [name]"
+                    "usage" to "/ashinv group <create|delete|list|info> [name]"
                 )
             }
         }
@@ -214,7 +214,7 @@ class GroupCommandTest {
                 messageService.send(
                     sender,
                     "invalid-syntax",
-                    "usage" to "/xinv group create <name>"
+                    "usage" to "/ashinv group create <name>"
                 )
             }
         }
@@ -307,7 +307,7 @@ class GroupCommandTest {
                 messageService.send(
                     sender,
                     "invalid-syntax",
-                    "usage" to "/xinv group delete <name>"
+                    "usage" to "/ashinv group delete <name>"
                 )
             }
         }
@@ -514,7 +514,7 @@ class GroupCommandTest {
                 messageService.send(
                     sender,
                     "invalid-syntax",
-                    "usage" to "/xinv group info <name>"
+                    "usage" to "/ashinv group info <name>"
                 )
             }
         }
@@ -672,7 +672,7 @@ class GroupCommandTest {
                 messageService.send(
                     sender,
                     "invalid-syntax",
-                    "usage" to "/xinv group <create|delete|list|info> [name]"
+                    "usage" to "/ashinv group <create|delete|list|info> [name]"
                 )
             }
         }
@@ -687,7 +687,7 @@ class GroupCommandTest {
                 messageService.send(
                     sender,
                     "invalid-syntax",
-                    "usage" to "/xinv group <create|delete|list|info> [name]"
+                    "usage" to "/ashinv group <create|delete|list|info> [name]"
                 )
             }
         }
@@ -702,7 +702,7 @@ class GroupCommandTest {
                 messageService.send(
                     sender,
                     "invalid-syntax",
-                    "usage" to "/xinv group <create|delete|list|info> [name]"
+                    "usage" to "/ashinv group <create|delete|list|info> [name]"
                 )
             }
         }
@@ -931,18 +931,18 @@ class GroupCommandTest {
         @Test
         @DisplayName("Should check correct permission via hasPermission")
         fun checkCorrectPermission() {
-            every { sender.hasPermission("xinventories.command.group") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.group") } returns true
 
             val result = groupCommand.hasPermission(sender)
 
             assertTrue(result)
-            verify { sender.hasPermission("xinventories.command.group") }
+            verify { sender.hasPermission("ashlar.inventories.command.group") }
         }
 
         @Test
         @DisplayName("Should return false when permission denied")
         fun returnFalseWhenPermissionDenied() {
-            every { sender.hasPermission("xinventories.command.group") } returns false
+            every { sender.hasPermission("ashlar.inventories.command.group") } returns false
 
             val result = groupCommand.hasPermission(sender)
 

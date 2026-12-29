@@ -17,7 +17,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.model.InventoryTemplate
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.service.BulkOperationService
@@ -34,7 +34,7 @@ class BulkOperationUnreadableTest {
     private val readable = UUID.randomUUID()
     private val unreadable = UUID.randomUUID()
     private lateinit var storageService: StorageService
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     @BeforeEach

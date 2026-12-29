@@ -16,7 +16,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.command.subcommand.ChangelogCommand
 import sh.pcx.ashlar.inventories.internal.command.subcommand.LanguageCommand
 import sh.pcx.ashlar.inventories.internal.command.subcommand.ReportCommand
@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.logging.Logger
 
 /**
- * /xinv changelog, /xinv language download and /xinv report against a local HTTP server standing
+ * /ashinv changelog, /ashinv language download and /ashinv report against a local HTTP server standing
  * in for api.pcx.sh.
  */
 @DisplayName("PCX service commands")
@@ -53,7 +53,7 @@ class ServiceCommandsTest {
     private val requests = CopyOnWriteArrayList<String>()
     private val posted = AtomicReference<String>()
 
-    private val plugin = mockk<XInventories>(relaxed = true)
+    private val plugin = mockk<MockedPlugin>(relaxed = true)
     private val javaPlugin = mockk<JavaPlugin>(relaxed = true)
     private val messages = mockk<MessageService>(relaxed = true)
     private val console = mockk<CommandSender>(relaxed = true)
@@ -67,11 +67,12 @@ class ServiceCommandsTest {
     @BeforeEach
     fun setUp() {
         Logging.init(Logger.getLogger("ServiceCommandsTest"), false)
+        File(folder, "lang").mkdirs()
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { answer(it) }
         server.start()
 
-        val description = PluginDescriptionFile("xInventories", "1.3.0", "sh.pcx.ashlar.inventories.XInventories")
+        val description = PluginDescriptionFile("xInventories", "1.3.0", "sh.pcx.ashlar.inventories.MockedPlugin")
         every { javaPlugin.description } returns description
         every { javaPlugin.dataFolder } returns folder
         every { javaPlugin.server.bukkitVersion } returns "26.3-R0.1-SNAPSHOT"
@@ -151,14 +152,14 @@ class ServiceCommandsTest {
 
     @Test
     fun `a translation is downloaded, checked and saved, and the same one again changes nothing`() {
-        val text = "messages:\n  no-permission: \"<red>Keine Berechtigung.\"\n"
+        val text = "no-permission: \"<red>Keine Berechtigung.\"\n"
         answers["/v1/plugins/xinventories/translations/pt_br"] = translation(text)
 
         run(LanguageCommand(), "download", "PT_BR")
 
         assertEquals(listOf("language-downloading", "language-saved"), keys)
-        assertEquals(mapOf("file" to "messages_pt_br.yml", "code" to "pt_br"), sent[1].second)
-        assertTrue(File(folder, "messages_pt_br.yml").readText().endsWith(text))
+        assertEquals(mapOf("file" to "lang/pt_br.yml", "code" to "pt_br"), sent[1].second)
+        assertTrue(File(folder, "lang/pt_br.yml").readText().endsWith(text))
 
         sent.clear()
         run(LanguageCommand(), "download", "pt_br")
@@ -167,25 +168,25 @@ class ServiceCommandsTest {
 
     @Test
     fun `an up-to-date download still removes another spelling of the file and says so`() {
-        val text = "messages:\n  no-permission: \"<red>Sem permissao.\"\n"
+        val text = "no-permission: \"<red>Sem permissao.\"\n"
         answers["/v1/plugins/xinventories/translations/pt_br"] = translation(text)
         run(LanguageCommand(), "download", "pt_br")
-        File(folder, "messages_pt-BR.yml").writeText("messages:\n  no-permission: \"escrito a mao\"\n")
+        File(folder, "lang/pt-BR.yml").writeText("no-permission: \"escrito a mao\"\n")
 
         sent.clear()
         run(LanguageCommand(), "download", "pt_br")
 
         assertEquals(listOf("language-downloading", "language-unchanged", "language-duplicate-removed", "language-backup"), keys)
-        assertEquals(mapOf("file" to "messages_pt-BR.yml", "kept" to "messages_pt_br.yml"), sent[2].second)
-        assertFalse(File(folder, "messages_pt-BR.yml").exists())
+        assertEquals(mapOf("file" to "lang/pt-BR.yml", "kept" to "lang/pt_br.yml"), sent[2].second)
+        assertFalse(File(folder, "lang/pt-BR.yml").exists())
         assertTrue(File(folder, sent[3].second.getValue("backup")).readText().contains("escrito a mao"))
     }
 
     @Test
     fun `replacing the language in use, or an edited file, says what happened`() {
         config = MainConfig(language = "de")
-        File(folder, "messages_de.yml").writeText("messages:\n  no-permission: \"selbst geschrieben\"\n")
-        answers["/v1/plugins/xinventories/translations/de"] = translation("messages:\n  no-permission: \"Nein.\"\n")
+        File(folder, "lang/de.yml").writeText("no-permission: \"selbst geschrieben\"\n")
+        answers["/v1/plugins/xinventories/translations/de"] = translation("no-permission: \"Nein.\"\n")
 
         run(LanguageCommand(), "download", "de")
 
@@ -210,7 +211,7 @@ class ServiceCommandsTest {
         sent.clear()
         run(LanguageCommand(), "download", "de")
         assertEquals("language-failed", keys.last())
-        assertFalse(File(folder, "messages_de.yml").exists(), "nothing was saved")
+        assertFalse(File(folder, "lang/de.yml").exists(), "nothing was saved")
     }
 
     // ------------------------------------------------------------------ report
@@ -302,7 +303,7 @@ class ServiceCommandsTest {
     @Test
     fun `the commands use their own permissions`() {
         assertEquals(
-            listOf("xinventories.changelog", "xinventories.language", "xinventories.report"),
+            listOf("ashlar.inventories.changelog", "ashlar.inventories.language", "ashlar.inventories.report"),
             listOf(ChangelogCommand(), LanguageCommand(), ReportCommand()).map { it.permission }
         )
     }

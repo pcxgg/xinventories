@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.storage.SchemaMigration
 import sh.pcx.ashlar.inventories.internal.storage.SchemaMigrator
 import sh.pcx.ashlar.inventories.internal.storage.SchemaTooNewException
@@ -170,7 +170,7 @@ class SchemaMigratorTest {
         }
 
         val folder = dir.toFile()
-        val plugin = mockk<XInventories>(relaxed = true)
+        val plugin = mockk<MockedPlugin>(relaxed = true)
         every { plugin.plugin } returns plugin
         every { plugin.dataFolder } returns folder
         val storage = SqliteStorage(plugin, "test.db")

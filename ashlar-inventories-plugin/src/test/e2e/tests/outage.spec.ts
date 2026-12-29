@@ -9,16 +9,16 @@ import { countItem, runFile, waitFor, writeRunFile } from './support/run-dir.js'
 // and hold their switches, and once /xinv reload points it at SQLite, connect without a restart
 // and bring the player up to date.
 const ENV = 'outage';
-const CONFIG = 'plugins/xInventories/config.yml';
+const CONFIG = 'plugins/Ashlar-Inventories/config.yml';
 
 describe.serial('storage unreachable at start, then reached after a reload', OUTAGE_ONLY, () => {
     let home = { x: 0.5, y: 80, z: 0.5 };
 
     test('the plugin finishes enabling in protected mode', async ({ server }) => {
         const fromStart = { since: 0, timeout: 15000 };
-        await expect(server).toHaveReceivedMessage(/\[xInventories\] Could not connect to MYSQL storage/, fromStart);
-        await expect(server).toHaveReceivedMessage('[xInventories] All services initialized', fromStart);
-        await expect(server).toHaveReceivedMessage('[xInventories] xInventories enabled successfully!', fromStart);
+        await expect(server).toHaveReceivedMessage(/\[Ashlar-Inventories\] Could not connect to MYSQL storage/, fromStart);
+        await expect(server).toHaveReceivedMessage('[Ashlar-Inventories] All services initialized', fromStart);
+        await expect(server).toHaveReceivedMessage('[Ashlar-Inventories] Ashlar Inventories enabled successfully!', fromStart);
     });
 
     test('a joining player keeps what they carry, is told why, and is not switched', async ({ player, server }) => {

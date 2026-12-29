@@ -16,7 +16,7 @@ import org.bukkit.GameMode
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Assertions
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.storage.LoadResult
 import sh.pcx.ashlar.inventories.api.model.CacheStatistics
 import sh.pcx.ashlar.inventories.api.model.StorageType
@@ -72,7 +72,7 @@ class StorageServiceTest {
         }
     }
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var configManager: ConfigManager
     private lateinit var mockStorage: Storage
     private lateinit var testScope: TestScope

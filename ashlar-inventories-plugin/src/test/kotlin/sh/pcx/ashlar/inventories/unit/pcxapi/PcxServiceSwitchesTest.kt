@@ -18,7 +18,7 @@ import sh.pcx.ashlar.inventories.internal.platform.TaskHandle
 import java.io.File
 import java.util.logging.Logger
 
-/** /xinv reload puts the service: switches in force at once: the check starts, stops, and asks. */
+/** /ashinv reload puts the service: switches in force at once: the check starts, stops, and asks. */
 @DisplayName("PCX service switches on reload")
 class PcxServiceSwitchesTest {
 

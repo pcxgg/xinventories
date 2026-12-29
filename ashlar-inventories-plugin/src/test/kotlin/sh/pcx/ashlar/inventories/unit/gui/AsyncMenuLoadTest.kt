@@ -14,7 +14,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.gui.GUIManager
 import sh.pcx.ashlar.inventories.internal.gui.menu.PlayerListGUI
 import sh.pcx.ashlar.inventories.internal.gui.menu.VersionBrowserGUI
@@ -29,7 +29,7 @@ import java.util.UUID
 class AsyncMenuLoadTest {
 
     private lateinit var server: ServerMock
-    private val plugin = mockk<XInventories>(relaxed = true)
+    private val plugin = mockk<MockedPlugin>(relaxed = true)
     private val guiManager = mockk<GUIManager>(relaxed = true)
 
     @BeforeEach

@@ -3,7 +3,6 @@ package sh.pcx.ashlar.inventories.unit.util
 import io.mockk.every
 import io.mockk.mockk
 import org.bukkit.GameMode
-import org.bukkit.configuration.file.YamlConfiguration
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -12,7 +11,7 @@ import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.service.MessageService
 import sh.pcx.ashlar.inventories.internal.util.HistoryText
 import sh.pcx.ashlar.inventories.testsupport.englishRawMessages
-import java.io.File
+import sh.pcx.ashlar.inventories.testsupport.bundledTexts
 import java.time.Instant
 import java.util.UUID
 
@@ -21,9 +20,9 @@ import java.util.UUID
 class HistoryTextTest {
 
     private val german: MessageService = run {
-        val file = YamlConfiguration.loadConfiguration(File("src/main/resources/messages_de.yml"))
+        val file = bundledTexts("de")
         mockk(relaxed = true) {
-            every { getRawFor(any(), any()) } answers { file.getString("messages.${secondArg<String>()}")!! }
+            every { getRawFor(any(), any()) } answers { file.getValue(secondArg<String>()) }
         }
     }
 

@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIManager
 import sh.pcx.ashlar.inventories.internal.gui.menu.BulkOperationsGUI
@@ -42,7 +42,7 @@ class MenuTextTest {
 
     private lateinit var server: ServerMock
     private lateinit var admin: PlayerMock
-    private val plugin = mockk<XInventories>(relaxed = true)
+    private val plugin = mockk<MockedPlugin>(relaxed = true)
     private lateinit var messages: MessageService
 
     @BeforeEach
@@ -82,7 +82,7 @@ class MenuTextTest {
     @Test
     fun `main menu`() {
         val gui = MainMenuGUI(plugin)
-        assertEquals("xInventories Admin", plain(gui.title))
+        assertEquals("Ashlar Inventories Admin", plain(gui.title))
         val texts = texts(gui)
         assertNoMissing(texts)
         listOf("Manage Groups", "View and edit inventory groups", "Lock Manager", "inventory locks", "Close")

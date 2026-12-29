@@ -15,7 +15,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import sh.pcx.ashlar.inventories.internal.config.SelfServiceConfig
 import sh.pcx.ashlar.inventories.internal.hook.Charge
@@ -30,7 +30,7 @@ import java.io.File
 import java.nio.file.Path
 import java.util.logging.Logger
 
-/** /xinv mine death: giving back what was lost at a death, never what was picked up. */
+/** /ashinv mine death: giving back what was lost at a death, never what was picked up. */
 @DisplayName("Self-service death restore")
 class DeathRestoreServiceTest {
 
@@ -38,7 +38,7 @@ class DeathRestoreServiceTest {
     lateinit var tempDir: Path
 
     private lateinit var server: ServerMock
-    private val plugin = mockk<XInventories>(relaxed = true)
+    private val plugin = mockk<MockedPlugin>(relaxed = true)
     private val inventoryService = mockk<InventoryService>(relaxed = true)
     private var config = MainConfig(selfService = SelfServiceConfig(deathRestoreEnabled = true, deathRestoreCooldownSeconds = 60, deathRestoreMaxAgeSeconds = 300))
     private var now = 1_000_000L

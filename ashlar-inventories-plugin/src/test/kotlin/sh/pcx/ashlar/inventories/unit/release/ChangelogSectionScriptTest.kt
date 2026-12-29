@@ -18,7 +18,7 @@ class ChangelogSectionScriptTest {
     @TempDir
     lateinit var dir: File
 
-    private val script = File(".github/scripts/changelog-section.sh")
+    private val script = File("../.github/scripts/changelog-section.sh")
 
     private val changelog = """
         # Changelog

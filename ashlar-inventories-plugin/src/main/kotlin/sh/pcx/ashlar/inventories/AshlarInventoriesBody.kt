@@ -103,7 +103,7 @@ class AshlarInventoriesBody : BukkitBody, PluginContext {
         refuseBesideTheOldJar()
         val folder = plugin.dataFolder.toPath()
         FolderTakeover(folder, folder.resolveSibling(FolderTakeover.OLD_NAME), Logging::info).run()
-        LegacyConfig.prepare(folder, Logging::info)
+        LegacyConfig.prepare(folder, Logging::warning)
         LegacyMessageFiles.convert(folder, Logging::info)
 
         mortar = boot.mortar(SettingsGen.SPEC) { c ->
@@ -157,6 +157,8 @@ class AshlarInventoriesBody : BukkitBody, PluginContext {
             configManager.reloadAll()
         } else {
             reloading = true
+            // An old config.yml put back while the server runs is read as at a start.
+            LegacyConfig.prepare(plugin.dataFolder.toPath(), Logging::warning)
             try {
                 mortar.reloadNow()
             } finally {

@@ -9,7 +9,7 @@ import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.event.InventoryLoadEvent
 import sh.pcx.ashlar.inventories.api.model.GroupSettings
 import sh.pcx.ashlar.inventories.api.model.InventoryGroup
@@ -39,7 +39,7 @@ import java.util.logging.Logger
 @DisplayName("LoadCommand Unit Tests")
 class LoadCommandTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var serviceManager: ServiceManager
     private lateinit var groupService: GroupService
     private lateinit var inventoryService: InventoryService
@@ -160,13 +160,13 @@ class LoadCommandTest {
         @Test
         @DisplayName("Should have correct permission")
         fun hasCorrectPermission() {
-            assertEquals("xinventories.command.load", loadCommand.permission)
+            assertEquals("ashlar.inventories.command.load", loadCommand.permission)
         }
 
         @Test
         @DisplayName("Should have correct usage string")
         fun hasCorrectUsage() {
-            assertEquals("/xinv load <player> [group]", loadCommand.usage(englishRawMessages(), null))
+            assertEquals("/ashinv load <player> [group]", loadCommand.usage(englishRawMessages(), null))
         }
 
         @Test
@@ -206,7 +206,7 @@ class LoadCommandTest {
                 messageService.send(
                     sender,
                     "invalid-syntax",
-                    "usage" to "/xinv load <player> [group]"
+                    "usage" to "/ashinv load <player> [group]"
                 )
             }
         }
@@ -794,18 +794,18 @@ class LoadCommandTest {
         @Test
         @DisplayName("Should check correct permission via hasPermission")
         fun checkCorrectPermission() {
-            every { sender.hasPermission("xinventories.command.load") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.load") } returns true
 
             val result = loadCommand.hasPermission(sender)
 
             assertTrue(result)
-            verify { sender.hasPermission("xinventories.command.load") }
+            verify { sender.hasPermission("ashlar.inventories.command.load") }
         }
 
         @Test
         @DisplayName("Should return false when permission denied")
         fun returnFalseWhenPermissionDenied() {
-            every { sender.hasPermission("xinventories.command.load") } returns false
+            every { sender.hasPermission("ashlar.inventories.command.load") } returns false
 
             val result = loadCommand.hasPermission(sender)
 

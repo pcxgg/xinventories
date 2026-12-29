@@ -23,7 +23,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.mockbukkit.mockbukkit.MockBukkit
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.PoolConfig
 import sh.pcx.ashlar.inventories.internal.config.SqlServerConfig
 import sh.pcx.ashlar.inventories.internal.model.DeathRecord
@@ -39,7 +39,6 @@ import sh.pcx.ashlar.inventories.internal.util.ItemFormat
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import sh.pcx.ashlar.inventories.internal.util.PlayerDataSerializer
 import java.io.File
-import java.net.URLClassLoader
 import java.nio.file.Path
 import java.sql.Connection
 import java.time.Instant
@@ -57,7 +56,7 @@ import java.util.logging.Logger
  * `XINV_TEST_<SERVER>_DATABASE`, `_USER`, `_PASSWORD`. MySQL may point at a MariaDB server: it
  * then exercises MySQL's driver (Connector/J, on the test class path as Spigot and Paper ship it)
  * and dialect. The MariaDB and PostgreSQL drivers are loaded the way the plugin loads them, in a
- * class loader of their own (from the jars in `jdbcDrivers.jars`).
+ * class path of the tests.
  *
  * Every test uses fresh tables under a random prefix and drops them afterwards, `schema_version`
  * included.
@@ -115,14 +114,8 @@ class ServerStorageTest {
     }
 
     /** The driver jar loaded as the plugin loads it; null for MySQL, whose driver the server ships. */
-    private val driverLoaders = mutableMapOf<SqlServer, ClassLoader?>()
-
-    private fun driverLoader(server: SqlServer): ClassLoader? = driverLoaders.getOrPut(server) {
-        val dependency = server.driver ?: return@getOrPut null
-        val jar = System.getProperty("jdbcDrivers.jars").orEmpty().split(File.pathSeparator)
-            .map(::File).first { it.name == dependency.fileName }
-        URLClassLoader(arrayOf(jar.toURI().toURL()), javaClass.classLoader)
-    }
+    /** Where the driver of a feature set is: the tests' class path. */
+    private fun driverLoader(server: SqlServer): ClassLoader? = server.feature?.let { javaClass.classLoader }
 
     private fun connect(server: SqlServer): Connection {
         val config = settings(server)
@@ -135,7 +128,7 @@ class ServerStorageTest {
         return driver.connect(server.jdbcUrl(config), props)
     }
 
-    private fun plugin(): XInventories = mockk(relaxed = true) {
+    private fun plugin(): MockedPlugin = mockk(relaxed = true) {
         every { this@mockk.plugin } returns this@mockk
         every { this@mockk.dataFolder } returns tempDir.toFile()
     }

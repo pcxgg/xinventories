@@ -6,7 +6,10 @@ import io.mockk.every
 import io.mockk.mockk
 import org.bukkit.GameMode
 import org.bukkit.Material
-import org.bukkit.configuration.file.YamlConfiguration
+import sh.pcx.ashlar.inventories.internal.config.ImportSourceConfig
+import sh.pcx.ashlar.inventories.internal.config.ImportSourcesConfig
+import sh.pcx.ashlar.inventories.internal.config.MainConfig
+import sh.pcx.ashlar.inventories.internal.config.SqlServerConfig
 import org.bukkit.inventory.ItemStack
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -48,13 +51,10 @@ class HuskSyncImportSourceTest {
         MockBukkit.mock()
         Logging.init(Logger.getLogger("HuskSyncImportSourceTest"))
         dbUrl = "jdbc:sqlite:${File(dir, "husksync.db").absolutePath}"
-        val config = YamlConfiguration().apply {
-            set("import-sources.husksync.type", "MYSQL")
-            set("import-sources.husksync.host", "db.example")
-        }
-        val dataFolder = File(dir, "plugins/xInventories").apply { mkdirs() }
+        val config = MainConfig(importSources = ImportSourcesConfig(husksync = ImportSourceConfig("MYSQL", SqlServerConfig(host = "db.example"))))
+        val dataFolder = File(dir, "plugins/Ashlar-Inventories").apply { mkdirs() }
         plugin = mockk(relaxed = true) {
-            every { this@mockk.plugin.config } returns config
+            every { this@mockk.configManager.mainConfig } returns config
             every { this@mockk.plugin.dataFolder } returns dataFolder
         }
         DriverManager.getConnection(dbUrl).use { conn ->
@@ -201,7 +201,7 @@ class HuskSyncImportSourceTest {
     @Test
     @DisplayName("without a configured host, HuskSync's own config.yml is used; without either the source is unavailable")
     fun settingsFallback() {
-        every { plugin.plugin.config } returns YamlConfiguration()
+        every { plugin.configManager.mainConfig } returns MainConfig()
         assertFalse(source().isAvailable)
 
         File(dir, "plugins/HuskSync").mkdirs()

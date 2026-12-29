@@ -1,3 +1,4 @@
+# MACHINE-DRAFTED: this translation has not been checked by a native speaker yet.
 # Spanish messages of Ashlar Inventories. To change one, write its key and your text into
 # plugins/Ashlar-Inventories/lang/es.yml: a key that file has wins over this one.
 prefix: "<gradient:#5e4fa2:#9e7bb5><bold>Ashlar Inventories</bold></gradient> <dark_gray>»</dark_gray> "
@@ -83,7 +84,6 @@ service-incompatible: "<red>Ashlar Inventories <version> no es compatible con Mi
 service-unsafe: "<red>Ashlar Inventories <version> tiene un problema conocido: <reason>. Actualiza a <fixed>. <gray><url>"
 service-unsafe-unfixed: "<red>Ashlar Inventories <version> tiene un problema conocido: <reason>. Todavía no hay solución. <gray><url>"
 service-unreachable: "<red>No se pudo contactar con el servicio PCX (<error>); inténtalo más tarde."
-service-off: "<red>Esto necesita el servicio PCX, que está desactivado en config.yml (<setting>)."
 changelog-header: "<gold>Versiones de <bold>Ashlar Inventories</bold></gold> <gray>(este servidor usa <version>)"
 changelog-release: "<yellow><version></yellow> <gray><date>"
 changelog-note: "<gray> - <note>"
@@ -1729,23 +1729,6 @@ report-rate-limited: "<red>Se están enviando demasiados informes ahora mismo; i
 report-failed: "<red>No se pudo enviar el informe: <error>"
 
 # help
-help-header: "<color:#5e4fa2>  ◆ <bold>x</bold></color><bold><color:#9e7bb5>Inventories</color></bold><gray> Comandos"
-help-category-core: "Básicos"
-help-category-management: "Gestión"
-help-category-data: "Datos"
-help-category-groups: "Grupos"
-help-category-utilities: "Utilidades"
-help-category-import-export: "Importar/Exportar"
-help-category-admin: "Administración"
-help-category-service: "Servicio PCX"
-help-category-other: "Otros"
-help-previous: "< Anterior"
-help-next: "Siguiente >"
-help-go-to-page: "Ir a la página <page>"
-help-page: "Página <page>/<pages>"
-help-tip: "<gray>  Consejo: <color:#5dade2><underlined>haz clic</underlined></color> en los comandos para usarlos"
-help-permission: "<dark_gray>Permiso: <gray><permission>"
-help-click-to-run: "<green>▶ Haz clic para ejecutar"
 
 # description
 description-audit: "Ver y buscar en los registros de auditoría"

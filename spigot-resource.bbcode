@@ -7,9 +7,9 @@
 [/CENTER]
 
 [SIZE=5][B]What it is[/B][/SIZE]
-xInventories keeps a separate inventory for each world, or each group of worlds, on your server. Walk from survival into creative and your survival items are put away and waiting when you come back: inventory, ender chest, experience, health, hunger and potion effects, all of it.
+Ashlar Inventories keeps a separate inventory for each world, or each group of worlds, on your server. Walk from survival into creative and your survival items are put away and waiting when you come back: inventory, ender chest, experience, health, hunger and potion effects, all of it.
 
-It is built for servers with more than one kind of world: survival next to creative, a minigame lobby, a skyblock network. You decide which worlds share an inventory and which stand alone, and xInventories handles every switch without losing or duplicating anything.
+It is built for servers with more than one kind of world: survival next to creative, a minigame lobby, a skyblock network. You decide which worlds share an inventory and which stand alone, and Ashlar Inventories handles every switch without losing or duplicating anything.
 
 [SIZE=5][B]Features[/B][/SIZE]
 [LIST]
@@ -22,7 +22,7 @@ It is built for servers with more than one kind of world: survival next to creat
 [*][B]Staff tools[/B] - menus to view and edit any player's inventory in any group, templates, item restrictions, locks
 [*][B]Storage that fits your server[/B] - YAML, SQLite, MySQL, MariaDB or PostgreSQL, with one command to move between them
 [*][B]Networks[/B] - carries inventories safely between servers that share a database
-[*][B]Keeps running when the database is down[/B] - the server starts and players play on: everyone keeps what they carry, nothing is switched or saved over, saves wait on disk, and once the database answers again everything is caught up on its own. /xinv status shows what is going on
+[*][B]Keeps running when the database is down[/B] - the server starts and players play on: everyone keeps what they carry, nothing is switched or saved over, saves wait on disk, and once the database answers again everything is caught up on its own. /ashinv status shows what is going on
 [*][B]Importers[/B] - move over from Multiverse-Inventories, PerWorldInventory, MyWorlds, HuskSync or MysqlPlayerDataBridge
 [*][B]Integrations[/B] - PlaceholderAPI, Vault economy per group, LuckPerms, Discord alerts
 [*][B]Plugin API[/B] - events and an API for other plugins
@@ -32,7 +32,7 @@ It is built for servers with more than one kind of world: survival next to creat
 [SIZE=5][B]Downloads[/B][/SIZE]
 The download on this page is the server plugin for Spigot, Paper and Folia.
 [LIST]
-[*][B]xInventories-<version>.jar[/B] - your Spigot, Paper or Folia server (this page)
+[*][B]Ashlar-Inventories-<version>.jar[/B] - your Spigot, Paper or Folia server (this page)
 [*][B]xInventories-Velocity-<version>.jar[/B] - optional, for networks that move players between servers: [URL='https://github.com/pcxgg/xinventories/releases']get it from GitHub Releases[/URL]
 [/LIST]
 
@@ -47,46 +47,47 @@ Tested by hand and by an automated end-to-end suite that boots real Paper, Folia
 
 [SIZE=5][B]Installation[/B][/SIZE]
 [LIST=1]
-[*]Put xInventories-<version>.jar in your server's plugins folder and start the server once
-[*]Edit plugins/xInventories/groups.yml to say which worlds share an inventory
-[*]Run /xinv reload
-[*]Coming from another inventory plugin? Run /xinv import detect
+[*]Put Ashlar-Inventories-<version>.jar in your server's plugins folder and start the server once
+[*]Edit plugins/Ashlar-Inventories/groups.yml to say which worlds share an inventory
+[*]Run /ashinv reload
+[*]Coming from xInventories? Swap the jars: your data, settings and texts are taken over, and the old folder stays as a backup
+[*]Coming from another inventory plugin? Run /ashinv import detect
 [/LIST]
 
-[SIZE=5][B]Commands[/B][/SIZE] (/xinventories, /xinv, /xi)
+[SIZE=5][B]Commands[/B][/SIZE] (/ashinv; /xinventories, /xinv and /xi still work)
 [CODE]
-/xinv gui                              Open the staff menu
-/xinv whoami                           Which group you are in, and why
-/xinv group list|info|create|delete    Manage groups
-/xinv world assign|unassign|list       Assign worlds to groups
-/xinv pattern add|remove|list          Assign worlds by pattern
-/xinv history <player> [group]         Inventory history
-/xinv restore <player> <version>       Roll back to a version
-/xinv deaths <player> [view|restore]   Death recovery
-/xinv template list|view|create|apply  Starter inventories
-/xinv restrict <group> list|add|remove Item restrictions
-/xinv lock|unlock <player>             Freeze an inventory
-/xinv return [group]                   Go back to where you were in a group
-/xinv import detect|<plugin>           Import from another plugin
-/xinv convert <from> <to>              Move to another storage type
-/xinv status                           Whether storage can be reached, and what waits for it
-/xinv backup create|restore|list       Backups
-/xinv changelog                        Recent releases
-/xinv language download <code>         Download a translation
-/xinv report [notes] | confirm         Send the last error to the author (you see it first)
-/xinv reload
+/ashinv gui                              Open the staff menu
+/ashinv whoami                           Which group you are in, and why
+/ashinv group list|info|create|delete    Manage groups
+/ashinv world assign|unassign|list       Assign worlds to groups
+/ashinv pattern add|remove|list          Assign worlds by pattern
+/ashinv history <player> [group]         Inventory history
+/ashinv restore <player> <version>       Roll back to a version
+/ashinv deaths <player> [view|restore]   Death recovery
+/ashinv template list|view|create|apply  Starter inventories
+/ashinv restrict <group> list|add|remove Item restrictions
+/ashinv lock|unlock <player>             Freeze an inventory
+/ashinv return [group]                   Go back to where you were in a group
+/ashinv import detect|<plugin>           Import from another plugin
+/ashinv convert <from> <to>              Move to another storage type
+/ashinv status                           Whether storage can be reached, and what waits for it
+/ashinv backup create|restore|list       Backups
+/ashinv changelog                        Recent releases
+/ashinv language download <code>         Download a translation
+/ashinv report [notes] | confirm         Send the last error to the author (you see it first)
+/ashinv reload
 [/CODE]
 
 [SIZE=5][B]Permissions[/B][/SIZE]
 [CODE]
-xinventories.admin            Everything (op)
-xinventories.command.<name>   Each command on its own (op; .mine and .mine.death: false)
-xinventories.notify           Update notices and announcements on join (op)
-xinventories.changelog        /xinv changelog (op)
-xinventories.language         /xinv language download (op)
-xinventories.report           /xinv report (op)
-xinventories.reset            /xinv reset (everyone)
-xinventories.bypass           Keep one inventory everywhere (nobody; not given to ops)
+ashlar.inventories.admin            Everything (op)
+ashlar.inventories.command.<name>   Each command on its own (op; .mine and .mine.death: false)
+ashlar.inventories.notify           Update notices and announcements on join (op)
+ashlar.inventories.changelog        /ashinv changelog (op)
+ashlar.inventories.language         /ashinv language download (op)
+ashlar.inventories.report           /ashinv report (op)
+ashlar.inventories.reset            /ashinv reset (everyone)
+ashlar.inventories.bypass           Keep one inventory everywhere (nobody; not given to ops)
 [/CODE]
 
 [SIZE=5][B]Configuration[/B][/SIZE]
@@ -112,7 +113,7 @@ Every option is commented in the config files. The full guide is in the [URL='ht
 [/LIST]
 
 [SIZE=5][B]Support development[/B][/SIZE]
-xInventories is free and open source. If it is useful on your server, a donation helps keep it maintained.
+Ashlar Inventories is free and open source. If it is useful on your server, a donation helps keep it maintained.
 
 [CENTER][URL='https://donate.pcx.sh'][IMG]https://raw.githubusercontent.com/pcxgg/branding/main/xinventories/branding/DONATE.png[/IMG][/URL][/CENTER]
 

@@ -23,7 +23,7 @@ export const ADMIN_SHARDS: Record<string, RegExp[]> = {
     // The main menu and the group configuration (whose buttons are mostly never clicked: they
     // change groups.yml).
     // And the end of the inventory search (scope and group), which did not fit in shard b's time.
-    a: [/^xInventories Admin$/, /^Inventory Groups$/, /^Group Browser$/, /^Group: /, /^Edit Group: /, /^Worlds: /,
+    a: [/^Ashlar Inventories Admin$/, /^Inventory Groups$/, /^Group Browser$/, /^Group: /, /^Edit Group: /, /^Worlds: /,
         /^Patterns: /, /^Settings: /, /^Conditions: /, /^Item Restrictions: /, /^World Management$/, /^Shared Slots Editor$/,
         /^Select Search Scope$/, /^Select Group$/],
     // Templates, bulk operations, the start of the inventory search and the player lists.

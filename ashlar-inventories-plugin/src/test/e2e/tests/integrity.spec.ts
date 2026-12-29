@@ -76,7 +76,7 @@ describe.serial('a group that keeps one inventory for every gamemode', LOCAL_ONL
     });
 
     test('the nether inventory is stored in the combined slot and survives a reconnect', async ({ player }) => {
-        const dir = runFile(ENV, 'plugins', 'xInventories', 'data', 'players', uuid);
+        const dir = runFile(ENV, 'plugins', 'Ashlar-Inventories', 'data', 'players', uuid);
         // Saves reach the disk through the write-behind cache (cache.write-behind-seconds: 5).
         await waitFor(() => fs.existsSync(xinvPlayerFile(ENV, uuid, NETHER_GROUP, 'DEFAULT')), 'nether_DEFAULT.yml written', 15000);
         expect(fs.readdirSync(dir).filter(f => f.startsWith(`${NETHER_GROUP}_`))).toEqual([`${NETHER_GROUP}_DEFAULT.yml`]);

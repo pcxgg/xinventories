@@ -260,9 +260,6 @@ interface Lang {
     @Msg("<red>The PCX service could not be reached (<error>); try again later.")
     fun serviceUnreachable(error: String): Message
 
-    @Msg("<red>This needs the PCX service, which is switched off in config.yml (<setting>).")
-    fun serviceOff(setting: String): Message
-
     @Msg("<gold><bold>Ashlar Inventories</bold> releases</gold> <gray>(this server runs <version>)")
     fun changelogHeader(version: String): Message
 
@@ -5105,57 +5102,6 @@ interface Lang {
     fun reportFailed(error: String): Message
 
     // ---- help ----------------------------------------------------------------------------
-
-    @Msg(value = "<color:#5e4fa2>  ◆ <bold>x</bold></color><bold><color:#9e7bb5>Inventories</color></bold><gray> Commands", prefixed = false)
-    fun helpHeader(): Message
-
-    @Msg(value = "Core", prefixed = false)
-    fun helpCategoryCore(): Message
-
-    @Msg(value = "Management", prefixed = false)
-    fun helpCategoryManagement(): Message
-
-    @Msg(value = "Data", prefixed = false)
-    fun helpCategoryData(): Message
-
-    @Msg(value = "Groups", prefixed = false)
-    fun helpCategoryGroups(): Message
-
-    @Msg(value = "Utilities", prefixed = false)
-    fun helpCategoryUtilities(): Message
-
-    @Msg(value = "Import/Export", prefixed = false)
-    fun helpCategoryImportExport(): Message
-
-    @Msg(value = "Admin", prefixed = false)
-    fun helpCategoryAdmin(): Message
-
-    @Msg(value = "PCX Service", prefixed = false)
-    fun helpCategoryService(): Message
-
-    @Msg(value = "Other", prefixed = false)
-    fun helpCategoryOther(): Message
-
-    @Msg(value = "< Prev", prefixed = false)
-    fun helpPrevious(): Message
-
-    @Msg(value = "Next >", prefixed = false)
-    fun helpNext(): Message
-
-    @Msg(value = "Go to page <page>", prefixed = false)
-    fun helpGoToPage(page: String): Message
-
-    @Msg(value = "Page <page>/<pages>", prefixed = false)
-    fun helpPage(page: String, pages: String): Message
-
-    @Msg(value = "<gray>  Tip: <color:#5dade2><underlined>Click</underlined></color> commands to use them", prefixed = false)
-    fun helpTip(): Message
-
-    @Msg(value = "<dark_gray>Permission: <gray><permission>", prefixed = false)
-    fun helpPermission(permission: String): Message
-
-    @Msg(value = "<green>▶ Click to run", prefixed = false)
-    fun helpClickToRun(): Message
 
     // ---- description ---------------------------------------------------------------------
 

@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.command.subcommand.ResetCommand
 import sh.pcx.ashlar.inventories.internal.model.Group
 import sh.pcx.ashlar.inventories.internal.service.GroupService
@@ -21,7 +21,7 @@ import sh.pcx.ashlar.inventories.internal.service.TemplateService
 @DisplayName("ResetCommand")
 class ResetCommandTest {
 
-    private val plugin = mockk<XInventories>(relaxed = true)
+    private val plugin = mockk<MockedPlugin>(relaxed = true)
     private val groupService = mockk<GroupService>(relaxed = true)
     private val inventoryService = mockk<InventoryService>(relaxed = true)
     private val messageService = mockk<MessageService>(relaxed = true)

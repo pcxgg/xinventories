@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import sh.pcx.ashlar.inventories.internal.integration.XInventoriesEconomyProvider
@@ -71,7 +71,7 @@ class EconomyNonBlockingTest {
             every { getGroup(any()) } returns null
         }
         val configManager = mockk<ConfigManager> { every { mainConfig } returns MainConfig() }
-        val plugin = mockk<XInventories> { every { this@mockk.configManager } returns configManager }
+        val plugin = mockk<MockedPlugin> { every { this@mockk.configManager } returns configManager }
 
         economy = EconomyService(plugin, storage, groupService, { null }) { block -> queued += block }
         economy.initialize()

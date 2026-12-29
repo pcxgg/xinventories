@@ -18,7 +18,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.mockbukkit.mockbukkit.MockBukkit
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.StorageType
 import sh.pcx.ashlar.inventories.internal.config.CacheConfig
 import sh.pcx.ashlar.inventories.internal.config.FeaturesConfig
@@ -38,7 +38,7 @@ import java.util.UUID
 import java.util.logging.Logger
 
 /**
- * Balances survive a restart. `/xinv balance set` for a player who is offline (or online) used to
+ * Balances survive a restart. `/ashinv balance set` for a player who is offline (or online) used to
  * change the balance in memory only: nothing ever wrote the changed balances (the write and the
  * shutdown that would have called it were never called), so they were gone after a restart.
  *
@@ -74,7 +74,7 @@ class EconomyPersistenceTest {
     @AfterEach
     fun clear() = scheduled.clear()
 
-    private inner class Server(val plugin: XInventories, val storage: StorageService, val economy: EconomyService) {
+    private inner class Server(val plugin: MockedPlugin, val storage: StorageService, val economy: EconomyService) {
         /**
          * Stops as the plugin's disable does: the ServiceManager's shutdown, holding only the
          * services this test runs (the others are not started, which it logs and goes past).
@@ -97,7 +97,7 @@ class EconomyPersistenceTest {
             cache = CacheConfig(enabled = true, maxSize = 100, ttlMinutes = 30, writeBehindSeconds = 0),
             features = FeaturesConfig(asyncSaving = false)
         )
-        val plugin = mockk<XInventories>(relaxed = true) {
+        val plugin = mockk<MockedPlugin>(relaxed = true) {
             every { this@mockk.plugin } returns this@mockk
             every { this@mockk.dataFolder } returns folder
             every { configManager.mainConfig } returns config

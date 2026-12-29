@@ -25,7 +25,7 @@ describe.serial('real players on MySQL storage', MYSQL_ONLY, () => {
     let home = { x: 0.5, y: 80, z: 0.5 };
 
     test('the plugin starts on MySQL and says it is connected', async ({ player, server }) => {
-        await expect(server).toHaveReceivedMessage('[xInventories] MySQL storage initialized successfully', { since: 0, timeout: 15000 });
+        await expect(server).toHaveReceivedMessage('[Ashlar-Inventories] MySQL storage initialized successfully', { since: 0, timeout: 15000 });
         await player.makeOp();
         player.chat('/xinv status');
         await expect(player).toHaveReceivedMessage('MYSQL, connected', { timeout: 10000 });
@@ -82,8 +82,8 @@ describe.serial('real players on MySQL storage', MYSQL_ONLY, () => {
 // With the read that waits for the database given up as soon as storage is marked lost, the
 // first world change is held within seconds (see that test).
 const OUTAGE_ERRORS = { timeoutMs: 180_000, allowErrors: [
-    /\[xInventories\] Lost the connection to MYSQL storage \(.+\)\. xInventories is in protected mode: /,
-    /\[xInventories\] Failed to save version [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    /\[Ashlar-Inventories\] Lost the connection to MYSQL storage \(.+\)\. Ashlar Inventories is in protected mode: /,
+    /\[Ashlar-Inventories\] Failed to save version [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
 ] };
 
 describe.serial('the database goes away while a player is online, and comes back', MYSQL_ONLY, () => {

@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.ConditionsConfig
 import sh.pcx.ashlar.inventories.internal.config.GroupConfig
 import sh.pcx.ashlar.inventories.internal.config.GroupsConfig
@@ -27,7 +27,7 @@ import java.util.logging.Logger
 @DisplayName("Conditional groups bound to worlds")
 class ConditionalWorldGroupTest {
 
-    private val plugin = mockk<XInventories>(relaxed = true)
+    private val plugin = mockk<MockedPlugin>(relaxed = true)
     private val conditionEvaluator = mockk<ConditionEvaluator>()
     private val creative = mockk<World> { every { name } returns "creative" }
     private val staff = mockk<Player>(relaxed = true)

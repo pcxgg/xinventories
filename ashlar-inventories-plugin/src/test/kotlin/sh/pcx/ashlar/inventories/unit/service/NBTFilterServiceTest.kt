@@ -20,7 +20,7 @@ import org.bukkit.inventory.PlayerInventory
 import org.bukkit.inventory.meta.ItemMeta
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.InventoryGroup
 import sh.pcx.ashlar.inventories.api.model.GroupSettings
 import sh.pcx.ashlar.inventories.internal.model.FilterAction
@@ -50,7 +50,7 @@ import java.util.logging.Logger
 @DisplayName("NBTFilterService Unit Tests")
 class NBTFilterServiceTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var scope: CoroutineScope
     private lateinit var messageService: MessageService
     private lateinit var service: NBTFilterService

@@ -22,7 +22,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockbukkit.mockbukkit.MockBukkit
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.CacheConfig
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.FeaturesConfig
@@ -79,7 +79,7 @@ class JournalReplayNetworkTest {
         opened.clear()
     }
 
-    private fun plugin(): XInventories = mockk<XInventories>(relaxed = true).also { plugin ->
+    private fun plugin(): MockedPlugin = mockk<MockedPlugin>(relaxed = true).also { plugin ->
         every { plugin.plugin } returns plugin
         every { plugin.dataFolder } returns folder
         val configManager = mockk<ConfigManager>(relaxed = true)

@@ -12,7 +12,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import sh.pcx.ashlar.inventories.internal.service.AntiDupeService
 import sh.pcx.ashlar.inventories.internal.util.Logging
@@ -29,7 +29,7 @@ class AntiDupeStaffEditTest {
     fun setUp() {
         server = MockBukkit.mock()
         Logging.init(Logger.getLogger("AntiDupeStaffEditTest"), false)
-        val plugin = mockk<XInventories>(relaxed = true) { every { configManager.mainConfig } returns MainConfig() }
+        val plugin = mockk<MockedPlugin>(relaxed = true) { every { configManager.mainConfig } returns MainConfig() }
         service = AntiDupeService(plugin, CoroutineScope(Dispatchers.Unconfined)).also { it.initialize() }
     }
 

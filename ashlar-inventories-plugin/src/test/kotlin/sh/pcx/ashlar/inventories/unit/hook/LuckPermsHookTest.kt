@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertEquals
 import kotlin.test.assertNull
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.hook.LuckPermsHook
 import sh.pcx.ashlar.inventories.internal.model.Group
 import sh.pcx.ashlar.inventories.internal.service.GroupService
@@ -54,7 +54,7 @@ class LuckPermsHookTest {
         }
     }
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var server: Server
     private lateinit var servicesManager: ServicesManager
     private lateinit var serviceManager: ServiceManager
@@ -185,7 +185,7 @@ class LuckPermsHookTest {
         @Test
         @DisplayName("should have correct context key")
         fun hasCorrectContextKey() {
-            assertEquals("xinventories:group", LuckPermsHook.CONTEXT_KEY)
+            assertEquals("ashinv:group", LuckPermsHook.CONTEXT_KEY)
         }
     }
 

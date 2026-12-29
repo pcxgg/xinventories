@@ -11,7 +11,7 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.bukkit.GameMode
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.DisplayName
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.CacheConfig
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.FeaturesConfig
@@ -50,7 +50,7 @@ class DataServiceContractTest : DataServiceContract<StorageService, Storage>() {
 
     private fun uuid(n: Int) = UUID(0xC0FFEEL, n.toLong())
 
-    private fun pluginFor(folder: Path, syncService: SyncService? = null): XInventories {
+    private fun pluginFor(folder: Path, syncService: SyncService? = null): MockedPlugin {
         val dataFolder = folder.toFile()
         return mockk(relaxed = true) {
             every { this@mockk.plugin } returns this@mockk

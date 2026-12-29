@@ -4,7 +4,10 @@ import io.mockk.every
 import io.mockk.mockk
 import org.bukkit.GameMode
 import org.bukkit.Material
-import org.bukkit.configuration.file.YamlConfiguration
+import sh.pcx.ashlar.inventories.internal.config.ImportSourceConfig
+import sh.pcx.ashlar.inventories.internal.config.ImportSourcesConfig
+import sh.pcx.ashlar.inventories.internal.config.MainConfig
+import sh.pcx.ashlar.inventories.internal.config.SqlServerConfig
 import org.bukkit.inventory.ItemStack
 import org.bukkit.util.io.BukkitObjectOutputStream
 import org.junit.jupiter.api.AfterEach
@@ -41,15 +44,15 @@ class MpdbImportSourceTest {
     private val uuid = UUID.fromString("00000000-0000-0000-0000-00000000f4bb")
     private lateinit var plugin: PluginContext
     private lateinit var dbUrl: String
-    private lateinit var config: YamlConfiguration
+    private var config = MainConfig()
 
     @BeforeEach
     fun setUp() {
         MockBukkit.mock()
         Logging.init(Logger.getLogger("MpdbImportSourceTest"))
         dbUrl = "jdbc:sqlite:${File(dir, "mpdb.db").absolutePath}"
-        config = YamlConfiguration().apply { set("import-sources.mpdb.host", "db.example") }
-        plugin = mockk(relaxed = true) { every { this@mockk.plugin.config } returns config }
+        config = MainConfig(importSources = ImportSourcesConfig(mpdb = ImportSourceConfig("MYSQL", SqlServerConfig(host = "db.example"))))
+        plugin = mockk(relaxed = true) { every { this@mockk.configManager.mainConfig } answers { config } }
         DriverManager.getConnection(dbUrl).use { conn ->
             conn.createStatement().use {
                 it.execute(
@@ -147,7 +150,7 @@ class MpdbImportSourceTest {
     @Test
     @DisplayName("without a configured host the source is unavailable and says why")
     fun unconfigured() {
-        config.set("import-sources.mpdb.host", "")
+        config = MainConfig()
         val source = source()
 
         assertFalse(source.isAvailable)

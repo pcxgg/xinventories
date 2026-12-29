@@ -12,7 +12,7 @@ import sh.pcx.ashlar.inventories.internal.command.subcommand.BulkCommand
 import sh.pcx.ashlar.inventories.testsupport.recordingSender
 import sh.pcx.ashlar.inventories.testsupport.useRealMessages
 
-@DisplayName("/xinv bulk: its text comes from the message files")
+@DisplayName("/ashinv bulk: its text comes from the message files")
 class BulkCommandTest {
 
     private val plugin = mockk<PluginContext>(relaxed = true).also { it.useRealMessages() }
@@ -25,8 +25,8 @@ class BulkCommandTest {
     fun `no arguments lists the operations`() {
         run()
         assertEquals("Bulk Operations:", lines.first())
-        assertTrue("  /xinv bulk clear <group> [--confirm]" in lines, lines.toString())
-        assertTrue("  /xinv bulk cancel <operation-id>" in lines, lines.toString())
+        assertTrue("  /ashinv bulk clear <group> [--confirm]" in lines, lines.toString())
+        assertTrue("  /ashinv bulk cancel <operation-id>" in lines, lines.toString())
     }
 
     @Test
@@ -40,6 +40,6 @@ class BulkCommandTest {
     fun `clear without confirm warns and names the command to confirm`() {
         run("clear", "survival")
         assertTrue("WARNING: This will delete ALL inventory data for group 'survival'!" in lines, lines.toString())
-        assertTrue("Run '/xinv bulk clear survival --confirm' to proceed." in lines, lines.toString())
+        assertTrue("Run '/ashinv bulk clear survival --confirm' to proceed." in lines, lines.toString())
     }
 }

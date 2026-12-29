@@ -31,7 +31,7 @@ class ImportersOnSpigotTest {
         MockBukkit.mock()
         Logging.init(Logger.getLogger("ImportersOnSpigotTest"))
         ServerPlatform.override(SpigotBridge)
-        val dataFolder = File(plugins, "xInventories").apply { mkdirs() }
+        val dataFolder = File(plugins, "Ashlar Inventories").apply { mkdirs() }
         plugin = mockk(relaxed = true) { every { this@mockk.plugin.dataFolder } returns dataFolder }
     }
 

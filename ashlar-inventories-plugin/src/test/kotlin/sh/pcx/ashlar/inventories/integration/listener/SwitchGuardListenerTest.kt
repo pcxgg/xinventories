@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.listener.SwitchGuardListener
 import sh.pcx.ashlar.inventories.internal.service.AntiDupeService
 import sh.pcx.ashlar.inventories.internal.service.InventoryService
@@ -44,7 +44,7 @@ class SwitchGuardListenerTest {
         val antiDupe = mockk<AntiDupeService> {
             every { isFrozen(any()) } answers { firstArg<org.bukkit.entity.Player>().uniqueId in frozen }
         }
-        val plugin = mockk<XInventories> {
+        val plugin = mockk<MockedPlugin> {
             every { serviceManager.inventoryService } returns inventoryService
             every { serviceManager.antiDupeService } returns antiDupe
         }

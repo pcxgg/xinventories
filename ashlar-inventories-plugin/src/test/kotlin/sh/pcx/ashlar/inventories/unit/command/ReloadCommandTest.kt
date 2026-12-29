@@ -8,7 +8,7 @@ import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.command.subcommand.ReloadCommand
 import sh.pcx.ashlar.inventories.internal.service.MessageService
 import sh.pcx.ashlar.inventories.internal.service.ServiceManager
@@ -29,7 +29,7 @@ import java.util.logging.Logger
 @DisplayName("ReloadCommand Unit Tests")
 class ReloadCommandTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var serviceManager: ServiceManager
     private lateinit var messageService: MessageService
     private lateinit var reloadCommand: ReloadCommand
@@ -109,13 +109,13 @@ class ReloadCommandTest {
         @Test
         @DisplayName("Should have correct permission")
         fun hasCorrectPermission() {
-            assertEquals("xinventories.command.reload", reloadCommand.permission)
+            assertEquals("ashlar.inventories.command.reload", reloadCommand.permission)
         }
 
         @Test
         @DisplayName("Should have correct usage")
         fun hasCorrectUsage() {
-            assertEquals("/xinv reload", reloadCommand.usage(englishRawMessages(), null))
+            assertEquals("/ashinv reload", reloadCommand.usage(englishRawMessages(), null))
         }
 
         @Test
@@ -325,7 +325,7 @@ class ReloadCommandTest {
         @DisplayName("Should return true when sender has permission")
         fun returnTrueWhenHasPermission() {
             val sender = mockk<CommandSender>(relaxed = true)
-            every { sender.hasPermission("xinventories.command.reload") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.reload") } returns true
 
             val result = reloadCommand.hasPermission(sender)
 
@@ -336,7 +336,7 @@ class ReloadCommandTest {
         @DisplayName("Should return false when sender lacks permission")
         fun returnFalseWhenLacksPermission() {
             val sender = mockk<CommandSender>(relaxed = true)
-            every { sender.hasPermission("xinventories.command.reload") } returns false
+            every { sender.hasPermission("ashlar.inventories.command.reload") } returns false
 
             val result = reloadCommand.hasPermission(sender)
 
@@ -351,7 +351,7 @@ class ReloadCommandTest {
 
             reloadCommand.hasPermission(sender)
 
-            verify(exactly = 1) { sender.hasPermission("xinventories.command.reload") }
+            verify(exactly = 1) { sender.hasPermission("ashlar.inventories.command.reload") }
         }
     }
 
@@ -608,9 +608,9 @@ class ReloadCommandTest {
         }
 
         @Test
-        @DisplayName("Should have permission starting with xinventories")
-        fun havePermissionStartingWithXinventories() {
-            assertTrue(reloadCommand.permission.startsWith("xinventories."))
+        @DisplayName("Should have permission starting with ashlar.inventories")
+        fun havePermissionStartingWithAshlarInventories() {
+            assertTrue(reloadCommand.permission.startsWith("ashlar.inventories."))
         }
 
         @Test

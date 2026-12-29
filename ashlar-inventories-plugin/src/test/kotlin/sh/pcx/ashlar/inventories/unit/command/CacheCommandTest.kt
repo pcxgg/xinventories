@@ -9,7 +9,7 @@ import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.CacheStatistics
 import sh.pcx.ashlar.inventories.internal.command.subcommand.CacheCommand
 import sh.pcx.ashlar.inventories.internal.service.MessageService
@@ -36,7 +36,7 @@ import java.util.logging.Logger
 @DisplayName("CacheCommand Unit Tests")
 class CacheCommandTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var serviceManager: ServiceManager
     private lateinit var storageService: StorageService
     private lateinit var bridge: PlatformBridge
@@ -167,13 +167,13 @@ class CacheCommandTest {
         @Test
         @DisplayName("Should have correct permission")
         fun hasCorrectPermission() {
-            assertEquals("xinventories.command.cache", cacheCommand.permission)
+            assertEquals("ashlar.inventories.command.cache", cacheCommand.permission)
         }
 
         @Test
         @DisplayName("Should have correct usage")
         fun hasCorrectUsage() {
-            assertEquals("/xinv cache <stats|clear> [player]", cacheCommand.usage(englishRawMessages(), null))
+            assertEquals("/ashinv cache <stats|clear> [player]", cacheCommand.usage(englishRawMessages(), null))
         }
 
         @Test
@@ -557,7 +557,7 @@ class CacheCommandTest {
             val result = cacheCommand.execute(plugin, sender, emptyArray())
 
             assertTrue(result)
-            verify { messageService.send(sender, "invalid-syntax", "usage" to "/xinv cache <stats|clear> [player]") }
+            verify { messageService.send(sender, "invalid-syntax", "usage" to "/ashinv cache <stats|clear> [player]") }
         }
 
         @Test
@@ -568,7 +568,7 @@ class CacheCommandTest {
             val result = cacheCommand.execute(plugin, sender, arrayOf("unknown"))
 
             assertTrue(result)
-            verify { messageService.send(sender, "invalid-syntax", "usage" to "/xinv cache <stats|clear> [player]") }
+            verify { messageService.send(sender, "invalid-syntax", "usage" to "/ashinv cache <stats|clear> [player]") }
         }
 
         @Test
@@ -579,7 +579,7 @@ class CacheCommandTest {
             val result = cacheCommand.execute(plugin, sender, arrayOf("asdf1234"))
 
             assertTrue(result)
-            verify { messageService.send(sender, "invalid-syntax", "usage" to "/xinv cache <stats|clear> [player]") }
+            verify { messageService.send(sender, "invalid-syntax", "usage" to "/ashinv cache <stats|clear> [player]") }
         }
 
         @Test
@@ -590,7 +590,7 @@ class CacheCommandTest {
             val result = cacheCommand.execute(plugin, sender, arrayOf(""))
 
             assertTrue(result)
-            verify { messageService.send(sender, "invalid-syntax", "usage" to "/xinv cache <stats|clear> [player]") }
+            verify { messageService.send(sender, "invalid-syntax", "usage" to "/ashinv cache <stats|clear> [player]") }
         }
     }
 
@@ -891,7 +891,7 @@ class CacheCommandTest {
         @DisplayName("Should return true when sender has permission")
         fun returnTrueWhenHasPermission() {
             val sender = mockk<CommandSender>(relaxed = true)
-            every { sender.hasPermission("xinventories.command.cache") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.cache") } returns true
 
             val result = cacheCommand.hasPermission(sender)
 
@@ -902,7 +902,7 @@ class CacheCommandTest {
         @DisplayName("Should return false when sender lacks permission")
         fun returnFalseWhenLacksPermission() {
             val sender = mockk<CommandSender>(relaxed = true)
-            every { sender.hasPermission("xinventories.command.cache") } returns false
+            every { sender.hasPermission("ashlar.inventories.command.cache") } returns false
 
             val result = cacheCommand.hasPermission(sender)
 
@@ -917,7 +917,7 @@ class CacheCommandTest {
 
             cacheCommand.hasPermission(sender)
 
-            verify(exactly = 1) { sender.hasPermission("xinventories.command.cache") }
+            verify(exactly = 1) { sender.hasPermission("ashlar.inventories.command.cache") }
         }
     }
 
@@ -965,9 +965,9 @@ class CacheCommandTest {
         }
 
         @Test
-        @DisplayName("Should have permission starting with xinventories")
-        fun havePermissionStartingWithXinventories() {
-            assertTrue(cacheCommand.permission.startsWith("xinventories."))
+        @DisplayName("Should have permission starting with ashlar.inventories")
+        fun havePermissionStartingWithAshlarInventories() {
+            assertTrue(cacheCommand.permission.startsWith("ashlar.inventories."))
         }
 
         @Test
@@ -1084,7 +1084,7 @@ class CacheCommandTest {
 
             assertTrue(result)
             // " stats".lowercase() != "stats" so it goes to else branch
-            verify { messageService.send(sender, "invalid-syntax", "usage" to "/xinv cache <stats|clear> [player]") }
+            verify { messageService.send(sender, "invalid-syntax", "usage" to "/ashinv cache <stats|clear> [player]") }
         }
     }
 
@@ -1252,7 +1252,7 @@ class CacheCommandTest {
 
             cacheCommand.execute(plugin, sender, emptyArray())
 
-            verify { messageService.send(sender, "invalid-syntax", "usage" to "/xinv cache <stats|clear> [player]") }
+            verify { messageService.send(sender, "invalid-syntax", "usage" to "/ashinv cache <stats|clear> [player]") }
         }
     }
 

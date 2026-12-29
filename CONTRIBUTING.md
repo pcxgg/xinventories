@@ -1,6 +1,6 @@
-# Contributing to xInventories
+# Contributing to Ashlar Inventories
 
-Thank you for your interest in contributing to xInventories! This document provides guidelines and information for contributors.
+Thank you for your interest in contributing to Ashlar Inventories! This document provides guidelines and information for contributors.
 
 ## Getting Started
 
@@ -168,7 +168,7 @@ Before submitting a PR, verify:
 
 Include:
 - Paper version and build number
-- xInventories version
+- Ashlar Inventories version
 - Steps to reproduce
 - Expected vs actual behavior
 - Console errors (full stack trace)
@@ -215,4 +215,4 @@ By contributing, you agree that your contributions will be licensed under the MI
 
 ---
 
-Thank you for contributing to xInventories!
+Thank you for contributing to Ashlar Inventories!

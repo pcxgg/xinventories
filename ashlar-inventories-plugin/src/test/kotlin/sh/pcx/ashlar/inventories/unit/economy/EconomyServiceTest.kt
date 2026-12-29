@@ -10,7 +10,7 @@ import org.bukkit.plugin.PluginManager
 import org.bukkit.plugin.ServicesManager
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import sh.pcx.ashlar.inventories.api.model.GroupSettings
@@ -26,7 +26,7 @@ import java.util.logging.Logger
 @DisplayName("EconomyService Tests")
 class EconomyServiceTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var storageService: StorageService
     private lateinit var groupService: GroupService
     private lateinit var economyService: EconomyService

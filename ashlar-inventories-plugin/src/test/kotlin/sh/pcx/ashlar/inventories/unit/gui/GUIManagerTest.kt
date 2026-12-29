@@ -146,7 +146,7 @@ class GUIManagerTest {
     }
 
     @Test
-    @DisplayName("click in an unrelated (non-xInventories) inventory is left untouched")
+    @DisplayName("click in an unrelated (non-Ashlar Inventories) inventory is left untouched")
     fun foreignInventoryIgnored() {
         val player = server.addPlayer()
         val chest = server.createInventory(null, InventoryType.CHEST)
@@ -157,6 +157,6 @@ class GUIManagerTest {
 
         manager.onInventoryClick(event)
 
-        assertFalse(event.isCancelled, "non-xInventories inventories must not be cancelled by us")
+        assertFalse(event.isCancelled, "non-Ashlar Inventories inventories must not be cancelled by us")
     }
 }

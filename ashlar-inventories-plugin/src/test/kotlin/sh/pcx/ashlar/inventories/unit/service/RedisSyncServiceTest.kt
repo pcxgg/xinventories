@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.model.ServerInfo
 import sh.pcx.ashlar.inventories.internal.model.SyncMessage
 import sh.pcx.ashlar.inventories.internal.service.*
@@ -69,7 +69,7 @@ class RedisSyncServiceTest {
         }
     }
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var scope: CoroutineScope
     private lateinit var server: Server
 

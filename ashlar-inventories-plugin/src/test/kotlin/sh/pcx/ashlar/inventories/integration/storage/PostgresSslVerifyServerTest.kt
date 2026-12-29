@@ -15,14 +15,13 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.io.TempDir
 import org.mockbukkit.mockbukkit.MockBukkit
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.PoolConfig
 import sh.pcx.ashlar.inventories.internal.config.SqlServerConfig
 import sh.pcx.ashlar.inventories.internal.storage.PooledSqlStorage
 import sh.pcx.ashlar.inventories.internal.storage.SqlServer
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.io.File
-import java.net.URLClassLoader
 import java.nio.file.Path
 import java.util.UUID
 import java.util.logging.Logger
@@ -82,14 +81,9 @@ class PostgresSslVerifyServerTest {
         properties = properties
     )
 
-    private fun driverLoader(): ClassLoader {
-        val dependency = SqlServer.POSTGRESQL.driver!!
-        val jar = System.getProperty("jdbcDrivers.jars").orEmpty().split(File.pathSeparator)
-            .map(::File).first { it.name == dependency.fileName }
-        return URLClassLoader(arrayOf(jar.toURI().toURL()), javaClass.classLoader)
-    }
+    private fun driverLoader(): ClassLoader = javaClass.classLoader
 
-    private fun plugin(): XInventories = mockk(relaxed = true) {
+    private fun plugin(): MockedPlugin = mockk(relaxed = true) {
         every { this@mockk.plugin } returns this@mockk
         every { this@mockk.dataFolder } returns tempDir.toFile()
     }

@@ -14,7 +14,7 @@ import sh.pcx.ashlar.inventories.internal.service.AuditService
 import sh.pcx.ashlar.inventories.testsupport.recordingSender
 import sh.pcx.ashlar.inventories.testsupport.useRealMessages
 
-@DisplayName("/xinv audit: its text comes from the message files")
+@DisplayName("/ashinv audit: its text comes from the message files")
 class AuditCommandTest {
 
     private val plugin = mockk<PluginContext>(relaxed = true).also { it.useRealMessages() }

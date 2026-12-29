@@ -3,7 +3,6 @@ package sh.pcx.ashlar.inventories.unit.command
 import sh.pcx.ashlar.inventories.testsupport.englishRawMessages
 import io.mockk.*
 import org.bukkit.Server
-import org.bukkit.command.PluginCommand
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeAll
@@ -17,9 +16,8 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertDoesNotThrow
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.command.CommandManager
-import sh.pcx.ashlar.inventories.internal.command.XInventoriesCommand
 import sh.pcx.ashlar.inventories.internal.command.subcommand.Subcommand
 import sh.pcx.ashlar.inventories.internal.import.ImportService
 import sh.pcx.ashlar.inventories.internal.service.EconomyService
@@ -43,13 +41,12 @@ import java.util.logging.Logger
 @DisplayName("CommandManager Unit Tests")
 class CommandManagerTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var server: Server
     private lateinit var serviceManager: ServiceManager
     private lateinit var economyService: EconomyService
     private lateinit var groupService: GroupService
     private lateinit var importService: ImportService
-    private lateinit var pluginCommand: PluginCommand
     private lateinit var logger: Logger
     private lateinit var commandManager: CommandManager
 
@@ -83,7 +80,6 @@ class CommandManagerTest {
         economyService = mockk(relaxed = true)
         groupService = mockk(relaxed = true)
         importService = mockk<ImportService>(relaxed = true)
-        pluginCommand = mockk(relaxed = true)
         logger = mockk(relaxed = true)
 
         every { plugin.plugin } returns plugin
@@ -93,7 +89,6 @@ class CommandManagerTest {
         every { serviceManager.economyService } returns economyService
         every { serviceManager.groupService } returns groupService
         every { serviceManager.importService } returns importService
-        every { plugin.getCommand("xinventories") } returns pluginCommand
 
         commandManager = CommandManager(plugin)
     }
@@ -211,36 +206,6 @@ class CommandManagerTest {
             val names = commandManager.getSubcommandNames()
             assertTrue(names.contains("expiration"), "expiration command should be registered")
             assertTrue(names.contains("tempgroup"), "tempgroup command should be registered")
-        }
-
-        @Test
-        @DisplayName("Should set executor and tab completer on plugin command")
-        fun setExecutorAndTabCompleter() {
-            commandManager.initialize()
-
-            verify { pluginCommand.setExecutor(any<XInventoriesCommand>()) }
-            verify { pluginCommand.tabCompleter = any<XInventoriesCommand>() }
-        }
-
-        @Test
-        @DisplayName("Should log severe error when command registration fails")
-        fun logSevereErrorWhenCommandRegistrationFails() {
-            every { plugin.getCommand("xinventories") } returns null
-
-            commandManager.initialize()
-
-            verify { logger.severe("Failed to register /xinventories command!") }
-        }
-
-        @Test
-        @DisplayName("Should still register subcommands when plugin command is null")
-        fun stillRegisterSubcommandsWhenPluginCommandIsNull() {
-            every { plugin.getCommand("xinventories") } returns null
-
-            commandManager.initialize()
-
-            val subcommands = commandManager.getAllSubcommands()
-            assertTrue(subcommands.isNotEmpty(), "Subcommands should be registered even when plugin command is null")
         }
 
         @Test
@@ -965,8 +930,8 @@ class CommandManagerTest {
 
             subcommands.forEach { subcommand ->
                 assertTrue(
-                    subcommand.permission.startsWith("xinventories."),
-                    "Permission '${subcommand.permission}' for '${subcommand.name}' should start with 'xinventories.'"
+                    subcommand.permission.startsWith("ashlar.inventories."),
+                    "Permission '${subcommand.permission}' for '${subcommand.name}' should start with 'ashlar.inventories.'"
                 )
             }
         }
@@ -991,7 +956,7 @@ class CommandManagerTest {
         }
 
         @Test
-        @DisplayName("Should ensure all subcommands have usage starting with /xinv")
+        @DisplayName("Should ensure all subcommands have usage starting with /ashinv")
         fun ensureAllSubcommandsHaveUsageStartingWithXinv() {
             commandManager.initialize()
 
@@ -999,8 +964,8 @@ class CommandManagerTest {
 
             subcommands.forEach { subcommand ->
                 assertTrue(
-                    subcommand.usage(englishRawMessages(), null).startsWith("/xinv"),
-                    "Usage '${subcommand.usage(englishRawMessages(), null)}' for '${subcommand.name}' should start with '/xinv'"
+                    subcommand.usage(englishRawMessages(), null).startsWith("/ashinv"),
+                    "Usage '${subcommand.usage(englishRawMessages(), null)}' for '${subcommand.name}' should start with '/ashinv'"
                 )
             }
         }
@@ -1096,16 +1061,6 @@ class CommandManagerTest {
     inner class PluginIntegrationTests {
 
         @Test
-        @DisplayName("Should use plugin logger for error messages")
-        fun usePluginLoggerForErrorMessages() {
-            every { plugin.getCommand("xinventories") } returns null
-
-            commandManager.initialize()
-
-            verify { logger.severe("Failed to register /xinventories command!") }
-        }
-
-        @Test
         @DisplayName("Should access serviceManager for BalanceCommand")
         fun accessServiceManagerForBalanceCommand() {
             commandManager.initialize()
@@ -1120,23 +1075,6 @@ class CommandManagerTest {
             commandManager.initialize()
 
             verify { serviceManager.importService }
-        }
-
-        @Test
-        @DisplayName("Should set both executor and tabCompleter to same instance")
-        fun setBothExecutorAndTabCompleterToSameInstance() {
-            val executorSlot = slot<XInventoriesCommand>()
-            val tabCompleterSlot = slot<XInventoriesCommand>()
-
-            every { pluginCommand.setExecutor(capture(executorSlot)) } just Runs
-            every { pluginCommand.tabCompleter = capture(tabCompleterSlot) } just Runs
-
-            commandManager.initialize()
-
-            assertNotNull(executorSlot.captured)
-            assertNotNull(tabCompleterSlot.captured)
-            // They should be the same instance
-            assertTrue(executorSlot.captured === tabCompleterSlot.captured)
         }
     }
 }

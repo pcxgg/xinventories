@@ -8,7 +8,7 @@ import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.command.subcommand.SaveCommand
 import sh.pcx.ashlar.inventories.internal.service.InventoryService
 import sh.pcx.ashlar.inventories.internal.service.MessageService
@@ -24,7 +24,7 @@ import java.util.logging.Logger
  * - Subcommand properties (name, permission, usage, description)
  * - execute() - Saving player's own inventory
  * - execute() with player argument - Saving another player's inventory
- * - Permission check for saving others (xinventories.command.save.others)
+ * - Permission check for saving others (ashlar.inventories.command.save.others)
  * - Handling console sender without player argument
  * - Player not found error handling
  * - Success/failure message sending
@@ -33,7 +33,7 @@ import java.util.logging.Logger
 @DisplayName("SaveCommand Unit Tests")
 class SaveCommandTest {
 
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var serviceManager: ServiceManager
     private lateinit var messageService: MessageService
     private lateinit var inventoryService: InventoryService
@@ -120,13 +120,13 @@ class SaveCommandTest {
         @Test
         @DisplayName("Should have correct permission")
         fun hasCorrectPermission() {
-            assertEquals("xinventories.command.save", saveCommand.permission)
+            assertEquals("ashlar.inventories.command.save", saveCommand.permission)
         }
 
         @Test
         @DisplayName("Should have correct usage")
         fun hasCorrectUsage() {
-            assertEquals("/xinv save [player]", saveCommand.usage(englishRawMessages(), null))
+            assertEquals("/ashinv save [player]", saveCommand.usage(englishRawMessages(), null))
         }
 
         @Test
@@ -213,7 +213,7 @@ class SaveCommandTest {
 
             saveCommand.execute(plugin, player, emptyArray())
 
-            verify(exactly = 0) { player.hasPermission("xinventories.command.save.others") }
+            verify(exactly = 0) { player.hasPermission("ashlar.inventories.command.save.others") }
         }
 
         @Test
@@ -243,20 +243,20 @@ class SaveCommandTest {
             val sender = createMockPlayer(name = "AdminPlayer")
             val target = createMockPlayer(name = "TargetPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("TargetPlayer") } returns target
             coEvery { inventoryService.saveInventory(target) } returns true
 
             saveCommand.execute(plugin, sender, arrayOf("TargetPlayer"))
 
-            verify(exactly = 1) { sender.hasPermission("xinventories.command.save.others") }
+            verify(exactly = 1) { sender.hasPermission("ashlar.inventories.command.save.others") }
         }
 
         @Test
         @DisplayName("Should send no-permission message when lacking save.others permission")
         fun sendNoPermissionMessageWhenLackingSaveOthersPermission() = runTest {
             val sender = createMockPlayer(name = "NormalPlayer")
-            every { sender.hasPermission("xinventories.command.save.others") } returns false
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns false
 
             val result = saveCommand.execute(plugin, sender, arrayOf("TargetPlayer"))
 
@@ -269,7 +269,7 @@ class SaveCommandTest {
         @DisplayName("Should not call Bukkit.getPlayer when lacking permission")
         fun notCallGetPlayerWhenLackingPermission() = runTest {
             val sender = createMockPlayer(name = "NormalPlayer")
-            every { sender.hasPermission("xinventories.command.save.others") } returns false
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns false
 
             saveCommand.execute(plugin, sender, arrayOf("TargetPlayer"))
 
@@ -282,7 +282,7 @@ class SaveCommandTest {
             val sender = createMockPlayer(name = "AdminPlayer")
             val target = createMockPlayer(name = "TargetPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("TargetPlayer") } returns target
             coEvery { inventoryService.saveInventory(target) } returns true
 
@@ -297,7 +297,7 @@ class SaveCommandTest {
             val sender = createMockPlayer(name = "AdminPlayer")
             val target = createMockPlayer(name = "TargetPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("TargetPlayer") } returns target
             coEvery { inventoryService.saveInventory(target) } returns true
 
@@ -312,7 +312,7 @@ class SaveCommandTest {
             val sender = createMockPlayer(name = "AdminPlayer")
             val target = createMockPlayer(name = "TargetPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("TargetPlayer") } returns target
             coEvery { inventoryService.saveInventory(target) } returns false
 
@@ -327,7 +327,7 @@ class SaveCommandTest {
             val sender = createMockPlayer(name = "AdminPlayer")
             val target = createMockPlayer(name = "TargetPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("TargetPlayer") } returns target
             coEvery { inventoryService.saveInventory(target) } returns true
 
@@ -343,7 +343,7 @@ class SaveCommandTest {
             val sender = createMockCommandSender("CONSOLE")
             val target = createMockPlayer(name = "TargetPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("TargetPlayer") } returns target
             coEvery { inventoryService.saveInventory(target) } returns true
 
@@ -368,7 +368,7 @@ class SaveCommandTest {
         fun sendPlayerNotFoundMessageWhenTargetNotOnline() = runTest {
             val sender = createMockPlayer(name = "AdminPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("NonExistentPlayer") } returns null
 
             val result = saveCommand.execute(plugin, sender, arrayOf("NonExistentPlayer"))
@@ -382,7 +382,7 @@ class SaveCommandTest {
         fun notCallSaveInventoryWhenPlayerNotFound() = runTest {
             val sender = createMockPlayer(name = "AdminPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("NonExistentPlayer") } returns null
 
             saveCommand.execute(plugin, sender, arrayOf("NonExistentPlayer"))
@@ -395,7 +395,7 @@ class SaveCommandTest {
         fun includePlayerNameInPlayerNotFoundPlaceholder() = runTest {
             val sender = createMockPlayer(name = "AdminPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("SpecificPlayer123") } returns null
 
             saveCommand.execute(plugin, sender, arrayOf("SpecificPlayer123"))
@@ -408,7 +408,7 @@ class SaveCommandTest {
         fun workWithConsoleSenderWhenPlayerNotFound() = runTest {
             val sender = createMockCommandSender("CONSOLE")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("OfflinePlayer") } returns null
 
             val result = saveCommand.execute(plugin, sender, arrayOf("OfflinePlayer"))
@@ -493,7 +493,7 @@ class SaveCommandTest {
             val sender = createMockPlayer(name = "AdminPlayer")
             val target = createMockPlayer(name = "TargetPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("TargetPlayer") } returns target
             coEvery { inventoryService.saveInventory(target) } returns true
 
@@ -517,7 +517,7 @@ class SaveCommandTest {
         @DisplayName("Should use 'no-permission' when lacking save.others permission")
         fun useNoPermissionWhenLackingSaveOthersPermission() = runTest {
             val sender = createMockPlayer(name = "NormalPlayer")
-            every { sender.hasPermission("xinventories.command.save.others") } returns false
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns false
 
             saveCommand.execute(plugin, sender, arrayOf("TargetPlayer"))
 
@@ -539,7 +539,7 @@ class SaveCommandTest {
         fun usePlayerNotFoundWhenTargetPlayerNotFound() = runTest {
             val sender = createMockPlayer(name = "AdminPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("NonExistent") } returns null
 
             saveCommand.execute(plugin, sender, arrayOf("NonExistent"))
@@ -566,7 +566,7 @@ class SaveCommandTest {
                 createMockPlayer(name = "Charlie")
             )
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getOnlinePlayers() } returns players
 
             val completions = saveCommand.tabComplete(plugin, sender, arrayOf(""))
@@ -587,7 +587,7 @@ class SaveCommandTest {
                 createMockPlayer(name = "Bob")
             )
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getOnlinePlayers() } returns players
 
             val completions = saveCommand.tabComplete(plugin, sender, arrayOf("A"))
@@ -608,7 +608,7 @@ class SaveCommandTest {
                 createMockPlayer(name = "Bob")
             )
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getOnlinePlayers() } returns players
 
             val completions = saveCommand.tabComplete(plugin, sender, arrayOf("a"))
@@ -623,7 +623,7 @@ class SaveCommandTest {
         fun returnEmptyListWhenLackingPermission() {
             val sender = createMockPlayer(name = "NormalPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns false
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns false
 
             val completions = saveCommand.tabComplete(plugin, sender, arrayOf(""))
 
@@ -635,7 +635,7 @@ class SaveCommandTest {
         fun notCallGetOnlinePlayersWhenLackingPermission() {
             val sender = createMockPlayer(name = "NormalPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns false
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns false
 
             saveCommand.tabComplete(plugin, sender, arrayOf(""))
 
@@ -647,7 +647,7 @@ class SaveCommandTest {
         fun returnEmptyListWhenArgsSizeIsNot1() {
             val sender = createMockPlayer(name = "AdminPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
 
             val completionsEmpty = saveCommand.tabComplete(plugin, sender, emptyArray())
             val completionsTwo = saveCommand.tabComplete(plugin, sender, arrayOf("arg1", "arg2"))
@@ -665,7 +665,7 @@ class SaveCommandTest {
                 createMockPlayer(name = "Bob")
             )
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getOnlinePlayers() } returns players
 
             val completions = saveCommand.tabComplete(plugin, sender, arrayOf("xyz"))
@@ -678,7 +678,7 @@ class SaveCommandTest {
         fun returnEmptyListWhenNoPlayersOnline() {
             val sender = createMockPlayer(name = "AdminPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getOnlinePlayers() } returns emptyList()
 
             val completions = saveCommand.tabComplete(plugin, sender, arrayOf(""))
@@ -695,7 +695,7 @@ class SaveCommandTest {
                 createMockPlayer(name = "Player2")
             )
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getOnlinePlayers() } returns players
 
             val completions = saveCommand.tabComplete(plugin, sender, arrayOf("P"))
@@ -715,7 +715,7 @@ class SaveCommandTest {
                 createMockPlayer(name = "xX_Pro_Xx")
             )
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getOnlinePlayers() } returns players
 
             val completions = saveCommand.tabComplete(plugin, sender, arrayOf("x"))
@@ -733,7 +733,7 @@ class SaveCommandTest {
 
             saveCommand.tabComplete(plugin, sender, arrayOf(""))
 
-            verify(exactly = 1) { sender.hasPermission("xinventories.command.save.others") }
+            verify(exactly = 1) { sender.hasPermission("ashlar.inventories.command.save.others") }
         }
     }
 
@@ -749,7 +749,7 @@ class SaveCommandTest {
         @DisplayName("Should return true when sender has permission")
         fun returnTrueWhenHasPermission() {
             val sender = mockk<CommandSender>(relaxed = true)
-            every { sender.hasPermission("xinventories.command.save") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save") } returns true
 
             val result = saveCommand.hasPermission(sender)
 
@@ -760,7 +760,7 @@ class SaveCommandTest {
         @DisplayName("Should return false when sender lacks permission")
         fun returnFalseWhenLacksPermission() {
             val sender = mockk<CommandSender>(relaxed = true)
-            every { sender.hasPermission("xinventories.command.save") } returns false
+            every { sender.hasPermission("ashlar.inventories.command.save") } returns false
 
             val result = saveCommand.hasPermission(sender)
 
@@ -775,7 +775,7 @@ class SaveCommandTest {
 
             saveCommand.hasPermission(sender)
 
-            verify(exactly = 1) { sender.hasPermission("xinventories.command.save") }
+            verify(exactly = 1) { sender.hasPermission("ashlar.inventories.command.save") }
         }
     }
 
@@ -843,7 +843,7 @@ class SaveCommandTest {
         fun handlePlayerSavingThemselvesViaExplicitName() = runTest {
             val player = createMockPlayer(name = "TestPlayer")
 
-            every { player.hasPermission("xinventories.command.save.others") } returns true
+            every { player.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("TestPlayer") } returns player
             coEvery { inventoryService.saveInventory(player) } returns true
 
@@ -897,7 +897,7 @@ class SaveCommandTest {
         fun handleEmptyPlayerNameArgument() = runTest {
             val sender = createMockPlayer(name = "AdminPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("") } returns null
 
             val result = saveCommand.execute(plugin, sender, arrayOf(""))
@@ -912,7 +912,7 @@ class SaveCommandTest {
             val sender = createMockPlayer(name = "AdminPlayer")
             val target = createMockPlayer(name = "TargetPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("TargetPlayer") } returns target
             coEvery { inventoryService.saveInventory(target) } returns true
 
@@ -931,7 +931,7 @@ class SaveCommandTest {
             val consoleSender = createMockCommandSender("CONSOLE")
 
             coEvery { inventoryService.saveInventory(any()) } returns true
-            every { player.hasPermission("xinventories.command.save.others") } returns false
+            every { player.hasPermission("ashlar.inventories.command.save.others") } returns false
 
             // Player saving self
             assertTrue(saveCommand.execute(plugin, player, emptyArray()))
@@ -943,7 +943,7 @@ class SaveCommandTest {
             assertTrue(saveCommand.execute(plugin, consoleSender, emptyArray()))
 
             // Console with valid player
-            every { consoleSender.hasPermission("xinventories.command.save.others") } returns true
+            every { consoleSender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("TestPlayer") } returns player
             assertTrue(saveCommand.execute(plugin, consoleSender, arrayOf("TestPlayer")))
 
@@ -958,7 +958,7 @@ class SaveCommandTest {
             val sender = createMockPlayer(name = "AdminPlayer")
             val target = createMockPlayer(name = "TargetPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("targetplayer") } returns target
             coEvery { inventoryService.saveInventory(target) } returns true
 
@@ -997,7 +997,7 @@ class SaveCommandTest {
             val consoleSender = createMockCommandSender("CONSOLE")
             val target = createMockPlayer(name = "TargetPlayer")
 
-            every { consoleSender.hasPermission("xinventories.command.save.others") } returns true
+            every { consoleSender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("TargetPlayer") } returns target
             coEvery { inventoryService.saveInventory(target) } returns true
 
@@ -1031,7 +1031,7 @@ class SaveCommandTest {
             val sender = createMockPlayer(name = "AdminPlayer")
             val target = createMockPlayer(name = "TargetPlayer")
 
-            every { sender.hasPermission("xinventories.command.save.others") } returns true
+            every { sender.hasPermission("ashlar.inventories.command.save.others") } returns true
             every { Bukkit.getPlayer("TargetPlayer") } returns target
             coEvery { inventoryService.saveInventory(target) } returns true
 
@@ -1088,9 +1088,9 @@ class SaveCommandTest {
         }
 
         @Test
-        @DisplayName("Should have permission starting with xinventories")
-        fun havePermissionStartingWithXinventories() {
-            assertTrue(saveCommand.permission.startsWith("xinventories."))
+        @DisplayName("Should have permission starting with ashlar.inventories")
+        fun havePermissionStartingWithAshlarInventories() {
+            assertTrue(saveCommand.permission.startsWith("ashlar.inventories."))
         }
 
         @Test

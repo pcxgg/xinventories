@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.GroupSettings
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
@@ -82,7 +82,7 @@ class EconomySharedBalanceTest {
             every { getGroup(any()) } answers { groups.firstOrNull { it.name == firstArg<String>() } }
         }
         val configManager = mockk<ConfigManager> { every { mainConfig } returns MainConfig() }
-        val plugin = mockk<XInventories> { every { this@mockk.configManager } returns configManager }
+        val plugin = mockk<MockedPlugin> { every { this@mockk.configManager } returns configManager }
         val storage = mockk<StorageService>(relaxed = true)
 
         economy = EconomyService(plugin, storage, groupService, { null }) { block -> kotlinx.coroutines.runBlocking { block() } }

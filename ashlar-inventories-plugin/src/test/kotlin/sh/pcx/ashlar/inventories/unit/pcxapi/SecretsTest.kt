@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import sh.pcx.ashlar.inventories.internal.pcxapi.Secrets
-import java.io.File
+import sh.pcx.ashlar.inventories.testsupport.freshConfig
 
 @DisplayName("Secrets stripped from an error report's config")
 class SecretsTest {
@@ -64,7 +64,7 @@ class SecretsTest {
 
     @Test
     fun `the bundled config keeps no password, host, url or redis secret`() {
-        val stripped = Secrets.strip(File("src/main/resources/config.yml").readText())
+        val stripped = Secrets.strip(freshConfig())
         for (line in stripped.lines()) {
             val key = line.trim().substringBefore(':')
             if (key in setOf("password", "host", "url", "username", "avatar-url")) {

@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.PoolConfig
 import sh.pcx.ashlar.inventories.internal.config.SqlServerConfig
 import sh.pcx.ashlar.inventories.internal.storage.PooledSqlStorage
@@ -32,7 +32,7 @@ import java.util.logging.LogRecord
 import java.util.logging.Logger
 
 /**
- * The kit's storage contract on xInventories' SQL storage ([SqlStorage] and [SchemaMigrator]).
+ * The kit's storage contract on Ashlar Inventories' SQL storage ([SqlStorage] and [SchemaMigrator]).
  * Its own operations are tested in the other classes of this package.
  */
 abstract class XInventoriesStorageContract : StorageContract<SqlStorage>() {
@@ -64,7 +64,7 @@ abstract class XInventoriesStorageContract : StorageContract<SqlStorage>() {
         Logging.init(logger, debug = false)
     }
 
-    protected fun plugin(): XInventories {
+    protected fun plugin(): MockedPlugin {
         val folder = dataFolder.toFile()
         return mockk(relaxed = true) {
             every { this@mockk.plugin } returns this@mockk
@@ -104,13 +104,13 @@ abstract class XInventoriesStorageContract : StorageContract<SqlStorage>() {
 
     override fun notReady(): Class<out Throwable> = IllegalStateException::class.java
 
-    /** xInventories never asks the database for its clock (see the MySQL test's reason). */
+    /** Ashlar Inventories never asks the database for its clock (see the MySQL test's reason). */
     override fun storageClock(storage: SqlStorage): OptionalLong = OptionalLong.empty()
 
     @Test
     @Disabled(
-        "xInventories has no read-only storage client: every server that uses the database migrates it " +
-            "(the template's read-only mode is for proxies, and xInventories' Velocity companion has no storage)."
+        "Ashlar Inventories has no read-only storage client: every server that uses the database migrates it " +
+            "(the template's read-only mode is for proxies, and Ashlar Inventories' Velocity companion has no storage)."
     )
     override fun aReadOnlyClientWaitsUntilAWriterHasCreatedTheSchema() {
     }
@@ -160,7 +160,7 @@ class MysqlStorageContractTest : XInventoriesStorageContract() {
 
     @Test
     @Disabled(
-        "xInventories stamps record versions with each server's own clock and never reads the database's: " +
+        "Ashlar Inventories stamps record versions with each server's own clock and never reads the database's: " +
             "a save's version is above every version that server has seen for the slot and at least its own " +
             "time (StorageService.stampVersion), so a server whose clock is behind still writes above what it loaded."
     )

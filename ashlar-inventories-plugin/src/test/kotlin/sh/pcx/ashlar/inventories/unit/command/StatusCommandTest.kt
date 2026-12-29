@@ -8,19 +8,19 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.StorageType
 import sh.pcx.ashlar.inventories.internal.command.subcommand.StatusCommand
 import sh.pcx.ashlar.inventories.internal.service.MessageService
 import sh.pcx.ashlar.inventories.internal.service.StorageService
 import sh.pcx.ashlar.inventories.internal.service.StorageService.Availability
 
-@DisplayName("/xinv status")
+@DisplayName("/ashinv status")
 class StatusCommandTest {
 
     private val command = StatusCommand()
     private val sender = mockk<CommandSender>(relaxed = true)
-    private val plugin = mockk<XInventories>(relaxed = true)
+    private val plugin = mockk<MockedPlugin>(relaxed = true)
     private val sent = mutableListOf<Pair<String, Map<String, String>>>()
 
     @BeforeEach

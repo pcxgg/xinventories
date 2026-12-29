@@ -14,7 +14,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import org.mockbukkit.mockbukkit.MockBukkit
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.PoolConfig
 import sh.pcx.ashlar.inventories.internal.config.SqlServerConfig
 import sh.pcx.ashlar.inventories.internal.storage.JdbcDrivers
@@ -105,7 +105,7 @@ class JdbcDriverSelectionTest {
         assertNull(JdbcDrivers.findDriver(JdbcDrivers.SERVER_MYSQL_DRIVERS, offering()))
         val message = JdbcDrivers.noMysqlDriverMessage()
         assertTrue(message.contains("storage.type to mariadb"), message)
-        assertTrue(message.contains("/xinv reload"), message)
+        assertTrue(message.contains("/ashinv reload"), message)
         assertTrue(message.contains("protected mode"), message)
     }
 
@@ -121,7 +121,7 @@ class JdbcDriverSelectionTest {
     @Test
     @DisplayName("MySQL storage on a server without a driver fails to connect with that message, not a driver lookup error")
     fun storageWithoutDriver() {
-        val plugin: XInventories = mockk(relaxed = true) {
+        val plugin: MockedPlugin = mockk(relaxed = true) {
             every { this@mockk.plugin } returns this@mockk
             every { this@mockk.dataFolder } returns tempDir.toFile()
         }

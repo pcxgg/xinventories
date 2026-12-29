@@ -72,7 +72,7 @@ export function serverFile(...parts: string[]): string {
 }
 
 /**
- * Replaces the run directory's plugins/xInventories/groups.yml: 'single' puts every world in one
+ * Replaces the run directory's plugins/Ashlar-Inventories/groups.yml: 'single' puts every world in one
  * "staging" group (xInventories never swaps), 'split' is the usual survival + nether layout,
  * 'combined' is 'split' with a nether group that keeps one inventory for every gamemode, 'state' is
  * 'split' with saved locations (restored on entering survival) and creative enforced in the nether.
@@ -83,10 +83,10 @@ export function useXinvGroups(environment: string, layout: 'single' | 'split' | 
         : layout === 'combined' ? serverFile('groups-combined.yml')
         : layout === 'state' ? serverFile('groups-state.yml')
         : serverFile('groups.yml');
-    writeRunFile(environment, 'plugins/xInventories/groups.yml', fs.readFileSync(source));
+    writeRunFile(environment, 'plugins/Ashlar-Inventories/groups.yml', fs.readFileSync(source));
 }
 
-/** plugins/xInventories/data/players/<uuid>/<group>_<GAMEMODE>.yml (YAML storage). */
+/** plugins/Ashlar-Inventories/data/players/<uuid>/<group>_<GAMEMODE>.yml (YAML storage). */
 export function xinvPlayerFile(environment: string, uuid: string, group: string, gameMode = 'SURVIVAL'): string {
-    return runFile(environment, 'plugins', 'xInventories', 'data', 'players', uuid, `${group}_${gameMode}.yml`);
+    return runFile(environment, 'plugins', 'Ashlar-Inventories', 'data', 'players', uuid, `${group}_${gameMode}.yml`);
 }

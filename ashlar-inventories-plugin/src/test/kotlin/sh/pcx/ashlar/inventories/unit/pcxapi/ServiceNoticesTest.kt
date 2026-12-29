@@ -45,9 +45,9 @@ class ServiceNoticesTest {
 
         assertEquals(
             listOf(
-                "INFO xInventories 1.2.0 is available (this server runs 1.1.1): https://example.org/1.2.0",
-                "WARN xInventories 1.1.1 does not support Minecraft 26.3; 1.2.0 or newer does. Update: https://example.org/1.2.0",
-                "WARN xInventories 1.1.1 has a known problem: loses data (no fix yet). https://docs.pcx.sh/xinventories/",
+                "INFO Ashlar Inventories 1.2.0 is available (this server runs 1.1.1): https://example.org/1.2.0",
+                "WARN Ashlar Inventories 1.1.1 does not support Minecraft 26.3; 1.2.0 or newer does. Update: https://example.org/1.2.0",
+                "WARN Ashlar Inventories 1.1.1 has a known problem: loses data (no fix yet). https://docs.pcx.sh/xinventories/",
                 "INFO [info] A tip."
             ),
             console
@@ -61,8 +61,8 @@ class ServiceNoticesTest {
         notices.handle(PluginInfo.parse("""{"latest": "1.2.1"}"""))
         assertEquals(
             listOf(
-                "INFO xInventories 1.2.0 is available (this server runs 1.1.1): https://get.pcx.sh/xinventories - Faster.",
-                "INFO xInventories 1.2.1 is available (this server runs 1.1.1): https://get.pcx.sh/xinventories"
+                "INFO Ashlar Inventories 1.2.0 is available (this server runs 1.1.1): https://get.pcx.sh/xinventories - Faster.",
+                "INFO Ashlar Inventories 1.2.1 is available (this server runs 1.1.1): https://get.pcx.sh/xinventories"
             ),
             console
         )

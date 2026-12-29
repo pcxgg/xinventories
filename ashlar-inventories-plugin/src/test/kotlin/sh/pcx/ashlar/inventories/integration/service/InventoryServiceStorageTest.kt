@@ -34,7 +34,7 @@ import org.junit.jupiter.params.provider.EnumSource
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.api.model.GroupSettings
 import sh.pcx.ashlar.inventories.api.model.StorageType
 import sh.pcx.ashlar.inventories.internal.config.CacheConfig
@@ -127,7 +127,7 @@ class InventoryServiceStorageTest {
         val messageService = mockk<MessageService>(relaxed = true) {
             every { send(any(), any(), *anyVararg()) } answers { messages.add(secondArg()) }
         }
-        val plugin: XInventories = mockk(relaxed = true) {
+        val plugin: MockedPlugin = mockk(relaxed = true) {
             every { this@mockk.plugin } returns this@mockk
             every { dataFolder } returns folder
             every { this@mockk.server } returns this@Fixture.server

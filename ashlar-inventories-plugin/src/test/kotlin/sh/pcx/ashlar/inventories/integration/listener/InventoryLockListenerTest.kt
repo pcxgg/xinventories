@@ -16,7 +16,7 @@ import org.bukkit.inventory.ItemStack
 import org.junit.jupiter.api.*
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
-import sh.pcx.ashlar.inventories.XInventories
+import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.LockingConfig
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
@@ -67,7 +67,7 @@ class InventoryLockListenerTest {
     }
 
     private lateinit var server: ServerMock
-    private lateinit var plugin: XInventories
+    private lateinit var plugin: MockedPlugin
     private lateinit var lockingService: LockingService
     private lateinit var serviceManager: ServiceManager
     private lateinit var configManager: ConfigManager

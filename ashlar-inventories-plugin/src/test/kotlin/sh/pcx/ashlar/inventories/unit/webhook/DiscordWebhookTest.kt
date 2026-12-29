@@ -42,7 +42,7 @@ class DiscordWebhookTest {
     fun `the body is an embed with mentions off and escaped values`() {
         val body = DiscordWebhook.body(config, template, mapOf("player" to "@everyone *bold*\n\"q\"", "what" to "ok"))
         assertTrue(body.contains("\"allowed_mentions\":{\"parse\":[]}"), body)
-        assertTrue(body.contains("\"username\":\"xInventories\""), body)
+        assertTrue(body.contains("\"username\":\"Ashlar Inventories\""), body)
         assertTrue(body.contains("\"color\":1193046"), body)
         assertTrue(body.contains("\"title\":\"\\\\@everyone \\\\*bold\\\\* \\\"q\\\" did it\""), body)
         assertFalse(body.contains("footer"), body)

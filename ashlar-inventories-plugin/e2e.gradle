@@ -216,7 +216,7 @@ def spigotJarSha256 = findProperty('spigotJarSha256')?.toString()?.trim()?.toLow
 // The PCX service client: the local server asks a stand-in on e2eServicePort (service.spec.ts
 // starts it while a test runs). Every other server asks port 1, where nothing listens, so no e2e
 // server reaches api.pcx.sh.
-def e2eJvmArgs = ['-Xmx2G', '-Dxinventories.service.url=http://127.0.0.1:1']
+def e2eJvmArgs = ['-Xmx2G', '-Dashinv.service.url=http://127.0.0.1:1']
 def e2eConfigFile = file('src/test/e2e/server-files/config.yml')
 def e2eGroupsFile = file('src/test/e2e/server-files/groups.yml')
 
@@ -263,8 +263,8 @@ def stageCommonFiles = { files ->
 def stageLocalFiles = { files ->
     stageCommonFiles(files)
     // Put world_nether in its own group so world changes swap inventories.
-    files.file('plugins/xInventories/groups.yml', e2eGroupsFile)
-    files.file('plugins/xInventories/config.yml', e2eConfigFile)
+    files.file('plugins/Ashlar-Inventories/groups.yml', e2eGroupsFile)
+    files.file('plugins/Ashlar-Inventories/config.yml', e2eConfigFile)
 }
 
 plugwright {
@@ -274,7 +274,7 @@ plugwright {
     // provokes one on purpose allows exactly that pattern ({ allowErrors: [...] }), with a reason.
     errorWatcher {
         packages.add('sh.pcx.ashlar.inventories')
-        plugins.add('xInventories')
+        plugins.add('Ashlar-Inventories')
         // The outage environment's own allowance is added to its task only (below the
         // environments: e2eOutageErrorWatcher).
     }
@@ -293,7 +293,7 @@ plugwright {
             spec.acceptEula.set(true)
             spec.port.set(e2eLocalPort)
             spec.rconPort.set(e2eLocalRconPort)
-            spec.jvmArgs.set(['-Xmx2G', "-Dxinventories.service.url=http://127.0.0.1:${e2eServicePort}".toString()])
+            spec.jvmArgs.set(['-Xmx2G', "-Dashinv.service.url=http://127.0.0.1:${e2eServicePort}".toString()])
             spec.writeFiles { files -> stageLocalFiles(files) }
             spec.installKitHelper.set(true)
             // Room for the load run's bots (e2eLoad).
@@ -318,8 +318,8 @@ plugwright {
             }
             spec.writeFiles { files ->
                 stageCommonFiles(files)
-                files.file('plugins/xInventories/config.yml', e2eConfigFile)
-                files.file('plugins/xInventories/groups.yml', file('src/test/e2e/server-files/imports/xinv-groups-single.yml'))
+                files.file('plugins/Ashlar-Inventories/config.yml', e2eConfigFile)
+                files.file('plugins/Ashlar-Inventories/groups.yml', file('src/test/e2e/server-files/imports/xinv-groups-single.yml'))
                 files.file('plugins/Multiverse-Inventories/groups.yml', file('src/test/e2e/server-files/imports/mvi-groups.yml'))
                 // PerWorldInventory cannot run on 26.x: its data folder, hand-written in the exact
                 // format PerWorldInventory-kt 2.3.2 writes, stands in for a server that removed it.
@@ -352,8 +352,8 @@ plugwright {
             }
             spec.writeFiles { files ->
                 stageCommonFiles(files)
-                files.file('plugins/xInventories/config.yml', e2eConfigFile)
-                files.file('plugins/xInventories/groups.yml', file('src/test/e2e/server-files/imports/xinv-groups-single.yml'))
+                files.file('plugins/Ashlar-Inventories/config.yml', e2eConfigFile)
+                files.file('plugins/Ashlar-Inventories/groups.yml', file('src/test/e2e/server-files/imports/xinv-groups-single.yml'))
                 files.file('plugins/My_Worlds/config.yml', file('src/test/e2e/server-files/myworlds/my-worlds-config.yml'))
                 def mvi = file('src/test/e2e/server-files/myworlds/Multiverse-Inventories')
                 fileTree(mvi).each { f ->
@@ -378,8 +378,8 @@ plugwright {
             spec.maxPlayers.set(40)
             spec.writeFiles { files ->
                 stageCommonFiles(files)
-                files.file('plugins/xInventories/groups.yml', e2eGroupsFile)
-                files.file('plugins/xInventories/config.yml', file('src/test/e2e/server-files/config-outage.yml'))
+                files.file('plugins/Ashlar-Inventories/groups.yml', e2eGroupsFile)
+                files.file('plugins/Ashlar-Inventories/config.yml', file('src/test/e2e/server-files/config-outage.yml'))
             }
         }
         // Platform smoke runs: the same staged files as 'local', but the server jar is Folia or
@@ -474,8 +474,8 @@ plugwright {
             }
             spec.writeFiles { files ->
                 stageCommonFiles(files)
-                files.file('plugins/xInventories/groups.yml', e2eGroupsFile)
-                files.file('plugins/xInventories/config.yml',
+                files.file('plugins/Ashlar-Inventories/groups.yml', e2eGroupsFile)
+                files.file('plugins/Ashlar-Inventories/config.yml',
                     e2eConfigOnMysql(e2eDbHost(), e2eDbPort(e2eMysqlDbPort), e2eDbName('xinv_e2e_mysql'), ''))
             }
         }
@@ -488,7 +488,7 @@ plugwright {
 // the same build or not, still fails on it. The runner config's errorWatcher section is the
 // shared one (plugwright's ErrorWatcherSpec.toConfig, internal in Kotlin, hence the lookup by
 // name) plus this pattern.
-def e2eOutageAllow = '\\[xInventories\\] Could not connect to MYSQL storage: .* xInventories is running in protected mode'
+def e2eOutageAllow = '\\[Ashlar-Inventories\\] Could not connect to MYSQL storage: .* Ashlar Inventories is running in protected mode'
 // After plugwright registered the task (in its own afterEvaluate) and set the shared section.
 afterEvaluate {
     tasks.named('plugwrightTestOutage') { task ->
@@ -896,8 +896,8 @@ plugwright.environments { envs ->
             b.maxPlayers.set(40)
             b.writeFiles { files ->
                 stageCommonFiles(files)
-                files.file('plugins/xInventories/groups.yml', e2eGroupsFile)
-                files.file('plugins/xInventories/config.yml', proxyBackendConfig('lobby'))
+                files.file('plugins/Ashlar-Inventories/groups.yml', e2eGroupsFile)
+                files.file('plugins/Ashlar-Inventories/config.yml', proxyBackendConfig('lobby'))
             }
         }
         spec.backend('survival') { b ->
@@ -915,8 +915,8 @@ plugwright.environments { envs ->
             b.maxPlayers.set(40)
             b.writeFiles { files ->
                 stageCommonFiles(files)
-                files.file('plugins/xInventories/groups.yml', e2eGroupsFile)
-                files.file('plugins/xInventories/config.yml', proxyBackendConfig('survival'))
+                files.file('plugins/Ashlar-Inventories/groups.yml', e2eGroupsFile)
+                files.file('plugins/Ashlar-Inventories/config.yml', proxyBackendConfig('survival'))
             }
         }
     }

@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
-import sh.pcx.ashlar.inventories.api.model.GroupSettings
-import sh.pcx.ashlar.inventories.api.model.StorageType
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType
 import sh.pcx.ashlar.inventories.internal.config.*
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.io.File
@@ -560,7 +560,7 @@ class ConfigManagerTest {
         assertEquals(listOf("other"), settings.persistentDataDeny)
         assertTrue(settings.saveRespawnPoint)
         assertTrue(settings.saveLocation)
-        assertEquals(sh.pcx.ashlar.inventories.api.model.LocationRestoreMode.AT_SPAWN, settings.restoreLocation)
+        assertEquals(sh.pcx.ashlar.inventories.internal.model.legacy.model.LocationRestoreMode.AT_SPAWN, settings.restoreLocation)
         assertEquals(org.bukkit.GameMode.ADVENTURE, settings.enforceGameMode)
         assertTrue("enforceGameMode" in configManager.groupsConfig.groups["state"]!!.explicitSettings)
         assertTrue("persistentDataAllow" in configManager.groupsConfig.groups["state"]!!.explicitSettings)
@@ -569,7 +569,7 @@ class ConfigManagerTest {
         assertEquals(GroupSettings(), plain, "nothing new is on unless configured")
 
         val typo = configManager.groupsConfig.groups["typo"]!!.settings
-        assertEquals(sh.pcx.ashlar.inventories.api.model.LocationRestoreMode.NEVER, typo.restoreLocation)
+        assertEquals(sh.pcx.ashlar.inventories.internal.model.legacy.model.LocationRestoreMode.NEVER, typo.restoreLocation)
         assertNull(typo.enforceGameMode)
     }
 

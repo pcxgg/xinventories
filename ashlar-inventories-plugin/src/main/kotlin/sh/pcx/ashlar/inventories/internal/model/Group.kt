@@ -1,7 +1,7 @@
 package sh.pcx.ashlar.inventories.internal.model
 
-import sh.pcx.ashlar.inventories.api.model.GroupSettings
-import sh.pcx.ashlar.inventories.api.model.InventoryGroup
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryGroup
 
 /**
  * Internal mutable group representation.

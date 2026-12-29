@@ -6,8 +6,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.api.model.GroupSettings
-import sh.pcx.ashlar.inventories.api.model.InventoryGroup
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryGroup
 import sh.pcx.ashlar.inventories.internal.model.Group
 import sh.pcx.ashlar.inventories.internal.model.WorldPattern
 

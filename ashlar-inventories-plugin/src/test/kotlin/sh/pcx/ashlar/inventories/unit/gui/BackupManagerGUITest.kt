@@ -4,8 +4,8 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.api.model.BackupMetadata
-import sh.pcx.ashlar.inventories.api.model.StorageType
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.BackupMetadata
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter

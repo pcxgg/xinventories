@@ -30,8 +30,8 @@ import org.junit.jupiter.params.provider.EnumSource
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.yaml.snakeyaml.external.biz.base64Coder.Base64Coder
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
-import sh.pcx.ashlar.inventories.api.model.GroupSettings
-import sh.pcx.ashlar.inventories.api.model.StorageType
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType
 import sh.pcx.ashlar.inventories.internal.config.CacheConfig
 import sh.pcx.ashlar.inventories.internal.config.FeaturesConfig
 import sh.pcx.ashlar.inventories.internal.config.MainConfig

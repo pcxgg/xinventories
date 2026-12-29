@@ -3,9 +3,9 @@ package sh.pcx.ashlar.inventories.internal.service
 import sh.pcx.ashlar.inventories.internal.util.LocalizedArgumentException
 import sh.pcx.ashlar.inventories.internal.util.LocalizedException
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.api.model.MigrationError
-import sh.pcx.ashlar.inventories.api.model.MigrationReport
-import sh.pcx.ashlar.inventories.api.model.StorageType
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.MigrationError
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.MigrationReport
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType
 import sh.pcx.ashlar.inventories.internal.storage.StorageFactory
 import sh.pcx.ashlar.inventories.internal.storage.Storage
 import sh.pcx.ashlar.inventories.internal.util.Logging

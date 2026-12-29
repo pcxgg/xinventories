@@ -1,6 +1,6 @@
-package sh.pcx.ashlar.inventories.api.event
+package sh.pcx.ashlar.inventories.internal.model.legacy.event
 
-import sh.pcx.ashlar.inventories.api.model.InventoryGroup
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryGroup
 import sh.pcx.ashlar.inventories.internal.model.InventoryTemplate
 import sh.pcx.ashlar.inventories.internal.model.TemplateApplyTrigger
 import org.bukkit.entity.Player

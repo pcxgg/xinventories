@@ -1,6 +1,6 @@
 package sh.pcx.ashlar.inventories.internal.cache
 
-import sh.pcx.ashlar.inventories.api.model.CacheStatistics
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.CacheStatistics
 
 /**
  * Generic cache interface for Ashlar Inventories.

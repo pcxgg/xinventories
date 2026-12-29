@@ -1,7 +1,7 @@
-package sh.pcx.ashlar.inventories.api.event
+package sh.pcx.ashlar.inventories.internal.model.legacy.event
 
-import sh.pcx.ashlar.inventories.api.model.InventoryGroup
-import sh.pcx.ashlar.inventories.api.model.PlayerInventorySnapshot
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryGroup
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.PlayerInventorySnapshot
 import org.bukkit.World
 import org.bukkit.entity.Player
 import org.bukkit.event.Cancellable

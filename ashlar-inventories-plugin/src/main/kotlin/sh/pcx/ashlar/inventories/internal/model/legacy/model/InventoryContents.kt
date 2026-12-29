@@ -1,4 +1,4 @@
-package sh.pcx.ashlar.inventories.api.model
+package sh.pcx.ashlar.inventories.internal.model.legacy.model
 
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack

@@ -18,8 +18,8 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
-import sh.pcx.ashlar.inventories.api.model.InventoryContents
-import sh.pcx.ashlar.inventories.api.model.PlayerInventorySnapshot
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryContents
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.PlayerInventorySnapshot
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import sh.pcx.ashlar.inventories.internal.util.PlayerDataSerializer

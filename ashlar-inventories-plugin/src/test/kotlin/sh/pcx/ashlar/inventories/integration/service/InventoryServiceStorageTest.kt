@@ -35,8 +35,8 @@ import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
-import sh.pcx.ashlar.inventories.api.model.GroupSettings
-import sh.pcx.ashlar.inventories.api.model.StorageType
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType
 import sh.pcx.ashlar.inventories.internal.config.CacheConfig
 import sh.pcx.ashlar.inventories.internal.config.FeaturesConfig
 import sh.pcx.ashlar.inventories.internal.config.GroupsConfig
@@ -180,7 +180,7 @@ class InventoryServiceStorageTest {
 
         fx.service.switchInventory(
             player, groups.getValue("alpha").toApiModel(), groups.getValue("beta").toApiModel(),
-            sh.pcx.ashlar.inventories.api.event.InventorySwitchEvent.SwitchReason.API
+            sh.pcx.ashlar.inventories.internal.model.legacy.event.InventorySwitchEvent.SwitchReason.API
         )
         io.mockk.verify(exactly = 0) { antiDupe.checkRapidSwitch(any(), any(), any()) }
 
@@ -445,7 +445,7 @@ class InventoryServiceStorageTest {
         var dropped = -1
         server.pluginManager.registerEvents(object : org.bukkit.event.Listener {
             @org.bukkit.event.EventHandler
-            fun onGroupChange(event: sh.pcx.ashlar.inventories.api.event.GroupChangeEvent) {
+            fun onGroupChange(event: sh.pcx.ashlar.inventories.internal.model.legacy.event.GroupChangeEvent) {
                 val d = org.bukkit.event.entity.PlayerDeathEvent(
                     player,
                     mockk<org.bukkit.damage.DamageSource>(relaxed = true),

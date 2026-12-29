@@ -19,8 +19,8 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
-import sh.pcx.ashlar.inventories.api.model.LocationRestoreMode
-import sh.pcx.ashlar.inventories.api.event.InventorySwitchEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.LocationRestoreMode
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventorySwitchEvent
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.io.TempDir
@@ -30,8 +30,8 @@ import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
-import sh.pcx.ashlar.inventories.api.model.GroupSettings
-import sh.pcx.ashlar.inventories.api.model.StorageType
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType
 import sh.pcx.ashlar.inventories.internal.config.CacheConfig
 import sh.pcx.ashlar.inventories.internal.config.FeaturesConfig
 import sh.pcx.ashlar.inventories.internal.config.GroupsConfig

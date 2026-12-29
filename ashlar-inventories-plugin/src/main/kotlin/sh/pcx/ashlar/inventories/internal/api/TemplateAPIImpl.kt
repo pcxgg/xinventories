@@ -4,7 +4,7 @@ import kotlinx.coroutines.runBlocking
 import org.bukkit.entity.Player
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.api.TemplateAPI
-import sh.pcx.ashlar.inventories.api.model.InventoryGroup
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryGroup
 import sh.pcx.ashlar.inventories.internal.model.InventoryTemplate
 import sh.pcx.ashlar.inventories.internal.model.TemplateApplyTrigger
 import java.util.UUID

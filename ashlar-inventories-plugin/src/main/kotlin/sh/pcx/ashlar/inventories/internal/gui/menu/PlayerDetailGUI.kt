@@ -142,7 +142,7 @@ class PlayerDetailGUI(
                             plugin.serviceManager.inventoryService.loadInventory(
                                 target,
                                 group.toApiModel(),
-                                sh.pcx.ashlar.inventories.api.event.InventoryLoadEvent.LoadReason.COMMAND
+                                sh.pcx.ashlar.inventories.internal.model.legacy.event.InventoryLoadEvent.LoadReason.COMMAND
                             )
                             kotlinx.coroutines.withContext(plugin.dispatcherFor(player)) {
                                 messages.sendRaw(player, "gui-player-reloaded", "player" to targetName)

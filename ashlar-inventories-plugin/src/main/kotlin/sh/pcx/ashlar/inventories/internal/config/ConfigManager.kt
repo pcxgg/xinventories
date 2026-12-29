@@ -1,8 +1,8 @@
 package sh.pcx.ashlar.inventories.internal.config
 
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.api.model.GroupSettings
-import sh.pcx.ashlar.inventories.api.model.LocationRestoreMode
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.LocationRestoreMode
 import sh.pcx.ashlar.inventories.internal.config.settings.Settings
 import sh.pcx.ashlar.inventories.internal.config.settings.SettingsGen
 import sh.pcx.ashlar.inventories.internal.lang.LangGen

@@ -1,7 +1,7 @@
 package sh.pcx.ashlar.inventories.api
 
-import sh.pcx.ashlar.inventories.api.event.*
-import sh.pcx.ashlar.inventories.api.model.*
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.*
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.*
 import org.bukkit.GameMode
 import org.bukkit.World
 import org.bukkit.entity.Player
@@ -84,7 +84,7 @@ interface XInventoriesAPI {
      * @param group The group name
      * @param gameMode Optional gamemode (uses player's current if null)
      * @return CompletableFuture containing the snapshot, or null if not found. It completes
-     *   exceptionally with [sh.pcx.ashlar.inventories.api.exception.StorageException] while storage cannot
+     *   exceptionally with [sh.pcx.ashlar.inventories.internal.model.legacy.exception.StorageException] while storage cannot
      *   be reached or when the stored record cannot be read: that is not "not found".
      */
     fun getPlayerData(
@@ -105,7 +105,7 @@ interface XInventoriesAPI {
 
     /**
      * Gets all inventory snapshots for a player across all groups. Completes exceptionally with
-     * [sh.pcx.ashlar.inventories.api.exception.StorageException] while storage cannot be reached.
+     * [sh.pcx.ashlar.inventories.internal.model.legacy.exception.StorageException] while storage cannot be reached.
      */
     fun getAllPlayerData(uuid: UUID): CompletableFuture<Map<String, PlayerInventorySnapshot>>
 

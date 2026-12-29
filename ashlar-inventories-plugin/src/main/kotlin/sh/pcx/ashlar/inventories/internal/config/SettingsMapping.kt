@@ -1,6 +1,6 @@
 package sh.pcx.ashlar.inventories.internal.config
 
-import sh.pcx.ashlar.inventories.api.model.StorageType
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType
 import sh.pcx.ashlar.inventories.internal.config.settings.ImportServer
 import sh.pcx.ashlar.inventories.internal.config.settings.Settings
 import sh.pcx.ashlar.inventories.internal.config.settings.SharedSlotEntrySection

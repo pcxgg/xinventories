@@ -1,6 +1,6 @@
 package sh.pcx.ashlar.inventories.internal.config
 
-import sh.pcx.ashlar.inventories.api.model.StorageType
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType
 import sh.pcx.ashlar.inventories.internal.storage.query.SqlSchema
 import sh.pcx.ashlar.inventories.internal.util.ItemFormat
 import sh.pcx.ashlar.inventories.internal.model.ConflictStrategy
@@ -73,8 +73,8 @@ data class PlayerConfig(
     /**
      * Converts to GroupSettings with all values set.
      */
-    fun toGroupSettings(): sh.pcx.ashlar.inventories.api.model.GroupSettings {
-        return sh.pcx.ashlar.inventories.api.model.GroupSettings(
+    fun toGroupSettings(): sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings {
+        return sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings(
             saveHealth = saveHealth,
             saveHunger = saveHunger,
             saveSaturation = saveSaturation,

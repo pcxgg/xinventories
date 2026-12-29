@@ -18,7 +18,7 @@ import org.junit.jupiter.api.*
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
-import sh.pcx.ashlar.inventories.api.model.GroupSettings
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.DeathRecoveryConfig
 import sh.pcx.ashlar.inventories.internal.config.FeaturesConfig

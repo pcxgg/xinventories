@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
-import sh.pcx.ashlar.inventories.api.model.GroupSettings
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.DeathRecoveryConfig
 import sh.pcx.ashlar.inventories.internal.config.MainConfig

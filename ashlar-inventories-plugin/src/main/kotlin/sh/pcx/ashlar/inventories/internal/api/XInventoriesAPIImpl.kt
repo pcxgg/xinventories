@@ -1,11 +1,11 @@
 package sh.pcx.ashlar.inventories.internal.api
 
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.api.exception.StorageException
+import sh.pcx.ashlar.inventories.internal.model.legacy.exception.StorageException
 import sh.pcx.ashlar.inventories.internal.storage.LoadResult
 import sh.pcx.ashlar.inventories.api.*
-import sh.pcx.ashlar.inventories.api.event.*
-import sh.pcx.ashlar.inventories.api.model.*
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.*
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.*
 import sh.pcx.ashlar.inventories.internal.model.Group
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import kotlinx.coroutines.runBlocking

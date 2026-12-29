@@ -21,9 +21,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
-import sh.pcx.ashlar.inventories.api.event.ItemRestrictionEvent
-import sh.pcx.ashlar.inventories.api.model.GroupSettings
-import sh.pcx.ashlar.inventories.api.model.InventoryGroup
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.ItemRestrictionEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryGroup
 import sh.pcx.ashlar.inventories.internal.model.*
 import sh.pcx.ashlar.inventories.internal.service.MessageService
 import sh.pcx.ashlar.inventories.internal.service.RestrictionService

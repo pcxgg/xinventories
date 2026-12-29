@@ -12,9 +12,9 @@ import org.bukkit.potion.PotionEffectType
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Assertions
-import sh.pcx.ashlar.inventories.api.model.GroupSettings
-import sh.pcx.ashlar.inventories.api.model.InventoryContents
-import sh.pcx.ashlar.inventories.api.model.PlayerInventorySnapshot
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryContents
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.PlayerInventorySnapshot
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import java.time.Instant
 import java.util.UUID

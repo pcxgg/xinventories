@@ -4,7 +4,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.util.Labels
-import sh.pcx.ashlar.inventories.api.event.InventoryUnlockEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventoryUnlockEvent
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem

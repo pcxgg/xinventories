@@ -13,7 +13,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
-import sh.pcx.ashlar.inventories.api.model.LocationRestoreMode
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.LocationRestoreMode
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.model.RestrictionConfig
 import sh.pcx.ashlar.inventories.internal.model.RestrictionMode

@@ -21,8 +21,8 @@ import org.bukkit.inventory.meta.ItemMeta
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
-import sh.pcx.ashlar.inventories.api.model.InventoryGroup
-import sh.pcx.ashlar.inventories.api.model.GroupSettings
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryGroup
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
 import sh.pcx.ashlar.inventories.internal.model.FilterAction
 import sh.pcx.ashlar.inventories.internal.model.NBTFilter
 import sh.pcx.ashlar.inventories.internal.model.NBTFilterConfig

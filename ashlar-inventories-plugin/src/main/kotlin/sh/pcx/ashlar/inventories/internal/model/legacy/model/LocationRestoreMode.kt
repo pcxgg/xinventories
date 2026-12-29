@@ -1,4 +1,4 @@
-package sh.pcx.ashlar.inventories.api.model
+package sh.pcx.ashlar.inventories.internal.model.legacy.model
 
 /**
  * When a group's remembered location is restored as a player enters the group by changing world.

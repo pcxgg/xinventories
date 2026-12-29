@@ -1,7 +1,7 @@
 package sh.pcx.ashlar.inventories.internal.util
 
-import sh.pcx.ashlar.inventories.api.model.InventoryContents
-import sh.pcx.ashlar.inventories.api.model.PlayerInventorySnapshot
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryContents
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.PlayerInventorySnapshot
 import sh.pcx.ashlar.inventories.internal.model.PlayerAdvancements
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.model.PlayerStatistics

@@ -1,6 +1,6 @@
 package sh.pcx.ashlar.inventories.internal.config
 
-import sh.pcx.ashlar.inventories.api.model.GroupSettings
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
 
 /**
  * Groups configuration model (groups.yml).

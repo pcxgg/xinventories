@@ -15,7 +15,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
-import sh.pcx.ashlar.inventories.api.event.InventorySwitchEvent.SwitchReason
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventorySwitchEvent.SwitchReason
 import sh.pcx.ashlar.inventories.internal.config.GroupChecksConfig
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import sh.pcx.ashlar.inventories.internal.model.Group

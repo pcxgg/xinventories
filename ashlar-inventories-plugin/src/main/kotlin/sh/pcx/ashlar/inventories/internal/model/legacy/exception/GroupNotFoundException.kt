@@ -1,4 +1,4 @@
-package sh.pcx.ashlar.inventories.api.exception
+package sh.pcx.ashlar.inventories.internal.model.legacy.exception
 
 /**
  * Exception thrown when a group is not found.

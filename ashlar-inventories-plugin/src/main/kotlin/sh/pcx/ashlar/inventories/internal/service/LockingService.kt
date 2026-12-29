@@ -1,8 +1,8 @@
 package sh.pcx.ashlar.inventories.internal.service
 
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.api.event.InventoryLockEvent
-import sh.pcx.ashlar.inventories.api.event.InventoryUnlockEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventoryLockEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventoryUnlockEvent
 import sh.pcx.ashlar.inventories.internal.config.LockingConfig
 import sh.pcx.ashlar.inventories.internal.model.InventoryLock
 import sh.pcx.ashlar.inventories.internal.model.LockScope

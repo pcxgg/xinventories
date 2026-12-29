@@ -10,8 +10,8 @@ import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Assertions
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
-import sh.pcx.ashlar.inventories.api.event.*
-import sh.pcx.ashlar.inventories.api.model.*
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.*
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.*
 import sh.pcx.ashlar.inventories.internal.api.XInventoriesAPIImpl
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
@@ -21,7 +21,7 @@ import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.service.*
 import sh.pcx.ashlar.inventories.internal.storage.LoadResult
 import sh.pcx.ashlar.inventories.internal.storage.StorageUnavailableException
-import sh.pcx.ashlar.inventories.api.exception.StorageException
+import sh.pcx.ashlar.inventories.internal.model.legacy.exception.StorageException
 import java.util.concurrent.ExecutionException
 import java.time.Instant
 import java.util.*

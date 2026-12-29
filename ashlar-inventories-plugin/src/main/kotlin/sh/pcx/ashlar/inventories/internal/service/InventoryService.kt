@@ -2,13 +2,13 @@ package sh.pcx.ashlar.inventories.internal.service
 
 import sh.pcx.ashlar.inventories.internal.util.modernMaterials
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.api.event.GroupChangeEvent
-import sh.pcx.ashlar.inventories.api.event.InventoryLoadEvent
-import sh.pcx.ashlar.inventories.api.event.InventorySaveEvent
-import sh.pcx.ashlar.inventories.api.event.InventorySwitchEvent
-import sh.pcx.ashlar.inventories.api.model.GroupSettings
-import sh.pcx.ashlar.inventories.api.model.InventoryGroup
-import sh.pcx.ashlar.inventories.api.model.PlayerInventorySnapshot
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.GroupChangeEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventoryLoadEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventorySaveEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventorySwitchEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryGroup
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.PlayerInventorySnapshot
 import sh.pcx.ashlar.inventories.internal.model.ExtraPlayerState
 import sh.pcx.ashlar.inventories.internal.model.Group
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
@@ -32,7 +32,7 @@ import org.bukkit.Location
 import sh.pcx.ashlar.inventories.internal.platform.ServerPlatform
 import sh.pcx.ashlar.inventories.internal.util.LocationCodec
 import sh.pcx.ashlar.inventories.internal.util.SafeLocation
-import sh.pcx.ashlar.inventories.api.model.LocationRestoreMode
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.LocationRestoreMode
 import kotlinx.coroutines.future.await
 import sh.pcx.ashlar.inventories.internal.compat.ApiShapeCompat
 import org.bukkit.entity.Player

@@ -1,6 +1,6 @@
-package sh.pcx.ashlar.inventories.api.event
+package sh.pcx.ashlar.inventories.internal.model.legacy.event
 
-import sh.pcx.ashlar.inventories.api.model.InventoryGroup
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryGroup
 import sh.pcx.ashlar.inventories.internal.model.RestrictionAction
 import sh.pcx.ashlar.inventories.internal.model.RestrictionResult
 import org.bukkit.entity.Player

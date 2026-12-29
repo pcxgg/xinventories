@@ -3,8 +3,8 @@ package sh.pcx.ashlar.inventories.internal.service
 import sh.pcx.ashlar.inventories.internal.util.LocalizedArgumentException
 import sh.pcx.ashlar.inventories.internal.util.LocalizedException
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.api.model.BackupMetadata
-import sh.pcx.ashlar.inventories.api.model.StorageType
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.BackupMetadata
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import sh.pcx.ashlar.inventories.internal.util.PlayerDataSerializer
 import sh.pcx.ashlar.inventories.internal.util.toReadableSize

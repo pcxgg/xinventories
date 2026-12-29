@@ -6,7 +6,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.api.model.CacheStatistics
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.CacheStatistics
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.time.Duration
 import java.time.Instant

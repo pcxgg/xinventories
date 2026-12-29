@@ -12,11 +12,11 @@ import org.bukkit.plugin.PluginDescriptionFile
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
-import sh.pcx.ashlar.inventories.api.model.CacheStatistics
-import sh.pcx.ashlar.inventories.api.model.GroupSettings
-import sh.pcx.ashlar.inventories.api.model.InventoryContents
-import sh.pcx.ashlar.inventories.api.model.PlayerInventorySnapshot
-import sh.pcx.ashlar.inventories.api.model.StorageType
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.CacheStatistics
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryContents
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.PlayerInventorySnapshot
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType
 import sh.pcx.ashlar.inventories.internal.cache.PlayerDataCache
 import sh.pcx.ashlar.inventories.internal.command.subcommand.DebugCommand
 import sh.pcx.ashlar.inventories.internal.config.CacheConfig

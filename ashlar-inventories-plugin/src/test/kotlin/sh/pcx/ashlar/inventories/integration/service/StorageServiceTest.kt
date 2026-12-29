@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Assertions
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.storage.LoadResult
-import sh.pcx.ashlar.inventories.api.model.CacheStatistics
-import sh.pcx.ashlar.inventories.api.model.StorageType
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.CacheStatistics
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType
 import sh.pcx.ashlar.inventories.internal.cache.PlayerDataCache
 import sh.pcx.ashlar.inventories.internal.config.*
 import sh.pcx.ashlar.inventories.internal.model.PlayerData

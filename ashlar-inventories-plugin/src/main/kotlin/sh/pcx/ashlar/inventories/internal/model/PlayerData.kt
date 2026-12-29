@@ -1,7 +1,7 @@
 package sh.pcx.ashlar.inventories.internal.model
 
-import sh.pcx.ashlar.inventories.api.model.InventoryContents
-import sh.pcx.ashlar.inventories.api.model.PlayerInventorySnapshot
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryContents
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.PlayerInventorySnapshot
 import sh.pcx.ashlar.inventories.internal.compat.AttributeCompat
 import sh.pcx.ashlar.inventories.internal.serializer.AdvancementSerializer
 import sh.pcx.ashlar.inventories.internal.serializer.RecipeSerializer
@@ -243,7 +243,7 @@ class PlayerData(
      * Loads extended player data (statistics, advancements, recipes) based on settings.
      * This is separate from loadFromPlayer() for performance reasons.
      */
-    fun loadFromPlayerExtended(player: Player, settings: sh.pcx.ashlar.inventories.api.model.GroupSettings) {
+    fun loadFromPlayerExtended(player: Player, settings: sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings) {
         if (settings.saveStatistics) {
             statistics = StatisticsSerializer.collectFromPlayer(player)
         }
@@ -263,7 +263,7 @@ class PlayerData(
      * Applies this data to a player.
      */
     @Suppress("UnstableApiUsage")
-    fun applyToPlayer(player: Player, settings: sh.pcx.ashlar.inventories.api.model.GroupSettings) {
+    fun applyToPlayer(player: Player, settings: sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings) {
         // Apply inventory only if save-inventory is enabled
         if (settings.saveInventory) {
             // Clear current inventory

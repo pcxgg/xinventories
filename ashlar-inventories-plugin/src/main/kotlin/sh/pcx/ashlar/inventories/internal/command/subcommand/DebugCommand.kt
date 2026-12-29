@@ -119,10 +119,10 @@ class DebugCommand : Subcommand {
         messages.sendRaw(sender, "debug-type", "type" to config.storage.type.toString())
 
         when (config.storage.type) {
-            sh.pcx.ashlar.inventories.api.model.StorageType.YAML -> {
+            sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType.YAML -> {
                 messages.sendRaw(sender, "debug-location", "path" to "plugins/Ashlar-Inventories/data/players/")
             }
-            sh.pcx.ashlar.inventories.api.model.StorageType.SQLITE -> {
+            sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType.SQLITE -> {
                 messages.sendRaw(sender, "debug-file", "file" to config.storage.sqlite.file)
                 messages.sendRaw(sender, "debug-table-prefix", "prefix" to config.storage.tablePrefix)
             }

@@ -2,7 +2,7 @@ package sh.pcx.ashlar.inventories.internal.command.subcommand
 
 import sh.pcx.ashlar.inventories.internal.service.MessageService
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.api.event.InventoryLoadEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventoryLoadEvent
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player

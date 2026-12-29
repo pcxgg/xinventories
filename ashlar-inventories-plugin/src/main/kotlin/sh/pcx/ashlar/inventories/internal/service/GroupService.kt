@@ -2,9 +2,9 @@ package sh.pcx.ashlar.inventories.internal.service
 
 import sh.pcx.ashlar.inventories.internal.util.LocalizedArgumentException
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.api.model.GroupModifier
-import sh.pcx.ashlar.inventories.api.model.GroupSettings
-import sh.pcx.ashlar.inventories.api.model.InventoryGroup
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupModifier
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryGroup
 import sh.pcx.ashlar.inventories.internal.config.ConditionsConfig
 import sh.pcx.ashlar.inventories.internal.config.GroupConfig
 import sh.pcx.ashlar.inventories.internal.config.GroupsConfig

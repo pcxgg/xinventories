@@ -1,4 +1,4 @@
-package sh.pcx.ashlar.inventories.api.event
+package sh.pcx.ashlar.inventories.internal.model.legacy.event
 
 import org.bukkit.entity.Player
 import org.bukkit.event.Cancellable

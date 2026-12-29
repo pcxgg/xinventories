@@ -19,7 +19,7 @@ import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
-import sh.pcx.ashlar.inventories.api.event.InventoryUnlockEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventoryUnlockEvent
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import sh.pcx.ashlar.inventories.internal.service.AuditService
 import sh.pcx.ashlar.inventories.internal.service.LockingService

@@ -1,7 +1,7 @@
 package sh.pcx.ashlar.inventories.internal.service
 
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.api.model.InventoryGroup
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryGroup
 import sh.pcx.ashlar.inventories.internal.model.FilterAction
 import sh.pcx.ashlar.inventories.internal.model.NBTFilter
 import sh.pcx.ashlar.inventories.internal.model.NBTFilterConfig

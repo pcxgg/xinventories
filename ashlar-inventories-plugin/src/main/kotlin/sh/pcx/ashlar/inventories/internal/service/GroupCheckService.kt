@@ -4,7 +4,7 @@ import kotlinx.coroutines.launch
 import org.bukkit.Location
 import org.bukkit.entity.Player
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.api.event.InventorySwitchEvent.SwitchReason
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventorySwitchEvent.SwitchReason
 import sh.pcx.ashlar.inventories.internal.platform.TaskHandle
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.util.UUID

@@ -1,7 +1,7 @@
 package sh.pcx.ashlar.inventories.internal.api
 
 import kotlinx.coroutines.runBlocking
-import sh.pcx.ashlar.inventories.api.exception.StorageException
+import sh.pcx.ashlar.inventories.internal.model.legacy.exception.StorageException
 import sh.pcx.ashlar.inventories.internal.storage.StorageUnavailableException
 
 /**

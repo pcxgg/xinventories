@@ -1,4 +1,4 @@
-package sh.pcx.ashlar.inventories.api.event
+package sh.pcx.ashlar.inventories.internal.model.legacy.event
 
 import sh.pcx.ashlar.inventories.internal.model.InventoryLock
 import org.bukkit.entity.Player

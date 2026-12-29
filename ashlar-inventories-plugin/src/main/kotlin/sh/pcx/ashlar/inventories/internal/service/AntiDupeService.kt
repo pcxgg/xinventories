@@ -5,7 +5,7 @@ import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.api.event.DupeDetectionEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.DupeDetectionEvent
 import sh.pcx.ashlar.inventories.internal.config.AntiDupeConfig
 import sh.pcx.ashlar.inventories.internal.config.DupeSensitivity
 import sh.pcx.ashlar.inventories.internal.util.Logging

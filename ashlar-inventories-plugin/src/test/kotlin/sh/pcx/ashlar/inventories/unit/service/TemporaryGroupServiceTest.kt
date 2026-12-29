@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.api.event.TemporaryGroupRemoveEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.TemporaryGroupRemoveEvent
 import sh.pcx.ashlar.inventories.internal.model.TemporaryGroupAssignment
 import java.time.Duration
 import java.time.Instant

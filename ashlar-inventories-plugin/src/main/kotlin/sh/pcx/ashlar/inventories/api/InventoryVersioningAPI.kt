@@ -1,7 +1,7 @@
 package sh.pcx.ashlar.inventories.api
 
 import org.bukkit.entity.Player
-import sh.pcx.ashlar.inventories.api.model.PlayerInventorySnapshot
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.PlayerInventorySnapshot
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -34,7 +34,7 @@ data class InventoryVersionInfo(
  * API for inventory versioning and history.
  * Allows creating, retrieving, and restoring inventory versions.
  *
- * Reads and deletes complete exceptionally with [sh.pcx.ashlar.inventories.api.exception.StorageException]
+ * Reads and deletes complete exceptionally with [sh.pcx.ashlar.inventories.internal.model.legacy.exception.StorageException]
  * while storage cannot be reached (protected mode); a record taken meanwhile is kept and written
  * to storage once it is back.
  */

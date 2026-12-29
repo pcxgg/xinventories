@@ -2,8 +2,8 @@ package sh.pcx.ashlar.inventories.internal.service
 
 import kotlinx.coroutines.withContext
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.api.event.ItemRestrictionEvent
-import sh.pcx.ashlar.inventories.api.model.InventoryGroup
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.ItemRestrictionEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryGroup
 import sh.pcx.ashlar.inventories.internal.model.ConfiscatedItem
 import sh.pcx.ashlar.inventories.internal.model.ItemPattern
 import sh.pcx.ashlar.inventories.internal.model.RestrictionAction

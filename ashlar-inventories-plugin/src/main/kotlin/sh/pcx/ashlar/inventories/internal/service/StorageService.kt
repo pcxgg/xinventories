@@ -1,7 +1,7 @@
 package sh.pcx.ashlar.inventories.internal.service
 
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.api.model.StorageType
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType
 import sh.pcx.ashlar.inventories.internal.cache.PlayerDataCache
 import sh.pcx.ashlar.inventories.internal.model.DeathRecord
 import sh.pcx.ashlar.inventories.internal.model.InventoryVersion

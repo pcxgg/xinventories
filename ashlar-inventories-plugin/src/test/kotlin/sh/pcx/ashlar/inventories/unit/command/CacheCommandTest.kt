@@ -10,7 +10,7 @@ import org.bukkit.entity.Player
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
-import sh.pcx.ashlar.inventories.api.model.CacheStatistics
+import sh.pcx.ashlar.inventories.internal.model.legacy.model.CacheStatistics
 import sh.pcx.ashlar.inventories.internal.command.subcommand.CacheCommand
 import sh.pcx.ashlar.inventories.internal.service.MessageService
 import sh.pcx.ashlar.inventories.internal.service.ServiceManager

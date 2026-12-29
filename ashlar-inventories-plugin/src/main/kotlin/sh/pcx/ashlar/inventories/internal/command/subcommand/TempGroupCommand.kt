@@ -3,7 +3,7 @@ package sh.pcx.ashlar.inventories.internal.command.subcommand
 import sh.pcx.ashlar.inventories.internal.service.MessageService
 import sh.pcx.ashlar.inventories.internal.util.PlayerLookup
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.api.event.TemporaryGroupRemoveEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.TemporaryGroupRemoveEvent
 import sh.pcx.ashlar.inventories.internal.model.TemporaryGroupAssignment
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender

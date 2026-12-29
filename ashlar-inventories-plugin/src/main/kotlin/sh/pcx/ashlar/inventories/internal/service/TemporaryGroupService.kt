@@ -3,10 +3,10 @@ package sh.pcx.ashlar.inventories.internal.service
 import sh.pcx.ashlar.inventories.internal.util.LocalizedArgumentException
 import sh.pcx.ashlar.inventories.internal.util.LocalizedException
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.api.event.InventorySwitchEvent
-import sh.pcx.ashlar.inventories.api.event.TemporaryGroupAssignEvent
-import sh.pcx.ashlar.inventories.api.event.TemporaryGroupExpireEvent
-import sh.pcx.ashlar.inventories.api.event.TemporaryGroupRemoveEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventorySwitchEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.TemporaryGroupAssignEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.TemporaryGroupExpireEvent
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.TemporaryGroupRemoveEvent
 import sh.pcx.ashlar.inventories.internal.model.TemporaryGroupAssignment
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import kotlinx.coroutines.CoroutineScope

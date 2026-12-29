@@ -49,6 +49,15 @@ class ConfiscationStorage(private val plugin: PluginContext) {
                     )
                 """.trimIndent())
 
+                // Added in 2.0.0. A pending row is not in the vault yet (see ConfiscationVault); a server
+                // running 1.x on this file stores and reads its rows as before.
+                val columns = stmt.executeQuery("PRAGMA table_info(xinv_confiscations)").use { rs ->
+                    generateSequence { if (rs.next()) rs.getString("name") else null }.toList()
+                }
+                if ("pending" !in columns) {
+                    stmt.execute("ALTER TABLE xinv_confiscations ADD COLUMN pending INTEGER NOT NULL DEFAULT 0")
+                }
+
                 // Create indexes
                 stmt.execute("CREATE INDEX IF NOT EXISTS idx_confiscations_player ON xinv_confiscations(player_uuid)")
                 stmt.execute("CREATE INDEX IF NOT EXISTS idx_confiscations_timestamp ON xinv_confiscations(confiscated_at)")
@@ -75,19 +84,17 @@ class ConfiscationStorage(private val plugin: PluginContext) {
     }
 
     /**
-     * Stores a confiscated item.
+     * Stores [items] as pending, all or none, and returns their ids; null when they could not be
+     * stored. Blocks until they are in the file.
      */
-    suspend fun storeItem(item: ConfiscatedItem): Long {
-        val conn = connection ?: return -1
-
-        try {
-            val sql = """
-                INSERT INTO xinv_confiscations
-                (player_uuid, item_data, item_type, item_name, amount, confiscated_at, reason, group_name, world_name)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """.trimIndent()
-
-            conn.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS).use { stmt ->
+    fun storePending(items: List<ConfiscatedItem>): List<Long>? = change("store confiscated items") { conn ->
+        val sql = """
+            INSERT INTO xinv_confiscations
+            (player_uuid, item_data, item_type, item_name, amount, confiscated_at, reason, group_name, world_name, pending)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+        """.trimIndent()
+        conn.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS).use { stmt ->
+            items.map { item ->
                 stmt.setString(1, item.playerUuid.toString())
                 stmt.setString(2, item.itemData)
                 stmt.setString(3, item.itemType)
@@ -98,26 +105,69 @@ class ConfiscationStorage(private val plugin: PluginContext) {
                 stmt.setString(8, item.groupName)
                 stmt.setString(9, item.worldName)
                 stmt.executeUpdate()
+                stmt.generatedKeys.use { rs -> check(rs.next()) { "no id for a stored item" }; rs.getLong(1) }
+            }
+        }
+    }
 
-                val rs = stmt.generatedKeys
-                return if (rs.next()) rs.getLong(1) else -1
+    /** The pending rows [ids] count from now on. False when that could not be written. */
+    fun confirm(ids: Collection<Long>): Boolean = each("confirm confiscated items", ids, "UPDATE xinv_confiscations SET pending = 0 WHERE id = ?")
+
+    /** Removes those of [ids] that are still pending. False when that could not be written. */
+    fun deletePending(ids: Collection<Long>): Boolean =
+        each("remove unfinished confiscations", ids, "DELETE FROM xinv_confiscations WHERE id = ? AND pending = 1")
+
+    /** Removes [ids] (claimed). False when that could not be written; an id that is gone already is fine. */
+    fun deleteItems(ids: Collection<Long>): Boolean = each("remove claimed items", ids, "DELETE FROM xinv_confiscations WHERE id = ?")
+
+    /** The ids of [uuid]'s pending rows; null when they cannot be read. */
+    fun pendingOf(uuid: UUID): Set<Long>? = synchronized(this) {
+        try {
+            connection?.prepareStatement("SELECT id FROM xinv_confiscations WHERE player_uuid = ? AND pending = 1")?.use { stmt ->
+                stmt.setString(1, uuid.toString())
+                stmt.executeQuery().use { rs -> generateSequence { if (rs.next()) rs.getLong(1) else null }.toSet() }
             }
         } catch (e: Exception) {
-            Logging.error("Failed to store confiscated item", e)
-            return -1
+            Logging.error("Failed to read unfinished confiscations of $uuid", e)
+            null
+        }
+    }
+
+    private fun each(what: String, ids: Collection<Long>, sql: String): Boolean = ids.isEmpty() || change(what) { conn ->
+        conn.prepareStatement(sql).use { stmt ->
+            ids.forEach {
+                stmt.setLong(1, it)
+                stmt.executeUpdate()
+            }
+        }
+    } != null
+
+    /** Runs [block] as one transaction; null when it failed and nothing of it was kept. */
+    private fun <T : Any> change(what: String, block: (Connection) -> T): T? = synchronized(this) {
+        val conn = connection ?: return null
+        try {
+            conn.autoCommit = false
+            block(conn).also { conn.commit() }
+        } catch (e: Exception) {
+            Logging.error("Failed to $what", e)
+            runCatching { conn.rollback() }
+            null
+        } finally {
+            runCatching { conn.autoCommit = true }
         }
     }
 
     /**
      * Gets all confiscated items for a player.
      */
-    suspend fun getItemsForPlayer(uuid: UUID, limit: Int = 100): List<ConfiscatedItem> {
+    @Synchronized
+    fun getItemsForPlayer(uuid: UUID, limit: Int = 100): List<ConfiscatedItem> {
         val conn = connection ?: return emptyList()
 
         try {
             val sql = """
                 SELECT * FROM xinv_confiscations
-                WHERE player_uuid = ?
+                WHERE player_uuid = ? AND pending = 0
                 ORDER BY confiscated_at DESC
                 LIMIT ?
             """.trimIndent()
@@ -136,11 +186,12 @@ class ConfiscationStorage(private val plugin: PluginContext) {
     /**
      * Gets a specific confiscated item by ID.
      */
-    suspend fun getItemById(id: Long): ConfiscatedItem? {
+    @Synchronized
+    fun getItemById(id: Long): ConfiscatedItem? {
         val conn = connection ?: return null
 
         try {
-            val sql = "SELECT * FROM xinv_confiscations WHERE id = ?"
+            val sql = "SELECT * FROM xinv_confiscations WHERE id = ? AND pending = 0"
 
             conn.prepareStatement(sql).use { stmt ->
                 stmt.setLong(1, id)
@@ -156,7 +207,8 @@ class ConfiscationStorage(private val plugin: PluginContext) {
     /**
      * Deletes a confiscated item (when player claims it).
      */
-    suspend fun deleteItem(id: Long): Boolean {
+    @Synchronized
+    fun deleteItem(id: Long): Boolean {
         val conn = connection ?: return false
 
         try {
@@ -173,11 +225,12 @@ class ConfiscationStorage(private val plugin: PluginContext) {
     /**
      * Deletes all confiscated items for a player.
      */
-    suspend fun deleteAllForPlayer(uuid: UUID): Int {
+    @Synchronized
+    fun deleteAllForPlayer(uuid: UUID): Int {
         val conn = connection ?: return 0
 
         try {
-            conn.prepareStatement("DELETE FROM xinv_confiscations WHERE player_uuid = ?").use { stmt ->
+            conn.prepareStatement("DELETE FROM xinv_confiscations WHERE player_uuid = ? AND pending = 0").use { stmt ->
                 stmt.setString(1, uuid.toString())
                 return stmt.executeUpdate()
             }
@@ -190,11 +243,12 @@ class ConfiscationStorage(private val plugin: PluginContext) {
     /**
      * Gets the count of confiscated items for a player.
      */
-    suspend fun getCountForPlayer(uuid: UUID): Int {
+    @Synchronized
+    fun getCountForPlayer(uuid: UUID): Int {
         val conn = connection ?: return 0
 
         try {
-            conn.prepareStatement("SELECT COUNT(*) FROM xinv_confiscations WHERE player_uuid = ?").use { stmt ->
+            conn.prepareStatement("SELECT COUNT(*) FROM xinv_confiscations WHERE player_uuid = ? AND pending = 0").use { stmt ->
                 stmt.setString(1, uuid.toString())
                 val rs = stmt.executeQuery()
                 return if (rs.next()) rs.getInt(1) else 0
@@ -208,13 +262,14 @@ class ConfiscationStorage(private val plugin: PluginContext) {
     /**
      * Cleans up confiscated items older than the specified number of days.
      */
-    suspend fun cleanup(retentionDays: Int): Int {
+    @Synchronized
+    fun cleanup(retentionDays: Int): Int {
         val conn = connection ?: return 0
 
         try {
             val cutoff = Instant.now().minus(retentionDays.toLong(), ChronoUnit.DAYS)
 
-            conn.prepareStatement("DELETE FROM xinv_confiscations WHERE confiscated_at < ?").use { stmt ->
+            conn.prepareStatement("DELETE FROM xinv_confiscations WHERE confiscated_at < ? AND pending = 0").use { stmt ->
                 stmt.setLong(1, cutoff.toEpochMilli())
                 val deleted = stmt.executeUpdate()
 
@@ -233,12 +288,13 @@ class ConfiscationStorage(private val plugin: PluginContext) {
     /**
      * Gets total count of confiscated items.
      */
-    suspend fun getTotalCount(): Int {
+    @Synchronized
+    fun getTotalCount(): Int {
         val conn = connection ?: return 0
 
         try {
             conn.createStatement().use { stmt ->
-                val rs = stmt.executeQuery("SELECT COUNT(*) FROM xinv_confiscations")
+                val rs = stmt.executeQuery("SELECT COUNT(*) FROM xinv_confiscations WHERE pending = 0")
                 return if (rs.next()) rs.getInt(1) else 0
             }
         } catch (e: Exception) {

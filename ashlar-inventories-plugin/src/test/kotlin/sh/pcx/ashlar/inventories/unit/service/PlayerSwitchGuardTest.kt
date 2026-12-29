@@ -90,4 +90,42 @@ class PlayerSwitchGuardTest {
         assertFalse(guard.isBusy(alice))
         assertEquals("next", guard.withLock(alice) { "next" })
     }
+
+    @Test
+    @DisplayName("an operation cancelled while it waits leaves the line and holds nobody up")
+    fun cancelledWhileWaiting(): Unit = runBlocking {
+        val guard = PlayerSwitchGuard()
+        val release = CompletableDeferred<Unit>()
+        val log = mutableListOf<String>()
+        val first = launch(start = CoroutineStart.UNDISPATCHED) { guard.withLock(alice) { release.await() } }
+        val second = launch(start = CoroutineStart.UNDISPATCHED) { guard.withLock(alice) { log += "second" } }
+        val third = launch(start = CoroutineStart.UNDISPATCHED) { guard.withLock(alice) { log += "third" } }
+
+        second.cancel()
+        second.join()
+        assertEquals(setOf(alice), guard.busyPlayers())
+        release.complete(Unit)
+        first.join()
+        third.join()
+
+        assertEquals(listOf("third"), log)
+        assertFalse(guard.isBusy(alice))
+    }
+
+    @Test
+    @DisplayName("a long line of operations runs in order")
+    fun longLine(): Unit = runBlocking {
+        val guard = PlayerSwitchGuard()
+        val release = CompletableDeferred<Unit>()
+        val log = mutableListOf<Int>()
+        val first = launch(start = CoroutineStart.UNDISPATCHED) { guard.withLock(alice) { release.await() } }
+        val rest = (1..2_000).map { n -> launch(start = CoroutineStart.UNDISPATCHED) { guard.withLock(alice) { log += n } } }
+        assertEquals(2_001, guard.inFlight(alice))
+
+        release.complete(Unit)
+        (rest + first).forEach { it.join() }
+
+        assertEquals((1..2_000).toList(), log)
+        assertFalse(guard.isBusy(alice))
+    }
 }

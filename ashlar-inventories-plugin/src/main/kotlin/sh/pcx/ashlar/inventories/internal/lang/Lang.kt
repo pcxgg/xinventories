@@ -23,6 +23,10 @@ interface Lang {
     @Msg("<red>You don't have permission to do this.")
     fun noPermission(): Message
 
+    /** Mortar's refusal, in the same words. */
+    @Msg(value = "<red>You don't have permission to do this.", key = "mortar.command.no-permission")
+    fun commandNoPermission(): Message
+
     @Msg("<gray>No inventory versions found for <aqua><player></aqua> in group <aqua><group></aqua>.")
     fun noVersionsFound(player: String, group: String): Message
 

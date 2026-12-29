@@ -129,6 +129,16 @@ tasks.register('e2eRunnerKit') {
 }
 tasks.named('plugwrightCompileTests') { dependsOn 'e2eRunnerKit' }
 
+// The kit installs what a task named shadowJar makes: the bundled jar, which needs no downloads.
+tasks.register('shadowJar') {
+    description = 'The bundled jar, for the end-to-end servers.'
+    def bundled = tasks.named('bundledJar').flatMap { it.archiveFile }
+    def installed = layout.buildDirectory.file('e2e/Ashlar-Inventories.jar')
+    inputs.file(bundled)
+    outputs.file(installed)
+    doLast { Files.copy(bundled.get().asFile.toPath(), installed.get().asFile.toPath(), StandardCopyOption.REPLACE_EXISTING) }
+}
+
 // ==================== Plugwright E2E Configuration ====================
 // End-to-end tests (src/test/e2e) run with mineflayer bots against real servers. The plugwright
 // fork 3.2.0-pcx.1 is the PCX test kit: every environment below runs the error watcher (an ERROR

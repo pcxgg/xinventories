@@ -3,6 +3,7 @@ package sh.pcx.ashlar.inventories.module
 import sh.pcx.ashlar.inventories.AshlarInventoriesBody
 import sh.pcx.ashlar.inventories.internal.config.settings.Settings
 import sh.pcx.ashlar.inventories.internal.hook.HookManager
+import sh.pcx.ashlar.inventories.internal.util.Logging
 import sh.pcx.ashlar.inventories.internal.util.StartupBanner
 import sh.pcx.mortar.bukkit.lifecycle.Setup
 import sh.pcx.mortar.core.metrics.Chart
@@ -23,6 +24,7 @@ internal class HooksModule(private val body: AshlarInventoriesBody) : Service<Se
     override fun start(ctx: Context<Settings>) {
         body.hookManager = HookManager(body).also { it.registerHooks() }
         StartupBanner.display(body)
+        Logging.info("Ashlar Inventories enabled successfully!")
     }
 
     override fun stop(ctx: Context<Settings>): Drain {

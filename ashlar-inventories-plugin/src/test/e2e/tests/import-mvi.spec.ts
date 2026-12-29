@@ -73,7 +73,7 @@ describe.serial('Multiverse-Inventories import', { environments: [ENV] }, () => 
         let marker = player.getMessageBufferIndex();
         player.chat('/xinv import preview mvi');
         await expect(player).toHaveReceivedMessage('Generating import preview for Multiverse-Inventories...', { since: marker, timeout: 10000 });
-        await expect(player).toHaveReceivedMessage('To import, run: /xinv import mvi --confirm', { since: marker, timeout: 15000 });
+        await expect(player).toHaveReceivedMessage('To import, run: /ashinv import mvi --confirm', { since: marker, timeout: 15000 });
 
         marker = player.getMessageBufferIndex();
         player.chat('/xinv import mvi');

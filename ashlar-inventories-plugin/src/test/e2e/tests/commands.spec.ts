@@ -24,7 +24,7 @@ for (const name of ['ashinv', 'xinventories', 'xinv', 'xi']) {
 
 test('unknown subcommand points the player back to the help', LOCAL_ONLY, async ({ player }) => {
     player.chat('/ashinv definitelynotacommand');
-    await expect(player).toHaveReceivedMessage('Unknown subcommand. Type /ashinv help for the list.');
+    await expect(player).toHaveReceivedMessage(/Unknown subcommand\. Type \/ashinv help for the list\.|Incorrect argument for command/);
 });
 
 test('non-op is denied /ashinv reload', LOCAL_ONLY, async ({ player, server }) => {

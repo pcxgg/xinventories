@@ -119,6 +119,13 @@ class FolderTakeoverTest {
     }
 
     @Test
+    fun `a comment that names the old folder is not worth a word`() {
+        write("config.yml", "  # The drivers are in plugins/xInventories/libraries\ndebug: false\n")
+        run()
+        assertTrue(log.none { "change that path" in it }, log.toString())
+    }
+
+    @Test
     fun `a config that names a file in the old folder is pointed out`() {
         write("config.yml", "storage:\n  sqlite:\n    file: plugins/xInventories/data/x.db\n")
         run()

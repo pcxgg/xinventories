@@ -20,6 +20,7 @@ import sh.pcx.ashlar.inventories.internal.listener.ListenerManager
 import sh.pcx.ashlar.inventories.internal.platform.EntityDispatcher
 import sh.pcx.ashlar.inventories.internal.platform.GlobalDispatcher
 import sh.pcx.ashlar.inventories.internal.platform.PlatformScheduler
+import sh.pcx.ashlar.inventories.internal.platform.ServerPlatform
 import sh.pcx.ashlar.inventories.internal.service.ServiceManager
 import sh.pcx.ashlar.inventories.internal.upgrade.FolderTakeover
 import sh.pcx.ashlar.inventories.internal.util.AsyncStorageDispatcher
@@ -96,6 +97,7 @@ class AshlarInventoriesBody : BukkitBody, PluginContext {
         this.boot = boot
         plugin = boot.host()
         Logging.init(plugin.logger, false)
+        ServerPlatform.logStartup()
         scheduler = PlatformScheduler.create(plugin)
         globalDispatcher = GlobalDispatcher(scheduler)
 

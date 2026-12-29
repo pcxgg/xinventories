@@ -23,9 +23,10 @@ class TranslationFilesTest {
     }
 
     private fun messages(yaml: YamlConfiguration): Map<String, String> =
-        yaml.getKeys(false).filter { it != "prefix" }.associateWith { yaml.getString(it)!! }
+        yaml.getKeys(false).filter { it != "prefix" && it != "mortar" }.associateWith { yaml.getString(it)!! }
 
-    private val english = LangGen.BUNDLE.bundleSpec().index().messages().mapValues { it.value.text() }
+    private val english = LangGen.BUNDLE.bundleSpec().index().messages()
+        .filterKeys { !it.startsWith("mortar.") }.mapValues { it.value.text() }
 
     private fun placeholders(text: String) = Regex("(?<!\\\\)<([a-z-]+)>").findAll(text).map { it.value }.sorted().toList()
     private fun tags(text: String) = Regex("<(/?[a-z_]+)(?::[^>]*)?>").findAll(text).map { it.groupValues[1] }.sorted().toList()

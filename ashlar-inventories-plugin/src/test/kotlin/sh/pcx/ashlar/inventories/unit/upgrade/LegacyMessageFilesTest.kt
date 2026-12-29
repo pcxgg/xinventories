@@ -14,6 +14,9 @@ import sh.pcx.ashlar.inventories.internal.config.LegacyMessageFiles
 import sh.pcx.ashlar.inventories.internal.config.MessagesConfig
 import sh.pcx.ashlar.inventories.testsupport.pluginIn
 import sh.pcx.ashlar.inventories.testsupport.released
+import sh.pcx.ashlar.inventories.internal.lang.LangGen
+import sh.pcx.mortar.core.lang.LanguageSettings
+import sh.pcx.mortar.core.lang.Languages
 import java.io.File
 
 /** The owner's changed texts of messages.yml and messages_<code>.yml, taken over into lang/. */
@@ -63,6 +66,21 @@ class LegacyMessageFilesTest {
         val yaml = YamlConfiguration.loadConfiguration(File(folder, "lang/pt_br.yml"))
         assertEquals(setOf("no-versions-found"), yaml.getKeys(false))
         assertEquals("Nada para <player>", yaml.getString("no-versions-found"))
+    }
+
+    @ParameterizedTest
+    @CsvSource("messages.yml,en", "messages_de.yml,de")
+    fun `an owner's refusal is also the one Mortar gives`(name: String, code: String) {
+        File(folder, name).writeText("messages:\n  no-permission: \"<red>Nope\"\n")
+        convert()
+        val problems = mutableListOf<String>()
+        val file = File(folder, "lang/$code.yml").readText()
+        val languages = Languages.of(LangGen.BUNDLE.bundleSpec(), mapOf(code to file), LanguageSettings(code, LanguageSettings.PerPlayer.OFF)) {
+            problems += it.toString()
+        }
+        assertEquals(emptyList<String>(), problems)
+        assertEquals("<red>Nope", languages.text("mortar.command.no-permission", code))
+        assertEquals("<red>Nope", languages.text("no-permission", code))
     }
 
     @Test

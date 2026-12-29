@@ -25,7 +25,7 @@ const RECORD = JSON.stringify({
     changelog: [{ version: '9.9.9', date: '2027-01-01', notes: ['A note from the stand-in.'] }],
 });
 
-const TRANSLATION = 'messages:\n  no-permission: "<red>Sem permissao."\n';
+const TRANSLATION = 'no-permission: "<red>Sem permissao."\n';
 
 interface Seen {
     method: string;
@@ -78,15 +78,15 @@ test('/xinv changelog asks the service and lists its releases', LOCAL_ONLY, asyn
 
 test('/xinv language download saves a checked translation', LOCAL_ONLY, async ({ player }) => {
     await player.makeOp();
-    const file = runFile('local', 'plugins', 'Ashlar-Inventories', 'messages_pt_br.yml');
+    const file = runFile('local', 'plugins', 'Ashlar-Inventories', 'lang', 'pt_br.yml');
     fs.rmSync(file, { force: true });
     try {
         await withStandIn(async () => {
             player.chat('/xinv language download pt_br');
-            await expect(player).toHaveReceivedMessage('Saved messages_pt_br.yml', { timeout: 10000 });
+            await expect(player).toHaveReceivedMessage('Saved lang/pt_br.yml', { timeout: 10000 });
         });
         const text = fs.readFileSync(file, 'utf8');
-        expect(text.startsWith('# Downloaded with /xinv language download.')).toBe(true);
+        expect(text.startsWith('# Downloaded with /ashinv language download.')).toBe(true);
         expect(text.endsWith(TRANSLATION)).toBe(true);
     } finally {
         fs.rmSync(file, { force: true });
@@ -98,7 +98,7 @@ test('/xinv report shows the report first and sends it only on confirm', LOCAL_O
     const seen = await withStandIn(async (asked) => {
         player.chat('/xinv report e2e notes');
         await expect(player).toHaveReceivedMessage('This error report would be sent to the Ashlar Inventories author:', { timeout: 10000 });
-        await expect(player).toHaveReceivedMessage('Run /xinv report confirm within 5 minutes to send it.');
+        await expect(player).toHaveReceivedMessage('Run /ashinv report confirm within 5 minutes to send it.');
         const preview = fs.readFileSync(runFile('local', 'plugins', 'Ashlar-Inventories', 'report-preview.txt'), 'utf8');
         expect(preview).toContain('e2e notes');
         expect(asked.length).toBe(0);

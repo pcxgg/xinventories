@@ -16,7 +16,7 @@
   ],
   "menus": [
     {
-      "id": "xinventories-admin",
+      "id": "ashlar-inventories-admin",
       "title": "Ashlar Inventories Admin",
       "size": 54,
       "windowType": "minecraft:generic_NxN",
@@ -555,11 +555,11 @@
           "slot": 40,
           "type": "book",
           "count": 1,
-          "name": "xInventories",
+          "name": "Ashlar Inventories",
           "lore": [
             "Per-world inventory management",
             "",
-            "Use /xinv help for commands"
+            "Use /ashinv help for commands"
           ],
           "leadsTo": {
             "kind": "nothing"
@@ -730,7 +730,7 @@
           ],
           "leadsTo": {
             "kind": "menu",
-            "menu": "xinventories-admin"
+            "menu": "ashlar-inventories-admin"
           }
         },
         {
@@ -899,7 +899,7 @@
           ],
           "leadsTo": {
             "kind": "menu",
-            "menu": "xinventories-admin"
+            "menu": "ashlar-inventories-admin"
           }
         },
         {
@@ -1232,7 +1232,7 @@
           ],
           "leadsTo": {
             "kind": "menu",
-            "menu": "xinventories-admin"
+            "menu": "ashlar-inventories-admin"
           }
         },
         {
@@ -1525,7 +1525,7 @@
             "specific text in their name",
             "",
             "Use command:",
-            "/xinv gui search name <text>"
+            "/ashinv gui search name <text>"
           ],
           "leadsTo": {
             "kind": "nothing"
@@ -1563,7 +1563,7 @@
           ],
           "leadsTo": {
             "kind": "menu",
-            "menu": "xinventories-admin"
+            "menu": "ashlar-inventories-admin"
           }
         },
         {
@@ -1681,7 +1681,7 @@
             "messages": [
               "Enter a player name to search (in chat):",
               "Type 'cancel' to abort.",
-              "Or use: /xinv gui lookup <name>"
+              "Or use: /ashinv gui lookup <name>"
             ]
           }
         },
@@ -1734,7 +1734,7 @@
           ],
           "leadsTo": {
             "kind": "menu",
-            "menu": "xinventories-admin"
+            "menu": "ashlar-inventories-admin"
           }
         },
         {
@@ -4777,7 +4777,7 @@
           ],
           "leadsTo": {
             "kind": "menu",
-            "menu": "xinventories-admin"
+            "menu": "ashlar-inventories-admin"
           }
         },
         {
@@ -4789,7 +4789,7 @@
             "Create a new inventory group",
             "",
             "Use command:",
-            "/xinv group create <name>"
+            "/ashinv group create <name>"
           ],
           "leadsTo": {
             "kind": "nothing"
@@ -5549,7 +5549,7 @@
           ],
           "leadsTo": {
             "kind": "menu",
-            "menu": "xinventories-admin"
+            "menu": "ashlar-inventories-admin"
           }
         },
         {
@@ -7323,7 +7323,7 @@
           "count": 1,
           "name": "Import Sources",
           "lore": [
-            "Installed plugins xInventories",
+            "Installed plugins Ashlar Inventories",
             "can import from"
           ],
           "leadsTo": {
@@ -9606,7 +9606,7 @@
           "name": "Statistics",
           "lore": [
             "Players with data in this group",
-            "Use /xinv debug for more info"
+            "Use /ashinv debug for more info"
           ],
           "leadsTo": {
             "kind": "nothing"
@@ -13090,7 +13090,7 @@
           ],
           "leadsTo": {
             "kind": "menu",
-            "menu": "xinventories-admin"
+            "menu": "ashlar-inventories-admin"
           }
         },
         {
@@ -15088,7 +15088,7 @@
           "lore": [
             "This group has no patterns defined.",
             "",
-            "Use /xinv pattern add nether <regex>",
+            "Use /ashinv pattern add nether <regex>",
             "to add a pattern."
           ],
           "leadsTo": {
@@ -15367,7 +15367,7 @@
           "name": "Add Pattern",
           "lore": [
             "Use command to add patterns:",
-            "/xinv pattern add nether <regex>",
+            "/ashinv pattern add nether <regex>",
             "",
             "Example patterns:",
             "  ^survival_.*  (starts with survival_)",

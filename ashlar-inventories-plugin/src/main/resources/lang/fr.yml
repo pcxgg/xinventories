@@ -2153,3 +2153,18 @@ conditions-schedule-entry-active: "<dark_gray>    <index>. <yellow><start> - <en
 conditions-cron: "<gray>  Cron : <yellow><cron>"
 conditions-placeholders: "<gray>  Placeholders :"
 conditions-placeholder: "<dark_gray>    - <light_purple><condition>"
+
+# What Mortar, the library inside the plugin, says about a command.
+mortar:
+  command:
+    unknown: "<red>Sous-commande inconnue. Tape <gray><help></gray> pour la liste."
+    incomplete: "<red>Commande incomplète."
+    usage: "<gray>Utilisation : <usage>"
+    no-permission: "<red>Tu n'as pas la permission de faire cela."
+    switched-off: "<red>C'est désactivé sur ce serveur."
+    switched-off-setting: "<red>C'est désactivé sur ce serveur : active <white><setting></white> dans config.yml."
+    players-only: "<red>Cette commande ne peut être utilisée que par des joueurs."
+    console-only: "<red>Seule la console peut faire cela."
+    help-header: "<gold><command> <gray>aide, page <page> sur <pages>"
+    help-empty: "<gray>Il n'y a rien ici que tu puisses utiliser."
+    help-more: "<gray>Suite : <command>"

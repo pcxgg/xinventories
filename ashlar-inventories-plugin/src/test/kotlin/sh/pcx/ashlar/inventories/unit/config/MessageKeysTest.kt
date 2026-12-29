@@ -16,6 +16,7 @@ import java.io.File
 class MessageKeysTest {
 
     private val fileKeys: Set<String> = MessagesConfig.defaultMessages().keys
+        .filterNot { it.startsWith("mortar.") }.toSet() // sent by Mortar
 
     /** Calls whose key is the second argument (after the recipient). */
     private val recipientFirst = setOf("send", "sendRaw", "getFor", "getRawFor", "getWithPrefixFor", "broadcast")

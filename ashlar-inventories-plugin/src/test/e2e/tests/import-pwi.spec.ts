@@ -38,7 +38,7 @@ describe.serial('PerWorldInventory import', { environments: [ENV] }, () => {
         await expect(player).toHaveReceivedMessage('Total players in source: 2', { since: marker, timeout: 15000 });
         await expect(player).toHaveReceivedMessage('survival -> survival', { since: marker });
         await expect(player).toHaveReceivedMessage('nether -> nether', { since: marker });
-        await expect(player).toHaveReceivedMessage('To import, run: /xinv import pwi --confirm', { since: marker });
+        await expect(player).toHaveReceivedMessage('To import, run: /ashinv import pwi --confirm', { since: marker });
         expect(fs.existsSync(xinvPlayerFile(ENV, offlineUuid(ALICE), 'survival'))).toBe(false);
         expect(fs.existsSync(xinvPlayerFile(ENV, offlineUuid(BOB), 'survival'))).toBe(false);
     });

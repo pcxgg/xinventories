@@ -123,7 +123,8 @@ class FolderTakeover(
         )
         Files.delete(folder.resolve(MARKER_RUNNING))
         log("Took over ${files.size} files from $old. It was not changed; keep it as a backup until you no longer need it.")
-        if (Files.exists(folder.resolve(CONFIG)) && "plugins/$OLD_NAME/" in Files.readString(folder.resolve(CONFIG))) {
+        val settings = folder.resolve(CONFIG).takeIf { Files.exists(it) }?.let { Files.readString(it).lines() }.orEmpty()
+        if (settings.any { "plugins/$OLD_NAME/" in it && !it.trimStart().startsWith("#") }) {
             log("config.yml names a file in plugins/$OLD_NAME/: change that path before you delete the old folder.")
         }
     }

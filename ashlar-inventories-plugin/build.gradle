@@ -87,11 +87,23 @@ mortar {
     authors = ['Supatuck']
     website = 'https://github.com/pcxgg/xinventories'
     bundledUrl = 'https://github.com/pcxgg/xinventories/releases'
-    softDepend = ['Vault', 'WorldGuard', 'PlaceholderAPI', 'LuckPerms', 'Magic', 'PerWorldInventory',
+    softDepend = ['Vault', 'WorldEdit', 'WorldGuard', 'PlaceholderAPI', 'LuckPerms', 'Magic', 'PerWorldInventory',
                   'Multiverse-Inventories', 'My_Worlds']
     // The old menus and command bodies build Adventure components themselves until their slices move
     // them onto Mortar's messages and menus; turn this off then.
     allowAdventure = true
+    // Taken for rows because MviImportSource loads a class by a computed name (always one of
+    // Multiverse's) and YAML is dumped from maps: nothing reads these by name.
+    notReflected = ['sh.pcx.ashlar.inventories.internal.command.subcommand.*',
+                    'sh.pcx.ashlar.inventories.internal.storage.LoadResult$Failed',
+                    'sh.pcx.ashlar.inventories.internal.storage.LoadResult$Found',
+                    'sh.pcx.ashlar.inventories.internal.storage.LoadResult$Missing']
+    // Mortar's Spigot dialogs: the class is Spigot's and is only loaded there.
+    allowApiLevel 'org.bukkit.event.player.PlayerCustomClickEvent'
+    // Their jars carry no licence text (from each project's repository).
+    licenceText 'redis.clients:jedis', file('licences/redis-mit.txt')
+    licenceText 'redis.clients.authentication:redis-authx-core', file('licences/redis-mit.txt')
+    licenceText 'org.json:json', file('licences/json.txt')
     // JDBC drivers the servers do not ship, fetched only when storage or an import source needs them.
     // Never MySQL Connector/J: the server's own is used for type mysql.
     feature 'mariadb'
@@ -106,6 +118,11 @@ configurations.compileClasspath {
             d.useVersion(adventureVersion)
         }
     }
+}
+
+mortarText {
+    // The old menus and command bodies until their slices replace them.
+    file('old-player-text.txt').readLines().findAll { it && !it.startsWith('#') }.each { allow it }
 }
 
 mortarApi {

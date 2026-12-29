@@ -90,13 +90,18 @@ object LegacyMessageFiles {
         for ((key, value) in changed) {
             (LinePatcher.set(text, listOf(key), value) as? LinePatcher.Patched)?.let { text = it.text() }
         }
-        return text
+        return text.trimEnd('\n') + '\n' + refusal(changed)
     }
+
+    /** The owner's own refusal is also what Mortar says when it refuses a command. */
+    private fun refusal(changed: Map<String, String>): String =
+        changed["no-permission"]?.let { "mortar:\n  command:\n    no-permission: ${YamlScalars.doubleQuoted(it)}\n" }.orEmpty()
 
     private fun translation(code: String, changed: Map<String, String>): String = buildString {
         append("# Your own texts in '").append(code).append("'. A message that is not here is shown as the plugin ships it,\n")
         append("# or in English when it ships none in this language.\n")
         changed.forEach { (key, value) -> append(key).append(": ").append(YamlScalars.doubleQuoted(value)).append('\n') }
+        append(refusal(changed))
     }
 
     // ---- what the releases shipped ---------------------------------------------------------------

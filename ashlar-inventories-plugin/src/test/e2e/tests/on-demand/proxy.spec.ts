@@ -144,9 +144,12 @@ async function hearsFrom(ctx: TestContext, backend: string, other: string): Prom
 // rather than loading an inventory that may be older. Players stay where they are and keep
 // playing. Once Redis is back, sync resumes by itself and switches work again. Each server says
 // once, at WARNING, that it lost Redis and once that it is back; nothing from xInventories may be
-// logged at ERROR meanwhile (no allowErrors).
+// logged at ERROR meanwhile. The one line allowed is Jedis's own warning about its broken pooled
+// connection, with its stack trace: since 2.0 the libraries log straight to the server's logger.
 test('Redis goes away and comes back: nothing is lost or doubled, a switch meanwhile is refused, and sync resumes by itself',
-    { ...PROXY, timeoutMs: 300_000 }, async ctx => {
+    { ...PROXY, timeoutMs: 300_000, allowErrors: [
+        /\[redis\.clients\.jedis\.JedisFactory\] Error while validating pooled Jedis object\./,
+    ] }, async ctx => {
         const proxy = proxyOf(ctx);
         const [lobby, survival] = proxy.backends;
         let { player } = await joinViaProxy(ctx);

@@ -77,8 +77,12 @@ function actions(d: number, controls: number[]): Array<{ label: string; steps: S
     return list;
 }
 
-/** Item totals by complete data: what the admin holds (inventory, cursor, drops) and the editor's slots 0-35. */
-function totals(snapshot: PossessionSnapshot): { all: Map<string, number>; admin: Map<string, number> } {
+/**
+ * Item totals by complete data: what the admin holds (inventory, cursor, drops), the editor's slots
+ * 0-35, and what the target carries in survival. The target may stand on the same platform, and
+ * picks up what the admin throws their way: those items have moved, they are not lost.
+ */
+function totals(snapshot: PossessionSnapshot, target: PossessionSnapshot): { all: Map<string, number>; admin: Map<string, number> } {
     const all = new Map<string, number>();
     const admin = new Map<string, number>();
     const add = (into: Map<string, number>, item: ItemSnapshot | null | undefined) => {
@@ -89,6 +93,7 @@ function totals(snapshot: PossessionSnapshot): { all: Map<string, number>; admin
         add(admin, item);
         add(all, item);
     }
+    for (const item of target.inventory) add(all, item);
     for (const item of snapshot.top?.items ?? []) {
         if ((item.slot ?? 99) < 36) add(all, item);
     }
@@ -143,7 +148,7 @@ test('the inventory editor moves items between the stored inventory and the admi
             await helper.setSlot(admin.username, 9, 'dirt', 16);
             await seedTarget(server, target, home);
 
-            const before = totals(await openEditor(helper, admin, target.username));
+            const before = totals(await openEditor(helper, admin, target.username), await helper.snapshot(target.username));
             for (const step of action.steps) {
                 if (step === 'close') await helper.close(admin.username);
                 else click(admin, step);
@@ -152,7 +157,7 @@ test('the inventory editor moves items between the stored inventory and the admi
             await sleep(400);
             await helper.close(admin.username);
             await sleep(1500); // closing saves the edited record
-            const after = totals(await openEditor(helper, admin, target.username));
+            const after = totals(await openEditor(helper, admin, target.username), await helper.snapshot(target.username));
             await helper.close(admin.username);
 
             const keys = new Set([...before.all.keys(), ...after.all.keys()]);

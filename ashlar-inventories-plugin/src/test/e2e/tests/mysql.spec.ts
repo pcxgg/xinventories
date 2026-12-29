@@ -81,7 +81,10 @@ describe.serial('real players on MySQL storage', MYSQL_ONLY, () => {
 // a failed read reported as unreadable, or any other xInventories error still fails the test.
 // With the read that waits for the database given up as soon as storage is marked lost, the
 // first world change is held within seconds (see that test).
+// HikariCP's own warning about the connection that broke, with its stack trace: since 2.0 the
+// libraries log straight to the server's logger (Mortar), no longer through the plugin's.
 const OUTAGE_ERRORS = { timeoutMs: 180_000, allowErrors: [
+    /\[com\.zaxxer\.hikari\.pool\.ProxyConnection\] xInventories-MySQL - Connection .+ marked as broken because of SQLSTATE\(08S01\)/,
     /\[Ashlar-Inventories\] Lost the connection to MYSQL storage \(.+\)\. Ashlar Inventories is in protected mode: /,
     /\[Ashlar-Inventories\] Failed to save version [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
 ] };

@@ -16,7 +16,7 @@ export interface DetectResult {
 }
 
 const LAST_LINES = [
-    "Use '/xinv import preview <plugin>' to preview an import",
+    "Use '/ashinv import preview <plugin>' to preview an import",
     'Checked for: Multiverse-Inventories, MySQLPlayerDataBridge, PerWorldInventory, MyWorlds, HuskSync',
 ];
 

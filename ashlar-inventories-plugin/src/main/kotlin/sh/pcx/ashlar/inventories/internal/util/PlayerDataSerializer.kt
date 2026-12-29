@@ -272,7 +272,7 @@ object PlayerDataSerializer {
     private fun itemFormatOf(id: String?): ItemFormat {
         if (id.isNullOrBlank()) return ItemFormat.BUKKIT
         return ItemFormat.fromId(id)
-            ?: error("record uses item format '$id', which this version of xInventories does not know")
+            ?: error("record uses item format '$id', which this version of Ashlar Inventories does not know")
     }
 
     /** A section's values as plain maps and lists, all the way down. */

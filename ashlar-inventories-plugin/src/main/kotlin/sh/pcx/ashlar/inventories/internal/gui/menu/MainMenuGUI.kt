@@ -14,7 +14,7 @@ import sh.pcx.ashlar.inventories.internal.platform.lore
 import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
- * Main admin menu for xInventories.
+ * Main admin menu for Ashlar Inventories.
  */
 class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
     plugin,
@@ -133,25 +133,25 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
         // === Row 3: Monitoring, data and configuration tools ===
 
         setItem(3, 1, toolButton(Material.IRON_BARS, messages.get("gui-main-lock-manager"),
-            messages.lines("gui-main-lock-manager-lore"), "xinventories.command.lock") { LockManagerGUI(plugin) })
+            messages.lines("gui-main-lock-manager-lore"), "ashlar.inventories.command.lock") { LockManagerGUI(plugin) })
 
         setItem(3, 2, toolButton(Material.GOLD_INGOT, messages.get("gui-main-economy-overview"),
-            messages.lines("gui-main-economy-overview-lore"), "xinventories.command.balance.set") { EconomyOverviewGUI(plugin) })
+            messages.lines("gui-main-economy-overview-lore"), "ashlar.inventories.command.balance.set") { EconomyOverviewGUI(plugin) })
 
         setItem(3, 3, toolButton(Material.CLOCK, messages.get("gui-main-statistics"),
-            messages.lines("gui-main-statistics-lore"), "xinventories.admin.stats") { StatisticsDashboardGUI(plugin) })
+            messages.lines("gui-main-statistics-lore"), "ashlar.inventories.admin.stats") { StatisticsDashboardGUI(plugin) })
 
         setItem(3, 4, toolButton(Material.CHEST_MINECART, messages.get("gui-main-backups"),
-            messages.lines("gui-main-backups-lore"), "xinventories.command.backup") { BackupManagerGUI(plugin) })
+            messages.lines("gui-main-backups-lore"), "ashlar.inventories.command.backup") { BackupManagerGUI(plugin) })
 
         setItem(3, 5, toolButton(Material.HOPPER, messages.get("gui-main-import"),
-            messages.lines("gui-main-import-lore"), "xinventories.command.import") { ImportWizardGUI(plugin) })
+            messages.lines("gui-main-import-lore"), "ashlar.inventories.command.import") { ImportWizardGUI(plugin) })
 
         setItem(3, 6, toolButton(Material.DROPPER, messages.get("gui-main-export"),
-            messages.lines("gui-main-export-lore"), "xinventories.admin.export") { ExportToolGUI(plugin) })
+            messages.lines("gui-main-export-lore"), "ashlar.inventories.admin.export") { ExportToolGUI(plugin) })
 
         setItem(3, 7, toolButton(Material.TRIPWIRE_HOOK, messages.get("gui-main-shared-slots"),
-            messages.lines("gui-main-shared-slots-lore"), "xinventories.admin") { SharedSlotsEditorGUI(plugin) })
+            messages.lines("gui-main-shared-slots-lore"), "ashlar.inventories.admin") { SharedSlotsEditorGUI(plugin) })
 
         // === Row 4: Info section ===
 

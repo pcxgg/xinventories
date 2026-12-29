@@ -31,23 +31,23 @@ import sh.pcx.ashlar.inventories.internal.platform.sendMessage
  * Opens the admin GUI.
  *
  * Usage:
- * - /xinv gui - Opens main admin menu
- * - /xinv gui compare <player1> <player2> - Opens inventory comparison GUI
- * - /xinv gui templates - Opens template manager GUI
- * - /xinv gui groups - Opens group browser GUI
- * - /xinv gui bulk - Opens bulk operations GUI
- * - /xinv gui search - Opens inventory search GUI
- * - /xinv gui search name <text> - Search by item name
- * - /xinv gui lookup [search] - Opens player lookup GUI
- * - /xinv gui editor <player> [group] - Opens inventory editor GUI
- * - /xinv gui versions <player> [group] - Opens version browser GUI
- * - /xinv gui deaths <player> - Opens death recovery GUI
+ * - /ashinv gui - Opens main admin menu
+ * - /ashinv gui compare <player1> <player2> - Opens inventory comparison GUI
+ * - /ashinv gui templates - Opens template manager GUI
+ * - /ashinv gui groups - Opens group browser GUI
+ * - /ashinv gui bulk - Opens bulk operations GUI
+ * - /ashinv gui search - Opens inventory search GUI
+ * - /ashinv gui search name <text> - Search by item name
+ * - /ashinv gui lookup [search] - Opens player lookup GUI
+ * - /ashinv gui editor <player> [group] - Opens inventory editor GUI
+ * - /ashinv gui versions <player> [group] - Opens version browser GUI
+ * - /ashinv gui deaths <player> - Opens death recovery GUI
  */
 class GUICommand : Subcommand {
 
     override val name = "gui"
     override val aliases = listOf("menu", "admin")
-    override val permission = "xinventories.command.gui"
+    override val permission = "ashlar.inventories.command.gui"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-gui")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-gui")
@@ -88,7 +88,7 @@ class GUICommand : Subcommand {
 
     private fun handleTemplates(plugin: PluginContext, sender: Player) {
         val messages = plugin.serviceManager.messageService
-        if (!sender.hasPermission("xinventories.admin.templates")) {
+        if (!sender.hasPermission("ashlar.inventories.admin.templates")) {
             messages.sendRaw(sender, "guicmd-no-permission-templates")
             return
         }
@@ -97,7 +97,7 @@ class GUICommand : Subcommand {
 
     private fun handleGroups(plugin: PluginContext, sender: Player) {
         val messages = plugin.serviceManager.messageService
-        if (!sender.hasPermission("xinventories.admin.groups")) {
+        if (!sender.hasPermission("ashlar.inventories.admin.groups")) {
             messages.sendRaw(sender, "guicmd-no-permission-groups")
             return
         }
@@ -106,7 +106,7 @@ class GUICommand : Subcommand {
 
     private fun handleBulk(plugin: PluginContext, sender: Player) {
         val messages = plugin.serviceManager.messageService
-        if (!sender.hasPermission("xinventories.admin.bulk")) {
+        if (!sender.hasPermission("ashlar.inventories.admin.bulk")) {
             messages.sendRaw(sender, "guicmd-no-permission-bulk")
             return
         }
@@ -115,7 +115,7 @@ class GUICommand : Subcommand {
 
     private fun handleSearch(plugin: PluginContext, sender: Player, args: Array<String>) {
         val messages = plugin.serviceManager.messageService
-        if (!sender.hasPermission("xinventories.admin.search")) {
+        if (!sender.hasPermission("ashlar.inventories.admin.search")) {
             messages.sendRaw(sender, "guicmd-no-permission-search")
             return
         }
@@ -178,7 +178,7 @@ class GUICommand : Subcommand {
 
     private suspend fun handleEditor(plugin: PluginContext, sender: Player, args: Array<String>) {
         val messages = plugin.serviceManager.messageService
-        if (!sender.hasPermission("xinventories.admin.edit")) {
+        if (!sender.hasPermission("ashlar.inventories.admin.edit")) {
             messages.sendRaw(sender, "guicmd-no-permission-editor")
             return
         }
@@ -218,7 +218,7 @@ class GUICommand : Subcommand {
 
     private suspend fun handleVersions(plugin: PluginContext, sender: Player, args: Array<String>) {
         val messages = plugin.serviceManager.messageService
-        if (!sender.hasPermission("xinventories.admin.versions")) {
+        if (!sender.hasPermission("ashlar.inventories.admin.versions")) {
             messages.sendRaw(sender, "guicmd-no-permission-versions")
             return
         }
@@ -248,7 +248,7 @@ class GUICommand : Subcommand {
 
     private suspend fun handleDeaths(plugin: PluginContext, sender: Player, args: Array<String>) {
         val messages = plugin.serviceManager.messageService
-        if (!sender.hasPermission("xinventories.admin.deaths")) {
+        if (!sender.hasPermission("ashlar.inventories.admin.deaths")) {
             messages.sendRaw(sender, "guicmd-no-permission-deaths")
             return
         }
@@ -275,7 +275,7 @@ class GUICommand : Subcommand {
 
     private suspend fun handleCompare(plugin: PluginContext, sender: Player, args: Array<String>) {
         val messages = plugin.serviceManager.messageService
-        if (!sender.hasPermission("xinventories.admin.compare")) {
+        if (!sender.hasPermission("ashlar.inventories.admin.compare")) {
             messages.sendRaw(sender, "guicmd-no-permission-compare")
             return
         }

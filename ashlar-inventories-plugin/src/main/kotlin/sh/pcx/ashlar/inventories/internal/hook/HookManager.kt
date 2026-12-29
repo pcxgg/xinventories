@@ -12,6 +12,7 @@ import org.bukkit.entity.Player
 class HookManager(private val plugin: PluginContext) {
 
     private var placeholderAPIHook: PlaceholderAPIHook? = null
+    private var oldPlaceholderAPIHook: PlaceholderAPIHook? = null
     private var vaultHook: VaultHook? = null
     private var luckPermsHook: LuckPermsHook? = null
     private var economyProvider: XInventoriesEconomyProvider? = null
@@ -25,6 +26,7 @@ class HookManager(private val plugin: PluginContext) {
             try {
                 placeholderAPIHook = PlaceholderAPIHook(plugin)
                 placeholderAPIHook?.register()
+                oldPlaceholderAPIHook = PlaceholderAPIHook(plugin, PlaceholderAPIHook.OLD_IDENTIFIER).also { it.register() }
                 Logging.info("PlaceholderAPI hook registered")
             } catch (e: Exception) {
                 placeholderAPIHook = null
@@ -80,7 +82,7 @@ class HookManager(private val plugin: PluginContext) {
     }
 
     /**
-     * Registers the xInventories economy provider with Vault.
+     * Registers the Ashlar Inventories economy provider with Vault.
      */
     private fun registerEconomyProvider() {
         try {
@@ -106,6 +108,9 @@ class HookManager(private val plugin: PluginContext) {
         placeholderAPIHook?.unregister()
         placeholderAPIHook?.shutdown()
         placeholderAPIHook = null
+        oldPlaceholderAPIHook?.unregister()
+        oldPlaceholderAPIHook?.shutdown()
+        oldPlaceholderAPIHook = null
 
         // Unregister LuckPerms hook
         luckPermsHook?.unregister()

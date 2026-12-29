@@ -13,7 +13,7 @@ import org.bukkit.entity.Player
 class LoadCommand : Subcommand {
 
     override val name = "load"
-    override val permission = "xinventories.command.load"
+    override val permission = "ashlar.inventories.command.load"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-load")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-load")

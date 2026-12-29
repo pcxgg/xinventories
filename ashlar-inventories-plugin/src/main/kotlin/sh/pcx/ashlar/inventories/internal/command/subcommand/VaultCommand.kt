@@ -15,16 +15,16 @@ import sh.pcx.ashlar.inventories.internal.platform.sendMessage
  * Command for accessing the confiscation vault.
  *
  * Usage:
- * - /xinv vault - View your confiscated items
- * - /xinv vault <player> - View another player's confiscated items (admin)
- * - /xinv vault claim - Claim all your confiscated items
- * - /xinv vault claim <player> - Claim all confiscated items for a player (admin)
+ * - /ashinv vault - View your confiscated items
+ * - /ashinv vault <player> - View another player's confiscated items (admin)
+ * - /ashinv vault claim - Claim all your confiscated items
+ * - /ashinv vault claim <player> - Claim all confiscated items for a player (admin)
  */
 class VaultCommand : Subcommand {
 
     override val name = "vault"
     override val aliases = listOf("confiscated", "confiscation")
-    override val permission = "xinventories.command.vault"
+    override val permission = "ashlar.inventories.command.vault"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-vault")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-vault")
@@ -44,7 +44,7 @@ class VaultCommand : Subcommand {
             args[0].equals("claim", ignoreCase = true) -> {
                 if (args.size > 1) {
                     // Claim for another player (admin)
-                    if (!player.hasPermission("xinventories.command.vault.others")) {
+                    if (!player.hasPermission("ashlar.inventories.command.vault.others")) {
                         messages.send(sender, "no-permission")
                         return true
                     }
@@ -70,7 +70,7 @@ class VaultCommand : Subcommand {
             }
 
             args[0].equals("count", ignoreCase = true) -> {
-                val targetUuid = if (args.size > 1 && player.hasPermission("xinventories.command.vault.others")) {
+                val targetUuid = if (args.size > 1 && player.hasPermission("ashlar.inventories.command.vault.others")) {
                     val targetPlayer = PlayerLookup.find(plugin, args[1])
                     if (targetPlayer == null) {
                         messages.send(sender, "player-not-found", "player" to args[1])
@@ -91,7 +91,7 @@ class VaultCommand : Subcommand {
 
             else -> {
                 // View another player's vault (admin)
-                if (!player.hasPermission("xinventories.command.vault.others")) {
+                if (!player.hasPermission("ashlar.inventories.command.vault.others")) {
                     messages.send(sender, "no-permission")
                     return true
                 }
@@ -120,14 +120,14 @@ class VaultCommand : Subcommand {
         return when (args.size) {
             1 -> {
                 val completions = mutableListOf("claim", "count")
-                if (sender.hasPermission("xinventories.command.vault.others")) {
+                if (sender.hasPermission("ashlar.inventories.command.vault.others")) {
                     completions.addAll(Bukkit.getOnlinePlayers().map { it.name })
                 }
                 completions.filter { it.lowercase().startsWith(args[0].lowercase()) }
             }
             2 -> {
                 if ((args[0].equals("claim", ignoreCase = true) || args[0].equals("count", ignoreCase = true))
-                    && sender.hasPermission("xinventories.command.vault.others")) {
+                    && sender.hasPermission("ashlar.inventories.command.vault.others")) {
                     Bukkit.getOnlinePlayers().map { it.name }
                         .filter { it.lowercase().startsWith(args[1].lowercase()) }
                 } else {

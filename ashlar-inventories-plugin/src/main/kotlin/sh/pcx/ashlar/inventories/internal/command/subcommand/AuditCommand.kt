@@ -22,15 +22,15 @@ import sh.pcx.ashlar.inventories.internal.service.MessageService
  * Command for viewing and searching audit logs.
  *
  * Usage:
- * - /xinv audit <player> [--limit 50]
- * - /xinv audit search <action> [--from date] [--to date]
- * - /xinv audit export <file> [--from date] [--to date]
- * - /xinv audit stats - Show audit statistics
+ * - /ashinv audit <player> [--limit 50]
+ * - /ashinv audit search <action> [--from date] [--to date]
+ * - /ashinv audit export <file> [--from date] [--to date]
+ * - /ashinv audit stats - Show audit statistics
  */
 class AuditCommand : Subcommand {
 
     override val name = "audit"
-    override val permission = "xinventories.admin.audit"
+    override val permission = "ashlar.inventories.admin.audit"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-audit")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-audit")
@@ -141,7 +141,7 @@ class AuditCommand : Subcommand {
             return
         }
 
-        if (!sender.hasPermission("xinventories.admin.audit.export")) {
+        if (!sender.hasPermission("ashlar.inventories.admin.audit.export")) {
             messages.sendRaw(sender, "audit-export-no-permission")
             return
         }

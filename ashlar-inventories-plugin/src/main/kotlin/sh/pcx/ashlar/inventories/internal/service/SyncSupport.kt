@@ -19,7 +19,7 @@ object SyncSupport {
         ConfiguredSyncMode.PLUGIN_MESSAGING ->
             "sync.mode PLUGIN_MESSAGING was removed in 1.3.0 (it never worked: plugin messages need a " +
                 "player online on both servers, so they cannot carry a handoff); network sync is OFF. " +
-                "Use REDIS, optionally with the xInventories Velocity companion."
+                "Use REDIS, optionally with the Ashlar Inventories Velocity companion."
         ConfiguredSyncMode.MYSQL_NOTIFY ->
             "sync.mode MYSQL_NOTIFY is not implemented; network sync is OFF. Only REDIS is supported: " +
                 "set sync.mode to REDIS, or sync.enabled to false to silence this."
@@ -39,7 +39,7 @@ object SyncSupport {
      * throws anything at all: an exception, or a LinkageError such as a missing or mismatched
      * Redis class (a NoClassDefFoundError from a broken library download). Network sync is then
      * OFF with a clear console message and [cleanUp] runs, but the throwable does not reach the
-     * plugin's enable, so the rest of xInventories keeps running. Cancellation is passed on.
+     * plugin's enable, so the rest of Ashlar Inventories keeps running. Cancellation is passed on.
      */
     suspend fun <T : Any> startOrNull(start: suspend () -> T?, cleanUp: suspend () -> Unit = {}): T? =
         try {
@@ -69,6 +69,6 @@ object SyncSupport {
     /** The console message for a sync start-up that threw [e]. */
     fun startFailure(e: Throwable): String =
         "Network sync could not start (${e.javaClass.name}: ${e.message}); network sync is OFF " +
-            "and this server keeps its inventories to itself. The rest of xInventories runs normally. " +
+            "and this server keeps its inventories to itself. The rest of Ashlar Inventories runs normally. " +
             "Fix the cause and restart the server to turn sync back on."
 }

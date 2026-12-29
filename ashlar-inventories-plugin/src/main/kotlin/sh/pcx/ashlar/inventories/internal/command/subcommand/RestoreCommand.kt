@@ -7,13 +7,13 @@ import sh.pcx.ashlar.inventories.PluginContext
 
 /**
  * Command to restore a player's inventory from a version.
- * Usage: /xinv restore <player> <version-id>
+ * Usage: /ashinv restore <player> <version-id>
  */
 class RestoreCommand : Subcommand {
 
     override val name = "restore"
     override val aliases = listOf("rollback")
-    override val permission = "xinventories.command.restore"
+    override val permission = "ashlar.inventories.command.restore"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-restore")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-restore")

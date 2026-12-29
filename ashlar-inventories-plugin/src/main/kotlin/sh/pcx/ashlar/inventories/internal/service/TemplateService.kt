@@ -30,7 +30,7 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Service for managing inventory templates.
  *
- * Templates are stored as YAML files in plugins/xInventories/templates/
+ * Templates are stored as YAML files in plugins/Ashlar-Inventories/templates/
  */
 class TemplateService(
     private val plugin: PluginContext,

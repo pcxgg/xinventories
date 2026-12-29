@@ -7,13 +7,13 @@ import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.pcxapi.PluginInfo
 
 /**
- * `/xinv changelog`: the recent xInventories releases, from the PCX service's last answer, or
+ * `/ashinv changelog`: the recent Ashlar Inventories releases, from the PCX service's last answer, or
  * asked for now when there is none yet. Behind `service.changelog`.
  */
 class ChangelogCommand : Subcommand {
 
     override val name = "changelog"
-    override val permission = "xinventories.changelog"
+    override val permission = "ashlar.inventories.changelog"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-changelog")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-changelog")

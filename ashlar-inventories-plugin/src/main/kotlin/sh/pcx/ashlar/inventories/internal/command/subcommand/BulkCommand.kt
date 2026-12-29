@@ -14,15 +14,15 @@ import java.util.concurrent.ConcurrentHashMap
  * Command for performing bulk operations on player inventories.
  *
  * Usage:
- * - /xinv bulk clear <group> [--confirm]
- * - /xinv bulk apply-template <group> <template> [--confirm]
- * - /xinv bulk reset-stats <group> [--confirm]
- * - /xinv bulk export <group> <file>
+ * - /ashinv bulk clear <group> [--confirm]
+ * - /ashinv bulk apply-template <group> <template> [--confirm]
+ * - /ashinv bulk reset-stats <group> [--confirm]
+ * - /ashinv bulk export <group> <file>
  */
 class BulkCommand : Subcommand {
 
     override val name = "bulk"
-    override val permission = "xinventories.admin.bulk"
+    override val permission = "ashlar.inventories.admin.bulk"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-bulk")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-bulk")

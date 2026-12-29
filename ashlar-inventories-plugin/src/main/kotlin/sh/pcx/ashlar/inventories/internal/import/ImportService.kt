@@ -444,7 +444,7 @@ class ImportService(
      */
     fun generateReport(result: ImportResult): String = buildString {
         appendLine("═".repeat(50))
-        appendLine("           xInventories Import Report")
+        appendLine("           Ashlar Inventories Import Report")
         appendLine("═".repeat(50))
         appendLine()
         appendLine("Source: ${result.details["source"] ?: "Unknown"}")

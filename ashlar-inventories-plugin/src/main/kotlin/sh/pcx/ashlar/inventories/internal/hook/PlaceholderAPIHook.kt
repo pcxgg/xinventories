@@ -13,27 +13,27 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * PlaceholderAPI expansion for xInventories.
+ * PlaceholderAPI expansion for Ashlar Inventories.
  *
  * Placeholders:
- * - %xinventories_group% - Current group name
- * - %xinventories_group_display% - Current group display name (with formatting)
- * - %xinventories_bypass% - Whether player has bypass enabled
- * - %xinventories_groups_count% - Total number of groups
- * - %xinventories_storage_type% - Current storage backend type
- * - %xinventories_cache_size% - Current cache size
- * - %xinventories_cache_max% - Maximum cache size
- * - %xinventories_cache_hit_rate% - Cache hit rate percentage
- * - %xinventories_version% - Plugin version
- * - %xinventories_item_count% - Total items in inventory
- * - %xinventories_empty_slots% - Empty inventory slots
- * - %xinventories_armor_count% - Equipped armor pieces
- * - %xinventories_version_count% - Number of saved versions
- * - %xinventories_death_count% - Number of death records
- * - %xinventories_balance% - Per-group economy balance
- * - %xinventories_last_save% - Last save timestamp
- * - %xinventories_locked% - "true" or "false"
- * - %xinventories_lock_reason% - Lock reason if locked
+ * - %ashinv_group% - Current group name
+ * - %ashinv_group_display% - Current group display name (with formatting)
+ * - %ashinv_bypass% - Whether player has bypass enabled
+ * - %ashinv_groups_count% - Total number of groups
+ * - %ashinv_storage_type% - Current storage backend type
+ * - %ashinv_cache_size% - Current cache size
+ * - %ashinv_cache_max% - Maximum cache size
+ * - %ashinv_cache_hit_rate% - Cache hit rate percentage
+ * - %ashinv_version% - Plugin version
+ * - %ashinv_item_count% - Total items in inventory
+ * - %ashinv_empty_slots% - Empty inventory slots
+ * - %ashinv_armor_count% - Equipped armor pieces
+ * - %ashinv_version_count% - Number of saved versions
+ * - %ashinv_death_count% - Number of death records
+ * - %ashinv_balance% - Per-group economy balance
+ * - %ashinv_last_save% - Last save timestamp
+ * - %ashinv_locked% - "true" or "false"
+ * - %ashinv_lock_reason% - Lock reason if locked
  *
  * version_count and death_count come from storage. Placeholders are resolved on the server
  * thread, so those are read in the background and the last value is shown (refreshed at most
@@ -42,12 +42,18 @@ import java.time.format.DateTimeFormatter
  */
 class PlaceholderAPIHook(
     private val plugin: PluginContext,
+    private val id: String = IDENTIFIER,
     refreshScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 ) : PlaceholderExpansion() {
 
     companion object {
         private val TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
             .withZone(ZoneId.systemDefault())
+
+        const val IDENTIFIER = "ashinv"
+
+        /** The identifier of xInventories 1.x, registered as well until 3.0. */
+        const val OLD_IDENTIFIER = "xinventories"
 
         const val COUNT_MAX_AGE_MILLIS = 30_000L
     }
@@ -65,7 +71,7 @@ class PlaceholderAPIHook(
     /** Stops the background reads; called when the expansion is unregistered. */
     fun shutdown() = scope.cancel()
 
-    override fun getIdentifier(): String = "xinventories"
+    override fun getIdentifier(): String = id
 
     override fun getAuthor(): String = plugin.plugin.description.authors.joinToString(", ")
 

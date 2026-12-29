@@ -12,16 +12,16 @@ import sh.pcx.ashlar.inventories.internal.service.MessageService
  * Command for viewing plugin statistics and metrics.
  *
  * Usage:
- * - /xinv stats - Overview of all statistics
- * - /xinv stats cache - Cache statistics
- * - /xinv stats storage - Storage statistics
- * - /xinv stats performance - Performance metrics
+ * - /ashinv stats - Overview of all statistics
+ * - /ashinv stats cache - Cache statistics
+ * - /ashinv stats storage - Storage statistics
+ * - /ashinv stats performance - Performance metrics
  */
 class StatsCommand : Subcommand {
 
     override val name = "stats"
     override val aliases = listOf("metrics", "statistics")
-    override val permission = "xinventories.admin.stats"
+    override val permission = "ashlar.inventories.admin.stats"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-stats")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-stats")

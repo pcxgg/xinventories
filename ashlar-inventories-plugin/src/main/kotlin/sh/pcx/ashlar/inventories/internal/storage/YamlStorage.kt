@@ -29,7 +29,7 @@ import java.util.UUID
  * Stores player data in individual files per player.
  *
  * File structure:
- * plugins/xInventories/data/
+ * plugins/Ashlar-Inventories/data/
  *   players/
  *     <uuid>/
  *       <group>_<gamemode>.yml   groups with separate-gamemode-inventories: true

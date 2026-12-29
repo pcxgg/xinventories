@@ -2,6 +2,7 @@ package sh.pcx.ashlar.inventories.internal.pcxapi
 
 import org.bukkit.configuration.InvalidConfigurationException
 import org.bukkit.configuration.file.YamlConfiguration
+import sh.pcx.ashlar.inventories.internal.config.LegacyMessageFiles
 import sh.pcx.ashlar.inventories.internal.config.MessagesConfig
 import java.io.File
 import java.io.IOException
@@ -11,20 +12,19 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * Writes a translation downloaded from the PCX service as `messages_<code>.yml` in the data
- * folder, where the `language` setting finds it. The code is always written one way, lower case
- * with an underscore (`pt-BR` -> `messages_pt_br.yml`); another file that names the same language
- * (`messages_pt-br.yml`) is removed, also when the file itself is already up to date, so one file
- * holds each language. The file starts with a
- * header holding the SHA-256 of the downloaded text, so a later download can tell whether the
- * admin edited it: an unedited file is replaced, an edited one is first copied to
- * `<file>.backup-<time>`. The text is only ever parsed as YAML. Blocking file work: off the main
- * thread.
+ * Writes a translation downloaded from the PCX service as `lang/<code>.yml` in the data folder,
+ * where the `language` setting finds it. The code is always written one way, lower case with an
+ * underscore (`pt-BR` -> `lang/pt_br.yml`); another file that names the same language
+ * (`lang/pt-br.yml`) is removed. A text in the layout of xInventories 1.x (`messages:` with
+ * `{name}` placeholders) is converted first. The file starts with a header holding the SHA-256 of
+ * the text after it, so a later download can tell whether the admin edited it: an unedited file
+ * is replaced, an edited one is first copied to `<file>.backup-<time>`. The text is only ever
+ * parsed as YAML. Blocking file work: off the main thread.
  */
 object LanguageFiles {
 
     /** The first line of a downloaded file; the SHA-256 of everything after it follows. */
-    const val HEADER = "# Downloaded with /xinv language download. Edit freely: a later download keeps " +
+    const val HEADER = "# Downloaded with /ashinv language download. Edit freely: a later download keeps " +
         "your edited copy as a backup. sha256 of the downloaded text: "
     private val STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
 
@@ -44,29 +44,31 @@ object LanguageFiles {
         val removed: List<String> = emptyList()
     )
 
-    /** The messages file of [code]: `messages_de.yml`, `messages_pt_br.yml` for `pt-BR`. */
-    fun fileName(code: String): String = MessagesConfig.fileName(code)
+    /** The messages file of [code]: `lang/de.yml`, `lang/pt_br.yml` for `pt-BR`. */
+    fun fileName(code: String): String = "lang/${MessagesConfig.normalize(code)}.yml"
 
     /**
-     * Saves [text] for [code].
+     * Saves [downloaded] for [code].
      *
      * @throws IOException when the text is not valid YAML or the file cannot be written
      */
-    fun save(dataFolder: File, code: String, text: String): Saved {
-        try {
-            YamlConfiguration().loadFromString(text)
+    fun save(dataFolder: File, code: String, downloaded: String): Saved {
+        val language = MessagesConfig.normalize(code)
+        val text = try {
+            val yaml = YamlConfiguration().apply { loadFromString(downloaded) }
+            if (yaml.isConfigurationSection("messages")) LegacyMessageFiles.converted(yaml) else downloaded
         } catch (e: InvalidConfigurationException) {
             throw IOException("the downloaded file is not valid YAML", e)
         }
         val name = fileName(code)
-        val language = MessagesConfig.normalize(code)
         val target = File(dataFolder, name)
         val hash = ServiceClient.sha256(text.toByteArray(Charsets.UTF_8))
         val content = "$HEADER$hash\n$text"
-        Files.createDirectories(dataFolder.toPath())
-        // Other spellings of the same language (messages_pt-br.yml): the loader would read only one.
-        val others = dataFolder.listFiles { file ->
-            file.isFile && file.name != name && MessagesConfig.codeOf(file.name) == language
+        Files.createDirectories(target.parentFile.toPath())
+        // Other spellings of the same language (lang/pt-br.yml): the loader would read only one.
+        val others = target.parentFile.listFiles { file ->
+            file.isFile && file.extension == "yml" && file.name != target.name &&
+                MessagesConfig.normalize(file.nameWithoutExtension) == language
         }.orEmpty().sortedBy { it.name }
         val current = target.isFile && target.readText(Charsets.UTF_8) == content
         val backups = mutableListOf<String>()
@@ -76,11 +78,11 @@ object LanguageFiles {
         }
         for (other in others) {
             if (edited(other.readText(Charsets.UTF_8))) {
-                backups += "${other.name}.backup-$stamp".also { copy(other, File(dataFolder, it)) }
+                backups += "lang/${other.name}.backup-$stamp".also { copy(other, File(dataFolder, it)) }
             }
             Files.delete(other.toPath())
         }
-        val removed = others.map { it.name }
+        val removed = others.map { "lang/${it.name}" }
         if (current) return Saved(name, backups, true, removed)
         val temporary = File(dataFolder, "$name.download")
         temporary.writeText(content, Charsets.UTF_8)

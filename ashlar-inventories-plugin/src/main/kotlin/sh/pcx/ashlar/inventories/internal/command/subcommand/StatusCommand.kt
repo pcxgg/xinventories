@@ -8,12 +8,12 @@ import sh.pcx.ashlar.inventories.internal.service.StorageService.Availability
 /**
  * Shows whether storage can be reached and, while it cannot (protected mode), since when, how
  * often it was tried, when the next attempt is due, why the last one failed, and what waits for it.
- * Usage: /xinv status
+ * Usage: /ashinv status
  */
 class StatusCommand : Subcommand {
 
     override val name = "status"
-    override val permission = "xinventories.command.status"
+    override val permission = "ashlar.inventories.command.status"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-status")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-status")

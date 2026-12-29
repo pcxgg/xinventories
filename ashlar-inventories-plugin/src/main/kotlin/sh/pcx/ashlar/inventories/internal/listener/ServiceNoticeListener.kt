@@ -29,6 +29,6 @@ class ServiceNoticeListener(private val plugin: PluginContext) : Listener {
     }
 
     companion object {
-        const val PERMISSION = "xinventories.notify"
+        const val PERMISSION = "ashlar.inventories.notify"
     }
 }

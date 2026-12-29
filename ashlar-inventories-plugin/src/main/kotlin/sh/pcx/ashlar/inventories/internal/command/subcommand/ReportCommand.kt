@@ -13,15 +13,15 @@ import sh.pcx.ashlar.inventories.internal.pcxapi.ServiceException
 import java.io.File
 
 /**
- * `/xinv report [notes]` prepares an error report (the plugin's last error, config.yml with
- * secrets stripped, the notes) and shows what it holds; `/xinv report confirm` sends the one this
+ * `/ashinv report [notes]` prepares an error report (the plugin's last error, config.yml with
+ * secrets stripped, the notes) and shows what it holds; `/ashinv report confirm` sends the one this
  * sender prepared, within five minutes. Nothing is sent without the confirm. Behind
  * `service.reports`.
  */
 class ReportCommand : Subcommand {
 
     override val name = "report"
-    override val permission = "xinventories.report"
+    override val permission = "ashlar.inventories.report"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-report")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-report")

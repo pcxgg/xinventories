@@ -8,7 +8,6 @@ import sh.pcx.ashlar.inventories.internal.config.SqlServerConfig
 import sh.pcx.ashlar.inventories.internal.storage.query.SqlDialect
 import sh.pcx.ashlar.inventories.internal.storage.query.SqlSchema
 import sh.pcx.ashlar.inventories.internal.util.Logging
-import sh.pcx.ashlar.inventories.loader.Dependency
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.sql.Connection
@@ -17,18 +16,18 @@ import java.sql.SQLException
 /**
  * A database server reached over the network, through a HikariCP pool.
  *
- * @property driver the JDBC driver to download, or null when the server ships it (MySQL's
+ * @property feature the Mortar feature set with the JDBC driver, or null when the server ships it (MySQL's
  *   Connector/J is in the libraries of Spigot, Paper and Folia; see [JdbcDrivers.SERVER_MYSQL_DRIVERS])
  */
 enum class SqlServer(
     val displayName: String,
     val dialect: SqlDialect,
     val driverClass: String,
-    val driver: Dependency?
+    val feature: String?
 ) {
     MYSQL("MySQL", SqlDialect.MYSQL, "com.mysql.cj.jdbc.Driver", null),
-    MARIADB("MariaDB", SqlDialect.MYSQL, "org.mariadb.jdbc.Driver", Dependency.MARIADB_JDBC),
-    POSTGRESQL("PostgreSQL", SqlDialect.POSTGRESQL, "org.postgresql.Driver", Dependency.POSTGRESQL_JDBC);
+    MARIADB("MariaDB", SqlDialect.MYSQL, "org.mariadb.jdbc.Driver", "mariadb"),
+    POSTGRESQL("PostgreSQL", SqlDialect.POSTGRESQL, "org.postgresql.Driver", "postgresql");
 
     /**
      * The JDBC URL for [config]: TLS on or off per `use-ssl`; with `ssl-verify` (the default) the
@@ -66,7 +65,7 @@ enum class SqlServer(
                 }
                 // Without it the driver checks against ~/.postgresql/root.crt, not Java's authorities.
                 if (verify) params["sslfactory"] = POSTGRES_JAVA_TRUST
-                params["ApplicationName"] = "xInventories"
+                params["ApplicationName"] = "Ashlar Inventories"
             }
         }
         val own = linkedMapOf<String, String>()
@@ -140,8 +139,8 @@ private val CERTIFICATE_WORDS = listOf("certificate", "trust anchor", "PKIX", "c
 /**
  * MySQL, MariaDB or PostgreSQL storage with HikariCP connection pooling.
  *
- * @param driverLoader the class loader holding [SqlServer.driver]'s classes; looked up (and the jar
- *   downloaded) through [JdbcDrivers] when null
+ * @param driverLoader the class loader holding [SqlServer.feature]'s classes; fetched through
+ *   [PluginContext.driverLoader] when null
  * @param serverLoader the class loader that sees the server's libraries, where a driver the server
  *   ships ([SqlServer.MYSQL]) is looked for
  */
@@ -165,14 +164,8 @@ class PooledSqlStorage(
 
     override suspend fun doInitialize() {
         withContext(Dispatchers.IO) {
-            val downloaded = driverLoader ?: server.driver?.let { driver ->
-                JdbcDrivers.classLoader(
-                    driver,
-                    plugin.plugin.dataFolder.toPath().resolve("libraries"),
-                    plugin.plugin.logger
-                )
-            }
-            // A downloaded driver is in its own class loader; MySQL's is the server's, found through
+            val downloaded = driverLoader ?: server.feature?.let { plugin.driverLoader(it) }
+            // A fetched driver is in the plugin's own class loader; MySQL's is the server's, found through
             // the plugin's class loader (whose parent sees the server's libraries). Either way the
             // class is named to HikariCP: DriverManager does not offer the server's driver to a
             // plugin ("Failed to get driver instance").

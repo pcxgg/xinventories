@@ -39,7 +39,7 @@ abstract class SqlStorage(
     /**
      * Brings the database to the newest schema through [SchemaMigrator] (tables, indexes, columns
      * that older releases lack), recorded in `<prefix>schema_version`.
-     * @throws SchemaTooNewException when a newer xInventories wrote the database
+     * @throws SchemaTooNewException when a newer Ashlar Inventories wrote the database
      */
     protected fun createSchema(conn: Connection) {
         SchemaMigrator(schema).migrate(conn)

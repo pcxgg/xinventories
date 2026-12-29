@@ -17,10 +17,10 @@ class SchemaMigration(
     val apply: (Connection, SqlSchema) -> Unit
 )
 
-/** The database was written by a newer xInventories, whose schema this one does not know. */
+/** The database was written by a newer Ashlar Inventories, whose schema this one does not know. */
 class SchemaTooNewException(val found: Int, val supported: Int, table: String) : IllegalStateException(
-    "The database schema is version $found (table $table), newer than this xInventories understands " +
-        "(up to $supported). It was written by a newer xInventories: update the plugin, or restore a " +
+    "The database schema is version $found (table $table), newer than this Ashlar Inventories understands " +
+        "(up to $supported). It was written by a newer Ashlar Inventories: update the plugin, or restore a " +
         "backup from before the upgrade. Nothing was changed."
 )
 

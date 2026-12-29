@@ -1,7 +1,7 @@
 package sh.pcx.ashlar.inventories.api
 
 /**
- * Static accessor for the xInventories API.
+ * Static accessor for the Ashlar Inventories API.
  *
  * Usage:
  * ```kotlin
@@ -21,13 +21,13 @@ object XInventoriesProvider {
 
     /**
      * Gets the API instance.
-     * @throws IllegalStateException if xInventories is not loaded
+     * @throws IllegalStateException if Ashlar Inventories is not loaded
      */
     @JvmStatic
     fun get(): XInventoriesAPI {
         return instance ?: throw IllegalStateException(
-            "xInventories API is not available. " +
-            "Make sure xInventories is installed and your plugin depends on it."
+            "Ashlar Inventories API is not available. " +
+            "Make sure Ashlar Inventories is installed and your plugin depends on it."
         )
     }
 

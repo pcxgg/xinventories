@@ -14,7 +14,7 @@ import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 class ReloadCommand : Subcommand {
 
     override val name = "reload"
-    override val permission = "xinventories.command.reload"
+    override val permission = "ashlar.inventories.command.reload"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-reload")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-reload")
@@ -34,7 +34,7 @@ class ReloadCommand : Subcommand {
             return true
         }
 
-        // storage.type / storage.sqlite / storage.mysql changes (e.g. after /xinv convert) take
+        // storage.type / storage.sqlite / storage.mysql changes (e.g. after /ashinv convert) take
         // effect here instead of silently waiting for a restart.
         try {
             val configured = plugin.configManager.mainConfig.storage.type

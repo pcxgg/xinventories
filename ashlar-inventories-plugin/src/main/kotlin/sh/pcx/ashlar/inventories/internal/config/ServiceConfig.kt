@@ -3,7 +3,7 @@ package sh.pcx.ashlar.inventories.internal.config
 import org.bukkit.configuration.ConfigurationSection
 
 /**
- * The `service` section of config.yml: what xInventories asks the PCX service (api.pcx.sh) for.
+ * The `service` section of config.yml: what Ashlar Inventories asks the PCX service (api.pcx.sh) for.
  * Each part needs [enabled] as well as its own switch; the `*On` properties answer for both.
  * Immutable; any thread.
  *
@@ -12,9 +12,9 @@ import org.bukkit.configuration.ConfigurationSection
  * @property announcements show the plugin author's announcements to admins
  * @property compatibility warn when this Minecraft version needs a newer plugin version, or this
  *   plugin version is known to be unsafe
- * @property changelog `/xinv changelog`
- * @property languages `/xinv language download <code>`
- * @property reports `/xinv report`: an error report the admin confirms before sending
+ * @property changelog `/ashinv changelog`
+ * @property languages `/ashinv language download <code>`
+ * @property reports `/ashinv report`: an error report the admin confirms before sending
  */
 data class ServiceConfig(
     val enabled: Boolean = true,

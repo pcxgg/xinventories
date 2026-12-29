@@ -1,8 +1,7 @@
 package sh.pcx.ashlar.inventories.internal.import
 
-import sh.pcx.ashlar.inventories.internal.config.migrations.Migration_3_to_4
-import org.bukkit.configuration.ConfigurationSection
 import sh.pcx.ashlar.inventories.PluginContext
+import sh.pcx.ashlar.inventories.internal.config.ImportSourceConfig
 import sh.pcx.ashlar.inventories.internal.config.SqlServerConfig
 import sh.pcx.ashlar.inventories.internal.storage.JdbcDrivers
 import sh.pcx.ashlar.inventories.internal.storage.SqlServer
@@ -18,7 +17,7 @@ import java.util.UUID
 /**
  * Where an import source's database is (`import-sources.<id>` in config.yml, or the source
  * plugin's own config). One plain connection per import step; nothing is pooled or kept open.
- * MariaDB's and PostgreSQL's drivers come from the same checked download as storage uses.
+ * MariaDB's and PostgreSQL's drivers are the feature sets storage uses too.
  */
 internal data class ImportDatabase(val server: SqlServer, val config: SqlServerConfig) {
 
@@ -31,9 +30,8 @@ internal data class ImportDatabase(val server: SqlServer, val config: SqlServerC
 
     private fun open(plugin: PluginContext): Connection {
         val url = server.jdbcUrl(config)
-        val loader = server.driver?.let { dependency ->
-            JdbcDrivers.classLoader(dependency, plugin.plugin.dataFolder.toPath().resolve("libraries"), plugin.plugin.logger)
-        } ?: return DriverManager.getConnection(url, config.username, config.password)
+        val feature = server.feature ?: return DriverManager.getConnection(url, config.username, config.password)
+        val loader = plugin.driverLoader(feature)
         val driver = Class.forName(server.driverClass, true, loader).getDeclaredConstructor().newInstance() as Driver
         val properties = Properties().apply {
             setProperty("user", config.username)
@@ -62,28 +60,11 @@ internal data class ImportDatabase(val server: SqlServer, val config: SqlServerC
             else -> null
         }
 
-        /**
-         * Reads `type, host, port, database, username, password, use-ssl, ssl-verify, properties` from
-         * [section]. Null when the section is missing or its host is blank (not configured).
-         */
-        fun from(section: ConfigurationSection?): ImportDatabase? {
-            if (section == null) return null
-            val host = section.getString("host").orEmpty()
-            if (host.isBlank()) return null
-            val server = serverType(section.getString("type", "MYSQL")) ?: return null
-            return ImportDatabase(
-                server,
-                SqlServerConfig(
-                    host = host,
-                    port = section.getInt("port", if (server == SqlServer.POSTGRESQL) 5432 else 3306),
-                    database = section.getString("database").orEmpty(),
-                    username = section.getString("username").orEmpty(),
-                    password = section.getString("password").orEmpty(),
-                    useSsl = section.getBoolean("use-ssl", false),
-                    sslVerify = Migration_3_to_4.sslVerify(section),
-                    properties = section.getString("properties").orEmpty()
-                )
-            )
+        /** The database of [source]; null when its host is blank (not configured) or its type is not one of these. */
+        fun from(source: ImportSourceConfig): ImportDatabase? {
+            if (source.server.host.isBlank()) return null
+            val server = serverType(source.type) ?: return null
+            return ImportDatabase(server, source.server)
         }
     }
 }

@@ -9,7 +9,7 @@ import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 
 /**
- * A player's own stored inventory of another group (`/xinv mine view`), to look at only. The
+ * A player's own stored inventory of another group (`/ashinv mine view`), to look at only. The
  * items shown are copies with no click handlers, and the menu offers no editable slots, so
  * GUIManager cancels every click, drag, shift-click, number-key swap, double-click gather and
  * creative middle-click on it: nothing can be taken out.

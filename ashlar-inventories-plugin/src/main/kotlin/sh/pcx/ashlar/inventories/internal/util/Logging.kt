@@ -9,7 +9,7 @@ import java.util.logging.Logger
 import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
- * Centralized logging utility for xInventories.
+ * Centralized logging utility for Ashlar Inventories.
  */
 object Logging {
     private lateinit var logger: Logger
@@ -18,13 +18,10 @@ object Logging {
     fun init(logger: Logger, debug: Boolean = false) {
         this.logger = logger
         this.debug = debug
-        Slf4jBridge.target = logger
-        Slf4jBridge.debug = debug
     }
 
     fun setDebug(enabled: Boolean) {
         this.debug = enabled
-        Slf4jBridge.debug = enabled
     }
 
     /** Whether `debug: true` is set: the debug lines are written. */
@@ -67,12 +64,12 @@ object Logging {
      */
     fun notifyAdmins(message: String) {
         val component = Component.text()
-            .append(Component.text("[xInventories] ", NamedTextColor.DARK_RED, TextDecoration.BOLD))
+            .append(Component.text("[Ashlar Inventories] ", NamedTextColor.DARK_RED, TextDecoration.BOLD))
             .append(Component.text(message, NamedTextColor.RED))
             .build()
 
         Bukkit.getOnlinePlayers()
-            .filter { it.hasPermission("xinventories.admin") }
+            .filter { it.hasPermission("ashlar.inventories.admin") }
             .forEach { it.sendMessage(component) }
     }
 }

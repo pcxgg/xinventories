@@ -10,13 +10,13 @@ import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Command to view conditions for a group.
- * Usage: /xinv conditions <group>
+ * Usage: /ashinv conditions <group>
  */
 class ConditionsCommand : Subcommand {
 
     override val name = "conditions"
     override val aliases = listOf("cond")
-    override val permission = "xinventories.command.group"
+    override val permission = "ashlar.inventories.command.group"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-conditions")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-conditions")

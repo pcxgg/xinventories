@@ -20,7 +20,7 @@ class ExpirationCommand : Subcommand {
 
     override val name = "expiration"
     override val aliases = listOf("expire", "cleanup")
-    override val permission = "xinventories.admin.expiration"
+    override val permission = "ashlar.inventories.admin.expiration"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-expiration")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-expiration")

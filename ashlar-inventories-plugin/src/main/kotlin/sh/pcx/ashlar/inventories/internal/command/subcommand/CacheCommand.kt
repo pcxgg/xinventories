@@ -12,7 +12,7 @@ import org.bukkit.command.CommandSender
 class CacheCommand : Subcommand {
 
     override val name = "cache"
-    override val permission = "xinventories.command.cache"
+    override val permission = "ashlar.inventories.command.cache"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-cache")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-cache")

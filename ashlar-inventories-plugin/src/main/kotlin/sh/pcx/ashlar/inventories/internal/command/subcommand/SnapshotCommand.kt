@@ -9,13 +9,13 @@ import sh.pcx.ashlar.inventories.internal.model.VersionTrigger
 
 /**
  * Command to create a manual inventory snapshot.
- * Usage: /xinv snapshot <player> [reason]
+ * Usage: /ashinv snapshot <player> [reason]
  */
 class SnapshotCommand : Subcommand {
 
     override val name = "snapshot"
     override val aliases = listOf("snap")
-    override val permission = "xinventories.command.snapshot"
+    override val permission = "ashlar.inventories.command.snapshot"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-snapshot")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-snapshot")

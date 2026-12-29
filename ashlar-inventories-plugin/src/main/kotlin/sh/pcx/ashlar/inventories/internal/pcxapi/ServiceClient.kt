@@ -224,9 +224,9 @@ class ServiceClient(
          * System property that points the client at another base URL: the unit tests use
          * `http://127.0.0.1:1`, where nothing listens, so no test reaches api.pcx.sh.
          */
-        const val URL_PROPERTY = "xinventories.service.url"
+        const val URL_PROPERTY = "ashinv.service.url"
 
-        /** The plugin's id on the service. */
+        /** The plugin's id on the service: still the old one, until the service knows `ashinv`. */
         const val PLUGIN_ID = "xinventories"
 
         /** The documentation, for links in messages. */

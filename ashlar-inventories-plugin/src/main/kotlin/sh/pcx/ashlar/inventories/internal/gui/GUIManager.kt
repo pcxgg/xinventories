@@ -220,7 +220,7 @@ class GUIManager(private val plugin: PluginContext) : Listener {
     fun hasChatInput(player: Player): Boolean = chatInputHandlers.containsKey(player.uniqueId)
 
     // NOTE: We intentionally use the deprecated AsyncPlayerChatEvent rather than Paper's
-    // AsyncChatEvent. xInventories supports Spigot as well, where AsyncChatEvent does not exist;
+    // AsyncChatEvent. Ashlar Inventories supports Spigot as well, where AsyncChatEvent does not exist;
     // AsyncPlayerChatEvent is the only chat event available on both platforms and is still present
     // (deprecated) in paper-api 26.1.2.
     @Suppress("DEPRECATION")

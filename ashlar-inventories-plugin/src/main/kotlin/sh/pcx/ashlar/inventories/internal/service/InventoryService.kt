@@ -75,7 +75,7 @@ class InventoryService(
     // group they left. Taken by the switch that follows.
     private val departures = ConcurrentHashMap<UUID, Location>()
 
-    // The group each online player held before the current one, for /xinv return.
+    // The group each online player held before the current one, for /ashinv return.
     private val previousGroups = ConcurrentHashMap<UUID, String>()
 
     // Track active snapshots for online players
@@ -150,10 +150,10 @@ class InventoryService(
         const val SPAWN_RADIUS = 3.0
 
         /** Players with it keep their gamemode when they enter a group that enforces one. */
-        const val GAMEMODE_BYPASS_PERMISSION = "xinventories.gamemode.bypass"
+        const val GAMEMODE_BYPASS_PERMISSION = "ashlar.inventories.gamemode.bypass"
 
         /** Told why inventories are held while storage cannot be reached. */
-        const val ADMIN_PERMISSION = "xinventories.admin"
+        const val ADMIN_PERMISSION = "ashlar.inventories.admin"
     }
 
     // Every public entry point runs on the player's thread (their region on Folia, the main thread
@@ -1084,8 +1084,11 @@ class InventoryService(
 
     fun hasBypass(player: Player, group: String? = null): Boolean {
         // Check permission
-        if (player.hasPermission("xinventories.bypass")) return true
-        if (group != null && player.hasPermission("xinventories.bypass.$group")) return true
+        if (player.hasPermission("ashlar.inventories.bypass")) return true
+        // plugin.yml cannot alias a node with a group's name in it, so the old one is asked for here.
+        if (group != null && (player.hasPermission("ashlar.inventories.bypass.$group") ||
+                player.hasPermission("xinventories.bypass.$group"))
+        ) return true
 
         // Check runtime bypass
         val playerBypasses = bypasses[player.uniqueId] ?: return false
@@ -1474,7 +1477,7 @@ class InventoryService(
             "they joined while storage could not be reached, so what they carry is kept as it is until it is back"
     }
 
-    /** How many online players wait for storage to be loaded (for /xinv status). */
+    /** How many online players wait for storage to be loaded (for /ashinv status). */
     fun awaitingStorageCount(): Int = notLoadedOnJoin.values.count { it is NotLoaded.AwaitingStorage }
 
     /**

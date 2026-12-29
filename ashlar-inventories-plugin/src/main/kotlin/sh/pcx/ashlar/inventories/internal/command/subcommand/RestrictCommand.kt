@@ -14,18 +14,18 @@ import org.bukkit.entity.Player
  * Command for managing item restrictions.
  *
  * Usage:
- * - /xinv restrict <group> add <pattern> - Add pattern to blacklist/whitelist
- * - /xinv restrict <group> remove <pattern> - Remove pattern from list
- * - /xinv restrict <group> list - Show current restrictions
- * - /xinv restrict <group> mode <blacklist|whitelist|none> - Set restriction mode
- * - /xinv restrict <group> test - Test if held item is restricted
- * - /xinv restrict <group> strip <add|remove> <pattern> - Manage strip-on-exit patterns
+ * - /ashinv restrict <group> add <pattern> - Add pattern to blacklist/whitelist
+ * - /ashinv restrict <group> remove <pattern> - Remove pattern from list
+ * - /ashinv restrict <group> list - Show current restrictions
+ * - /ashinv restrict <group> mode <blacklist|whitelist|none> - Set restriction mode
+ * - /ashinv restrict <group> test - Test if held item is restricted
+ * - /ashinv restrict <group> strip <add|remove> <pattern> - Manage strip-on-exit patterns
  */
 class RestrictCommand : Subcommand {
 
     override val name = "restrict"
     override val aliases = listOf("restriction", "restrictions")
-    override val permission = "xinventories.command.restrict"
+    override val permission = "ashlar.inventories.command.restrict"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-restrict")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-restrict")

@@ -143,12 +143,12 @@ class MessageService(private val plugin: PluginContext) {
     }
 
     /**
-     * Sends the message [key] to every online admin (`xinventories.admin`), each in their own
+     * Sends the message [key] to every online admin (`ashlar.inventories.admin`), each in their own
      * language. Callers decide whether the notification is wanted (admin-notifications and the like).
      */
     fun alertAdmins(key: String, vararg placeholders: Pair<String, String>) {
         plugin.plugin.server.onlinePlayers
-            .filter { it.hasPermission("xinventories.admin") }
+            .filter { it.hasPermission("ashlar.inventories.admin") }
             .forEach { it.sendMessage(getWithPrefixFor(it, key, *placeholders)) }
     }
 
@@ -159,7 +159,7 @@ class MessageService(private val plugin: PluginContext) {
         if (!plugin.configManager.mainConfig.features.adminNotifications) return
 
         plugin.plugin.server.onlinePlayers
-            .filter { it.hasPermission("xinventories.admin") }
+            .filter { it.hasPermission("ashlar.inventories.admin") }
             .forEach { it.sendMessage(getFor(it, "admin-error", "message" to message)) }
     }
 
@@ -170,7 +170,7 @@ class MessageService(private val plugin: PluginContext) {
         if (!plugin.configManager.mainConfig.features.adminNotifications) return
 
         plugin.plugin.server.onlinePlayers
-            .filter { it.hasPermission("xinventories.admin") }
+            .filter { it.hasPermission("ashlar.inventories.admin") }
             .forEach { it.sendMessage(getFor(it, "admin-warning", "message" to message)) }
     }
 

@@ -7,11 +7,11 @@ import sh.pcx.ashlar.inventories.internal.platform.TaskHandle
 import sh.pcx.ashlar.inventories.internal.util.Logging
 
 /**
- * xInventories' side of the PCX service (api.pcx.sh), held together: the [client], what its
- * answers mean for admins ([notices]) and the last error for `/xinv report` ([reports]).
+ * Ashlar Inventories' side of the PCX service (api.pcx.sh), held together: the [client], what its
+ * answers mean for admins ([notices]) and the last error for `/ashinv report` ([reports]).
  *
  * [start] asks the service once (off the main thread) and again every six hours, unless every
- * part that needs the answer is switched off under `service:`. [applySettings] after /xinv reload
+ * part that needs the answer is switched off under `service:`. [applySettings] after /ashinv reload
  * starts or stops the six-hourly check to match the switches and asks at once when a part was
  * switched on. Nothing waits for an answer, nothing is disabled or changed because of one, and an
  * unreachable service changes nothing. [stop] on disable.
@@ -33,7 +33,7 @@ class PcxService(private val plugin: PluginContext, baseUrl: String = ServiceCli
 
     val reports = ErrorReports(plugin.plugin.dataFolder)
 
-    /** The `service:` settings in force. Read on every use, so /xinv reload applies at once. */
+    /** The `service:` settings in force. Read on every use, so /ashinv reload applies at once. */
     val settings: ServiceConfig get() = plugin.configManager.mainConfig.service
 
     @Volatile
@@ -43,15 +43,15 @@ class PcxService(private val plugin: PluginContext, baseUrl: String = ServiceCli
     /** The switches last put in force by [applySettings]; null before [start]. */
     private var applied: ServiceConfig? = null
 
-    /** Remembers the plugin's errors for /xinv report, asks the service, and every six hours again. */
+    /** Remembers the plugin's errors for /ashinv report, asks the service, and every six hours again. */
     fun start() {
-        // Remembers the last error for /xinv report; sends nothing.
+        // Remembers the last error for /ashinv report; sends nothing.
         plugin.plugin.logger.addHandler(reports.handler())
         applySettings()
     }
 
     /**
-     * Puts the `service:` switches in force, at start and after /xinv reload: the six-hourly check
+     * Puts the `service:` switches in force, at start and after /ashinv reload: the six-hourly check
      * runs while a part that needs it is on and is stopped otherwise, and the service is asked at
      * once when such a part is on for the first time or was just switched on.
      */
@@ -71,7 +71,7 @@ class PcxService(private val plugin: PluginContext, baseUrl: String = ServiceCli
     }
 
     /**
-     * Asks the PCX service what is new for xInventories, unless `service:` switches every part
+     * Asks the PCX service what is new for Ashlar Inventories, unless `service:` switches every part
      * that needs it off. Off the main thread; the answer is logged by [ServiceNotices] and kept
      * for admins who join.
      */

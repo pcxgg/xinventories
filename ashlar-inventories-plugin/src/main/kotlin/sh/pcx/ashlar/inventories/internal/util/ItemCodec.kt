@@ -113,7 +113,7 @@ object ItemCodec {
         if (!bridge.supportsItemBytes) {
             throw ItemFormatUnavailableException(
                 "stored in Paper's byte item format, which this server (${bridge.kind.displayName}) cannot read; " +
-                    "use a Paper server, or convert the data there with /xinv itemformat migrate bukkit"
+                    "use a Paper server, or convert the data there with /ashinv itemformat migrate bukkit"
             )
         }
         val compressed = try {

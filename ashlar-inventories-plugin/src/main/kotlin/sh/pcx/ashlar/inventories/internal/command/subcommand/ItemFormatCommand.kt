@@ -10,14 +10,14 @@ import kotlinx.coroutines.withContext
 import org.bukkit.command.CommandSender
 
 /**
- * `/xinv itemformat [status | verify | migrate [bukkit|paper-bytes]]`: the item format of the
+ * `/ashinv itemformat [status | verify | migrate [bukkit|paper-bytes]]`: the item format of the
  * stored records. `verify` reads every record and counts the formats; `migrate` backs the records
  * up and rewrites those in another format (the configured one by default).
  */
 class ItemFormatCommand : Subcommand {
 
     override val name = "itemformat"
-    override val permission = "xinventories.command.itemformat"
+    override val permission = "ashlar.inventories.command.itemformat"
     override fun usage(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "usage-itemformat").replace("{formats}", ItemFormat.entries.joinToString("|") { it.id })
     override fun description(messages: MessageService, sender: CommandSender?): String =

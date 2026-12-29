@@ -128,7 +128,7 @@ class PendingJournal(val file: File) {
         val problems = mutableListOf<String>()
         try {
             DataInputStream(BufferedInputStream(Files.newInputStream(file.toPath()))).use { input ->
-                if (input.readInt() != MAGIC) throw IOException("not an xInventories journal")
+                if (input.readInt() != MAGIC) throw IOException("not an Ashlar Inventories journal")
                 val format = input.readInt()
                 if (format < 1 || format > FORMAT) throw IOException("journal format $format is newer than this version reads")
                 if (format == 1) {

@@ -12,7 +12,7 @@ import org.bukkit.entity.Player
 class SaveCommand : Subcommand {
 
     override val name = "save"
-    override val permission = "xinventories.command.save"
+    override val permission = "ashlar.inventories.command.save"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-save")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-save")
@@ -24,7 +24,7 @@ class SaveCommand : Subcommand {
         val target: Player? = when {
             args.isNotEmpty() -> {
                 // Check permission for saving others
-                if (!sender.hasPermission("xinventories.command.save.others")) {
+                if (!sender.hasPermission("ashlar.inventories.command.save.others")) {
                     messages.send(sender, "no-permission")
                     return true
                 }
@@ -58,7 +58,7 @@ class SaveCommand : Subcommand {
     }
 
     override fun tabComplete(plugin: PluginContext, sender: CommandSender, args: Array<String>): List<String> {
-        if (args.size == 1 && sender.hasPermission("xinventories.command.save.others")) {
+        if (args.size == 1 && sender.hasPermission("ashlar.inventories.command.save.others")) {
             return Bukkit.getOnlinePlayers()
                 .map { it.name }
                 .filter { it.lowercase().startsWith(args[0].lowercase()) }

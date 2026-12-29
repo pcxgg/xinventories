@@ -11,13 +11,13 @@ import java.time.ZoneId
 
 /**
  * Command to view inventory version history.
- * Usage: /xinv history <player> [group]
+ * Usage: /ashinv history <player> [group]
  */
 class HistoryCommand : Subcommand {
 
     override val name = "history"
     override val aliases = listOf("hist", "versions")
-    override val permission = "xinventories.command.history"
+    override val permission = "ashlar.inventories.command.history"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-history")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-history")
@@ -84,7 +84,7 @@ class HistoryCommand : Subcommand {
         }
 
         messages.send(sender, "version-history-footer",
-            "restore_usage" to "/xinv restore $displayName <version-id>"
+            "restore_usage" to "/ashinv restore $displayName <version-id>"
         )
 
         return true

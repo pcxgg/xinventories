@@ -10,7 +10,7 @@ import java.util.logging.Level
 import java.util.logging.LogRecord
 
 /**
- * The two halves of `/xinv report`: remembering the plugin's last error, and holding a prepared
+ * The two halves of `/ashinv report`: remembering the plugin's last error, and holding a prepared
  * report until the admin who asked for it confirms. Nothing is sent from here and nothing is sent
  * automatically; the report is written to [PREVIEW_FILE] so the admin can read every byte that
  * will go out, and only [take] hands it to the command that sends it. Any thread.

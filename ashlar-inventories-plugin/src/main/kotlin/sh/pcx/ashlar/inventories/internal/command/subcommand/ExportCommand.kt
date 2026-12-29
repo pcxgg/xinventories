@@ -15,15 +15,15 @@ import sh.pcx.ashlar.inventories.internal.platform.sendMessage
  * Command for exporting player inventory data to JSON.
  *
  * Usage:
- * - /xinv export <player> [group] [file]
- * - /xinv export all <group> [file]
- * - /xinv export list
+ * - /ashinv export <player> [group] [file]
+ * - /ashinv export all <group> [file]
+ * - /ashinv export list
  */
 class ExportCommand : Subcommand {
 
     override val name = "export"
     override val aliases = listOf("exp")
-    override val permission = "xinventories.admin.export"
+    override val permission = "ashlar.inventories.admin.export"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-export")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-export")
@@ -105,7 +105,7 @@ class ExportCommand : Subcommand {
             }
 
             else -> {
-                // Export single player: /xinv export <player> [group] [file]
+                // Export single player: /ashinv export <player> [group] [file]
                 val playerName = args[0]
                 val groupName = args.getOrNull(1)
                 val fileName = args.getOrNull(2)

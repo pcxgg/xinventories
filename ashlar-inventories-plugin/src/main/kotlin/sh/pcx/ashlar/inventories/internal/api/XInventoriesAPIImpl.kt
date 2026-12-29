@@ -16,7 +16,7 @@ import java.util.*
 import java.util.concurrent.CompletableFuture
 
 /**
- * Implementation of the public xInventories API.
+ * Implementation of the public Ashlar Inventories API.
  */
 class XInventoriesAPIImpl(private val plugin: PluginContext) : XInventoriesAPI {
 

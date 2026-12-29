@@ -13,14 +13,14 @@ import sh.pcx.ashlar.inventories.internal.storage.LoadResult
 
 /**
  * A player's own inventories (`self-service` in config.yml):
- * - `/xinv mine view <group>`: look at what they have stored in another group (read-only menu).
- * - `/xinv mine death`: get back what they lost at their last death (see [DeathRestoreService]).
+ * - `/ashinv mine view <group>`: look at what they have stored in another group (read-only menu).
+ * - `/ashinv mine death`: get back what they lost at their last death (see [DeathRestoreService]).
  */
 class MineCommand : Subcommand {
 
     override val name = "mine"
     override val aliases = listOf("my")
-    override val permission = "xinventories.command.mine"
+    override val permission = "ashlar.inventories.command.mine"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-mine")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-mine")

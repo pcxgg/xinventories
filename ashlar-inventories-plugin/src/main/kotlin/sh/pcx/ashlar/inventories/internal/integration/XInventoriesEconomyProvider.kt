@@ -12,7 +12,7 @@ import org.bukkit.OfflinePlayer
 import org.bukkit.plugin.ServicePriority
 
 /**
- * Vault Economy provider implementation for xInventories.
+ * Vault Economy provider implementation for Ashlar Inventories.
  * Routes economy operations to the group whose inventory the player holds.
  *
  * This provider registers with Bukkit's ServiceManager and intercepts all Vault
@@ -43,7 +43,7 @@ class XInventoriesEconomyProvider(
                 ServicePriority.High
             )
             registered = true
-            Logging.info("Registered xInventories as Vault economy provider")
+            Logging.info("Registered Ashlar Inventories as Vault economy provider")
         } catch (e: Exception) {
             Logging.error("Failed to register economy provider", e)
         }
@@ -58,7 +58,7 @@ class XInventoriesEconomyProvider(
         try {
             Bukkit.getServicesManager().unregister(Economy::class.java, this)
             registered = false
-            Logging.info("Unregistered xInventories economy provider")
+            Logging.info("Unregistered Ashlar Inventories economy provider")
         } catch (e: Exception) {
             Logging.error("Failed to unregister economy provider", e)
         }
@@ -129,7 +129,7 @@ class XInventoriesEconomyProvider(
 
     override fun isEnabled(): Boolean = economyService.isEnabled()
 
-    override fun getName(): String = "xInventories"
+    override fun getName(): String = "Ashlar Inventories"
 
     override fun hasBankSupport(): Boolean = false // No bank support for now
 
@@ -303,7 +303,7 @@ class XInventoriesEconomyProvider(
         return EconomyResponse(
             0.0, 0.0,
             EconomyResponse.ResponseType.NOT_IMPLEMENTED,
-            "xInventories does not support banks"
+            "Ashlar Inventories does not support banks"
         )
     }
 
@@ -311,7 +311,7 @@ class XInventoriesEconomyProvider(
         return EconomyResponse(
             0.0, 0.0,
             EconomyResponse.ResponseType.NOT_IMPLEMENTED,
-            "xInventories does not support banks"
+            "Ashlar Inventories does not support banks"
         )
     }
 
@@ -319,7 +319,7 @@ class XInventoriesEconomyProvider(
         return EconomyResponse(
             0.0, 0.0,
             EconomyResponse.ResponseType.NOT_IMPLEMENTED,
-            "xInventories does not support banks"
+            "Ashlar Inventories does not support banks"
         )
     }
 
@@ -327,7 +327,7 @@ class XInventoriesEconomyProvider(
         return EconomyResponse(
             0.0, 0.0,
             EconomyResponse.ResponseType.NOT_IMPLEMENTED,
-            "xInventories does not support banks"
+            "Ashlar Inventories does not support banks"
         )
     }
 
@@ -335,7 +335,7 @@ class XInventoriesEconomyProvider(
         return EconomyResponse(
             0.0, 0.0,
             EconomyResponse.ResponseType.NOT_IMPLEMENTED,
-            "xInventories does not support banks"
+            "Ashlar Inventories does not support banks"
         )
     }
 
@@ -343,7 +343,7 @@ class XInventoriesEconomyProvider(
         return EconomyResponse(
             0.0, 0.0,
             EconomyResponse.ResponseType.NOT_IMPLEMENTED,
-            "xInventories does not support banks"
+            "Ashlar Inventories does not support banks"
         )
     }
 
@@ -351,7 +351,7 @@ class XInventoriesEconomyProvider(
         return EconomyResponse(
             0.0, 0.0,
             EconomyResponse.ResponseType.NOT_IMPLEMENTED,
-            "xInventories does not support banks"
+            "Ashlar Inventories does not support banks"
         )
     }
 
@@ -360,7 +360,7 @@ class XInventoriesEconomyProvider(
         return EconomyResponse(
             0.0, 0.0,
             EconomyResponse.ResponseType.NOT_IMPLEMENTED,
-            "xInventories does not support banks"
+            "Ashlar Inventories does not support banks"
         )
     }
 
@@ -368,7 +368,7 @@ class XInventoriesEconomyProvider(
         return EconomyResponse(
             0.0, 0.0,
             EconomyResponse.ResponseType.NOT_IMPLEMENTED,
-            "xInventories does not support banks"
+            "Ashlar Inventories does not support banks"
         )
     }
 
@@ -377,7 +377,7 @@ class XInventoriesEconomyProvider(
         return EconomyResponse(
             0.0, 0.0,
             EconomyResponse.ResponseType.NOT_IMPLEMENTED,
-            "xInventories does not support banks"
+            "Ashlar Inventories does not support banks"
         )
     }
 
@@ -385,7 +385,7 @@ class XInventoriesEconomyProvider(
         return EconomyResponse(
             0.0, 0.0,
             EconomyResponse.ResponseType.NOT_IMPLEMENTED,
-            "xInventories does not support banks"
+            "Ashlar Inventories does not support banks"
         )
     }
 

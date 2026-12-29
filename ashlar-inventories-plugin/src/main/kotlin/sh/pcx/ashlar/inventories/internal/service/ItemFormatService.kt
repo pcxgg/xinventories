@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * The item format records are written in (`storage.item-format`), and converting the records
  * already stored: once at startup after the setting changed (`storage.migrate-item-format`), or on
- * demand with `/xinv itemformat migrate`. Both copy the stored records first.
+ * demand with `/ashinv itemformat migrate`. Both copy the stored records first.
  *
  * Only player data records are converted. Inventory versions and death records keep the format they
  * were written in; both formats are read everywhere the byte format can be read.
@@ -239,7 +239,7 @@ class ItemFormatService(
     private fun writeState(format: ItemFormat, report: MigrationReport?) {
         val yaml = YamlConfiguration()
         yaml.options().setHeader(
-            listOf("Written by xInventories: the item format the stored records were last converted to.")
+            listOf("Written by Ashlar Inventories: the item format the stored records were last converted to.")
         )
         yaml.set("format", format.id)
         yaml.set("completed", Instant.now().toString())

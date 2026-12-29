@@ -9,7 +9,7 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
 /**
- * Main API interface for xInventories.
+ * Main API interface for Ashlar Inventories.
  * Access via [XInventoriesProvider.get].
  */
 interface XInventoriesAPI {

@@ -15,19 +15,9 @@ import sh.pcx.ashlar.inventories.internal.service.ServiceManager
 import sh.pcx.ashlar.inventories.internal.util.AsyncStorageDispatcher
 
 /**
- * Interface providing access to plugin resources and services.
- *
- * This interface abstracts the plugin context, allowing components to work
- * with both the traditional [XInventories] plugin class and the new
- * [XInventoriesBootstrap] loaded through the dependency loader.
- *
- * All managers and services should depend on this interface rather than
- * concrete plugin classes for flexibility.
- *
- * Note: This interface deliberately avoids properties like `server`, `dataFolder`,
- * `logger`, `description`, `config`, and `isEnabled` to prevent conflicts with
- * JavaPlugin's final methods when implemented by classes that extend JavaPlugin.
- * Use `plugin.server`, `plugin.dataFolder`, etc. instead.
+ * What the services, menus and commands of 1.x get of the plugin: its managers, threads and
+ * coroutines. Given by [AshlarInventoriesBody]. A slice that moves its part onto Mortar's modules
+ * takes what it needs from there and leaves this interface alone.
  */
 interface PluginContext : CoroutineScope {
 
@@ -108,4 +98,12 @@ interface PluginContext : CoroutineScope {
      * @return true if reload was successful
      */
     fun reload(): Boolean
+
+    /**
+     * The class loader with the JDBC driver of the feature set [feature] (`mariadb`, `postgresql`),
+     * fetched first when it is not there yet. Blocking: never on a server thread.
+     *
+     * @throws java.io.IOException when it cannot be fetched
+     */
+    fun driverLoader(feature: String): ClassLoader
 }

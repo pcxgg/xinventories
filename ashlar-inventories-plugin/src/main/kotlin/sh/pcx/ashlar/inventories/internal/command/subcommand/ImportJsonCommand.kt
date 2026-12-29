@@ -11,15 +11,15 @@ import sh.pcx.ashlar.inventories.internal.platform.sendMessage
  * Command for importing player inventory data from JSON.
  *
  * Usage:
- * - /xinv importjson <player> <file> [group] [--overwrite]
- * - /xinv importjson validate <file>
- * - /xinv importjson bulk <file> [group] [--overwrite]
+ * - /ashinv importjson <player> <file> [group] [--overwrite]
+ * - /ashinv importjson validate <file>
+ * - /ashinv importjson bulk <file> [group] [--overwrite]
  */
 class ImportJsonCommand : Subcommand {
 
     override val name = "importjson"
     override val aliases = listOf("impjson", "jsonimport")
-    override val permission = "xinventories.admin.import"
+    override val permission = "ashlar.inventories.admin.import"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-importjson")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-importjson")
@@ -138,7 +138,7 @@ class ImportJsonCommand : Subcommand {
             }
 
             else -> {
-                // Import single player: /xinv importjson <player> <file> [group] [--overwrite]
+                // Import single player: /ashinv importjson <player> <file> [group] [--overwrite]
                 if (args.size < 2) {
                     messages.send(sender, "invalid-syntax", "usage" to messages.getRawFor(sender, "usage-importjson-player"))
                     return true

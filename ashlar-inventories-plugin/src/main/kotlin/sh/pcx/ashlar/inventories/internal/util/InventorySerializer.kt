@@ -3,7 +3,6 @@ package sh.pcx.ashlar.inventories.internal.util
 import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.inventory.ItemStack
 import org.bukkit.util.io.BukkitObjectOutputStream
-import org.yaml.snakeyaml.external.biz.base64Coder.Base64Coder
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
@@ -24,7 +23,7 @@ object InventorySerializer {
                         dataOutput.writeObject(item)
                     }
                 }
-                Base64Coder.encodeLines(outputStream.toByteArray())
+                Base64Lines.encode(outputStream.toByteArray())
             }
         } catch (e: Exception) {
             Logging.error("Failed to serialize items", e)
@@ -39,7 +38,7 @@ object InventorySerializer {
         if (data.isBlank()) return emptyArray()
 
         return try {
-            val bytes = Base64Coder.decodeLines(data)
+            val bytes = Base64Lines.decode(data)
             ByteArrayInputStream(bytes).use { inputStream ->
                 SafeObjectInput.bukkitInput(inputStream).use { dataInput ->
                     val size = dataInput.readInt()
@@ -85,7 +84,7 @@ object InventorySerializer {
                 BukkitObjectOutputStream(outputStream).use { dataOutput ->
                     dataOutput.writeObject(item)
                 }
-                Base64Coder.encodeLines(outputStream.toByteArray())
+                Base64Lines.encode(outputStream.toByteArray())
             }
         } catch (e: Exception) {
             if (strict) throw IllegalStateException("Failed to serialize item ${item.type}", e)
@@ -109,7 +108,7 @@ object InventorySerializer {
                 unreadable?.let { throw it }
                 return item
             }
-            val bytes = Base64Coder.decodeLines(data)
+            val bytes = Base64Lines.decode(data)
             ByteArrayInputStream(bytes).use { inputStream ->
                 SafeObjectInput.bukkitInput(inputStream).use { dataInput ->
                     dataInput.readObject() as? ItemStack
@@ -145,7 +144,7 @@ object InventorySerializer {
                         dataOutput.writeObject(item)
                     }
                 }
-                Base64Coder.encodeLines(outputStream.toByteArray())
+                Base64Lines.encode(outputStream.toByteArray())
             }
         } catch (e: Exception) {
             if (strict) throw IllegalStateException("Failed to serialize inventory", e)
@@ -173,7 +172,7 @@ object InventorySerializer {
             if (ItemCodec.isBytes(data)) {
                 return ItemCodec.decode(data) { e -> onUnreadable?.invoke(e) }
             }
-            val bytes = Base64Coder.decodeLines(data)
+            val bytes = Base64Lines.decode(data)
             ByteArrayInputStream(bytes).use { inputStream ->
                 SafeObjectInput.bukkitInput(inputStream).use { dataInput ->
                     val size = dataInput.readInt()

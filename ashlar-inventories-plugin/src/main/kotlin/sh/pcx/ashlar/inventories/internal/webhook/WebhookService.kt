@@ -7,7 +7,7 @@ import sh.pcx.ashlar.inventories.internal.service.DupeDetection
 
 /**
  * Turns audit entries and anti-dupe detections into Discord messages (`webhooks` in config.yml).
- * Reads the settings on every call, so /xinv reload applies at once. Any thread; never blocks.
+ * Reads the settings on every call, so /ashinv reload applies at once. Any thread; never blocks.
  */
 class WebhookService(
     private val plugin: PluginContext,

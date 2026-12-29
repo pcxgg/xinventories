@@ -14,9 +14,9 @@ import sh.pcx.ashlar.inventories.internal.platform.sendMessage
  * Command for managing per-group economy balances.
  *
  * Usage:
- * - /xinv balance <player> [group] - View balance
- * - /xinv balance <player> set <group> <amount> - Set balance
- * - /xinv balance <player> transfer <from> <to> <amount> - Transfer between groups
+ * - /ashinv balance <player> [group] - View balance
+ * - /ashinv balance <player> set <group> <amount> - Set balance
+ * - /ashinv balance <player> transfer <from> <to> <amount> - Transfer between groups
  */
 class BalanceCommand(
     private val economyService: EconomyService,
@@ -25,7 +25,7 @@ class BalanceCommand(
 
     override val name = "balance"
     override val aliases = listOf("bal", "money")
-    override val permission = "xinventories.command.balance"
+    override val permission = "ashlar.inventories.command.balance"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-balance")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-balance")
@@ -157,7 +157,7 @@ class BalanceCommand(
         args: Array<String>,
         messages: sh.pcx.ashlar.inventories.internal.service.MessageService
     ): Boolean {
-        if (!sender.hasPermission("xinventories.command.balance.set")) {
+        if (!sender.hasPermission("ashlar.inventories.command.balance.set")) {
             messages.send(sender, "no-permission")
             return true
         }
@@ -178,7 +178,7 @@ class BalanceCommand(
         args: Array<String>,
         messages: sh.pcx.ashlar.inventories.internal.service.MessageService
     ): Boolean {
-        if (!sender.hasPermission("xinventories.command.balance.set")) {
+        if (!sender.hasPermission("ashlar.inventories.command.balance.set")) {
             messages.send(sender, "no-permission")
             return true
         }
@@ -215,7 +215,7 @@ class BalanceCommand(
         args: Array<String>,
         messages: sh.pcx.ashlar.inventories.internal.service.MessageService
     ): Boolean {
-        if (!sender.hasPermission("xinventories.command.balance.transfer")) {
+        if (!sender.hasPermission("ashlar.inventories.command.balance.transfer")) {
             messages.send(sender, "no-permission")
             return true
         }
@@ -236,7 +236,7 @@ class BalanceCommand(
         args: Array<String>,
         messages: sh.pcx.ashlar.inventories.internal.service.MessageService
     ): Boolean {
-        if (!sender.hasPermission("xinventories.command.balance.transfer")) {
+        if (!sender.hasPermission("ashlar.inventories.command.balance.transfer")) {
             messages.send(sender, "no-permission")
             return true
         }

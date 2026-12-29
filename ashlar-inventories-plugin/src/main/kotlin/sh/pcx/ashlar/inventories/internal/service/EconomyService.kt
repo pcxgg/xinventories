@@ -126,7 +126,7 @@ class EconomyService(
                     Logging.info("Found existing Vault economy provider: ${vaultBridge?.getProviderName()}")
                 } else {
                     vaultBridge = null
-                    Logging.info("No existing Vault economy provider found - xInventories will provide economy")
+                    Logging.info("No existing Vault economy provider found - Ashlar Inventories will provide economy")
                 }
             } catch (e: Exception) {
                 vaultBridge = null
@@ -538,7 +538,7 @@ class EconomyService(
     /**
      * Whether [group] keeps a balance of its own: `economy.separate-by-group` is on and the group
      * does not set `separate-economy: false`. A group without one uses the server's economy plugin
-     * balance (the provider xInventories wraps), shared with every other such group, as all groups
+     * balance (the provider Ashlar Inventories wraps), shared with every other such group, as all groups
      * do when `separate-by-group` is off. A name that is not a group keeps its own balance.
      */
     private fun hasOwnBalance(group: String): Boolean {

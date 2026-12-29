@@ -15,15 +15,15 @@ import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Command to lock player inventories.
- * Usage: /xinv lock <player> [reason] [duration]
- *        /xinv lock list
- *        /xinv lock status <player>
+ * Usage: /ashinv lock <player> [reason] [duration]
+ *        /ashinv lock list
+ *        /ashinv lock status <player>
  */
 class LockCommand : Subcommand {
 
     override val name = "lock"
     override val aliases = listOf("freeze")
-    override val permission = "xinventories.command.lock"
+    override val permission = "ashlar.inventories.command.lock"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-lock")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-lock")
@@ -107,7 +107,7 @@ class LockCommand : Subcommand {
             }
 
             else -> {
-                // Lock a player: /xinv lock <player> [reason] [duration]
+                // Lock a player: /ashinv lock <player> [reason] [duration]
                 val targetName = args[0]
                 val target = PlayerLookup.find(plugin, targetName)
 

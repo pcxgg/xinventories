@@ -92,7 +92,7 @@ class StorageService(
         LOST
     }
 
-    /** What /xinv status shows about the connection. */
+    /** What /ashinv status shows about the connection. */
     data class ConnectionStatus(
         val availability: Availability,
         val type: StorageType,
@@ -191,7 +191,7 @@ class StorageService(
         availabilityListeners += listener
     }
 
-    /** The connection state for /xinv status. */
+    /** The connection state for /ashinv status. */
     fun connectionStatus(): ConnectionStatus = ConnectionStatus(
         availability = availability,
         type = activeType,
@@ -216,7 +216,7 @@ class StorageService(
 
     /**
      * [e]'s message as a reason inside a sentence ("Could not connect to MYSQL storage: <reason>.
-     * xInventories is ..."): without its own final full stop, so the sentence has one.
+     * Ashlar Inventories is ..."): without its own final full stop, so the sentence has one.
      */
     private fun reasonOf(e: Exception): String =
         (e.message?.trim()?.trimEnd('.')?.takeIf { it.isNotEmpty() }) ?: e.javaClass.simpleName
@@ -259,7 +259,7 @@ class StorageService(
             lastConnectionError = reason
         }
         Logging.severe(
-            "Lost the connection to $activeType storage ($reason). xInventories is in protected mode: " +
+            "Lost the connection to $activeType storage ($reason). Ashlar Inventories is in protected mode: " +
                 "inventories are not switched or loaded, saves are kept in ${PendingJournal.FILE_NAME}, and the " +
                 "connection is retried in the background."
         )
@@ -404,7 +404,7 @@ class StorageService(
                 unavailableSince = clock()
             }
             Logging.severe(
-                "Could not connect to ${config.storage.type} storage: $lastConnectionError. xInventories is " +
+                "Could not connect to ${config.storage.type} storage: $lastConnectionError. Ashlar Inventories is " +
                     "running in protected mode: players keep what they carry, inventories are not switched, " +
                     "loaded or saved over, and the connection is retried in the background " +
                     "(first in ${reconnectDelayMillis(0) / 1000} s)."
@@ -562,7 +562,7 @@ class StorageService(
 
     /**
      * Switches to the backend in the (reloaded) configuration when it differs from the running one,
-     * e.g. after `/xinv convert yaml sqlite` and changing `storage.type`. Pending cache writes are
+     * e.g. after `/ashinv convert yaml sqlite` and changing `storage.type`. Pending cache writes are
      * flushed to the old backend first and the cache is dropped, so later reads come from the new
      * one. If the new backend cannot be initialized the running one is kept and the error rethrown.
      *

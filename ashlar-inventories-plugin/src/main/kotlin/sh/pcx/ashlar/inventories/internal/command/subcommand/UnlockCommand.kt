@@ -12,13 +12,13 @@ import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Command to unlock player inventories.
- * Usage: /xinv unlock <player>
+ * Usage: /ashinv unlock <player>
  */
 class UnlockCommand : Subcommand {
 
     override val name = "unlock"
     override val aliases = listOf("unfreeze")
-    override val permission = "xinventories.command.lock"
+    override val permission = "ashlar.inventories.command.lock"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-unlock")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-unlock")

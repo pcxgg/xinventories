@@ -82,7 +82,7 @@ object AttributeCompat {
                 throw IllegalStateException(
                     "Could not find attribute: tried '$newName' and '$oldName'. " +
                     "This may indicate an incompatible server version. " +
-                    "xInventories requires Paper 1.20.5 or newer."
+                    "Ashlar Inventories requires Paper 1.20.5 or newer."
                 )
         }
     }

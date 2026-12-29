@@ -74,14 +74,9 @@ class HuskSyncImportSource internal constructor(
     internal data class Settings(val database: ImportDatabase, val usersTable: String, val userDataTable: String)
 
     internal fun settings(): Settings? {
-        plugin.plugin.config.getConfigurationSection("import-sources.husksync")?.let { section ->
-            ImportDatabase.from(section)?.let { database ->
-                return Settings(
-                    database,
-                    section.getString("users-table", "husksync_users")!!,
-                    section.getString("user-data-table", "husksync_user_data")!!
-                )
-            }
+        val sources = plugin.configManager.mainConfig.importSources
+        ImportDatabase.from(sources.husksync)?.let { database ->
+            return Settings(database, sources.husksyncUsersTable, sources.husksyncUserDataTable)
         }
         val file = File(plugin.plugin.dataFolder.parentFile, "HuskSync/config.yml")
         if (!file.isFile) return null

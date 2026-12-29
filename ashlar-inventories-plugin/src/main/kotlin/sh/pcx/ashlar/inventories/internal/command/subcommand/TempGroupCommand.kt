@@ -21,7 +21,7 @@ class TempGroupCommand : Subcommand {
 
     override val name = "tempgroup"
     override val aliases = listOf("tg", "tempg")
-    override val permission = "xinventories.admin.tempgroup"
+    override val permission = "ashlar.inventories.admin.tempgroup"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-tempgroup")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-tempgroup")
@@ -58,7 +58,7 @@ class TempGroupCommand : Subcommand {
     ) {
         val messages = plugin.serviceManager.messageService
 
-        // /xinv tempgroup assign <player> <group> <duration>
+        // /ashinv tempgroup assign <player> <group> <duration>
         if (args.size < 4) {
             messages.send(sender, "invalid-syntax",
                 "usage" to messages.getRawFor(sender, "usage-tempgroup-assign")
@@ -121,7 +121,7 @@ class TempGroupCommand : Subcommand {
     ) {
         val messages = plugin.serviceManager.messageService
 
-        // /xinv tempgroup remove <player>
+        // /ashinv tempgroup remove <player>
         if (args.size < 2) {
             messages.send(sender, "invalid-syntax",
                 "usage" to messages.getRawFor(sender, "usage-tempgroup-remove")
@@ -165,7 +165,7 @@ class TempGroupCommand : Subcommand {
     ) {
         val messages = plugin.serviceManager.messageService
 
-        // /xinv tempgroup list [player]
+        // /ashinv tempgroup list [player]
         if (args.size >= 2) {
             // Show specific player
             val playerName = args[1]
@@ -217,7 +217,7 @@ class TempGroupCommand : Subcommand {
     ) {
         val messages = plugin.serviceManager.messageService
 
-        // /xinv tempgroup extend <player> <duration>
+        // /ashinv tempgroup extend <player> <duration>
         if (args.size < 3) {
             messages.send(sender, "invalid-syntax",
                 "usage" to messages.getRawFor(sender, "usage-tempgroup-extend")
@@ -274,7 +274,7 @@ class TempGroupCommand : Subcommand {
     ) {
         val messages = plugin.serviceManager.messageService
 
-        // /xinv tempgroup info <player>
+        // /ashinv tempgroup info <player>
         if (args.size < 2) {
             messages.send(sender, "invalid-syntax",
                 "usage" to messages.getRawFor(sender, "usage-tempgroup-info")

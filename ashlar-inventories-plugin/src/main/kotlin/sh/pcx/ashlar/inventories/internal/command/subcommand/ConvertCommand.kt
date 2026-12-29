@@ -13,7 +13,7 @@ class ConvertCommand : Subcommand {
 
     override val name = "convert"
     override val aliases = listOf("migrate")
-    override val permission = "xinventories.command.convert"
+    override val permission = "ashlar.inventories.command.convert"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-convert")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-convert")

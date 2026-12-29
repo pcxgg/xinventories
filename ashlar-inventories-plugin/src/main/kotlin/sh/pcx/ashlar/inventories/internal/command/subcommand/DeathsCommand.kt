@@ -11,13 +11,13 @@ import java.time.ZoneId
 
 /**
  * Command to view and restore death inventories.
- * Usage: /xinv deaths <player> [restore|view] [death-id]
+ * Usage: /ashinv deaths <player> [restore|view] [death-id]
  */
 class DeathsCommand : Subcommand {
 
     override val name = "deaths"
     override val aliases = listOf("death")
-    override val permission = "xinventories.command.deaths"
+    override val permission = "ashlar.inventories.command.deaths"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-deaths")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-deaths")
@@ -55,7 +55,7 @@ class DeathsCommand : Subcommand {
 
         when (action) {
             "restore" -> {
-                if (!sender.hasPermission("xinventories.command.deaths.restore")) {
+                if (!sender.hasPermission("ashlar.inventories.command.deaths.restore")) {
                     messages.send(sender, "no-permission")
                     return true
                 }
@@ -170,8 +170,8 @@ class DeathsCommand : Subcommand {
                 }
 
                 messages.send(sender, "death-history-footer",
-                    "restore_usage" to "/xinv deaths $displayName restore <death-id>",
-                    "view_usage" to "/xinv deaths $displayName view <death-id>"
+                    "restore_usage" to "/ashinv deaths $displayName restore <death-id>",
+                    "view_usage" to "/ashinv deaths $displayName view <death-id>"
                 )
             }
         }

@@ -2,10 +2,15 @@ package sh.pcx.ashlar.inventories.internal.command
 
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.command.subcommand.*
-import org.bukkit.command.PluginCommand
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
+import org.bukkit.command.CommandSender
+import org.bukkit.entity.Player
+import sh.pcx.ashlar.inventories.internal.storage.StorageUnavailableException
+import sh.pcx.ashlar.inventories.internal.util.Logging
 
 /**
- * Manages command registration and subcommands.
+ * The subcommands of 1.x by name; [InventoriesCommand] is the command itself.
  */
 class CommandManager(private val plugin: PluginContext) {
 
@@ -74,16 +79,6 @@ class CommandManager(private val plugin: PluginContext) {
         registerSubcommand(ChangelogCommand())
         registerSubcommand(LanguageCommand())
         registerSubcommand(ReportCommand())
-
-        // Register main command executor
-        val command: PluginCommand? = plugin.plugin.getCommand("xinventories")
-        if (command != null) {
-            val executor = XInventoriesCommand(plugin, this)
-            command.setExecutor(executor)
-            command.tabCompleter = executor
-        } else {
-            plugin.plugin.logger.severe("Failed to register /xinventories command!")
-        }
     }
 
     private fun registerSubcommand(subcommand: Subcommand) {
@@ -107,5 +102,44 @@ class CommandManager(private val plugin: PluginContext) {
     fun shutdown() {
         subcommands.clear()
         aliases.clear()
+    }
+
+    /**
+     * Runs the subcommand [name] for [sender], who has its permission, and tells them when it
+     * fails. Starts on the sender's thread.
+     */
+    suspend fun run(name: String, sender: CommandSender, args: Array<String>) {
+        val messages = plugin.serviceManager.messageService
+        val subcommand = getSubcommand(name)?.takeIf { it.isEnabled(plugin) }
+            ?: return messages.send(sender, "unknown-command", "command" to name)
+        // Player-only subcommands cast the sender to Player, so console and command blocks stop here.
+        if (subcommand.playerOnly && sender !is Player) return messages.send(sender, "player-only")
+        try {
+            // On the sender's thread or, for one that leaves meanwhile, the global one, as in 1.x.
+            withContext(plugin.dispatcherForSender(sender)) { subcommand.execute(plugin, sender, args) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: StorageUnavailableException) {
+            // Protected mode: say so, rather than "no data" or a generic error.
+            messages.send(sender, "storage-unavailable-command", "reason" to plugin.serviceManager.storageService.unavailableReason())
+        } catch (e: Exception) {
+            Logging.error("/ashinv $name failed", e)
+            messages.send(sender, "command-error")
+        }
+    }
+
+    /** What can follow in the last of [args]. */
+    fun complete(name: String, sender: CommandSender, args: Array<String>): List<String> =
+        getSubcommand(name)?.takeIf { it.isEnabled(plugin) }?.tabComplete(plugin, sender, args) ?: emptyList()
+
+    companion object {
+        private val spaces = Regex(" +")
+
+        /** The words of a command line after the subcommand. */
+        fun words(line: String?): Array<String> =
+            line?.trim()?.takeIf { it.isNotEmpty() }?.split(spaces)?.toTypedArray() ?: emptyArray()
+
+        /** The words typed so far; the last one, still being typed, may be empty. */
+        fun typedWords(typed: String): Array<String> = typed.trimStart().split(spaces).toTypedArray()
     }
 }

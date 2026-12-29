@@ -14,15 +14,15 @@ import sh.pcx.ashlar.inventories.internal.platform.sendMessage
  * Command for merging inventories between groups.
  *
  * Usage:
- * - /xinv merge <player> <source-group> <target-group> [strategy] [--preview]
- * - /xinv merge confirm
- * - /xinv merge cancel
+ * - /ashinv merge <player> <source-group> <target-group> [strategy] [--preview]
+ * - /ashinv merge confirm
+ * - /ashinv merge cancel
  */
 class MergeCommand : Subcommand {
 
     override val name = "merge"
     override val aliases = listOf("combine")
-    override val permission = "xinventories.admin.merge"
+    override val permission = "ashlar.inventories.admin.merge"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-merge")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-merge")

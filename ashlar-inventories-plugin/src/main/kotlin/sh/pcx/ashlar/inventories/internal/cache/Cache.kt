@@ -3,7 +3,7 @@ package sh.pcx.ashlar.inventories.internal.cache
 import sh.pcx.ashlar.inventories.api.model.CacheStatistics
 
 /**
- * Generic cache interface for xInventories.
+ * Generic cache interface for Ashlar Inventories.
  */
 interface Cache<K, V> {
 

@@ -18,19 +18,19 @@ import sh.pcx.ashlar.inventories.internal.service.SyncService
  * Command for viewing sync status and managing network synchronization.
  *
  * Usage:
- *   /xinv sync status - Show sync status and connected servers
- *   /xinv sync servers - List all connected servers
- *   /xinv sync locks - Show active locks
- *   /xinv sync lock <player> - Check lock status for a player
- *   /xinv sync unlock <player> - Force unlock a player (admin)
- *   /xinv sync invalidate <player> - Invalidate cache for a player
- *   /xinv sync stats - Show sync statistics
+ *   /ashinv sync status - Show sync status and connected servers
+ *   /ashinv sync servers - List all connected servers
+ *   /ashinv sync locks - Show active locks
+ *   /ashinv sync lock <player> - Check lock status for a player
+ *   /ashinv sync unlock <player> - Force unlock a player (admin)
+ *   /ashinv sync invalidate <player> - Invalidate cache for a player
+ *   /ashinv sync stats - Show sync statistics
  */
 class SyncCommand : Subcommand {
 
     override val name = "sync"
     override val aliases = listOf("network")
-    override val permission = "xinventories.command.sync"
+    override val permission = "ashlar.inventories.command.sync"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-sync")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-sync")
@@ -174,7 +174,7 @@ class SyncCommand : Subcommand {
     }
 
     private suspend fun forceUnlock(messages: MessageService, sender: CommandSender, plugin: PluginContext, playerName: String?) {
-        if (!sender.hasPermission("xinventories.command.sync.unlock")) {
+        if (!sender.hasPermission("ashlar.inventories.command.sync.unlock")) {
             messages.sendRaw(sender, "sync-unlock-no-permission")
             return
         }

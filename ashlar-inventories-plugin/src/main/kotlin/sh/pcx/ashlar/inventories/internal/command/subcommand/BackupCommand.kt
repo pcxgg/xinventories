@@ -14,7 +14,7 @@ class BackupCommand : Subcommand {
 
     override val name = "backup"
     override val aliases = listOf("backups")
-    override val permission = "xinventories.command.backup"
+    override val permission = "ashlar.inventories.command.backup"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-backup")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-backup")

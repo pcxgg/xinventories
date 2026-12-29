@@ -8,13 +8,13 @@ import sh.pcx.ashlar.inventories.internal.service.InventoryService.ReturnResult
 
 /**
  * Teleports a player back to their last location in another group (save-location).
- * Usage: /xinv return [group]; without a group, the group they were in before the current one.
+ * Usage: /ashinv return [group]; without a group, the group they were in before the current one.
  */
 class ReturnCommand : Subcommand {
 
     override val name = "return"
     override val aliases = listOf("back")
-    override val permission = "xinventories.command.return"
+    override val permission = "ashlar.inventories.command.return"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-return")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-return")

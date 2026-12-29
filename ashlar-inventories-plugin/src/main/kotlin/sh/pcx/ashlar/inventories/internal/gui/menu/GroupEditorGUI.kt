@@ -139,7 +139,7 @@ class GroupEditorGUI(
             .lore(messages.lines("gui-groupedit-item-restrictions-lore"))
             .onClick { event ->
                 val player = event.whoClicked as Player
-                if (player.hasPermission("xinventories.command.restrict")) {
+                if (player.hasPermission("ashlar.inventories.command.restrict")) {
                     ItemRestrictionsGUI(plugin, groupName).open(player)
                 } else {
                     messages.sendRaw(player, "gui-groupedit-no-permission-restrictions")

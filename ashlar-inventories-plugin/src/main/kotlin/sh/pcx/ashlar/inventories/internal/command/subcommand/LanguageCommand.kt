@@ -13,7 +13,7 @@ import sh.pcx.ashlar.inventories.internal.pcxapi.ServiceClient
 import java.util.Locale
 
 /**
- * `/xinv language download <code>`: fetches a translation of the messages from the PCX service,
+ * `/ashinv language download <code>`: fetches a translation of the messages from the PCX service,
  * checks it against its SHA-256 and saves it as `messages_<code>.yml`, the code in lower case with
  * an underscore (`pt-BR` -> `messages_pt_br.yml`; an edited copy is backed up first), and removes
  * another file for the same language (`messages_pt-br.yml`), even when the file is already current. Nothing changes until the admin sets `language` or reloads. Behind
@@ -22,7 +22,7 @@ import java.util.Locale
 class LanguageCommand : Subcommand {
 
     override val name = "language"
-    override val permission = "xinventories.language"
+    override val permission = "ashlar.inventories.language"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-language")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-language")

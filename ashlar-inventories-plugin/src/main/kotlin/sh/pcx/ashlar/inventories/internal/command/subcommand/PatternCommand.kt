@@ -12,7 +12,7 @@ class PatternCommand : Subcommand {
 
     override val name = "pattern"
     override val aliases = listOf("patterns", "p")
-    override val permission = "xinventories.command.pattern"
+    override val permission = "ashlar.inventories.command.pattern"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-pattern")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-pattern")

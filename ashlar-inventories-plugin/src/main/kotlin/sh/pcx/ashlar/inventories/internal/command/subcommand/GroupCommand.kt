@@ -11,7 +11,7 @@ class GroupCommand : Subcommand {
 
     override val name = "group"
     override val aliases = listOf("groups", "g")
-    override val permission = "xinventories.command.group"
+    override val permission = "ashlar.inventories.command.group"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-group")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-group")

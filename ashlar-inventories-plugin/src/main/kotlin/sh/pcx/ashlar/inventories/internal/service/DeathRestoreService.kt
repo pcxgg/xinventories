@@ -17,7 +17,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Lets players get back what they lost at their last death (`/xinv mine death`,
+ * Lets players get back what they lost at their last death (`/ashinv mine death`,
  * `self-service.death-restore`), without duplicating anything.
  *
  * A restore gives back only what was dropped and is still lost: at the death, each dropped stack
@@ -67,6 +67,9 @@ class DeathRestoreService(
     private val restoredTokens = ConcurrentHashMap<String, Long>()
 
     val markKey = NamespacedKey(plugin.plugin, "death_drop")
+
+    /** The same mark as xInventories 1.x wrote it: read and removed, never written. */
+    private val oldMarkKey = NamespacedKey("xinventories", "death_drop")
 
     private val config get() = plugin.configManager.mainConfig.selfService
 
@@ -149,7 +152,7 @@ class DeathRestoreService(
             val stack = inventory.getItem(slot) ?: continue
             if (markOf(stack) == null) continue
             val meta = stack.itemMeta ?: continue
-            meta.persistentDataContainer.remove(markKey)
+            removeMark(meta)
             stack.itemMeta = meta
             inventory.setItem(slot, stack)
         }
@@ -167,7 +170,7 @@ class DeathRestoreService(
                 val stack = equipment.getItem(slot)
                 if (markOf(stack) == null) continue
                 val meta = stack.itemMeta ?: continue
-                meta.persistentDataContainer.remove(markKey)
+                removeMark(meta)
                 stack.itemMeta = meta
                 equipment.setItem(slot, stack)
             } catch (e: IllegalArgumentException) {
@@ -178,10 +181,16 @@ class DeathRestoreService(
 
     private fun markOf(stack: ItemStack): String? {
         if (stack.type.isAir || !stack.hasItemMeta()) return null
-        return stack.itemMeta?.persistentDataContainer?.get(markKey, PersistentDataType.STRING)
+        val data = stack.itemMeta?.persistentDataContainer ?: return null
+        return data.get(markKey, PersistentDataType.STRING) ?: data.get(oldMarkKey, PersistentDataType.STRING)
     }
 
-    /** `/xinv mine death` for [player]. On the player's thread. */
+    private fun removeMark(meta: org.bukkit.inventory.meta.ItemMeta) {
+        meta.persistentDataContainer.remove(markKey)
+        meta.persistentDataContainer.remove(oldMarkKey)
+    }
+
+    /** `/ashinv mine death` for [player]. On the player's thread. */
     fun restore(player: Player): Outcome {
         val cfg = config
         if (!cfg.deathRestoreEnabled) return Outcome(Result.DISABLED)
@@ -256,7 +265,7 @@ class DeathRestoreService(
     }
 
     companion object {
-        const val PERMISSION = "xinventories.command.mine.death"
+        const val PERMISSION = "ashlar.inventories.command.mine.death"
 
         /** How long marked stacks of a restored death stay blocked (30 days). */
         const val RESTORED_RETENTION_MS = 30L * 24 * 60 * 60 * 1000

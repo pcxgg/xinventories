@@ -12,7 +12,7 @@ class WorldCommand : Subcommand {
 
     override val name = "world"
     override val aliases = listOf("worlds", "w")
-    override val permission = "xinventories.command.world"
+    override val permission = "ashlar.inventories.command.world"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-world")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-world")

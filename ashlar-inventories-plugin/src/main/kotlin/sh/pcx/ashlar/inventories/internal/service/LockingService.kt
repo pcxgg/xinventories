@@ -256,7 +256,7 @@ class LockingService(
      */
     fun canBypass(player: Player): Boolean {
         if (!config.allowAdminBypass) return false
-        return player.hasPermission("xinventories.lock.bypass")
+        return player.hasPermission("ashlar.inventories.lock.bypass")
     }
 
     /**

@@ -325,7 +325,7 @@ class MergeService(
                 mergedData = null,
                 conflicts = emptyList(),
                 overflowItems = emptyList(),
-                message = "No pending merge found. Use /xinv merge to start a new merge.",
+                message = "No pending merge found. Use /ashinv merge to start a new merge.",
                 messageKey = "merge-msg-no-pending"
             )
 

@@ -12,17 +12,17 @@ import sh.pcx.ashlar.inventories.internal.platform.sendMessage
  * Command for importing data from other inventory plugins.
  *
  * Usage:
- * - /xinv import detect - Detect importable plugins
- * - /xinv import preview <plugin> - Preview import (dry run)
- * - /xinv import <plugin> [--confirm] - Execute import
- * - /xinv import mapping <plugin> - Show/edit group mapping (also /xinv import <plugin> mapping)
- * - /xinv import report - Show the last import report
+ * - /ashinv import detect - Detect importable plugins
+ * - /ashinv import preview <plugin> - Preview import (dry run)
+ * - /ashinv import <plugin> [--confirm] - Execute import
+ * - /ashinv import mapping <plugin> - Show/edit group mapping (also /ashinv import <plugin> mapping)
+ * - /ashinv import report - Show the last import report
  */
 class ImportCommand(private val importService: ImportService) : Subcommand {
 
     override val name = "import"
     override val aliases = emptyList<String>()
-    override val permission = "xinventories.command.import"
+    override val permission = "ashlar.inventories.command.import"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-import")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-import")

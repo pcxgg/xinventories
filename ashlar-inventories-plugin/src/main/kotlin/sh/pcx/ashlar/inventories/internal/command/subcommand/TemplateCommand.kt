@@ -15,19 +15,19 @@ import java.time.format.DateTimeFormatter
  * Command for managing inventory templates.
  *
  * Usage:
- * - /xinv template list - List all templates
- * - /xinv template view <name> - View template details
- * - /xinv template create <name> [from-player] - Create a template
- * - /xinv template apply <name> <player> - Apply template to a player
- * - /xinv template delete <name> - Delete a template
- * - /xinv template edit <name> - Edit template (opens GUI)
- * - /xinv template reload - Reload templates from disk
+ * - /ashinv template list - List all templates
+ * - /ashinv template view <name> - View template details
+ * - /ashinv template create <name> [from-player] - Create a template
+ * - /ashinv template apply <name> <player> - Apply template to a player
+ * - /ashinv template delete <name> - Delete a template
+ * - /ashinv template edit <name> - Edit template (opens GUI)
+ * - /ashinv template reload - Reload templates from disk
  */
 class TemplateCommand : Subcommand {
 
     override val name = "template"
     override val aliases = listOf("templates", "tmpl")
-    override val permission = "xinventories.command.template"
+    override val permission = "ashlar.inventories.command.template"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-template")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-template")
@@ -114,7 +114,7 @@ class TemplateCommand : Subcommand {
             }
 
             "create" -> {
-                if (!sender.hasPermission("xinventories.command.template.create")) {
+                if (!sender.hasPermission("ashlar.inventories.command.template.create")) {
                     messages.send(sender, "no-permission")
                     return true
                 }
@@ -167,7 +167,7 @@ class TemplateCommand : Subcommand {
             }
 
             "apply" -> {
-                if (!sender.hasPermission("xinventories.command.template.apply")) {
+                if (!sender.hasPermission("ashlar.inventories.command.template.apply")) {
                     messages.send(sender, "no-permission")
                     return true
                 }
@@ -222,7 +222,7 @@ class TemplateCommand : Subcommand {
             }
 
             "delete" -> {
-                if (!sender.hasPermission("xinventories.command.template.delete")) {
+                if (!sender.hasPermission("ashlar.inventories.command.template.delete")) {
                     messages.send(sender, "no-permission")
                     return true
                 }
@@ -249,7 +249,7 @@ class TemplateCommand : Subcommand {
             }
 
             "edit" -> {
-                if (!sender.hasPermission("xinventories.command.template.edit")) {
+                if (!sender.hasPermission("ashlar.inventories.command.template.edit")) {
                     messages.send(sender, "no-permission")
                     return true
                 }
@@ -276,7 +276,7 @@ class TemplateCommand : Subcommand {
             }
 
             "reload" -> {
-                if (!sender.hasPermission("xinventories.command.template.reload")) {
+                if (!sender.hasPermission("ashlar.inventories.command.template.reload")) {
                     messages.send(sender, "no-permission")
                     return true
                 }

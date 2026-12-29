@@ -54,14 +54,9 @@ class MpdbImportSource internal constructor(
     )
 
     internal fun settings(): Settings? {
-        val section = plugin.plugin.config.getConfigurationSection("import-sources.mpdb") ?: return null
-        val database = ImportDatabase.from(section) ?: return null
-        return Settings(
-            database,
-            section.getString("inventory-table", "mpdb_inventory")!!,
-            section.getString("ender-chest-table", "mpdb_enderchest")!!,
-            section.getString("experience-table", "mpdb_experience")!!
-        )
+        val sources = plugin.configManager.mainConfig.importSources
+        val database = ImportDatabase.from(sources.mpdb) ?: return null
+        return Settings(database, sources.mpdbInventoryTable, sources.mpdbEnderChestTable, sources.mpdbExperienceTable)
     }
 
     override val isAvailable: Boolean

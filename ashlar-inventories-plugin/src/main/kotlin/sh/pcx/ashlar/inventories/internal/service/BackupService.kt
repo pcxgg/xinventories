@@ -94,7 +94,7 @@ class BackupService(
                 var entryCount = 0
 
                 val yamlContent = StringBuilder()
-                yamlContent.appendLine("# xInventories Backup")
+                yamlContent.appendLine("# Ashlar Inventories Backup")
                 yamlContent.appendLine("# Created: $timestamp")
                 yamlContent.appendLine("# Storage Type: ${storageService.storageType}")
                 yamlContent.appendLine("backup-info:")

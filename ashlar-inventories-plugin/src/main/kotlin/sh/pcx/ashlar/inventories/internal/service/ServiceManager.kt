@@ -140,7 +140,7 @@ class ServiceManager(
 
         // Initialize services in dependency order
 
-        // PCX service first, so /xinv report remembers errors from the rest of start-up. Asks
+        // PCX service first, so /ashinv report remembers errors from the rest of start-up. Asks
         // api.pcx.sh off the main thread; nothing here waits for an answer.
         pcxService = sh.pcx.ashlar.inventories.internal.pcxapi.PcxService(plugin)
         pcxService.start()
@@ -291,7 +291,7 @@ class ServiceManager(
         temporaryGroupService.initialize()
         Logging.debug { "TemporaryGroupService initialized" }
 
-        // Self-service death restores (/xinv mine death)
+        // Self-service death restores (/ashinv mine death)
         deathRestoreService = DeathRestoreService(plugin)
         deathRestoreService.initialize()
 
@@ -331,7 +331,7 @@ class ServiceManager(
     /** Runs [send] for every online admin, when admin notifications are on. */
     private fun tellAdmins(send: (org.bukkit.entity.Player) -> Unit) {
         if (!plugin.configManager.mainConfig.features.adminNotifications) return
-        plugin.plugin.server.onlinePlayers.filter { it.hasPermission("xinventories.admin") }.forEach(send)
+        plugin.plugin.server.onlinePlayers.filter { it.hasPermission("ashlar.inventories.admin") }.forEach(send)
     }
 
     /**
@@ -652,7 +652,7 @@ class ServiceManager(
         expirationService.reload()
 
         // New records use a changed storage.item-format at once; stored ones are converted at the
-        // next start or with /xinv itemformat migrate.
+        // next start or with /ashinv itemformat migrate.
         if (::itemFormatService.isInitialized) itemFormatService.applyConfig()
 
         // Storage backend changes are applied by ReloadCommand through

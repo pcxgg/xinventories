@@ -87,19 +87,19 @@ class ExpirationService(
      * Loads configuration from the plugin config.
      */
     private fun loadConfig() {
-        val mainConfig = plugin.plugin.config
+        val settings = plugin.configManager.mainConfig.expiration
 
         config = ExpirationConfig(
-            enabled = mainConfig.getBoolean("expiration.enabled", false),
-            inactivityDays = mainConfig.getInt("expiration.inactivity-days", 90),
-            excludePermission = mainConfig.getString("expiration.exclude-permission", "xinventories.expiration.exempt")!!,
-            backupBeforeDelete = mainConfig.getBoolean("expiration.backup-before-delete", true),
-            schedule = mainConfig.getString("expiration.schedule", "0 4 * * 0")!!
+            enabled = settings.enabled,
+            inactivityDays = settings.inactivityDays,
+            excludePermission = settings.excludePermission,
+            backupBeforeDelete = settings.backupBeforeDelete,
+            schedule = settings.schedule
         )
 
         // Load excluded UUIDs from config
         excludedPlayers.clear()
-        mainConfig.getStringList("expiration.excluded-players").forEach { uuidStr ->
+        settings.excludedPlayers.forEach { uuidStr ->
             try {
                 excludedPlayers.add(UUID.fromString(uuidStr))
             } catch (e: Exception) {
@@ -200,8 +200,7 @@ class ExpirationService(
      * Saves the excluded players list to config.
      */
     private fun saveExcludedPlayers() {
-        plugin.plugin.config.set("expiration.excluded-players", excludedPlayers.map { it.toString() })
-        plugin.configManager.saveBukkitConfig()
+        plugin.configManager.saveExcludedPlayers(excludedPlayers.map { it.toString() }.sorted())
     }
 
     /**
@@ -419,7 +418,7 @@ data class ExpirationConfig(
     val inactivityDays: Int = 90,
 
     /** Permission that exempts players from expiration */
-    val excludePermission: String = "xinventories.expiration.exempt",
+    val excludePermission: String = "ashlar.inventories.expiration.exempt",
 
     /** Whether to backup before deleting */
     val backupBeforeDelete: Boolean = true,

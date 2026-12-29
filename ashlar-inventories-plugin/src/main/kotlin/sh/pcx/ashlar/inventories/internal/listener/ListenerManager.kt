@@ -74,8 +74,8 @@ class ListenerManager(private val context: PluginContext) {
     fun unregisterAll() {
         if (!registered) return
 
-        // Unregister all handlers for this plugin
-        HandlerList.unregisterAll(context.plugin)
+        // Only these: Mortar's own listeners stop with their modules.
+        listeners.forEach { HandlerList.unregisterAll(it) }
         watcher?.stopAll()
         watcher = null
         proxyHandoff?.let {

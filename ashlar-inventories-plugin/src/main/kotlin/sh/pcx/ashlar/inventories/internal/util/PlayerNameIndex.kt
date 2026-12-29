@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap
  * The plugin's own index of player names, in memory, so a name can be turned into a UUID on any
  * thread without touching the disk or the network.
  *
- * It is filled from the player names stored with xInventories' records when storage starts (read
+ * It is filled from the player names stored with Ashlar Inventories' records when storage starts (read
  * in the background), from every save, and from every join. The records are where it is kept: a
  * player's name is stored with each of their saves. A name used by several players maps to the one
  * seen most recently.

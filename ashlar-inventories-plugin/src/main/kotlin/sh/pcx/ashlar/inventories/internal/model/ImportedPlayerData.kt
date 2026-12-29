@@ -154,9 +154,9 @@ data class ImportedPlayerData(
 ) {
 
     /**
-     * Converts this imported data to xInventories PlayerData format.
+     * Converts this imported data to Ashlar Inventories PlayerData format.
      *
-     * @param targetGroup The xInventories group to assign to
+     * @param targetGroup The Ashlar Inventories group to assign to
      * @return Converted PlayerData ready for storage
      */
     fun toPlayerData(targetGroup: String): PlayerData {

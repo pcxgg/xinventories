@@ -11,13 +11,13 @@ import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Command to show which group a player is in and why.
- * Usage: /xinv whoami
+ * Usage: /ashinv whoami
  */
 class WhoamiCommand : Subcommand {
 
     override val name = "whoami"
     override val aliases = listOf("who", "me")
-    override val permission = "xinventories.command"
+    override val permission = "ashlar.inventories.command"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-whoami")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-whoami")

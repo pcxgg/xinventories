@@ -10,14 +10,14 @@ import org.bukkit.entity.Player
  * Command for resetting player inventory to template.
  *
  * Usage:
- * - /xinv reset - Reset own inventory to current group's template
- * - /xinv reset [group] - Reset own inventory to specified group's template
+ * - /ashinv reset - Reset own inventory to current group's template
+ * - /ashinv reset [group] - Reset own inventory to specified group's template
  */
 class ResetCommand : Subcommand {
 
     override val name = "reset"
     override val aliases = listOf("resetinv", "resetinventory")
-    override val permission = "xinventories.reset"
+    override val permission = "ashlar.inventories.reset"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-reset")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-reset")

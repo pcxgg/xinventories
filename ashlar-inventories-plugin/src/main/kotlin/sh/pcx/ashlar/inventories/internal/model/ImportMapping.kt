@@ -1,7 +1,7 @@
 package sh.pcx.ashlar.inventories.internal.model
 
 /**
- * Configuration for mapping source plugin groups to xInventories groups.
+ * Configuration for mapping source plugin groups to Ashlar Inventories groups.
  * Used during the import process to control how data is migrated.
  */
 data class ImportMapping(
@@ -11,7 +11,7 @@ data class ImportMapping(
     val source: String,
 
     /**
-     * Map of source group name to xInventories group name.
+     * Map of source group name to Ashlar Inventories group name.
      */
     val groupMappings: Map<String, String>,
 
@@ -21,7 +21,7 @@ data class ImportMapping(
     val options: ImportOptions = ImportOptions()
 ) {
     /**
-     * Gets the target xInventories group for a source group.
+     * Gets the target Ashlar Inventories group for a source group.
      * Returns the source group name if no mapping is defined.
      */
     fun getTargetGroup(sourceGroup: String): String {
@@ -77,7 +77,7 @@ data class ImportMapping(
  */
 data class ImportOptions(
     /**
-     * Whether to overwrite existing xInventories data for players.
+     * Whether to overwrite existing Ashlar Inventories data for players.
      * If false, players with existing data will be skipped.
      */
     val overwriteExisting: Boolean = false,

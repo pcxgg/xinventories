@@ -14,7 +14,7 @@ import org.bukkit.entity.Player
 class DebugCommand : Subcommand {
 
     override val name = "debug"
-    override val permission = "xinventories.command.debug"
+    override val permission = "ashlar.inventories.command.debug"
     override fun usage(messages: MessageService, sender: CommandSender?): String = messages.getRawFor(sender, "usage-debug")
     override fun description(messages: MessageService, sender: CommandSender?): String =
         messages.getRawFor(sender, "description-debug")
@@ -120,7 +120,7 @@ class DebugCommand : Subcommand {
 
         when (config.storage.type) {
             sh.pcx.ashlar.inventories.api.model.StorageType.YAML -> {
-                messages.sendRaw(sender, "debug-location", "path" to "plugins/xInventories/data/players/")
+                messages.sendRaw(sender, "debug-location", "path" to "plugins/Ashlar-Inventories/data/players/")
             }
             sh.pcx.ashlar.inventories.api.model.StorageType.SQLITE -> {
                 messages.sendRaw(sender, "debug-file", "file" to config.storage.sqlite.file)

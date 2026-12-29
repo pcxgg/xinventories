@@ -13,16 +13,16 @@ import sh.pcx.ashlar.inventories.internal.util.Logging
 /**
  * Integration with LuckPerms for context-based permissions.
  *
- * Exposes the current xInventories group as a LuckPerms context,
+ * Exposes the current Ashlar Inventories group as a LuckPerms context,
  * allowing permission nodes to be applied conditionally based on
  * which inventory group a player is currently in.
  *
- * Context key: `xinventories:group`
+ * Context key: `ashinv:group` (and `xinventories:group`, its name until 2.0)
  * Context value: current group name (e.g., "survival", "creative")
  *
  * Usage in LuckPerms:
  * ```
- * /lp user <player> permission set some.permission true xinventories:group=creative
+ * /lp user <player> permission set some.permission true ashinv:group=creative
  * ```
  */
 class LuckPermsHook(private val plugin: PluginContext) {
@@ -33,9 +33,12 @@ class LuckPermsHook(private val plugin: PluginContext) {
 
     companion object {
         /**
-         * The context key used for the xInventories group.
+         * The context key used for the Ashlar Inventories group.
          */
-        const val CONTEXT_KEY = "xinventories:group"
+        const val CONTEXT_KEY = "ashinv:group"
+
+        /** The key of xInventories 1.x, given as well until 3.0: permissions are set with it. */
+        const val OLD_CONTEXT_KEY = "xinventories:group"
     }
 
     /**
@@ -125,7 +128,7 @@ class LuckPermsHook(private val plugin: PluginContext) {
     fun getLuckPerms(): LuckPerms? = luckPerms
 
     /**
-     * Context calculator that provides the current xInventories group as a context.
+     * Context calculator that provides the current Ashlar Inventories group as a context.
      */
     private class XInventoriesContextCalculator(
         private val plugin: PluginContext
@@ -138,6 +141,7 @@ class LuckPermsHook(private val plugin: PluginContext) {
                     ?: plugin.serviceManager.groupService.getGroupForWorld(target.world).name
 
                 consumer.accept(CONTEXT_KEY, currentGroup)
+                consumer.accept(OLD_CONTEXT_KEY, currentGroup)
             } catch (e: Exception) {
                 Logging.debug { "Error calculating context for ${target.name}: ${e.message}" }
             }
@@ -149,6 +153,7 @@ class LuckPermsHook(private val plugin: PluginContext) {
                 val builder = ImmutableContextSet.builder()
                 plugin.serviceManager.groupService.getAllGroups().forEach { group ->
                     builder.add(CONTEXT_KEY, group.name)
+                    builder.add(OLD_CONTEXT_KEY, group.name)
                 }
                 builder.build()
             } catch (e: Exception) {

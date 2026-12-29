@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * What the PCX service's answer means for this server's admins: the update notice, the
  * announcements, and the compatibility and unsafe-version warnings. [handle] turns each answer
- * into console lines; [forJoin] into the messages a player with `xinventories.notify` is sent on
+ * into console lines; [forJoin] into the messages a player with `ashlar.inventories.notify` is sent on
  * join. Each part follows its switch under `service:`.
  *
  * - The update notice and the two warnings are logged once per server start (the check repeats
@@ -74,7 +74,7 @@ class ServiceNotices(
     fun handle(answer: PluginInfo) {
         info = answer
         val on = settings()
-        val name = answer.name ?: "xInventories"
+        val name = answer.name ?: "Ashlar Inventories"
         if (on.updatesOn) {
             if (answer.newerThan(running)) {
                 once("update:${answer.latest}") {
@@ -125,7 +125,7 @@ class ServiceNotices(
         }
     }
 
-    /** What a player with `xinventories.notify` is told on join. Any thread. */
+    /** What a player with `ashlar.inventories.notify` is told on join. Any thread. */
     fun forJoin(player: UUID): List<Notice> {
         val answer = info ?: return emptyList()
         val on = settings()

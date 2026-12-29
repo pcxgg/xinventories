@@ -1,0 +1,159 @@
+# Permissions of the code that no @Sub names, and every xinventories.* node of 1.x, which grants its
+# successor until 3.0. Tab-separated: permission, name, default, description, children.
+permission	ashlar.inventories.admin	op	Full admin access (does not include bypass)	ashlar.inventories.command,ashlar.inventories.command.*,ashlar.inventories.admin.*,ashlar.inventories.notify,ashlar.inventories.changelog,ashlar.inventories.language,ashlar.inventories.report,ashlar.inventories.gui,ashlar.inventories.admin.audit,ashlar.inventories.admin.audit.export,ashlar.inventories.admin.bulk,ashlar.inventories.admin.compare,ashlar.inventories.admin.deaths,ashlar.inventories.admin.edit,ashlar.inventories.admin.expiration,ashlar.inventories.admin.export,ashlar.inventories.admin.groups,ashlar.inventories.admin.import,ashlar.inventories.admin.merge,ashlar.inventories.admin.search,ashlar.inventories.admin.stats,ashlar.inventories.admin.tempgroup,ashlar.inventories.admin.templates,ashlar.inventories.admin.versions,ashlar.inventories.command.backup,ashlar.inventories.command.balance,ashlar.inventories.command.balance.set,ashlar.inventories.command.balance.transfer,ashlar.inventories.command.cache,ashlar.inventories.command.convert,ashlar.inventories.command.deaths,ashlar.inventories.command.deaths.restore,ashlar.inventories.command.debug,ashlar.inventories.command.group,ashlar.inventories.command.gui,ashlar.inventories.command.history,ashlar.inventories.command.import,ashlar.inventories.command.itemformat,ashlar.inventories.command.load,ashlar.inventories.command.lock,ashlar.inventories.command.mine,ashlar.inventories.command.mine.death,ashlar.inventories.command.pattern,ashlar.inventories.command.reload,ashlar.inventories.command.restore,ashlar.inventories.command.restrict,ashlar.inventories.command.return,ashlar.inventories.command.save,ashlar.inventories.command.save.others,ashlar.inventories.command.snapshot,ashlar.inventories.command.status,ashlar.inventories.command.sync,ashlar.inventories.command.sync.unlock,ashlar.inventories.command.template,ashlar.inventories.command.template.apply,ashlar.inventories.command.template.create,ashlar.inventories.command.template.delete,ashlar.inventories.command.template.edit,ashlar.inventories.command.template.reload,ashlar.inventories.command.vault,ashlar.inventories.command.vault.others,ashlar.inventories.command.world,ashlar.inventories.expiration.exempt,ashlar.inventories.reset,ashlar.admin.config,ashlar.admin.status,ashinv.admin
+permission	ashlar.inventories.command.*	op	Every /ashinv command	ashlar.inventories.command.reload,ashlar.inventories.command.save,ashlar.inventories.command.save.others,ashlar.inventories.command.load,ashlar.inventories.command.group,ashlar.inventories.command.world,ashlar.inventories.command.pattern,ashlar.inventories.command.cache,ashlar.inventories.command.backup,ashlar.inventories.command.convert,ashlar.inventories.command.itemformat,ashlar.inventories.command.return,ashlar.inventories.command.mine,ashlar.inventories.command.mine.death,ashlar.inventories.command.debug,ashlar.inventories.command.status,ashlar.inventories.command.balance,ashlar.inventories.command.balance.set,ashlar.inventories.command.balance.transfer,ashlar.inventories.command.import,ashlar.inventories.command.sync,ashlar.inventories.command.sync.unlock,ashlar.inventories.command.history,ashlar.inventories.command.restore,ashlar.inventories.command.snapshot,ashlar.inventories.command.deaths,ashlar.inventories.command.deaths.restore,ashlar.inventories.command.template,ashlar.inventories.command.template.create,ashlar.inventories.command.template.apply,ashlar.inventories.command.template.delete,ashlar.inventories.command.template.edit,ashlar.inventories.command.template.reload,ashlar.inventories.command.restrict,ashlar.inventories.command.lock,ashlar.inventories.command.gui,ashlar.inventories.command.vault,ashlar.inventories.command.vault.others
+permission	ashlar.inventories.admin.*	op	Every admin tool (audit, bulk, stats, import/export, merge, expiration, temporary groups, GUI sections)	ashlar.inventories.admin.audit,ashlar.inventories.admin.audit.export,ashlar.inventories.admin.bulk,ashlar.inventories.admin.stats,ashlar.inventories.admin.import,ashlar.inventories.admin.export,ashlar.inventories.admin.merge,ashlar.inventories.admin.expiration,ashlar.inventories.admin.tempgroup,ashlar.inventories.admin.templates,ashlar.inventories.admin.groups,ashlar.inventories.admin.search,ashlar.inventories.admin.edit,ashlar.inventories.admin.versions,ashlar.inventories.admin.deaths,ashlar.inventories.admin.compare
+permission	ashlar.inventories.admin.audit	op	View the audit log (/ashinv audit)	
+permission	ashlar.inventories.admin.audit.export	op	Export the audit log	
+permission	ashlar.inventories.admin.bulk	op	Bulk operations on a group (/ashinv bulk, GUI)	
+permission	ashlar.inventories.admin.stats	op	Plugin statistics (/ashinv stats)	
+permission	ashlar.inventories.admin.import	op	Import inventories from JSON (/ashinv importjson)	
+permission	ashlar.inventories.admin.export	op	Export inventories to JSON (/ashinv export)	
+permission	ashlar.inventories.admin.merge	op	Merge two groups' inventories (/ashinv merge)	
+permission	ashlar.inventories.admin.expiration	op	Data expiration (/ashinv expiration)	
+permission	ashlar.inventories.admin.tempgroup	op	Temporary group assignments (/ashinv tempgroup)	
+permission	ashlar.inventories.admin.templates	op	GUI template manager	
+permission	ashlar.inventories.admin.groups	op	GUI group browser	
+permission	ashlar.inventories.admin.search	op	GUI inventory search	
+permission	ashlar.inventories.admin.edit	op	GUI inventory editor	
+permission	ashlar.inventories.admin.versions	op	GUI version browser	
+permission	ashlar.inventories.admin.deaths	op	GUI death records	
+permission	ashlar.inventories.admin.compare	op	GUI inventory comparison	
+permission	ashlar.inventories.command.gui	op	Open the admin GUI (/ashinv gui)	
+permission	ashlar.inventories.command.vault	op	View and claim your confiscated items (/ashinv vault)	
+permission	ashlar.inventories.command.vault.others	op	View other players' confiscated items	
+permission	ashlar.inventories.command.template.reload	op	Reload templates from disk	
+permission	ashlar.inventories.expiration.exempt	op	Never expire this player's stored data	
+permission	ashlar.inventories.notify	op	Told on join about a newer Ashlar Inventories release, announcements and known problems	ashinv.notify
+permission	ashlar.inventories.changelog	op	/ashinv changelog	
+permission	ashlar.inventories.language	op	/ashinv language download (writes a messages file)	
+permission	ashlar.inventories.report	op	/ashinv report (sends an error report after a confirm)	
+permission	ashlar.inventories.command	true	Use base command	
+permission	ashlar.inventories.command.reload	op	Reload configuration	
+permission	ashlar.inventories.command.save	op	Force save inventories	
+permission	ashlar.inventories.command.save.others	op	Save other players	
+permission	ashlar.inventories.command.load	op	Force load inventories	
+permission	ashlar.inventories.command.group	op	Manage groups	
+permission	ashlar.inventories.command.world	op	Manage world assignments	
+permission	ashlar.inventories.command.pattern	op	Manage patterns	
+permission	ashlar.inventories.command.cache	op	Manage cache	
+permission	ashlar.inventories.command.backup	op	Manage backups	
+permission	ashlar.inventories.command.convert	op	Convert from other plugins	
+permission	ashlar.inventories.command.itemformat	op	Show, verify and convert the item format of stored inventories	
+permission	ashlar.inventories.command.debug	op	Debug commands	
+permission	ashlar.inventories.command.return	op	Teleport back to your last location in another group (/ashinv return)	
+permission	ashlar.inventories.command.mine	false	Look at your own inventories in other groups (/ashinv mine view; self-service.view)	
+permission	ashlar.inventories.command.mine.death	false	Get back what you lost at your last death (/ashinv mine death; self-service.death-restore)	
+permission	ashlar.inventories.command.balance	op	View economy balances	
+permission	ashlar.inventories.command.balance.set	op	Set economy balances	
+permission	ashlar.inventories.command.balance.transfer	op	Transfer balances between groups	
+permission	ashlar.inventories.command.import	op	Import from other plugins	
+permission	ashlar.inventories.command.status	op	See whether storage can be reached (/ashinv status)	
+permission	ashlar.inventories.command.sync	op	View sync status	
+permission	ashlar.inventories.command.sync.unlock	op	Force unlock player data	
+permission	ashlar.inventories.command.history	op	View inventory history	
+permission	ashlar.inventories.command.restore	op	Restore inventory versions	
+permission	ashlar.inventories.command.snapshot	op	Create manual snapshots	
+permission	ashlar.inventories.command.deaths	op	View death records	
+permission	ashlar.inventories.command.deaths.restore	op	Restore death inventories	
+permission	ashlar.inventories.command.template	op	Manage templates	
+permission	ashlar.inventories.command.template.create	op	Create templates	
+permission	ashlar.inventories.command.template.apply	op	Apply templates to players	
+permission	ashlar.inventories.command.template.delete	op	Delete templates	
+permission	ashlar.inventories.command.template.edit	op	Edit templates	
+permission	ashlar.inventories.command.restrict	op	Manage item restrictions	
+permission	ashlar.inventories.reset	true	Reset own inventory to template	
+permission	ashlar.inventories.command.lock	op	Lock and unlock player inventories	
+permission	ashlar.inventories.lock.bypass	false	Bypass inventory locks (given to nobody by default, operators included)	
+permission	ashlar.inventories.gamemode.bypass	false	Keep your gamemode when entering a group that enforces one (enforce-gamemode)	
+permission	ashlar.inventories.gui	op	Old name of ashlar.inventories.command.gui; grants it	ashlar.inventories.command.gui
+permission	ashlar.inventories.bypass	false	Bypass all inventory separation	
+permission	ashlar.inventories.bypass.*	false	Bypass specific groups	
+permission	ashlar.inventories.*	false	Everything, the bypasses included	ashlar.inventories.admin,ashlar.inventories.admin.audit,ashlar.inventories.admin.audit.export,ashlar.inventories.admin.bulk,ashlar.inventories.admin.stats,ashlar.inventories.admin.import,ashlar.inventories.admin.export,ashlar.inventories.admin.merge,ashlar.inventories.admin.expiration,ashlar.inventories.admin.tempgroup,ashlar.inventories.admin.templates,ashlar.inventories.admin.groups,ashlar.inventories.admin.search,ashlar.inventories.admin.edit,ashlar.inventories.admin.versions,ashlar.inventories.admin.deaths,ashlar.inventories.admin.compare,ashlar.inventories.command.gui,ashlar.inventories.command.vault,ashlar.inventories.command.vault.others,ashlar.inventories.command.template.reload,ashlar.inventories.expiration.exempt,ashlar.inventories.notify,ashlar.inventories.changelog,ashlar.inventories.language,ashlar.inventories.report,ashlar.inventories.command,ashlar.inventories.command.reload,ashlar.inventories.command.save,ashlar.inventories.command.save.others,ashlar.inventories.command.load,ashlar.inventories.command.group,ashlar.inventories.command.world,ashlar.inventories.command.pattern,ashlar.inventories.command.cache,ashlar.inventories.command.backup,ashlar.inventories.command.convert,ashlar.inventories.command.itemformat,ashlar.inventories.command.debug,ashlar.inventories.command.return,ashlar.inventories.command.mine,ashlar.inventories.command.mine.death,ashlar.inventories.command.balance,ashlar.inventories.command.balance.set,ashlar.inventories.command.balance.transfer,ashlar.inventories.command.import,ashlar.inventories.command.status,ashlar.inventories.command.sync,ashlar.inventories.command.sync.unlock,ashlar.inventories.command.history,ashlar.inventories.command.restore,ashlar.inventories.command.snapshot,ashlar.inventories.command.deaths,ashlar.inventories.command.deaths.restore,ashlar.inventories.command.template,ashlar.inventories.command.template.create,ashlar.inventories.command.template.apply,ashlar.inventories.command.template.delete,ashlar.inventories.command.template.edit,ashlar.inventories.command.restrict,ashlar.inventories.reset,ashlar.inventories.command.lock,ashlar.inventories.lock.bypass,ashlar.inventories.gamemode.bypass,ashlar.inventories.gui,ashlar.inventories.bypass
+
+permission	xinventories.admin	false	Old name of ashlar.inventories.admin	ashlar.inventories.admin
+permission	xinventories.command.*	false	Old name of ashlar.inventories.command.*	ashlar.inventories.command.*
+permission	xinventories.admin.*	false	Old name of ashlar.inventories.admin.*	ashlar.inventories.admin.*
+permission	xinventories.admin.audit	false	Old name of ashlar.inventories.admin.audit	ashlar.inventories.admin.audit
+permission	xinventories.admin.audit.export	false	Old name of ashlar.inventories.admin.audit.export	ashlar.inventories.admin.audit.export
+permission	xinventories.admin.bulk	false	Old name of ashlar.inventories.admin.bulk	ashlar.inventories.admin.bulk
+permission	xinventories.admin.stats	false	Old name of ashlar.inventories.admin.stats	ashlar.inventories.admin.stats
+permission	xinventories.admin.import	false	Old name of ashlar.inventories.admin.import	ashlar.inventories.admin.import
+permission	xinventories.admin.export	false	Old name of ashlar.inventories.admin.export	ashlar.inventories.admin.export
+permission	xinventories.admin.merge	false	Old name of ashlar.inventories.admin.merge	ashlar.inventories.admin.merge
+permission	xinventories.admin.expiration	false	Old name of ashlar.inventories.admin.expiration	ashlar.inventories.admin.expiration
+permission	xinventories.admin.tempgroup	false	Old name of ashlar.inventories.admin.tempgroup	ashlar.inventories.admin.tempgroup
+permission	xinventories.admin.templates	false	Old name of ashlar.inventories.admin.templates	ashlar.inventories.admin.templates
+permission	xinventories.admin.groups	false	Old name of ashlar.inventories.admin.groups	ashlar.inventories.admin.groups
+permission	xinventories.admin.search	false	Old name of ashlar.inventories.admin.search	ashlar.inventories.admin.search
+permission	xinventories.admin.edit	false	Old name of ashlar.inventories.admin.edit	ashlar.inventories.admin.edit
+permission	xinventories.admin.versions	false	Old name of ashlar.inventories.admin.versions	ashlar.inventories.admin.versions
+permission	xinventories.admin.deaths	false	Old name of ashlar.inventories.admin.deaths	ashlar.inventories.admin.deaths
+permission	xinventories.admin.compare	false	Old name of ashlar.inventories.admin.compare	ashlar.inventories.admin.compare
+permission	xinventories.command.gui	false	Old name of ashlar.inventories.command.gui	ashlar.inventories.command.gui
+permission	xinventories.command.vault	false	Old name of ashlar.inventories.command.vault	ashlar.inventories.command.vault
+permission	xinventories.command.vault.others	false	Old name of ashlar.inventories.command.vault.others	ashlar.inventories.command.vault.others
+permission	xinventories.command.template.reload	false	Old name of ashlar.inventories.command.template.reload	ashlar.inventories.command.template.reload
+permission	xinventories.expiration.exempt	false	Old name of ashlar.inventories.expiration.exempt	ashlar.inventories.expiration.exempt
+permission	xinventories.notify	false	Old name of ashlar.inventories.notify	ashlar.inventories.notify
+permission	xinventories.changelog	false	Old name of ashlar.inventories.changelog	ashlar.inventories.changelog
+permission	xinventories.language	false	Old name of ashlar.inventories.language	ashlar.inventories.language
+permission	xinventories.report	false	Old name of ashlar.inventories.report	ashlar.inventories.report
+permission	xinventories.command	false	Old name of ashlar.inventories.command	ashlar.inventories.command
+permission	xinventories.command.reload	false	Old name of ashlar.inventories.command.reload	ashlar.inventories.command.reload
+permission	xinventories.command.save	false	Old name of ashlar.inventories.command.save	ashlar.inventories.command.save
+permission	xinventories.command.save.others	false	Old name of ashlar.inventories.command.save.others	ashlar.inventories.command.save.others
+permission	xinventories.command.load	false	Old name of ashlar.inventories.command.load	ashlar.inventories.command.load
+permission	xinventories.command.group	false	Old name of ashlar.inventories.command.group	ashlar.inventories.command.group
+permission	xinventories.command.world	false	Old name of ashlar.inventories.command.world	ashlar.inventories.command.world
+permission	xinventories.command.pattern	false	Old name of ashlar.inventories.command.pattern	ashlar.inventories.command.pattern
+permission	xinventories.command.cache	false	Old name of ashlar.inventories.command.cache	ashlar.inventories.command.cache
+permission	xinventories.command.backup	false	Old name of ashlar.inventories.command.backup	ashlar.inventories.command.backup
+permission	xinventories.command.convert	false	Old name of ashlar.inventories.command.convert	ashlar.inventories.command.convert
+permission	xinventories.command.itemformat	false	Old name of ashlar.inventories.command.itemformat	ashlar.inventories.command.itemformat
+permission	xinventories.command.debug	false	Old name of ashlar.inventories.command.debug	ashlar.inventories.command.debug
+permission	xinventories.command.return	false	Old name of ashlar.inventories.command.return	ashlar.inventories.command.return
+permission	xinventories.command.mine	false	Old name of ashlar.inventories.command.mine	ashlar.inventories.command.mine
+permission	xinventories.command.mine.death	false	Old name of ashlar.inventories.command.mine.death	ashlar.inventories.command.mine.death
+permission	xinventories.command.balance	false	Old name of ashlar.inventories.command.balance	ashlar.inventories.command.balance
+permission	xinventories.command.balance.set	false	Old name of ashlar.inventories.command.balance.set	ashlar.inventories.command.balance.set
+permission	xinventories.command.balance.transfer	false	Old name of ashlar.inventories.command.balance.transfer	ashlar.inventories.command.balance.transfer
+permission	xinventories.command.import	false	Old name of ashlar.inventories.command.import	ashlar.inventories.command.import
+permission	xinventories.command.status	false	Old name of ashlar.inventories.command.status	ashlar.inventories.command.status
+permission	xinventories.command.sync	false	Old name of ashlar.inventories.command.sync	ashlar.inventories.command.sync
+permission	xinventories.command.sync.unlock	false	Old name of ashlar.inventories.command.sync.unlock	ashlar.inventories.command.sync.unlock
+permission	xinventories.command.history	false	Old name of ashlar.inventories.command.history	ashlar.inventories.command.history
+permission	xinventories.command.restore	false	Old name of ashlar.inventories.command.restore	ashlar.inventories.command.restore
+permission	xinventories.command.snapshot	false	Old name of ashlar.inventories.command.snapshot	ashlar.inventories.command.snapshot
+permission	xinventories.command.deaths	false	Old name of ashlar.inventories.command.deaths	ashlar.inventories.command.deaths
+permission	xinventories.command.deaths.restore	false	Old name of ashlar.inventories.command.deaths.restore	ashlar.inventories.command.deaths.restore
+permission	xinventories.command.template	false	Old name of ashlar.inventories.command.template	ashlar.inventories.command.template
+permission	xinventories.command.template.create	false	Old name of ashlar.inventories.command.template.create	ashlar.inventories.command.template.create
+permission	xinventories.command.template.apply	false	Old name of ashlar.inventories.command.template.apply	ashlar.inventories.command.template.apply
+permission	xinventories.command.template.delete	false	Old name of ashlar.inventories.command.template.delete	ashlar.inventories.command.template.delete
+permission	xinventories.command.template.edit	false	Old name of ashlar.inventories.command.template.edit	ashlar.inventories.command.template.edit
+permission	xinventories.command.restrict	false	Old name of ashlar.inventories.command.restrict	ashlar.inventories.command.restrict
+permission	xinventories.reset	false	Old name of ashlar.inventories.reset	ashlar.inventories.reset
+permission	xinventories.command.lock	false	Old name of ashlar.inventories.command.lock	ashlar.inventories.command.lock
+permission	xinventories.lock.bypass	false	Old name of ashlar.inventories.lock.bypass	ashlar.inventories.lock.bypass
+permission	xinventories.gamemode.bypass	false	Old name of ashlar.inventories.gamemode.bypass	ashlar.inventories.gamemode.bypass
+permission	xinventories.gui	false	Old name of ashlar.inventories.gui	ashlar.inventories.gui
+permission	xinventories.bypass	false	Old name of ashlar.inventories.bypass	ashlar.inventories.bypass
+permission	xinventories.bypass.*	false	Old name of ashlar.inventories.bypass.*	ashlar.inventories.bypass.*
+permission	xinventories.*	false	Old name of ashlar.inventories.*	ashlar.inventories.*
+permission	xinventories.admin.audit.*	false	Old name of ashlar.inventories.admin.audit.*	ashlar.inventories.admin.audit.*
+permission	ashlar.inventories.admin.audit.*	false	Everything under ashlar.inventories.admin.audit	ashlar.inventories.admin.audit.export
+permission	xinventories.command.vault.*	false	Old name of ashlar.inventories.command.vault.*	ashlar.inventories.command.vault.*
+permission	ashlar.inventories.command.vault.*	false	Everything under ashlar.inventories.command.vault	ashlar.inventories.command.vault.others
+permission	xinventories.command.save.*	false	Old name of ashlar.inventories.command.save.*	ashlar.inventories.command.save.*
+permission	ashlar.inventories.command.save.*	false	Everything under ashlar.inventories.command.save	ashlar.inventories.command.save.others
+permission	xinventories.command.mine.*	false	Old name of ashlar.inventories.command.mine.*	ashlar.inventories.command.mine.*
+permission	ashlar.inventories.command.mine.*	false	Everything under ashlar.inventories.command.mine	ashlar.inventories.command.mine.death
+permission	xinventories.command.balance.*	false	Old name of ashlar.inventories.command.balance.*	ashlar.inventories.command.balance.*
+permission	ashlar.inventories.command.balance.*	false	Everything under ashlar.inventories.command.balance	ashlar.inventories.command.balance.set,ashlar.inventories.command.balance.transfer
+permission	xinventories.command.sync.*	false	Old name of ashlar.inventories.command.sync.*	ashlar.inventories.command.sync.*
+permission	ashlar.inventories.command.sync.*	false	Everything under ashlar.inventories.command.sync	ashlar.inventories.command.sync.unlock
+permission	xinventories.command.deaths.*	false	Old name of ashlar.inventories.command.deaths.*	ashlar.inventories.command.deaths.*
+permission	ashlar.inventories.command.deaths.*	false	Everything under ashlar.inventories.command.deaths	ashlar.inventories.command.deaths.restore
+permission	xinventories.command.template.*	false	Old name of ashlar.inventories.command.template.*	ashlar.inventories.command.template.*
+permission	ashlar.inventories.command.template.*	false	Everything under ashlar.inventories.command.template	ashlar.inventories.command.template.reload,ashlar.inventories.command.template.create,ashlar.inventories.command.template.apply,ashlar.inventories.command.template.delete,ashlar.inventories.command.template.edit

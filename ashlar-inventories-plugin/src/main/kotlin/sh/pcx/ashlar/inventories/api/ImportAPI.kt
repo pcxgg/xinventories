@@ -113,7 +113,7 @@ interface ImportAPI {
      */
     data class ImportOptions(
         /**
-         * Whether to overwrite existing xInventories data.
+         * Whether to overwrite existing Ashlar Inventories data.
          */
         val overwriteExisting: Boolean = false,
 

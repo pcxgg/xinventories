@@ -33,13 +33,14 @@ data class MainConfig(
     val groupChecks: GroupChecksConfig = GroupChecksConfig(),
     val webhooks: WebhookConfig = WebhookConfig(),
     val selfService: SelfServiceConfig = SelfServiceConfig(),
+    /** Deleting the data of players who have not played for a while. */
+    val expiration: ExpirationSettings = ExpirationSettings(),
+    /** Where the importers find HuskSync's and MySQLPlayerDataBridge's databases. */
+    val importSources: ImportSourcesConfig = ImportSourcesConfig(),
     /** The PCX service (api.pcx.sh): update notice, announcements, changelog, translations, reports. */
     val service: ServiceConfig = ServiceConfig(),
-    /** Language of player messages: "en" (messages.yml) or the code of a messages_<code>.yml. */
+    /** Language of player messages: "en" (lang/en.yml) or the code of another lang/<code>.yml. */
     val language: String = MessagesConfig.ENGLISH,
-    /** Show each player messages in their client's language when there is a file for it. */
-    val perPlayerLanguage: Boolean = false,
-    val configVersion: Int = 1,
     val metrics: Boolean = true,
     val debug: Boolean = false
 )
@@ -415,9 +416,9 @@ data class GroupChecksConfig(
  * Both parts are off by default.
  */
 data class SelfServiceConfig(
-    /** /xinv mine view: read-only view of their stored inventories in other groups. */
+    /** /ashinv mine view: read-only view of their stored inventories in other groups. */
     val viewEnabled: Boolean = false,
-    /** /xinv mine death: get back what they dropped at their last death and nobody picked up. */
+    /** /ashinv mine death: get back what they dropped at their last death and nobody picked up. */
     val deathRestoreEnabled: Boolean = false,
     /** Seconds between two death restores of one player. */
     val deathRestoreCooldownSeconds: Long = 600,
@@ -425,4 +426,34 @@ data class SelfServiceConfig(
     val deathRestoreMaxAgeSeconds: Long = 600,
     /** Vault money a restore costs; 0 = free. */
     val deathRestoreCost: Double = 0.0
+)
+
+/** The `expiration` section. */
+data class ExpirationSettings(
+    val enabled: Boolean = false,
+    val inactivityDays: Int = 90,
+    /** Players with this permission are never deleted. */
+    val excludePermission: String = "ashlar.inventories.expiration.exempt",
+    val backupBeforeDelete: Boolean = true,
+    /** Cron: minute hour day-of-month month day-of-week. */
+    val schedule: String = "0 4 * * 0",
+    /** UUIDs, as the file has them. */
+    val excludedPlayers: List<String> = emptyList()
+)
+
+/** One database of `import-sources`; a blank host is "not configured". */
+data class ImportSourceConfig(
+    val type: String = "MYSQL",
+    val server: SqlServerConfig = SqlServerConfig(host = "")
+)
+
+/** The `import-sources` section. */
+data class ImportSourcesConfig(
+    val husksync: ImportSourceConfig = ImportSourceConfig(),
+    val husksyncUsersTable: String = "husksync_users",
+    val husksyncUserDataTable: String = "husksync_user_data",
+    val mpdb: ImportSourceConfig = ImportSourceConfig(),
+    val mpdbInventoryTable: String = "mpdb_inventory",
+    val mpdbEnderChestTable: String = "mpdb_enderchest",
+    val mpdbExperienceTable: String = "mpdb_experience"
 )

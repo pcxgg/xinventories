@@ -33,7 +33,6 @@ ext {
     coroutinesVersion = '1.11.0'
     serializationVersion = '1.13.0'
     caffeineVersion = '3.3.1'
-    hikariVersion = '7.1.0'
     jedisVersion = '8.1.0'
     // Adventure as Paper 1.20.6 ships it: the old menus, prompts and command bodies still use it, and
     // code compiled against 4.17.0 runs on every supported Paper and on Mortar's copy for Spigot.
@@ -151,13 +150,13 @@ dependencies {
     // Every module at the convention plugin's version (its BOM); mortar-bukkit-spigot is added by it.
     implementation 'sh.pcx.mortar:mortar-bukkit'
     implementation 'sh.pcx.mortar:mortar-kotlin'
+    implementation 'sh.pcx.mortar:mortar-storage'
     ksp 'sh.pcx.mortar:mortar-processor'
 
     // ---- the plugin's libraries: downloaded once and checked (slim jar), or inside (bundled) --------
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:${coroutinesVersion}"
     implementation "org.jetbrains.kotlinx:kotlinx-serialization-json:${serializationVersion}"
     implementation "com.github.ben-manes.caffeine:caffeine:${caffeineVersion}"
-    implementation("com.zaxxer:HikariCP:${hikariVersion}") { exclude group: 'org.slf4j' }
     implementation("redis.clients:jedis:${jedisVersion}") { exclude group: 'org.slf4j' }
     featureMariadb('org.mariadb.jdbc:mariadb-java-client:4.0.0') { transitive = false }
     featurePostgresql('org.postgresql:postgresql:42.7.15') { transitive = false }

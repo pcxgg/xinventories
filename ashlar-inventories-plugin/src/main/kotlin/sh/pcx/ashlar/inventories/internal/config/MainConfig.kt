@@ -142,7 +142,10 @@ data class SqlServerConfig(
      */
     val sslVerify: Boolean = true,
     /** Extra JDBC URL parameters, `key=value&key=value`; they override the plugin's own. */
-    val properties: String = ""
+    val properties: String = "",
+    /** With [sslVerify]: certificates to trust besides Java's own (PEM, PKCS12 or JKS; see Mortar's `trust-store`). */
+    val trustStore: String = "",
+    val trustStorePassword: String = ""
 )
 
 /** The MySQL settings: the name the class had before PostgreSQL and MariaDB used it too. */

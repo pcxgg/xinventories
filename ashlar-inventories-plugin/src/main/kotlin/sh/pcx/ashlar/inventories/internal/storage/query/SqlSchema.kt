@@ -39,7 +39,7 @@ class SqlSchema(val dialect: SqlDialect, prefix: String = DEFAULT_PREFIX) {
     val deaths = "${this.prefix}deaths"
     val tempGroups = "${this.prefix}temp_groups"
 
-    /** One row per schema migration run on this database (see SchemaMigrator). */
+    /** One row per schema migration run on this database (see SchemaSteps). */
     val schemaVersion = "${this.prefix}schema_version"
 
     /** Every table this schema creates under its prefix, `schema_version` included. */

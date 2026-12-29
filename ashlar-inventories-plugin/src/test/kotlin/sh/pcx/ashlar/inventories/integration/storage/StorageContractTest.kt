@@ -12,9 +12,9 @@ import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.PoolConfig
 import sh.pcx.ashlar.inventories.internal.config.SqlServerConfig
 import sh.pcx.ashlar.inventories.internal.storage.PooledSqlStorage
-import sh.pcx.ashlar.inventories.internal.storage.SchemaMigration
-import sh.pcx.ashlar.inventories.internal.storage.SchemaMigrator
-import sh.pcx.ashlar.inventories.internal.storage.SchemaTooNewException
+import sh.pcx.ashlar.inventories.internal.storage.SchemaSteps
+import sh.pcx.mortar.storage.Migrations
+import sh.pcx.mortar.storage.StorageException
 import sh.pcx.ashlar.inventories.internal.storage.SqlServer
 import sh.pcx.ashlar.inventories.internal.storage.SqlStorage
 import sh.pcx.ashlar.inventories.internal.storage.SqliteStorage
@@ -38,6 +38,8 @@ import java.util.logging.Logger
 abstract class XInventoriesStorageContract : StorageContract<SqlStorage>() {
 
     protected abstract val dialect: SqlDialect
+
+    private val mortarDialect get() = sh.pcx.mortar.storage.SqlDialect.valueOf(dialect.name)
 
     protected val schema: SqlSchema by lazy { SqlSchema(dialect, tablePrefix()) }
 
@@ -78,29 +80,29 @@ abstract class XInventoriesStorageContract : StorageContract<SqlStorage>() {
 
     override fun mysql(): Boolean = dialect == SqlDialect.MYSQL
 
-    override fun currentVersion(): Int = SchemaMigrator(schema).latest
+    override fun currentVersion(): Int = SchemaSteps.of(schema).latest()
 
-    override fun schemaVersion(connection: Connection): Int = SchemaMigrator(schema).currentVersion(connection)
+    override fun schemaVersion(connection: Connection): Int = SchemaSteps.of(schema).currentVersion(connection, schema.prefix)
 
-    override fun steps(): List<Step> = SchemaMigrator.MIGRATIONS.map { migration ->
-        Step(migration.version, migration.description) { connection -> migration.apply(connection, schema) }
+    override fun steps(): List<Step> = SchemaSteps.of(schema).steps().map { step ->
+        Step(step.version(), step.description()) { connection -> step.body().apply(connection, mortarDialect, schema.prefix) }
     }
 
     override fun migrate(connection: Connection, steps: List<Step>) {
-        val migrations = steps.map { step -> SchemaMigration(step.version, step.description) { c, _ -> step.body.apply(c) } }
-        SchemaMigrator(schema, migrations).migrate(connection)
+        val migrations = steps.map { step -> Migrations.Step(step.version, step.description) { c, _, _ -> step.body.apply(c) } }
+        Migrations(migrations).migrate(connection, mortarDialect, schema.prefix, System.currentTimeMillis())
     }
 
     override fun recordVersion(connection: Connection, version: Int) {
         connection.prepareStatement(
-            "INSERT INTO ${schema.schemaVersion} (version, description, applied_at) VALUES (?, 'from a newer plugin', 0)"
+            "INSERT INTO ${schema.schemaVersion} (version, applied_at) VALUES (?, 0)"
         ).use { stmt ->
             stmt.setInt(1, version)
             stmt.executeUpdate()
         }
     }
 
-    override fun refusal(): Class<out Throwable> = SchemaTooNewException::class.java
+    override fun refusal(): Class<out Throwable> = StorageException::class.java
 
     override fun notReady(): Class<out Throwable> = IllegalStateException::class.java
 

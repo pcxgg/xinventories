@@ -3,7 +3,6 @@ package sh.pcx.ashlar.inventories.internal.import
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.config.ImportSourceConfig
 import sh.pcx.ashlar.inventories.internal.config.SqlServerConfig
-import sh.pcx.ashlar.inventories.internal.storage.JdbcDrivers
 import sh.pcx.ashlar.inventories.internal.storage.SqlServer
 import sh.pcx.ashlar.inventories.internal.storage.certificateRefusal
 import sh.pcx.ashlar.inventories.internal.storage.query.SqlDialect

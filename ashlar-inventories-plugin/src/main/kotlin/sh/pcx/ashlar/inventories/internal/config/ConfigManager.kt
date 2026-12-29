@@ -138,7 +138,7 @@ class ConfigManager(
             )
             return false
         }
-        mainConfig = SettingsMapping(folder) { message ->
+        mainConfig = SettingsMapping { message ->
             Logging.warning("config.yml: $message")
             found += "config.yml: $message"
         }.mainConfig(snapshot.settings())

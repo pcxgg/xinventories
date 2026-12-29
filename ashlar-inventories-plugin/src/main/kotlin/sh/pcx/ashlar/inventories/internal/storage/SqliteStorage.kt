@@ -1,20 +1,15 @@
 package sh.pcx.ashlar.inventories.internal.storage
 
-import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.internal.storage.query.SqlDialect
-import sh.pcx.ashlar.inventories.internal.storage.query.SqlSchema
-import sh.pcx.ashlar.inventories.internal.util.Logging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
+import sh.pcx.ashlar.inventories.PluginContext
+import sh.pcx.ashlar.inventories.internal.storage.query.SqlDialect
+import sh.pcx.ashlar.inventories.internal.storage.query.SqlSchema
+import sh.pcx.mortar.storage.StorageSettings
 import java.io.File
-import java.sql.Connection
-import java.sql.DriverManager
-import java.sql.SQLException
 
-/**
- * SQLite storage: one file, one connection.
- */
+/** SQLite storage: one file, one connection (Mortar opens it in WAL mode with a busy timeout). */
 class SqliteStorage(
     plugin: PluginContext,
     private val dbFile: String,
@@ -23,67 +18,14 @@ class SqliteStorage(
 
     override val name = "SQLite"
 
-    private var connection: Connection? = null
-    private lateinit var databaseFile: File
+    private val databaseFile: File get() = File(plugin.plugin.dataFolder, dbFile)
 
-    // All access goes through the one connection, one call at a time: JDBC connections are not
-    // safe for concurrent use, and a batch save turns autocommit off for its transaction, which
-    // a concurrent single save would otherwise run inside of (and roll back with).
+    // One call at a time: waiting for the one connection would otherwise hold a thread per call.
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val dispatcher = Dispatchers.IO.limitedParallelism(1)
+    override val dispatcher = Dispatchers.IO.limitedParallelism(1)
 
-    override suspend fun <T> db(block: (Connection) -> T): T = withContext(dispatcher) {
-        block(connection ?: throw IllegalStateException("Database not connected"))
-    }
-
-    override suspend fun doInitialize() {
-        withContext(dispatcher) {
-            databaseFile = File(plugin.plugin.dataFolder, dbFile)
-            databaseFile.parentFile?.mkdirs()
-
-            Class.forName("org.sqlite.JDBC")
-            val conn = DriverManager.getConnection("jdbc:sqlite:${databaseFile.absolutePath}")
-            connection = conn
-            configureConnection(conn)
-            createSchema(conn)
-
-            Logging.debug { "SQLite database initialized at ${databaseFile.absolutePath}" }
-        }
-    }
-
-    override suspend fun doShutdown() {
-        withContext(dispatcher) {
-            connection?.close()
-            connection = null
-        }
-    }
-
-    /**
-     * WAL lets readers (other tools, a backup) work while the plugin writes, and the busy timeout
-     * makes a write wait for a lock held elsewhere instead of failing at once with SQLITE_BUSY.
-     *
-     * Switching the file to WAL does not wait for the busy timeout: when another connection opens
-     * the file at the same moment it fails at once with SQLITE_BUSY. It is retried for as long as
-     * the busy timeout would have waited.
-     */
-    private fun configureConnection(conn: Connection) {
-        conn.createStatement().use { stmt ->
-            stmt.execute("PRAGMA busy_timeout = $BUSY_TIMEOUT_MILLIS")
-            val deadline = System.nanoTime() + BUSY_TIMEOUT_MILLIS * 1_000_000L
-            while (true) {
-                try {
-                    stmt.execute("PRAGMA journal_mode = WAL")
-                    break
-                } catch (e: SQLException) {
-                    if (!isBusy(e) || System.nanoTime() > deadline) throw e
-                    Thread.sleep(BUSY_RETRY_MILLIS)
-                }
-            }
-        }
-    }
-
-    private fun isBusy(e: SQLException): Boolean =
-        e.errorCode == SQLITE_BUSY || e.message?.contains("SQLITE_BUSY") == true
+    // The whole path: Mortar takes "/x.db" as absolute, 1.3 looked for it in the plugin's folder.
+    override fun settings(): StorageSettings = StorageSettings.sqlite(databaseFile.absolutePath, schema.prefix)
 
     /** A consistent copy of the whole database file (VACUUM INTO works while the file is in use). */
     override suspend fun doBackupPlayerData(stamp: String): String {
@@ -98,17 +40,13 @@ class SqliteStorage(
         if (databaseFile.exists()) databaseFile.length() else 0L
     }
 
-    override suspend fun doIsHealthy(): Boolean = withContext(dispatcher) {
-        try {
-            connection?.isValid(5) == true
-        } catch (e: Exception) {
-            false
-        }
+    override suspend fun doIsHealthy(): Boolean = try {
+        db { it.isValid(HEALTH_CHECK_SECONDS) }
+    } catch (e: Exception) {
+        false
     }
 
     private companion object {
-        const val BUSY_TIMEOUT_MILLIS = 5000
-        const val BUSY_RETRY_MILLIS = 20L
-        const val SQLITE_BUSY = 5
+        const val HEALTH_CHECK_SECONDS = 5
     }
 }

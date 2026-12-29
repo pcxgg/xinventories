@@ -1,0 +1,773 @@
+// End-to-end tests against real servers (src/test/e2e) use the PCX test kit, the pcxgg plugwright
+// fork 3.2.0-pcx.1, which runs the bots on Minecraft 26.x. It is private: it comes from
+// repo.pcx.sh/private with a read token, or from mavenLocal with -PpcxTestKit=local, and only then
+// (settings.gradle sets gradle.ext.pcxTestKit and the repositories). Without it everything but the
+// end-to-end tasks builds and runs as usual.
+buildscript {
+    gradle.ext.pcxRepositories(repositories, true)
+    dependencies {
+        if (gradle.ext.pcxTestKit) {
+            classpath "io.github.drownek.plugwright:io.github.drownek.plugwright.gradle.plugin:${gradle.ext.pcxTestKitVersion}"
+        }
+    }
+}
+
+plugins {
+    id 'org.jetbrains.kotlin.jvm' version '2.5.0'
+    id 'org.jetbrains.kotlin.plugin.serialization' version '2.5.0'
+    id 'org.jetbrains.dokka' version '2.3.0'
+    id 'com.gradleup.shadow' version '9.6.1'
+    id 'xyz.jpenilla.run-paper' version '3.1.0'
+    // Code coverage with JaCoCo
+    id 'jacoco'
+    // Static analysis with Detekt. 1.23.8 is the latest stable release; detekt 2 (plugin id
+    // dev.detekt), the first line that runs on JDK 25, has only alpha builds so far (2.0.0-alpha.7
+    // on 2026-12-07). See the Detekt task below for running it on JDK 21.
+    id 'io.gitlab.arturbosch.detekt' version '1.23.8'
+}
+
+group = 'sh.pcx'
+version = '1.3.1'
+
+// Library versions - used in both dependencies and plugin.yml
+ext {
+    kotlinVersion = '2.5.0'
+    coroutinesVersion = '1.11.0'
+    serializationVersion = '1.13.0'
+    caffeineVersion = '3.3.1'
+    hikariVersion = '7.1.0'
+    jedisVersion = '8.1.0'
+    slf4jVersion = '2.0.20'
+    commonsPool2Version = '2.13.1'
+    gsonVersion = '2.15.0'
+    // Adventure as Paper 1.20.5 ships it; see the main compileOnly dependencies. Held back on
+    // purpose: the main source set compiles against the oldest Adventure a supported Paper has.
+    adventureVersion = '4.17.0'
+    // Adventure the loader downloads on Spigot, which ships none: the newest 4.x. Code compiled
+    // against 4.17.0 runs on it, and ApiCompatibilityTest checks the main classes against it with
+    // the Spigot 1.20.6 API. It stays on 4.x: 5.x is a different API generation.
+    adventureSpigotVersion = '4.26.1'
+
+    // Runtime dependencies with SHA-256 checksums (Base64 encoded)
+    // These are downloaded by XInventoriesLoader on servers without Paper's library loader
+    runtimeDeps = [
+        [group: 'org.jetbrains.kotlin', artifact: 'kotlin-stdlib', version: kotlinVersion,
+         sha256: 'YWPN1+Y10Bv58DKfm05/Z7tGRUSXwjXoLRKf7kcBg6c='],
+        [group: 'org.jetbrains.kotlinx', artifact: 'kotlinx-coroutines-core-jvm', version: coroutinesVersion,
+         sha256: '0ddaoB3/u00cUg5n5MTn9fYXRxjny0YyQSUD8vDmBPo='],
+        [group: 'org.jetbrains.kotlinx', artifact: 'kotlinx-serialization-core-jvm', version: serializationVersion,
+         sha256: '2y65j1haQIlwznJq+d+6zL3+XfSYzNnbqZGNIIl0MC0='],
+        [group: 'org.jetbrains.kotlinx', artifact: 'kotlinx-serialization-json-jvm', version: serializationVersion,
+         sha256: 'OJsN2bS5UtuInBYKJHixy+VGgIBPUxV1YQg4nb6d8lE='],
+        [group: 'com.github.ben-manes.caffeine', artifact: 'caffeine', version: caffeineVersion,
+         sha256: 'H5FtBSo/jAwQlR80PwQ/F2/y08L544DhXwvmc8XmfEg='],
+        [group: 'com.zaxxer', artifact: 'HikariCP', version: hikariVersion,
+         sha256: 'K+RcZBuEHoHfhykuGB8sIDUAxfDpoWdvE1knOH889As='],
+        [group: 'org.slf4j', artifact: 'slf4j-api', version: slf4jVersion,
+         sha256: 'fhRGSZs1lnXYqr5q8t6GuF5yrooqkywLQNDlulcJdDk='],
+        [group: 'redis.clients', artifact: 'jedis', version: jedisVersion,
+         sha256: 'HTS2lKJIHK+Rh8sJY1tcY58COJPuZvyoY4FVo3MgUZY='],
+        // Jedis needs it at runtime: JedisPubSub's base class refers to its Token. Keep it at the
+        // version Jedis asks for (LoaderDependenciesTest fails otherwise).
+        [group: 'redis.clients.authentication', artifact: 'redis-authx-core', version: '0.2.0',
+         sha256: 'Z4dc/rn/noMlBFuayB1wnrYme0dcuCc/25E5VjRYBW0='],
+        [group: 'org.apache.commons', artifact: 'commons-pool2', version: commonsPool2Version,
+         sha256: '93pQYNaTapFEAjWEIy+d4/Ikjxq/4Vbp0xeV8YdwZ08='],
+        [group: 'com.google.code.gson', artifact: 'gson', version: gsonVersion,
+         sha256: 'ltPdhD3CkR3gHNq81QBky56GA1MQKgp4yW/YM9OW/H0=']
+    ]
+
+    // Adventure for servers that do not ship it (Spigot). Downloaded by XInventoriesLoader only when
+    // the server has no net.kyori.adventure classes; Paper always has them. The newest 4.x
+    // (adventureSpigotVersion), not the 4.17.0 the main source set compiles against.
+    adventureRuntimeDeps = [
+        [group: 'net.kyori', artifact: 'adventure-api', version: adventureSpigotVersion,
+         sha256: 'VR5Ta56oaPMOcseQCjCbNRJO59SIn6OzrtCRApl1GiY='],
+        [group: 'net.kyori', artifact: 'adventure-key', version: adventureSpigotVersion,
+         sha256: '7sFy1j23e0Drer7rJfZe7eqJvTAmTQV7aLEv7Lcxvl4='],
+        [group: 'net.kyori', artifact: 'examination-api', version: '1.3.0',
+         sha256: 'ySN//ssFQo9u/4YhYkascM4LR7BMCOp8o1Ag/eV/hJI='],
+        [group: 'net.kyori', artifact: 'examination-string', version: '1.3.0',
+         sha256: 'fQH8JaS7OvDhZiaFRV9FQfv0YmIW6lhG5FXBSR4Va4w='],
+        [group: 'net.kyori', artifact: 'adventure-text-minimessage', version: adventureSpigotVersion,
+         sha256: 'HUNFHpr0cyUtyK8+gIQjjVzmitQ68OO3OD6z1LY//58='],
+        [group: 'net.kyori', artifact: 'adventure-text-serializer-legacy', version: adventureSpigotVersion,
+         sha256: 'chEHvCE1ckVN8b++Q426Yw4wRXVQx1C3oVSzXcMmSqg='],
+        [group: 'net.kyori', artifact: 'adventure-text-serializer-plain', version: adventureSpigotVersion,
+         sha256: 'Obm/5XkPZFYF/1RkOCwOBiR29I+b+yVIgB8nXxL69AU=']
+    ]
+}
+
+repositories {
+    // Maven Central (through repo.pcx.sh/central with a token) and the private groups: the pcxgg
+    // MockBukkit fork (github.com/pcxgg/MockBukkit, branch minecraft/v26.3; MockBukkit 26.3 is not
+    // released upstream yet) only from repo.pcx.sh/private with a token, else only from mavenLocal.
+    // See settings.gradle.
+    gradle.ext.pcxRepositories(delegate, false)
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+    // spigot-api for the main source set (see dependencies)
+    maven {
+        url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/'
+        content { includeGroup 'org.spigotmc' }
+    }
+    maven { url = 'https://repo.extendedclip.com/content/repositories/placeholderapi/' }
+    maven { url = 'https://jitpack.io' }
+    // MyWorlds / BKCommonLib
+    maven { url = 'https://ci.mg-dev.eu/plugin/repository/everything' }
+    // WorldGuard and WorldEdit (region groups; compile only)
+    maven {
+        url = 'https://maven.enginehub.org/repo/'
+        content { includeGroupByRegex 'com\\.sk89q.*' }
+    }
+}
+
+// The APIs the compiled main classes are checked against by ApiCompatibilityTest: the oldest
+// supported Paper and Spigot (1.20.6; the Paper check uses Adventure 4.17.0, what Paper 1.20.5
+// ships, and the Spigot check 4.26.1, what the loader downloads on Spigot) and the newest Paper.
+// Jars only, no transitive dependencies.
+configurations {
+    apiCheckPaperOldest { transitive = false }
+    apiCheckSpigotOldest { transitive = false }
+    apiCheckPaperNewest { transitive = false }
+    // The libraries the loader downloads (runtimeDeps), resolved with everything they need at
+    // runtime, for LoaderDependenciesTest: each must be downloaded too.
+    loaderLibraries { transitive = true }
+    // The JDBC drivers the plugin downloads at runtime (loader.Dependency.JDBC_DRIVERS), for the
+    // tests that check their checksums and load them the way the plugin does. Not on the test
+    // classpath, so those tests see them only through the plugin's own class loader.
+    jdbcDriverJars { transitive = false }
+}
+
+// Paper-only implementations of the platform layer (internal/platform). Compiled against paper-api
+// and the main classes; main code never references these classes directly, so the jar still loads
+// on Spigot. They are packed into the same jar and used only when the server has Paper's API.
+sourceSets {
+    paper {
+        kotlin.srcDir 'src/paper/kotlin'
+        java.srcDirs = []
+        compileClasspath += sourceSets.main.output
+    }
+    test {
+        compileClasspath += sourceSets.paper.output
+        runtimeClasspath += sourceSets.paper.output
+        // The shared PCX unit-test kit (contracts and helpers the tests extend), ported from the
+        // pcx-plugin template's src/testFixtures. Test-only: the plugin jar never contains it. A
+        // source folder of the test source set rather than Gradle's java-test-fixtures, which
+        // would put the main jar on the test classpath in place of the classes directory.
+        java.srcDir 'src/testKit/java'
+    }
+}
+
+dependencies {
+    // The MAIN source set (everything that runs on every server) compiles against the SPIGOT API
+    // plus Adventure, not Paper. That is the guard that keeps shared code off Paper-only API: a
+    // Paper-only call does not compile here. Paper-only code lives in the `paper` source set
+    // (src/paper/kotlin, compiled against paper-api below) and is reached only through
+    // sh.pcx.ashlar.inventories.internal.platform.ServerPlatform, which loads it when the server has it.
+    // Spigot 26.1.2 is the Bukkit API of the same release as the Paper API used for the paper source
+    // set, so the shared bytecode binds to the same Bukkit descriptors as before.
+    // Pinned to one timestamped snapshot (build 13 of 26.1.2-R0.1-SNAPSHOT) so a rebuild compiles
+    // against the same API; bump it deliberately from the repository's maven-metadata.xml.
+    compileOnly 'org.spigotmc:spigot-api:26.1.2-R0.1-20260616.152059-13'
+    // Adventure as Paper 1.20.5 ships it (4.17.0), the oldest server the jar supports: shared code
+    // that compiles against it does not call Adventure API newer than every supported Paper has.
+    // On Spigot, which has no Adventure, XInventoriesLoader downloads these jars (runtimeDeps).
+    compileOnly "net.kyori:adventure-api:${adventureVersion}"
+    compileOnly "net.kyori:adventure-text-minimessage:${adventureVersion}"
+    compileOnly "net.kyori:adventure-text-serializer-legacy:${adventureVersion}"
+    compileOnly "net.kyori:adventure-text-serializer-plain:${adventureVersion}"
+
+    // Paper API for the PAPER source set: the OLDEST 26.x API, on purpose. The jar must run on every
+    // server from 1.20.5 to the current 26.3. Paper 26.3 ships Adventure 5, and a jar compiled against
+    // it binds TextComponent.Builder.build() to the Adventure-5 descriptor, which throws
+    // NoSuchMethodError on 26.1/26.2 (Adventure 4) and breaks every command. Adventure 5 keeps the
+    // Adventure-4 descriptors as bridges, so compiling against 26.1.2 runs everywhere. DO NOT bump this
+    // to 26.3; bump the TEST classpath instead (see testImplementation below), which is where the
+    // newest server is exercised (MockBukkit 26.3 + the plugwright suite on Paper 26.3).
+    // Note: Paper switched to year-based versioning at 26.1; the coordinate format changed from
+    // "{VERSION}-R0.1-SNAPSHOT" to "{VERSION}.build.{N}-stable" (no more -SNAPSHOT).
+    paperCompileOnly 'io.papermc.paper:paper-api:26.1.2.build.71-stable'
+    paperCompileOnly 'org.jetbrains.kotlin:kotlin-stdlib'
+    paperCompileOnly "org.jetbrains.kotlinx:kotlinx-coroutines-core:${coroutinesVersion}"
+
+    // Kotlin - provided by Paper 1.21+, loaded via plugin.yml libraries for 1.20.5-1.20.6
+    compileOnly 'org.jetbrains.kotlin:kotlin-stdlib'
+
+    // Coroutines - downloaded by Paper's library loader at runtime
+    compileOnly "org.jetbrains.kotlinx:kotlinx-coroutines-core:${coroutinesVersion}"
+
+    // Serialization - downloaded by Paper's library loader at runtime
+    compileOnly "org.jetbrains.kotlinx:kotlinx-serialization-json:${serializationVersion}"
+
+    // Caching - downloaded by Paper's library loader at runtime
+    compileOnly "com.github.ben-manes.caffeine:caffeine:${caffeineVersion}"
+
+    // Database - downloaded by Paper's library loader at runtime
+    compileOnly "com.zaxxer:HikariCP:${hikariVersion}"
+    // SLF4J, which HikariCP and Jedis log through; internal/util/Slf4jBridge is its provider.
+    compileOnly "org.slf4j:slf4j-api:${slf4jVersion}"
+
+    // Redis client for cross-server sync - downloaded by Paper's library loader at runtime
+    compileOnly "redis.clients:jedis:${jedisVersion}"
+
+    // Soft dependencies
+    compileOnly('com.github.MilkBowl:VaultAPI:1.7.1') {
+        exclude group: 'org.bukkit', module: 'bukkit'
+    }
+    compileOnly 'me.clip:placeholderapi:2.12.3'
+    compileOnly 'net.luckperms:api:5.5'
+    // WorldGuard for region groups (groups.yml `regions`). Only hook/WorldGuardRegionProvider uses
+    // it, and only after WorldGuard was found on the server. 7.0.9 is the oldest WorldGuard for
+    // 1.20.5; the region query API used is unchanged up to the current 7.0.x (7.0.21). Held back on
+    // purpose, like the server API: compiled against the oldest WorldGuard a supported server runs,
+    // so the jar binds only to API that one has. No transitive
+    // dependencies: they would bring a second Bukkit API onto the compile classpath.
+    compileOnly('com.sk89q.worldguard:worldguard-core:7.0.9') { transitive = false }
+    compileOnly('com.sk89q.worldguard:worldguard-bukkit:7.0.9') { transitive = false }
+    compileOnly('com.sk89q.worldedit:worldedit-core:7.2.15') { transitive = false }
+    compileOnly('com.sk89q.worldedit:worldedit-bukkit:7.2.15') { transitive = false }
+
+    // bStats metrics
+    implementation 'org.bstats:bstats-bukkit:3.2.1'
+
+    // PerWorldInventory-kt (archived but API functional)
+    // Note: PWI has many transitive deps - exclude all and access via reflection at runtime
+    compileOnly('com.github.ebonjaeger:perworldinventory-kt:2.3.2') {
+        transitive = false
+    }
+    // MyWorlds + BKCommonLib for NBT parsing
+    compileOnly('com.bergerkiller.bukkit:MyWorlds:2.0.1') {
+        transitive = false
+    }
+    compileOnly('com.bergerkiller.bukkit:BKCommonLib:2.0.6') {
+        transitive = false
+    }
+
+    // Testing - use kotlin-test-junit5 to bridge kotlin.test to JUnit 5
+    testImplementation "org.jetbrains.kotlin:kotlin-test-junit5:${kotlinVersion}"
+    testImplementation 'org.junit.jupiter:junit-jupiter:6.1.3'
+    // Reference Snappy implementation (HuskSync's compressor) to check the importer's own decoder
+    testImplementation 'org.xerial.snappy:snappy-java:1.1.10.12'
+    testImplementation 'io.mockk:mockk:1.14.13'
+    testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:${coroutinesVersion}"
+
+    // Runtime dependencies needed for tests (downloaded by Paper's library loader at runtime)
+    testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:${coroutinesVersion}"
+    testImplementation "org.jetbrains.kotlinx:kotlinx-serialization-json:${serializationVersion}"
+    testImplementation "com.github.ben-manes.caffeine:caffeine:${caffeineVersion}"
+    testImplementation "com.zaxxer:HikariCP:${hikariVersion}"
+    testImplementation "redis.clients:jedis:${jedisVersion}"
+    // Tests run against the NEWEST Paper API (what MockBukkit 26.x targets); main stays on 26.1.2, see above.
+    testImplementation 'io.papermc.paper:paper-api:26.3.build.181-stable'
+    // MockBukkit for Minecraft 26.3 from the pcxgg fork (upstream has no mockbukkit-v26.3
+    // release yet), from repo.pcx.sh/private or mavenLocal (see repositories).
+    testImplementation('org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.118.0-pcx.1') {
+        exclude group: 'org.jetbrains.kotlin'
+        exclude group: 'org.jetbrains.kotlinx'
+    }
+    testImplementation 'org.xerial:sqlite-jdbc:3.54.1.0'
+    // MySQL's driver, which Spigot and Paper ship, for the MySQL tests against a real server
+    // (ServerStorageTest, skipped unless one is configured).
+    testRuntimeOnly 'com.mysql:mysql-connector-j:26.10.0'
+    // Vault API for economy tests
+    testImplementation('com.github.MilkBowl:VaultAPI:1.7.1') {
+        exclude group: 'org.bukkit', module: 'bukkit'
+    }
+    // LuckPerms API for hook tests
+    testImplementation 'net.luckperms:api:5.5'
+    // PlaceholderAPI for hook tests
+    testImplementation 'me.clip:placeholderapi:2.12.3'
+
+    // Embedded Redis for sync tests
+    testImplementation 'com.github.codemonstur:embedded-redis:1.4.4'
+}
+
+kotlin {
+    // Toolchain is JDK 25 because paper-api 26.x (Minecraft 26.1+) requires Java 25 to compile.
+    jvmToolchain(25)
+
+    // ...but emit Java 21 bytecode and restrict to the Java 21 API surface so the SAME jar still
+    // loads & runs on Java 21 servers (Minecraft 1.20.5 - 1.21.x). The plugin uses no 26.1-only
+    // API directly; version-specific behavior is handled at runtime via VersionDetector/compat.
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+        freeCompilerArgs.add("-Xjdk-release=21")
+    }
+}
+
+// The Java loader (XInventoriesLoader) is the server's entry point and MUST be Java 21 bytecode so
+// it loads on Java 21 servers. --release 21 also restricts to the Java 21 platform API.
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+}
+// ...except the tests' Java (the test kit): it compiles against the 26.3 test classpath (Java 25
+// bytecode) and uses Java 25 API (JFR method tracing in ServerThreadGuard). It never ships.
+tasks.named('compileTestJava') {
+    options.release = 25
+}
+// Kotlin and Java of one source set must target the same JVM: the tests are Java 25 too.
+tasks.named('compileTestKotlin') {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25)
+        freeCompilerArgs.set(freeCompilerArgs.get().findAll { it != '-Xjdk-release=21' } + '-Xjdk-release=25')
+    }
+}
+
+// Downtargeting to Java 21 (above) makes Gradle advertise this consumer as JVM 21, which would
+// reject paper-api 26.x (published for JVM 25). Override the target-JVM attribute on the compile
+// and test classpaths so the Java-25 paper-api variant resolves while our own bytecode stays at 21.
+['compileClasspath', 'paperCompileClasspath', 'testCompileClasspath', 'testRuntimeClasspath',
+ 'apiCheckPaperOldest', 'apiCheckSpigotOldest', 'apiCheckPaperNewest', 'loaderLibraries'].each { cfgName ->
+    configurations.named(cfgName).configure {
+        attributes {
+            attribute(org.gradle.api.attributes.java.TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 25)
+        }
+    }
+}
+
+processResources {
+    def props = [
+        version: version,
+        kotlinVersion: kotlinVersion,
+        coroutinesVersion: coroutinesVersion,
+        serializationVersion: serializationVersion,
+        caffeineVersion: caffeineVersion,
+        hikariVersion: hikariVersion,
+        jedisVersion: jedisVersion
+    ]
+    inputs.properties(props)
+    filesMatching('plugin.yml') {
+        expand(props)
+    }
+}
+
+shadowJar {
+    archiveClassifier.set('')
+
+    // The Paper-only platform classes (see sourceSets.paper) ship in the same jar.
+    from(sourceSets.paper.output)
+
+    // Relocate bStats to avoid conflicts with other plugins
+    relocate 'org.bstats', 'sh.pcx.ashlar.inventories.lib.bstats'
+
+    // Minimize jar - bStats is the only runtime dependency now
+    minimize {
+        exclude dependency('org.bstats:bstats-bukkit:.*')
+    }
+
+    // Exclude compile-time only stuff
+    exclude 'org/jetbrains/annotations/**'
+    exclude 'org/intellij/lang/annotations/**'
+    exclude 'META-INF/*.SF'
+    exclude 'META-INF/*.DSA'
+    exclude 'META-INF/*.RSA'
+    exclude 'META-INF/maven/**'
+    exclude 'META-INF/proguard/**'
+    exclude 'META-INF/native-image/**'
+}
+
+// Generate RuntimeDependencies.java with dependency info from build.gradle
+task generateDependencies {
+    def outputDir = file("${buildDir}/generated/sources/dependencies/java/main")
+    def outputFile = file("${outputDir}/sh/pcx/ashlar/inventories/loader/RuntimeDependencies.java")
+
+    outputs.file(outputFile)
+    inputs.property('runtimeDeps', project.ext.runtimeDeps.toString())
+    inputs.property('adventureRuntimeDeps', project.ext.adventureRuntimeDeps.toString())
+
+    doLast {
+        outputDir.mkdirs()
+        file("${outputDir}/sh/pcx/ashlar/inventories/loader").mkdirs()
+
+        def toArray = { deps ->
+            deps.collect { dep ->
+                """        {"${dep.group}", "${dep.artifact}", "${dep.version}", "${dep.sha256}"}"""
+            }.join(',\n')
+        }
+        def deps = project.ext.runtimeDeps
+        def depsArray = toArray(deps)
+        def adventureArray = toArray(project.ext.adventureRuntimeDeps)
+
+        outputFile.text = """package sh.pcx.ashlar.inventories.loader;
+
+/**
+ * Auto-generated runtime dependency definitions.
+ * DO NOT EDIT - This file is generated by the build script from build.gradle.
+ *
+ * To update dependencies, modify the runtimeDeps list in build.gradle.
+ */
+public final class RuntimeDependencies {
+    private RuntimeDependencies() {}
+
+    /**
+     * Runtime dependencies: {groupId, artifactId, version, sha256}
+     */
+    public static final String[][] DEPENDENCIES = {
+${depsArray}
+    };
+
+    /**
+     * Adventure, for servers without it (Spigot): {groupId, artifactId, version, sha256}
+     */
+    public static final String[][] ADVENTURE = {
+${adventureArray}
+    };
+}
+"""
+        println "Generated RuntimeDependencies.java with ${deps.size()} dependencies"
+    }
+}
+
+// Make sure generateDependencies runs before compilation
+compileJava.dependsOn generateDependencies
+compileKotlin.dependsOn generateDependencies
+
+// Add generated sources to the Java source set
+sourceSets {
+    main {
+        java {
+            srcDir "${buildDir}/generated/sources/dependencies/java/main"
+        }
+    }
+}
+
+build {
+    dependsOn shadowJar
+}
+
+runServer {
+    minecraftVersion '26.3'
+}
+
+// ------------------------------------------------------------------ real-client tests
+//
+// The real Minecraft 26.3 client (the screenshot kit, ../screenshot-kit or -PscreenshotKit=<dir>)
+// joins a local Paper 26.3 server running this build's jar. Local and before a release, not in CI:
+// it needs the software renderer, about 3 GB of memory and a few minutes.
+//   ./gradlew e2eClientSmoke    opens every menu of src/test/e2e/client/shots.json and of the
+//       crawler's map (src/test/e2e/snapshots/menus.menu.json); fails on a kick, a client or server
+//       error or a menu that does not open
+//   ./gradlew e2eClientVisual   compares every picture with the approved one in
+//       src/test/e2e/client-snapshots; -PclientUpdate writes the new pictures there instead
+// Both run on the sample data of src/test/e2e/client/seed.py, made by e2eClientSeed (the real
+// client plays four players, about 5 minutes; again only when the jar or the seed changed).
+// -Pe2eClientServerJar=<jar> runs another 26.3 server, such as the Spigot jar of the e2e suites
+// (~/.gradle/caches/xinventories-e2e-servers/buildtools/spigot-26.3.jar).
+// Reports: build/reports/real-client/<smoke|visual>/ (JUnit XML and Markdown).
+// Port: the matrix's (+3 of the block), which never runs at the same time; display :86 by default
+// (-Pe2eClientPort, -Pe2eClientDisplay). Above the test-kit gate: these tasks do not need plugwright.
+def screenshotKit = file(findProperty('screenshotKit') ?: "${rootDir}/../screenshot-kit")
+def clientBlock = (findProperty('e2eBlock') ?: '25600') as int
+def clientPort = (findProperty('e2eClientPort') ?: (clientBlock + 3).toString()) as int
+def clientDisplay = (findProperty('e2eClientDisplay') ?: ':86').toString()
+def clientServerJar = findProperty('e2eClientServerJar')?.toString()
+def clientShots = file('src/test/e2e/client/shots.json')
+def clientSeed = file('src/test/e2e/client/seed.py')
+def clientSnapshots = file('src/test/e2e/client-snapshots')
+def clientMap = file('src/test/e2e/snapshots/menus.menu.json')
+def clientSeedDir = layout.buildDirectory.dir(clientServerJar ? "real-client/seed-${file(clientServerJar).name - '.jar'}" : 'real-client/seed')
+def shadedJar = tasks.named('shadowJar').flatMap { it.archiveFile }
+def clientServerArgs = clientServerJar ? ['--server-jar', file(clientServerJar).path] : []
+tasks.register('e2eClientSeed', Exec) {
+    group = 'verification'
+    description = 'Makes the sample data of the real-client tests by playing with the real client.'
+    dependsOn tasks.named('shadowJar')
+    inputs.file(shadedJar)
+    inputs.file(clientSeed)
+    inputs.property('serverJar', clientServerJar ?: 'paper')
+    outputs.dir(clientSeedDir)
+    environment 'SCREENSHOT_KIT', screenshotKit.path
+    executable 'python3'
+    argumentProviders.add({
+        ['-I', clientSeed.path, 'make', clientSeedDir.get().asFile.path, '--kit', screenshotKit.path,
+         '--plugin', shadedJar.get().asFile.path, '--port', clientPort.toString(), '--display', clientDisplay] +
+            (clientServerJar ? ['--paper-jar', file(clientServerJar).path] : [])
+    } as CommandLineArgumentProvider)
+}
+['smoke', 'visual'].each { mode ->
+    def out = layout.buildDirectory.dir("reports/real-client/${mode}")
+    def server = layout.buildDirectory.dir("real-client/server-${mode}")
+    tasks.register("e2eClient${mode.capitalize()}", Exec) {
+        group = 'verification'
+        description = mode == 'smoke' ? 'Opens every menu with the real client.' : 'Compares menus seen by the real client with the approved images.'
+        dependsOn tasks.named('shadowJar'), tasks.named('e2eClientSeed')
+        inputs.file(shadedJar)
+        outputs.upToDateWhen { false }
+        workingDir screenshotKit
+        def modeArgs = mode == 'smoke' ? ['--smoke', '--menu-map', clientMap.path]
+                : ['--visual', clientSnapshots.path] + (project.hasProperty('clientUpdate') ? ['--update'] : [])
+        argumentProviders.add({
+            ['scripts/shoot.sh'] + modeArgs + clientServerArgs + [
+                '--fresh-server', '--server-dir', server.get().asFile.path,
+                '--before-start', "python3 -I ${clientSeed.path} copy ${clientSeedDir.get().asFile.path}",
+                '--approve-command', './gradlew e2eClientVisual -PclientUpdate',
+                '--plugin', shadedJar.get().asFile.path, '--username', 'Mira',
+                '--shots', clientShots.path, '--out', out.get().asFile.path,
+                '--port', clientPort.toString(), '--display', clientDisplay]
+        } as CommandLineArgumentProvider)
+        executable 'bash'
+    }
+}
+
+if (gradle.ext.pcxTestKit) {
+    apply plugin: 'io.github.drownek.plugwright'
+    apply from: 'gradle/e2e.gradle'
+}
+
+
+dependencies {
+    // Paper 1.20.6 ships Adventure 4.17.0; on Spigot the loader downloads adventureSpigotVersion.
+    def adventureCheck = { String version ->
+        ['adventure-api', 'adventure-key', 'adventure-text-minimessage',
+         'adventure-text-serializer-legacy', 'adventure-text-serializer-plain'].collect {
+            "net.kyori:${it}:${version}"
+        } + ['net.kyori:examination-api:1.3.0', 'net.kyori:examination-string:1.3.0']
+    }
+    apiCheckPaperOldest 'io.papermc.paper:paper-api:1.20.6-R0.1-SNAPSHOT'
+    apiCheckSpigotOldest 'org.spigotmc:spigot-api:1.20.6-R0.1-20240613.150924-57'
+    apiCheckSpigotOldest 'net.md-5:bungeecord-chat:1.20-R0.2'
+    adventureCheck(adventureVersion).each { apiCheckPaperOldest it }
+    adventureCheck(adventureSpigotVersion).each { apiCheckSpigotOldest it }
+    apiCheckPaperNewest 'io.papermc.paper:paper-api:26.3.build.181-stable'
+    ['kotlin-stdlib', 'kotlinx-coroutines-core-jvm', 'kotlinx-serialization-json-jvm', 'caffeine', 'HikariCP', 'jedis', 'gson'].each { name ->
+        def dep = runtimeDeps.find { it.artifact == name }
+        loaderLibraries "${dep.group}:${dep.artifact}:${dep.version}"
+    }
+    // Keep in sync with loader/Dependency.kt (JdbcDriversTest fails otherwise).
+    jdbcDriverJars 'org.mariadb.jdbc:mariadb-java-client:4.0.0'
+    jdbcDriverJars 'org.postgresql:postgresql:42.7.15'
+}
+
+test {
+    useJUnitPlatform()
+    def apiChecks = [
+        'apiCheck.paperOldest': configurations.apiCheckPaperOldest,
+        'apiCheck.spigotOldest': configurations.apiCheckSpigotOldest,
+        'apiCheck.paperNewest': configurations.apiCheckPaperNewest,
+    ]
+    apiChecks.each { name, cfg -> inputs.files(cfg).withPropertyName(name).withNormalizer(ClasspathNormalizer) }
+    def loaderLibraries = configurations.loaderLibraries
+    inputs.files(loaderLibraries).withPropertyName('loaderLibraries').withNormalizer(ClasspathNormalizer)
+    def driverJars = configurations.jdbcDriverJars
+    inputs.files(driverJars).withPropertyName('jdbcDriverJars').withNormalizer(ClasspathNormalizer)
+    def mainClasses = sourceSets.main.output.classesDirs
+    doFirst {
+        apiChecks.each { name, cfg -> systemProperty name, cfg.asPath }
+        systemProperty 'jdbcDrivers.jars', driverJars.asPath
+        systemProperty 'loaderLibraries.modules', loaderLibraries.resolvedConfiguration.resolvedArtifacts
+            .collect { "${it.moduleVersion.id.group}:${it.moduleVersion.id.name}:${it.moduleVersion.id.version}" }.join(',')
+        systemProperty 'apiCheck.mainClasses', mainClasses.asPath
+    }
+    // MockK inline mocks retransform classes thousands of times. On JDK 25 that intermittently
+    // crashes the test JVM (SIGSEGV in VM_RedefineClasses -> nmethod::metadata_do) once C2 has
+    // compiled the affected methods. Stopping at C1 avoids the crash and runs the suite faster.
+    jvmArgs '-XX:TieredStopAtLevel=1'
+    // The PCX service client: nothing listens on port 1, so no test reaches api.pcx.sh. A test
+    // that needs answers points the client at a local stand-in of its own.
+    systemProperty 'xinventories.service.url', 'http://127.0.0.1:1'
+    testLogging {
+        events "passed", "skipped", "failed"
+        showExceptions true
+        showCauses true
+        showStackTraces true
+    }
+}
+
+// Resolves every dependency the build, the tests, coverage and the jars need, into the Gradle home,
+// so those tasks can then run with --offline. CI runs this alone in the one step that has the
+// repo.pcx.sh token, and the tests and servers in later steps without it (their reports and logs are
+// uploaded as public artifacts, where GitHub masks no secret; .github/scripts/check_caches.py).
+// Detekt (JDK 21 only, lint.yml), Dokka (docs.yml) and the e2e kit's own configurations are left out.
+// One task per project (./gradlew resolveDependencies runs them all): a project resolves only its own.
+def offlineSkip = ~/(?i).*(detekt|dokka|plugwright|e2e).*/
+allprojects { p ->
+    p.tasks.register('resolveDependencies') {
+        group = 'build setup'
+        description = 'Resolves what build, test, jacocoTestReport and the jars need, so they can run --offline.'
+        notCompatibleWithConfigurationCache('resolves the project\'s configurations')
+        def confs = p.configurations
+        doLast {
+            def wanted = confs.findAll { it.canBeResolved && !(it.name ==~ offlineSkip) }
+            wanted.each { it.resolve() }
+            logger.lifecycle("${p.name}: resolved ${wanted.size()} configurations")
+        }
+    }
+}
+
+// ==================== Dokka Configuration ====================
+// API documentation generation
+
+// Dokka 2 (Gradle plugin v2): ./gradlew dokkaGenerate writes the HTML to build/dokka/html.
+dokka {
+    moduleName.set("xInventories")
+    dokkaSourceSets.named("main") {
+        sourceLink {
+            localDirectory.set(file("src/main/kotlin"))
+            remoteUrl("https://github.com/pcxgg/xinventories/tree/main/src/main/kotlin")
+            remoteLineSuffix.set("#L")
+        }
+        // Skip deprecated members
+        skipDeprecated.set(false)
+        // Report undocumented members
+        reportUndocumented.set(false)
+        // Suppress inherited members from external libraries
+        suppressInheritedMembers.set(true)
+    }
+}
+
+// ==================== JaCoCo Configuration ====================
+// Code coverage reporting for test suite
+
+jacoco {
+    // 0.8.13+ is needed to instrument Java 25 class files (major version 69).
+    toolVersion = "0.8.16"
+}
+
+jacocoTestReport {
+    dependsOn test
+    reports {
+        xml.required = true
+        html.required = true
+        csv.required = false
+    }
+}
+
+// ==================== Detekt Configuration ====================
+// Static analysis for Kotlin code quality
+
+detekt {
+    // Use default config as baseline
+    buildUponDefaultConfig = true
+    // Enable all rules by default
+    allRules = false
+    // Configuration file (optional - uses defaults if not present)
+    config.setFrom(files("$projectDir/detekt.yml"))
+    // Don't fail build on issues - just report them
+    ignoreFailures = true
+    // Baseline file for suppressing existing issues (optional)
+    // baseline = file("$projectDir/detekt-baseline.xml")
+}
+
+tasks.withType(io.gitlab.arturbosch.detekt.Detekt).configureEach {
+    // Detekt 1.23.8 (the latest release) doesn't support JDK 25: it rejects --jvm-target 25 and
+    // fails parsing the JVM version. Detekt runs in-process in the Gradle JVM and does NOT compile
+    // against paper-api, so the lint CI job runs Gradle on JDK 21 (see lint.yml). Targeting 21 here
+    // keeps it consistent.
+    jvmTarget = "21"
+    // Without this the task dies with a bare "IllegalArgumentException: 25.0.5.1" from the Kotlin
+    // 2.0.21 compiler bundled in detekt, which cannot parse any JDK 25 version string.
+    doFirst {
+        if (Runtime.version().feature() >= 25) {
+            throw new GradleException(
+                "Detekt 1.23.8 cannot run in a JDK ${Runtime.version().feature()} Gradle JVM. Run Gradle " +
+                    "on JDK 21 (JAVA_HOME=<jdk21> ./gradlew detekt; the JDK 25 toolchain still compiles " +
+                    "the plugin), as the lint CI job does, or skip it locally with -x detekt."
+            )
+        }
+    }
+    reports {
+        // Enable SARIF for GitHub Security tab integration
+        sarif.required = true
+        html.required = true
+        xml.required = true
+        txt.required = false
+    }
+}
+
+// ==================== Shaded jar check ====================
+// verifyShadedJar (part of check) reads every class in a module's shipped jar and fails the build
+// when one is not under sh/pcx/ashlar/inventories/ (a library shaded without relocation, which would
+// clash with another plugin's copy), is compiled for a Java above the module's release (21 for the
+// plugin, which must load on 1.20.5-1.21.x servers on Java 21; META-INF/versions/<n>/ classes may
+// use Java <n>), or still refers to a package the module relocates (slashed or dotted, as in a
+// class loaded by name), unless it is a class allowed to use the original. Each shipping module
+// calls it at the end of its build file. From the pcx-plugin template's root build.gradle, with two
+// options it does not have: `jarTask` (the Velocity companion ships its plain jar) and `release`
+// (the companion is Java 17).
+//   relocated:  packages the module's shadowJar relocates, e.g. ['org/bstats']
+//   nativeUse:  [package: [class prefixes that may refer to it unrelocated]]
+//   forbidden:  [class prefix: [packages it must not refer to]]
+//   jarTask:    the task that builds the shipped jar (default shadowJar)
+//   release:    the Java release the classes must not be above (default 21)
+ext.verifyShadedJar = { Project module, Map options ->
+    def jar = module.tasks.named((options.jarTask ?: 'shadowJar') as String).flatMap { it.archiveFile }
+    def own = 'sh/pcx/ashlar/inventories/'
+    int baseRelease = (options.release ?: 21) as int
+    List<String> relocated = (options.relocated ?: []) as List<String>
+    Map<String, List<String>> nativeUse = (options.nativeUse ?: [:]) as Map<String, List<String>>
+    Map<String, List<String>> forbidden = (options.forbidden ?: [:]) as Map<String, List<String>>
+    def verify = module.tasks.register('verifyShadedJar') {
+        description = 'Checks the shipped jar: own or relocated classes only, the module\'s Java release, relocations applied'
+        group = 'verification'
+        inputs.file(jar)
+        inputs.property('relocated', relocated)
+        inputs.property('nativeUse', nativeUse)
+        inputs.property('forbidden', forbidden)
+        inputs.property('release', baseRelease)
+        def done = module.layout.buildDirectory.file('verify/shaded-jar.txt')
+        outputs.file(done)
+        doLast {
+            def problems = []
+            int classes = 0
+            def file = jar.get().asFile
+            new java.util.zip.ZipFile(file).withCloseable { zip ->
+                zip.entries().each { entry ->
+                    String name = entry.name
+                    if (!name.endsWith('.class') || name.endsWith('module-info.class')) {
+                        return
+                    }
+                    classes++
+                    int release = baseRelease
+                    String path = name
+                    def versioned = name =~ /^META-INF\/versions\/(\d+)\/(.+)$/
+                    if (versioned.matches()) {
+                        release = Math.max(baseRelease, versioned.group(1) as int)
+                        path = versioned.group(2)
+                    }
+                    if (!path.startsWith(own)) {
+                        problems << "${name}: not under ${own}; a library shaded without relocation"
+                        return
+                    }
+                    byte[] bytes = zip.getInputStream(entry).bytes
+                    int major = ((bytes[6] & 0xff) << 8) | (bytes[7] & 0xff)
+                    if (major > 44 + release) {
+                        problems << "${name}: compiled for Java ${major - 44}, above Java ${release}"
+                    }
+                    String text = new String(bytes, 'ISO-8859-1')
+                    relocated.each { original ->
+                        String slashed = original.endsWith('/') ? original : original + '/'
+                        boolean mayUse = nativeUse[original]?.any { path.startsWith(it) } ?: false
+                        // A dotted name in the plugin's own classes is a class loaded by name; inside
+                        // a shaded library it is only ever a message.
+                        boolean dotted = !path.startsWith(own + 'lib/') && text.contains(slashed.replace('/', '.'))
+                        if (!mayUse && (text.contains(slashed) || dotted)) {
+                            problems << "${name}: refers to ${original} without the relocation"
+                        }
+                    }
+                    forbidden.each { prefix, packages ->
+                        if (path.startsWith(prefix)) {
+                            packages.findAll { text.contains(it) }.each {
+                                problems << "${name}: refers to ${it}, which ${prefix} classes must not use"
+                            }
+                        }
+                    }
+                }
+            }
+            if (classes == 0) {
+                problems << "${file.name} holds no classes"
+            }
+            if (!problems.isEmpty()) {
+                throw new GradleException("${file.name} failed the shaded jar check:\n  " + problems.join('\n  '))
+            }
+            def out = done.get().asFile
+            out.parentFile.mkdirs()
+            out.text = "${file.name}: ${classes} classes checked\n"
+        }
+    }
+    module.tasks.named('check') {
+        dependsOn verify
+    }
+}
+
+// The plugin jar: bStats is its one shaded library.
+verifyShadedJar(project, [relocated: ['org/bstats']])

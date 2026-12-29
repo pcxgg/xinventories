@@ -38,7 +38,7 @@ Thank you for your interest in contributing to xInventories! This document provi
 
 ```
 xInventories/
-├── src/main/kotlin/sh/pcx/xinventories/
+├── src/main/kotlin/sh/pcx/ashlar/inventories/
 │   ├── XInventories.kt              # Main plugin class
 │   ├── api/                         # Public developer API
 │   │   ├── event/                   # Custom Bukkit events

@@ -22,6 +22,7 @@ import sh.pcx.ashlar.inventories.internal.util.ThreadReport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -142,6 +143,7 @@ class InventoryService(
 
     private companion object {
         const val LOCK_RELEASE_RETRY_MILLIS = 5_000L
+        private const val OFFLINE_LOCK_WAIT_MILLIS = 500L
 
         /** How often the disable checks whether the players' operations in flight have finished. */
         const val SHUTDOWN_POLL_MILLIS = 20L
@@ -1748,6 +1750,25 @@ class InventoryService(
                 if (done) break
             }
             pendingLockReleases.remove(uuid)
+        }
+    }
+
+    /**
+     * Runs [block] on the stored records of [uuid] while no server can load or save them: in their
+     * turn here, and under their network lock with sync. Null, without running it, when they are
+     * online here or their lock is another server's.
+     */
+    suspend fun <T : Any> whileOffline(uuid: UUID, block: suspend () -> T): T? = switchGuard.withLock(uuid) {
+        if (plugin.plugin.server.getPlayer(uuid) != null) return@withLock null
+        val syncService = plugin.serviceManager.syncService
+        if (syncService != null && syncService.isEnabled && !heldSyncLocks.contains(uuid)) {
+            if (!syncService.acquireLock(uuid, OFFLINE_LOCK_WAIT_MILLIS)) return@withLock null
+            heldSyncLocks += uuid
+        }
+        try {
+            block()
+        } finally {
+            withContext(NonCancellable) { releaseNetworkLock(uuid, uuid.toString()) }
         }
     }
 

@@ -411,10 +411,11 @@ class InventoryServiceStorageTest {
         player.inventory.setItem(0, ItemStack(Material.DIAMOND, 5))
 
         player.teleport(worldB.spawnLocation)
-        val switch = launch(start = CoroutineStart.UNDISPATCHED) { fx.service.handleWorldChange(player, "world_a", "world_b") }
+        // Made first: the switch runs on other threads here and could end while the event is being made.
         val during = org.bukkit.event.player.PlayerDropItemEvent(
             player, player.world.dropItem(player.location, ItemStack(Material.DIAMOND, 1))
         )
+        val switch = launch(start = CoroutineStart.UNDISPATCHED) { fx.service.handleWorldChange(player, "world_a", "world_b") }
         guard.onDrop(during)
         switch.join()
         fx.tick()

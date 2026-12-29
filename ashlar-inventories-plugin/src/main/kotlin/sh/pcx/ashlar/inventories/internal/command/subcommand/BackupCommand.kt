@@ -70,11 +70,14 @@ class BackupCommand : Subcommand {
                     return true
                 }
 
-                val result = backupService.restoreBackup(backupId)
+                val result = backupService.restore(backupId)
 
                 result.fold(
-                    onSuccess = {
+                    onSuccess = { report ->
                         messages.send(sender, "backup-restored", "name" to backup.name)
+                        if (report.skipped.isNotEmpty()) {
+                            messages.send(sender, "backup-restore-skipped", "count" to report.skipped.size.toString())
+                        }
                     },
                     onFailure = {
                         messages.send(sender, "backup-restore-failed")

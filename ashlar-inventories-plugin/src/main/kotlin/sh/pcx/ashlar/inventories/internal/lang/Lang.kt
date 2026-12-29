@@ -495,6 +495,9 @@ interface Lang {
     @Msg("<green>Backup <aqua><name></aqua> restored successfully.")
     fun backupRestored(name: String): Message
 
+    @Msg("<yellow>Not restored for <aqua><count></aqua> player(s) who are online. Restore it again when they are off the network; the console lists them.")
+    fun backupRestoreSkipped(count: String): Message
+
     @Msg("<red>Failed to restore backup. Check console for errors.")
     fun backupRestoreFailed(): Message
 

@@ -13,6 +13,9 @@ import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.hook.Charge
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -52,7 +55,7 @@ class DeathRestoreService(
     }
 
     enum class Result {
-        DISABLED, NOTHING_TO_RESTORE, TOO_OLD, OTHER_GROUP, COOLDOWN, NO_SPACE, NO_ECONOMY, CANNOT_PAY, NOTHING_LEFT, RESTORED
+        DISABLED, NOTHING_TO_RESTORE, TOO_OLD, OTHER_GROUP, COOLDOWN, NO_SPACE, NO_ECONOMY, CANNOT_PAY, NOTHING_LEFT, NOT_RECORDED, RESTORED
     }
 
     /** What a restore did; [value] is the group, the seconds left, the stacks needed or given, or the cost. */
@@ -230,11 +233,18 @@ class DeathRestoreService(
             payment?.refund(player, cost)
             return Outcome(Result.NOTHING_LEFT)
         }
+        // On disk before anything is given: after a crash the dropped stacks must stay blocked.
         restoredTokens[death.token] = now
-        saveRestored()
+        if (!saveRestored()) {
+            restoredTokens.remove(death.token)
+            synchronized(death) { death.restored = false }
+            payment?.refund(player, cost)
+            return Outcome(Result.NOT_RECORDED)
+        }
         lastRestore[player.uniqueId] = now
         val leftOver = player.inventory.addItem(*give.map { it.clone() }.toTypedArray())
         leftOver.values.forEach { player.world.dropItemNaturally(player.location, it) }
+        player.saveData()
         Logging.info("${player.name} restored ${give.size} stack(s) lost at their death in '${death.group}'" +
             if (cost > 0) " for $cost" else "")
         return Outcome(Result.RESTORED, give.size.toString(), cost)
@@ -248,19 +258,25 @@ class DeathRestoreService(
         lastDeath.entries.removeIf { !deaths.containsKey(it.value) }
     }
 
-    private fun saveRestored() {
+    /** Writes which deaths were restored, now: a restore is rare and the file short. False when it failed. */
+    private fun saveRestored(): Boolean {
         val keepAfter = clock() - RESTORED_RETENTION_MS
         restoredTokens.entries.removeIf { it.value < keepAfter }
-        val text = restoredTokens.entries.joinToString("\n", postfix = "\n") { "${it.key} ${it.value}" }
-        plugin.scheduler.runAsync {
-            try {
-                synchronized(restoredFile) {
-                    restoredFile.parentFile?.mkdirs()
-                    restoredFile.writeText(text)
+        return try {
+            synchronized(restoredFile) {
+                val text = restoredTokens.entries.joinToString("\n", postfix = "\n") { "${it.key} ${it.value}" }
+                restoredFile.parentFile?.mkdirs()
+                val draft = File(restoredFile.path + ".tmp")
+                FileOutputStream(draft).use {
+                    it.write(text.toByteArray())
+                    it.fd.sync()
                 }
-            } catch (e: java.io.IOException) {
-                Logging.error("Could not write ${restoredFile.name}; after a restart, items of restored deaths could be picked up again", e)
+                Files.move(draft.toPath(), restoredFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
+            true
+        } catch (e: java.io.IOException) {
+            Logging.error("Could not write ${restoredFile.name}; the death is not restored", e)
+            false
         }
     }
 

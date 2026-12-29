@@ -13,7 +13,11 @@ import sh.pcx.ashlar.inventories.internal.model.TemplateSettings
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.GameMode
@@ -41,6 +45,10 @@ class TemplateService(
 
     // Track first-join per player per group
     private val firstJoinTracker = ConcurrentHashMap<String, MutableSet<String>>()
+    // Set when first-joins.yml could not be read: nobody can be told to be new then.
+    @Volatile
+    private var firstJoinsUnknown = false
+    private val firstJoinWrites = Mutex()
     private val firstJoinFile: File = File(plugin.plugin.dataFolder, "first-joins.yml")
 
     /**
@@ -65,7 +73,6 @@ class TemplateService(
      * Shuts down the template service.
      */
     suspend fun shutdown() {
-        saveFirstJoinData()
         Logging.debug { "TemplateService shut down" }
     }
 
@@ -434,7 +441,8 @@ class TemplateService(
             if (!firstJoinFile.exists()) return@withContext
 
             try {
-                val config = YamlConfiguration.loadConfiguration(firstJoinFile)
+                // load, unlike loadConfiguration, says when the file is broken
+                val config = YamlConfiguration().also { it.load(firstJoinFile) }
                 for (uuidStr in config.getKeys(false)) {
                     val groups = config.getStringList(uuidStr)
                     if (groups.isNotEmpty()) {
@@ -445,25 +453,33 @@ class TemplateService(
                 }
                 Logging.debug { "Loaded first-join data for ${firstJoinTracker.size} players" }
             } catch (e: Exception) {
-                Logging.error("Failed to load first-join data", e)
+                firstJoinsUnknown = true
+                Logging.error(
+                    "Could not read ${firstJoinFile.name}, so who joined before is not known: no first-join template " +
+                        "is applied (it would replace inventories) until the file is repaired or removed and the server restarted", e
+                )
             }
         }
     }
 
     /**
-     * Saves first-join tracking data.
+     * Notes on disk that [player] has joined [group]; false when it could not be written. Before
+     * the template is applied: a crash after it must not hand the template out again.
      */
-    private suspend fun saveFirstJoinData() {
-        withContext(Dispatchers.IO) {
+    private suspend fun recordFirstJoin(player: UUID, group: String): Boolean = withContext(Dispatchers.IO) {
+        firstJoinWrites.withLock {
+            markJoined(player, group)
             try {
                 val config = YamlConfiguration()
-                for ((uuidStr, groups) in firstJoinTracker) {
-                    config.set(uuidStr, groups.toList())
-                }
-                config.save(firstJoinFile)
-                Logging.debug { "Saved first-join data for ${firstJoinTracker.size} players" }
-            } catch (e: Exception) {
-                Logging.error("Failed to save first-join data", e)
+                for ((uuidStr, groups) in firstJoinTracker) config.set(uuidStr, groups.toList())
+                val draft = File(firstJoinFile.path + ".tmp")
+                config.save(draft)
+                Files.move(draft.toPath(), firstJoinFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                true
+            } catch (e: java.io.IOException) {
+                firstJoinTracker[player.toString()]?.remove(group)
+                Logging.error("Could not write ${firstJoinFile.name}; the first-join template of '$group' is not applied", e)
+                false
             }
         }
     }
@@ -487,9 +503,8 @@ class TemplateService(
                 applyTemplate(player, template, group, TemplateApplyTrigger.JOIN, settings.clearInventoryFirst)
             }
             TemplateApplyTrigger.FIRST_JOIN -> {
-                if (isFirstJoin(player.uniqueId, group.name)) {
+                if (!firstJoinsUnknown && isFirstJoin(player.uniqueId, group.name) && recordFirstJoin(player.uniqueId, group.name)) {
                     applyTemplate(player, template, group, TemplateApplyTrigger.FIRST_JOIN, settings.clearInventoryFirst)
-                    markJoined(player.uniqueId, group.name)
                 }
             }
             TemplateApplyTrigger.MANUAL, TemplateApplyTrigger.NONE -> {

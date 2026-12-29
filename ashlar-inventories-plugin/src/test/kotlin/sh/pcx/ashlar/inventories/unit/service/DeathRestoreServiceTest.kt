@@ -15,6 +15,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
+import sh.pcx.ashlar.inventories.testsupport.addSavingPlayer
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import sh.pcx.ashlar.inventories.internal.config.SelfServiceConfig
@@ -66,7 +67,7 @@ class DeathRestoreServiceTest {
 
     private fun service() = DeathRestoreService(plugin, file, { economy }, { now }).also { it.initialize() }
 
-    private fun player(): PlayerMock = server.addPlayer().also { it.addAttachment(MockBukkit.createMockPlugin(), DeathRestoreService.PERMISSION, true) }
+    private fun player(): PlayerMock = server.addSavingPlayer().also { it.addAttachment(MockBukkit.createMockPlugin(), DeathRestoreService.PERMISSION, true) }
 
     private fun drops() = mutableListOf(ItemStack(Material.DIAMOND, 3), ItemStack(Material.IRON_INGOT, 10), ItemStack(Material.BREAD, 5))
 
@@ -111,7 +112,7 @@ class DeathRestoreServiceTest {
         val player = player()
         val drops = drops()
         service.onDeath(player, drops)
-        val other = server.addPlayer()
+        val other = server.addSavingPlayer()
         other.inventory.addItem(drops[0])
         assertTrue(!other.inventory.getItem(0)!!.isSimilar(ItemStack(Material.DIAMOND)))
         service.unmark(other.inventory)
@@ -190,7 +191,7 @@ class DeathRestoreServiceTest {
         assertEquals(Result.DISABLED, service.restore(player).result)
 
         config = MainConfig(selfService = SelfServiceConfig(deathRestoreEnabled = true))
-        val unpermitted = server.addPlayer()
+        val unpermitted = server.addSavingPlayer()
         val other = drops()
         service.onDeath(unpermitted, other)
         assertEquals(Pickup.UNMARKED, service.onPickup(other[0]))
@@ -209,7 +210,33 @@ class DeathRestoreServiceTest {
         assertEquals(Pickup.BLOCKED, afterRestart.onPickup(drops[0]))
         // An unrestored death from before the restart is just items now.
         val other = drops()
-        first.onDeath(server.addPlayer().also { it.addAttachment(MockBukkit.createMockPlugin(), DeathRestoreService.PERMISSION, true) }, other)
+        first.onDeath(server.addSavingPlayer().also { it.addAttachment(MockBukkit.createMockPlugin(), DeathRestoreService.PERMISSION, true) }, other)
         assertEquals(Pickup.ALLOWED, afterRestart.onPickup(other[0]))
+    }
+
+    @Test
+    fun `a restore that cannot be written down gives nothing, takes no money and can be tried again`() {
+        config = config.copy(selfService = config.selfService.copy(deathRestoreCost = 25.0))
+        var balance = 30.0
+        economy = object : Charge {
+            override fun withdraw(player: Player, amount: Double) = (balance >= amount).also { if (it) balance -= amount }
+            override fun refund(player: Player, amount: Double) { balance += amount }
+        }
+        val service = service()
+        val player = player()
+        val drops = drops()
+        service.onDeath(player, drops)
+        val inTheWay = File(file.path + ".tmp/x").also { it.parentFile.mkdirs(); it.writeText("") }
+
+        assertEquals(Result.NOT_RECORDED, service.restore(player).result)
+        assertEquals(0, player.has(Material.DIAMOND))
+        assertEquals(30.0, balance)
+        assertEquals(Pickup.ALLOWED, service.onPickup(drops[1]))
+
+        inTheWay.parentFile.deleteRecursively()
+        assertEquals(Result.RESTORED, service.restore(player).result)
+        assertEquals(3, player.has(Material.DIAMOND))
+        // Written before the items were given: a server killed now still blocks the dropped stacks.
+        assertEquals(Pickup.BLOCKED, DeathRestoreService(plugin, file, { economy }, { now }).also { it.initialize() }.onPickup(drops[0]))
     }
 }

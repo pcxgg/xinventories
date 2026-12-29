@@ -632,6 +632,8 @@ class EconomyService(
             // Update the balance
             playerData.balances[group] = balance
             playerData.dirty = true
+            // Only the balance is new; the items are as old as they were.
+            playerData.keepsItemsOf = playerData.itemsVersion
 
             // Written now, past the cache's write-behind: the change stays pending until it is in
             // storage, and the other servers of a network hear of it when it is (they read it again

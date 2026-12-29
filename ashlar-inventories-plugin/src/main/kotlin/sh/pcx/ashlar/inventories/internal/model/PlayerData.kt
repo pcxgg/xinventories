@@ -98,6 +98,25 @@ class PlayerData(
     // Increment on each save for conflict resolution
     var version: Long = 0
 
+    /**
+     * The version of the save the items in this record come from. The same as [version] but for a
+     * record whose last save changed something else only (a balance): that one names the save its
+     * items are from in [extra]. A server running 1.3 writes the note back as it found it, so it
+     * counts only for the version it was written with.
+     */
+    val itemsVersion: Long
+        get() {
+            val note = extra[ITEMS_NOTE] as? Map<*, *> ?: return version
+            val record = (note["record"] as? Number)?.toLong()
+            return if (record == version) (note["items"] as? Number)?.toLong() ?: version else version
+        }
+
+    /**
+     * Set before a save that leaves the items as they were read: the save then keeps saying how old
+     * they are. Taken by the save that stamps the record (StorageService).
+     */
+    var keepsItemsOf: Long? = null
+
     // Per-group economy balances
     // Map of group name to balance - used when separateEconomy is enabled per group
     val balances: MutableMap<String, Double> = mutableMapOf()
@@ -456,6 +475,9 @@ class PlayerData(
     }
 
     companion object {
+        /** The key in [extra] behind [itemsVersion]. */
+        const val ITEMS_NOTE = "items-of"
+
         /**
          * Creates PlayerData from a player's current state.
          */

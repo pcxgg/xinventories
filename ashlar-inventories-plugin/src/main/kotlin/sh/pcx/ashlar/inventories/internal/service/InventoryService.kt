@@ -173,6 +173,7 @@ class InventoryService(
         if (!player.isOnline) return
         if (hasBypass(player)) {
             Logging.debug { "Player ${player.name} has bypass, skipping inventory load" }
+            onPlayerThread(player) { HeldMark.clear(it) }
             return
         }
 
@@ -200,6 +201,9 @@ class InventoryService(
         // Conditional groups (permission, schedule, placeholder) take precedence over world groups.
         val group = groupService.getGroupForPlayer(player)
 
+        // Whose inventory they carry, and how new it is, from their own player file.
+        val held = onPlayerThread(player) { p -> Optional(HeldMark.read(p)) }?.value
+
         // Storage cannot be reached: nothing is loaded over what they carry (protected mode).
         if (!storageService.isAvailable) {
             holdForStorage(player, group)
@@ -210,11 +214,21 @@ class InventoryService(
         // during an earlier outage, or left during one holding another group (see OutageArrivals).
         var carriedFrom: String? = null
 
+        // The server was killed while they played: what they carry can be newer than their record.
+        if (held != null) {
+            when (resumeHeld(player, held, group)) {
+                ArrivalOutcome.KEPT, ArrivalOutcome.STOPPED -> return
+                ArrivalOutcome.LOAD_STORED -> carriedFrom = held.group
+                ArrivalOutcome.UNKNOWN -> Unit
+            }
+        }
+
         // They joined during an earlier outage: what they carry may be newer than their record.
         arrivals[player.uniqueId]?.let { arrival ->
             when (resumeArrival(player, arrival)) {
                 ArrivalOutcome.KEPT, ArrivalOutcome.STOPPED -> return
                 ArrivalOutcome.LOAD_STORED -> carriedFrom = arrival.group
+                ArrivalOutcome.UNKNOWN -> Unit
             }
         }
         // They left during an outage: what they carry was saved as that group's inventory.
@@ -253,7 +267,11 @@ class InventoryService(
      * (wherever they arrive now, that is the inventory they carry).
      */
     private suspend fun holdForStorage(player: Player, group: Group) {
-        val departure = arrivals.departure(player.uniqueId)
+        // An outage departure is recorded as they leave; the mark in their player file says it after a
+        // crash, which recorded nothing.
+        val departure = arrivals.departure(player.uniqueId) ?: onPlayerThread(player) { p -> Optional(HeldMark.read(p)) }?.value
+            ?.takeIf { it.open && groupService.getGroup(it.group) != null }
+            ?.let { OutageArrivals.Departure(it.group, storageService.storageGameMode(it.group, it.gameMode), System.currentTimeMillis()) }
         val arrival = onPlayerThread(player) { p ->
             val carried = PlayerData.fromPlayer(p, departure?.group ?: group.name)
             plugin.serviceManager.sharedSlotService.excludeSharedSlotsFromData(carried)
@@ -282,7 +300,7 @@ class InventoryService(
     private fun storageReason(): String =
         storageService.connectionStatus().lastError ?: "no connection"
 
-    /** What [resumeArrival] did. */
+    /** What [resumeArrival] and [resumeHeld] did. */
     private enum class ArrivalOutcome {
         /** What the player carries was kept as their inventory, and they were brought up to date. */
         KEPT,
@@ -291,7 +309,136 @@ class InventoryService(
         LOAD_STORED,
 
         /** Nothing more to do now: storage is gone again, the record is unreadable or they left. */
-        STOPPED
+        STOPPED,
+
+        /** Nothing is known about what they carry: load as on any join. */
+        UNKNOWN
+    }
+
+    /**
+     * [player] joins with the mark [held] in their player file: decides between what they carry and
+     * their stored record of that group (see [HeldMark]). What is newer is their inventory; what
+     * they carry is then saved, and they are switched to [target], the group they should be in.
+     */
+    private suspend fun resumeHeld(player: Player, held: HeldMark, target: Group): ArrivalOutcome {
+        val uuid = player.uniqueId
+        val runCrashed = storageService.runs.hasCrashed(held.run)
+        // A clean quit, and they come back to the same group: a join as ever.
+        if (!held.needsRecord(runCrashed) && held.group == target.name) return ArrivalOutcome.UNKNOWN
+
+        val result = storageService.loadPlayerDataResult(uuid, held.group, held.gameMode)
+        if (result is LoadResult.Failed) {
+            if (result.error is StorageUnavailableException) {
+                holdForStorage(player, groupService.getGroup(held.group) ?: target)
+                return ArrivalOutcome.STOPPED
+            }
+            if (!held.needsRecord(runCrashed)) return ArrivalOutcome.UNKNOWN
+            // Which of the two is newer cannot be told: neither is touched.
+            reportLoadFailure(player, held.group, result)
+            notLoadedOnJoin[uuid] = NotLoaded.Unreadable(held.group)
+            return ArrivalOutcome.STOPPED
+        }
+        val stored = result.dataOrNull
+        if (held.decide(stored?.itemsVersion, runCrashed) == HeldMark.Carried.REPLACE) {
+            // Their items are in that group's record, so another group must not get them as well.
+            return if (stored != null) ArrivalOutcome.LOAD_STORED else ArrivalOutcome.UNKNOWN
+        }
+        if (arrivals.remove(uuid)) persistArrivals()
+
+        if (groupService.getGroup(held.group) == null) return keepForRemovedGroup(player, held, stored)
+
+        val carried = onPlayerThread(player) { p ->
+            playerGroups[uuid] = held.group
+            heldGameModes[uuid] = held.gameMode
+            heldExtra[uuid] = stored?.extra?.toMap().orEmpty()
+            heldBalances[uuid] = stored?.balances?.toMap().orEmpty()
+            activeSnapshots[uuid] = PlayerInventorySnapshot.fromPlayer(p, held.group)
+            PlayerData.fromPlayer(p, held.group)
+        } ?: return ArrivalOutcome.STOPPED
+        notLoadedOnJoin.remove(uuid)
+        if (stored != null) keepReplacedRecord(player, stored, carried)
+        saveLocked(player, held.group)
+        Logging.info(
+            "${player.name} keeps what they carry as their '${held.group}' inventory: the server did not stop " +
+                "cleanly, and " + (if (stored == null) "nothing was stored for them" else "their stored inventory is older")
+        )
+        bringUpToDate(player)
+        onPlayerThread(player) { p ->
+            if (playerGroups[uuid] == target.name) {
+                applyEnforcedGameMode(p, enforcedGameMode(p, groupService.effectiveSettings(target)))
+            }
+            plugin.serviceManager.sharedSlotService.applyEnforcedItems(p)
+        }
+        return ArrivalOutcome.KEPT
+    }
+
+    /**
+     * What [player] carries is newer than the stored inventory of a group that is no longer in
+     * groups.yml: it is stored there, so nothing is lost, and they are loaded for the group they are in.
+     */
+    private suspend fun keepForRemovedGroup(player: Player, held: HeldMark, stored: PlayerData?): ArrivalOutcome {
+        val carried = onPlayerThread(player) { p ->
+            PlayerData.fromPlayer(p, held.group).also { data ->
+                data.gameMode = held.gameMode
+                data.combined = stored?.combined ?: false
+                stored?.let {
+                    data.extra.putAll(it.extra)
+                    data.balances.putAll(it.balances)
+                }
+            }
+        } ?: return ArrivalOutcome.STOPPED
+        if (!storageService.savePlayerData(carried) || storageService.isLeftUnwritten(carried)) {
+            Logging.severe("Could not store what ${player.name} carries for the removed group '${held.group}'; leaving them as they are")
+            notLoadedOnJoin[player.uniqueId] = NotLoaded.Unreadable(held.group)
+            return ArrivalOutcome.STOPPED
+        }
+        Logging.warning(
+            "${player.name} carried the inventory of '${held.group}', which is no longer in groups.yml: it was stored " +
+                "under that name"
+        )
+        return ArrivalOutcome.LOAD_STORED
+    }
+
+    /** The record [stored] is about to be replaced by what the player [carried]: kept as a version. */
+    private suspend fun keepReplacedRecord(player: Player, stored: PlayerData, carried: PlayerData) {
+        if (OutageArrivals.fingerprint(stored) == OutageArrivals.fingerprint(carried)) return
+        try {
+            plugin.serviceManager.versioningService.createVersionFromData(
+                stored, VersionTrigger.MANUAL, mapOf("reason" to "replaced_after_crash")
+            )
+        } catch (e: Exception) {
+            Logging.warning("Could not keep ${player.name}'s older '${stored.group}' record as a version: ${e.message}")
+        }
+    }
+
+    /**
+     * Puts the mark for the save [data] of [player]'s held inventory in their player file: what they
+     * carry from here on includes it. Not for a player who has left; their quit closed the mark.
+     */
+    private suspend fun markHeld(player: Player, data: PlayerData) {
+        onPlayerThread(player) { p ->
+            if (playerGroups[p.uniqueId] == data.group) markHeldNow(p, data.group, data.gameMode, data.version)
+        }
+    }
+
+    /** On the player's thread. */
+    private fun markHeldNow(p: Player, group: String, gameMode: GameMode, version: Long, open: Boolean = true) {
+        HeldMark.write(p, HeldMark(open, storageService.runs.id, group, gameMode, version))
+    }
+
+    /**
+     * Writes [player]'s own file now. After a switch the file still holds the group they left until
+     * the server gets to saving it, minutes later; killed before that, everything they did in the
+     * new group would be undone while its chests and drops were not.
+     */
+    private suspend fun writePlayerFile(player: Player) {
+        try {
+            onPlayerThread(player) { p -> p.saveData() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logging.warning("Could not write ${player.name}'s player file after their switch: ${e.message}")
+        }
     }
 
     /**
@@ -341,6 +488,7 @@ class InventoryService(
             heldExtra[uuid] = stored?.extra?.toMap().orEmpty()
             heldBalances[uuid] = stored?.balances?.toMap().orEmpty()
             activeSnapshots[uuid] = PlayerInventorySnapshot.fromPlayer(p, arrival.group)
+            markHeldNow(p, arrival.group, arrival.gameMode ?: p.gameMode, stored?.version ?: 0L)
         } ?: return ArrivalOutcome.STOPPED
         notLoadedOnJoin.remove(uuid)
         if (arrivals.remove(uuid)) persistArrivals()
@@ -514,7 +662,11 @@ class InventoryService(
 
     private suspend fun worldChangeSwitch(player: Player, fromWorldName: String, toWorldName: String) {
         if (!player.isOnline) return
-        if (hasBypass(player)) return
+        if (hasBypass(player)) {
+            // They take their items along: those are no group's inventory any more.
+            onPlayerThread(player) { HeldMark.clear(it) }
+            return
+        }
         if (warnIfUnreadableOnJoin(player)) return
 
         // The source is the group whose inventory the player holds, which is not the previous
@@ -599,6 +751,13 @@ class InventoryService(
             sharedSlots.excludeSharedSlotsFromData(data)
             withCurrentBalance(data)
             if (storageService.savePlayerData(data)) audit { it.logSave(player, groupName) }
+            markHeld(player, data)
+            // Not replaced before it is stored: see switchLocked.
+            if (storageService.isLeftUnwritten(data)) {
+                if (!holdSwitch(player)) reportSwitchSaveFailure(player, groupName, "$groupName ($newGameMode)")
+                heldGameModes.putIfAbsent(player.uniqueId, held)
+                return
+            }
         }
 
         // Load inventory for new gamemode
@@ -625,7 +784,9 @@ class InventoryService(
             heldGameModes[p.uniqueId] = newGameMode
             heldExtra[p.uniqueId] = newData?.extra?.toMap().orEmpty()
             heldBalances[p.uniqueId] = newData?.balances?.toMap().orEmpty()
-        }
+            markHeldNow(p, groupName, newGameMode, newData?.version ?: 0L)
+        } ?: return
+        writePlayerFile(player)
     }
 
     /**
@@ -690,12 +851,18 @@ class InventoryService(
      * the player is bypassed or their group can't be resolved.
      */
     fun capturePlayerData(player: Player, groupName: String? = null): PlayerData? {
-        if (hasBypass(player)) return null
+        if (hasBypass(player)) {
+            HeldMark.clear(player)
+            return null
+        }
         if (notLoadedOnJoin.containsKey(player.uniqueId)) return null
         // A player whose join load has not finished holds nothing known to belong to a group.
         val group = groupName ?: playerGroups[player.uniqueId] ?: return null
         val groupObj = groupService.getGroup(group) ?: return null
-        return capture(player, groupObj)
+        return capture(player, groupObj).also { data ->
+            // The server writes their file right after this event: it says which save it belongs to.
+            markHeldNow(player, data.group, data.gameMode, storageService.reserveVersion(data), open = false)
+        }
     }
 
     /**
@@ -727,6 +894,8 @@ class InventoryService(
 
         withCurrentBalance(data)
         val success = storageService.savePlayerData(data)
+        // Even when storage refused it: it is kept and written later, under that version.
+        if (preCaptured == null) markHeld(player, data)
 
         if (success) {
             activeSnapshots[player.uniqueId] = data.toSnapshot()
@@ -824,6 +993,7 @@ class InventoryService(
             heldGameModes[p.uniqueId] = gameMode
             heldExtra[p.uniqueId] = data?.extra?.toMap().orEmpty()
             heldBalances[p.uniqueId] = data?.balances?.toMap().orEmpty()
+            markHeldNow(p, group.name, gameMode, data?.version ?: 0L)
             applyRespawnPoint(p, group.name, groupService.effectiveSettings(group), data)
             applyEnforcedGameMode(p, enforced)
         } ?: return LoadOutcome.GONE
@@ -970,14 +1140,14 @@ class InventoryService(
             antiDupe.recordGroupItemCount(player.uniqueId, fromGroup.name, data.itemCount())
             withCurrentBalance(data)
             if (!storageService.savePlayerData(data)) {
-                // Replacing the inventory now would lose it: it is not stored anywhere.
-                Logging.severe(
-                    "Could not save ${player.name}'s '${fromGroup.name}' inventory; not switching them to " +
-                        "'${toGroup.name}' so it is not lost"
-                )
-                if (config.features.adminNotifications) {
-                    messageService.alertAdmins("admin-switch-save-failed", "player" to player.name, "group" to fromGroup.name)
-                }
+                reportSwitchSaveFailure(player, fromGroup.name, toGroup.name)
+                return false
+            }
+            markHeld(player, data)
+            // In storage, not only in memory, before it is taken off them: a server killed in
+            // between would have it nowhere.
+            if (storageService.isLeftUnwritten(data)) {
+                if (!holdSwitch(player)) reportSwitchSaveFailure(player, fromGroup.name, toGroup.name)
                 return false
             }
         }
@@ -1020,10 +1190,46 @@ class InventoryService(
             heldGameModes[p.uniqueId] = targetGameMode
             heldExtra[p.uniqueId] = loadedData?.extra?.toMap().orEmpty()
             heldBalances[p.uniqueId] = loadedData?.balances?.toMap().orEmpty()
+            // A snapshot a listener put in replaces whatever is stored for the group.
+            val heldVersion = if (switchEventResult.overrideSnapshot != null) System.currentTimeMillis() else loadedData?.version ?: 0L
+            markHeldNow(p, toGroup.name, targetGameMode, heldVersion)
             applyRespawnPoint(p, toGroup.name, groupService.effectiveSettings(toGroup), loadedData)
             applyEnforcedGameMode(p, enforced)
             previousGroups[p.uniqueId] = fromGroup.name
         } ?: return false
+        try {
+            afterSwitch(player, fromGroup, toGroup, toGroupInternal, loadedData, reason)
+        } finally {
+            writePlayerFile(player)
+        }
+
+        audit {
+            if (config.features.saveOnWorldChange) it.logSave(player, fromGroup.name)
+            it.logLoad(player, toGroup.name)
+            it.logGroupChange(player, fromGroup.name, toGroup.name)
+        }
+        Logging.debug { "Switched inventory for ${player.name}: ${fromGroup.name} -> ${toGroup.name}" }
+        return true
+    }
+
+    /** Replacing the inventory now would lose it: it is not stored anywhere. */
+    private fun reportSwitchSaveFailure(player: Player, from: String, to: String) {
+        Logging.severe("Could not save ${player.name}'s '$from' inventory; not switching them to '$to' so it is not lost")
+        if (config.features.adminNotifications) {
+            messageService.alertAdmins("admin-switch-save-failed", "player" to player.name, "group" to from)
+        }
+    }
+
+    /** What follows once [player] holds the inventory of [toGroup]. */
+    private suspend fun afterSwitch(
+        player: Player,
+        fromGroup: InventoryGroup,
+        toGroup: InventoryGroup,
+        toGroupInternal: Group?,
+        loadedData: PlayerData?,
+        reason: InventorySwitchEvent.SwitchReason
+    ) {
+        val antiDupe = plugin.serviceManager.antiDupeService
         // Far more items than the player left this group with: the stored data grew meanwhile.
         loadedData?.let { antiDupe.checkGroupItemCount(player, toGroup.name, it.itemCount()) }
 
@@ -1038,14 +1244,6 @@ class InventoryService(
         if (toGroupInternal != null) {
             handleTemplateOnGroupEntry(player, toGroupInternal)
         }
-
-        audit {
-            if (config.features.saveOnWorldChange) it.logSave(player, fromGroup.name)
-            it.logLoad(player, toGroup.name)
-            it.logGroupChange(player, fromGroup.name, toGroup.name)
-        }
-        Logging.debug { "Switched inventory for ${player.name}: ${fromGroup.name} -> ${toGroup.name}" }
-        return true
     }
 
     /**
@@ -1630,6 +1828,7 @@ class InventoryService(
     suspend fun finishForShutdown(timeoutMillis: Long): List<UUID> {
         stopping = true
         val stuck = awaitIdle(timeoutMillis)
+        closeMarks(except = stuck)
         pendingLockReleases.values.forEach { it.cancel() }
         pendingLockReleases.clear()
         val syncService = plugin.serviceManager.syncService
@@ -1662,6 +1861,18 @@ class InventoryService(
             )
         }
         return left
+    }
+
+    /** A clean stop: the saves just made are the inventories of the players still online. */
+    private fun closeMarks(except: Set<UUID>) {
+        plugin.plugin.server.onlinePlayers.filter { it.uniqueId !in except }.forEach { player ->
+            try {
+                HeldMark.read(player)?.takeIf { it.open && playerGroups.containsKey(player.uniqueId) }
+                    ?.let { HeldMark.write(player, it.copy(open = false)) }
+            } catch (e: Exception) {
+                Logging.debug { "Could not close the mark in ${player.name}'s player file: ${e.message}" }
+            }
+        }
     }
 
     /** One lock of [finishForShutdown]; false when it is left (Redis cannot be reached). */

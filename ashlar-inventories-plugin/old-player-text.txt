@@ -4,14 +4,6 @@
 sh.pcx.ashlar.inventories.internal.command.subcommand.AuditCommand#formatEntry
 sh.pcx.ashlar.inventories.internal.command.subcommand.AuditCommand#handlePlayerLookup
 sh.pcx.ashlar.inventories.internal.command.subcommand.AuditCommand#handleSearch
-sh.pcx.ashlar.inventories.internal.command.subcommand.ExportCommand#execute
-sh.pcx.ashlar.inventories.internal.command.subcommand.ImportCommand#handleDetect
-sh.pcx.ashlar.inventories.internal.command.subcommand.ImportCommand#handleImport
-sh.pcx.ashlar.inventories.internal.command.subcommand.ImportCommand#handleMapping
-sh.pcx.ashlar.inventories.internal.command.subcommand.ImportCommand#handlePreview
-sh.pcx.ashlar.inventories.internal.command.subcommand.ImportCommand#handleReport
-sh.pcx.ashlar.inventories.internal.command.subcommand.ImportJsonCommand#execute
-sh.pcx.ashlar.inventories.internal.command.subcommand.MergeCommand#execute
 sh.pcx.ashlar.inventories.internal.command.subcommand.StatsCommand#formatStat
 sh.pcx.ashlar.inventories.internal.command.subcommand.StatsCommand#formatStat$default
 sh.pcx.ashlar.inventories.internal.command.subcommand.StatsCommand#showCacheStats

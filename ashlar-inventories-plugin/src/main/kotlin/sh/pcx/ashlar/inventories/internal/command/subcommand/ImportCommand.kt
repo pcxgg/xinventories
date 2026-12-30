@@ -3,10 +3,8 @@ package sh.pcx.ashlar.inventories.internal.command.subcommand
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.import.ImportService
 import sh.pcx.ashlar.inventories.internal.model.ImportMapping
-import sh.pcx.ashlar.inventories.internal.model.ImportOptions
 import org.bukkit.command.CommandSender
 import sh.pcx.ashlar.inventories.internal.service.MessageService
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Command for importing data from other inventory plugins.
@@ -103,7 +101,7 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
                     messages.sendRaw(sender, "import-detect-warning", "warning" to warning)
                 }
             }
-            sender.sendMessage("")
+            messages.blank(sender)
         }
 
         messages.sendRaw(sender, "import-detect-footer")
@@ -149,8 +147,20 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
             return true
         }
 
-        sender.sendMessage("")
-        sender.sendMessage(preview.getSummary())
+        messages.blank(sender)
+        messages.sendRaw(sender, "import-preview-summary",
+            "source" to preview.source,
+            "import" to (preview.totalPlayers - preview.playersToSkip).toString(),
+            "skip" to preview.playersToSkip.toString(),
+            "total" to preview.totalPlayers.toString())
+        preview.mapping.groupMappings.forEach { (from, to) ->
+            messages.sendRaw(sender, "import-preview-mapping", "source" to from, "target" to to)
+        }
+        if (preview.warnings.isNotEmpty()) {
+            messages.blank(sender)
+            messages.sendRaw(sender, "import-warnings-header")
+            preview.warnings.forEach { messages.sendRaw(sender, "import-list-entry", "text" to it) }
+        }
         messages.sendRaw(sender, "import-preview-next", "source" to sourceId)
 
         return true
@@ -201,7 +211,7 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
                 preview.warnings.forEach { warning ->
                     messages.sendRaw(sender, "import-list-entry", "text" to warning)
                 }
-                sender.sendMessage("")
+                messages.blank(sender)
             }
 
             messages.sendRaw(sender, "import-confirm-hint", "source" to sourceId)
@@ -220,7 +230,7 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
             "duration" to result.durationMs.toString())
 
         if (result.errors.isNotEmpty()) {
-            sender.sendMessage("")
+            messages.blank(sender)
             messages.sendRaw(sender, "import-errors-header", "count" to result.errors.size.toString())
             result.errors.take(5).forEach { error ->
                 messages.sendRaw(sender, "import-list-entry", "text" to error.message)
@@ -231,14 +241,14 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
         }
 
         if (result.warnings.isNotEmpty()) {
-            sender.sendMessage("")
+            messages.blank(sender)
             messages.sendRaw(sender, "import-warnings-count", "count" to result.warnings.size.toString())
             result.warnings.take(3).forEach { warning ->
                 messages.sendRaw(sender, "import-list-entry", "text" to warning)
             }
         }
 
-        sender.sendMessage("")
+        messages.blank(sender)
         messages.sendRaw(sender, "import-report-hint")
 
         return true
@@ -263,11 +273,10 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
         val mappingFile = importService.getMappingFile()
         val existingMapping = importService.loadMapping(mappingFile)
 
-        sender.sendMessage("")
+        messages.blank(sender)
         messages.sendRaw(sender, "import-mapping-header", "source" to source.name)
-        sender.sendMessage("")
+        messages.blank(sender)
         messages.sendRaw(sender, "import-mapping-columns")
-        sender.sendMessage("-".repeat(40))
 
         groups.forEach { group ->
             val targetGroup = existingMapping?.groupMappings?.get(group.name) ?: group.name
@@ -287,7 +296,7 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
         if (existingMapping == null || existingMapping.source != source.id) {
             val defaultMapping = ImportMapping.identity(source.id, groups)
             importService.saveMapping(defaultMapping, mappingFile)
-            sender.sendMessage("")
+            messages.blank(sender)
             messages.sendRaw(sender, "import-mapping-created")
         }
 
@@ -302,7 +311,24 @@ class ImportCommand(private val importService: ImportService) : Subcommand {
             return true
         }
 
-        sender.sendMessage(importService.generateReport(result))
+        messages.sendRaw(sender, "import-report-summary",
+            "source" to (result.details["source"] ?: "?").toString(),
+            "result" to messages.getRawFor(sender, if (result.success) "import-report-success" else "import-report-incomplete"),
+            "imported" to result.playersImported.toString(),
+            "skipped" to result.playersSkipped.toString(),
+            "failed" to result.playersFailed.toString(),
+            "groups" to result.groupsProcessed.toString(),
+            "duration" to result.durationMs.toString())
+        if (result.errors.isNotEmpty()) {
+            messages.blank(sender)
+            messages.sendRaw(sender, "import-errors-header", "count" to result.errors.size.toString())
+            result.errors.forEach { messages.sendRaw(sender, "import-list-entry", "text" to it.message) }
+        }
+        if (result.warnings.isNotEmpty()) {
+            messages.blank(sender)
+            messages.sendRaw(sender, "import-warnings-count", "count" to result.warnings.size.toString())
+            result.warnings.forEach { messages.sendRaw(sender, "import-list-entry", "text" to it) }
+        }
         return true
     }
 

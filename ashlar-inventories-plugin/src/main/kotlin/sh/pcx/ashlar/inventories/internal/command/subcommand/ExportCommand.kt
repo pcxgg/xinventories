@@ -9,7 +9,6 @@ import sh.pcx.ashlar.inventories.internal.service.MessageService
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Command for exporting player inventory data to JSON.
@@ -66,7 +65,7 @@ class ExportCommand : Subcommand {
                     }
                 }
 
-                sender.sendMessage("")
+                messages.blank(sender)
                 messages.sendRaw(sender, "export-directory", "path" to exportService.getExportDirectory().absolutePath)
 
                 return true

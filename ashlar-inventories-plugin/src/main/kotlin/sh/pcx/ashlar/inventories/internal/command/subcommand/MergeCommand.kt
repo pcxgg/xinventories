@@ -8,7 +8,6 @@ import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import sh.pcx.ashlar.inventories.internal.service.MessageService
 import org.bukkit.entity.Player
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Command for merging inventories between groups.
@@ -178,7 +177,7 @@ class MergeCommand : Subcommand {
                     "strategy" to strategy.name
                 )
 
-                sender.sendMessage("")
+                messages.blank(sender)
 
                 if (result.conflicts.isNotEmpty()) {
                     messages.sendRaw(sender, "merge-conflicts-found", "count" to result.conflicts.size.toString())
@@ -189,7 +188,7 @@ class MergeCommand : Subcommand {
                 }
 
                 messages.sendRaw(sender, result.messageKey, *result.messagePlaceholders.toTypedArray())
-                sender.sendMessage("")
+                messages.blank(sender)
 
                 if (result.success) {
                     if (previewMode || strategy == MergeStrategy.MANUAL && result.conflicts.isNotEmpty()) {

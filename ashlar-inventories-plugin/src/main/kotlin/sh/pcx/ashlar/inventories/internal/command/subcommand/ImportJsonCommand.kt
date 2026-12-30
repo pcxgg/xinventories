@@ -5,7 +5,6 @@ import sh.pcx.ashlar.inventories.PluginContext
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import sh.pcx.ashlar.inventories.internal.service.MessageService
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Command for importing player inventory data from JSON.
@@ -51,24 +50,24 @@ class ImportJsonCommand : Subcommand {
 
                 if (result.valid) {
                     messages.sendRaw(sender, "import-validation-success")
-                    sender.sendMessage("")
+                    messages.blank(sender)
                     messages.sendRaw(sender, "importjson-version", "version" to result.version.toString())
                     messages.sendRaw(sender, "importjson-players", "count" to result.playerCount.toString())
                     messages.sendRaw(sender, "importjson-group", "group" to (result.groupName ?: messages.getRawFor(sender, "value-none")))
 
                     if (result.warnings.isNotEmpty()) {
-                        sender.sendMessage("")
+                        messages.blank(sender)
                         messages.sendRaw(sender, "importjson-warnings")
                         result.warnings.forEach { warning ->
                             messages.sendRaw(sender, "importjson-list-entry", "text" to warning)
                         }
                     }
 
-                    sender.sendMessage("")
+                    messages.blank(sender)
                     messages.sendRaw(sender, "importjson-valid")
                 } else {
                     messages.sendRaw(sender, "import-validation-failed")
-                    sender.sendMessage("")
+                    messages.blank(sender)
                     messages.sendRaw(sender, "importjson-errors")
                     result.errors.forEach { error ->
                         messages.sendRaw(sender, "importjson-list-entry", "text" to error)
@@ -124,7 +123,7 @@ class ImportJsonCommand : Subcommand {
                 }
 
                 if (result.errors.isNotEmpty()) {
-                    sender.sendMessage("")
+                    messages.blank(sender)
                     messages.sendRaw(sender, "importjson-errors-count", "count" to result.errors.size.toString())
                     result.errors.take(5).forEach { error ->
                         messages.sendRaw(sender, "importjson-list-entry", "text" to error)

@@ -23,7 +23,7 @@ class ReturnCommand : Subcommand {
     override suspend fun execute(plugin: PluginContext, sender: CommandSender, args: Array<String>): Boolean {
         val player = sender as Player
         val messages = plugin.serviceManager.messageService
-        val (result, group) = plugin.serviceManager.inventoryService.returnToGroup(player, args.firstOrNull())
+        val (result, group, refusal) = plugin.serviceManager.inventoryService.returnToGroup(player, args.firstOrNull())
         val name = group ?: ""
         when (result) {
             ReturnResult.TELEPORTED -> messages.send(player, "return-success", "group" to name)
@@ -32,7 +32,7 @@ class ReturnCommand : Subcommand {
             ReturnResult.SAME_GROUP -> messages.send(player, "return-same-group", "group" to name)
             ReturnResult.NO_PREVIOUS_GROUP -> messages.send(player, "return-no-previous")
             ReturnResult.UNKNOWN_GROUP -> messages.send(player, "group-not-found", "group" to name)
-            ReturnResult.FAILED -> messages.send(player, "return-failed", "group" to name)
+            ReturnResult.FAILED -> if (refusal != null) plugin.tell(player, refusal) else messages.send(player, "return-failed", "group" to name)
         }
         return true
     }

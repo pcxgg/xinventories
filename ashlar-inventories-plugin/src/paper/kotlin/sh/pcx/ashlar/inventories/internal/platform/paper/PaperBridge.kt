@@ -5,7 +5,6 @@ import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.OfflinePlayer
 import org.bukkit.command.CommandSender
-import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.InventoryHolder
@@ -13,7 +12,6 @@ import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.ItemMeta
 import sh.pcx.ashlar.inventories.internal.platform.PlatformBridge
 import sh.pcx.ashlar.inventories.internal.platform.PlatformKind
-import java.util.concurrent.CompletableFuture
 
 /**
  * Paper's (and Folia's) API: Adventure-native senders and items, async teleports, the byte item
@@ -47,9 +45,6 @@ class PaperBridge(override val kind: PlatformKind) : PlatformBridge {
     override fun cachedOfflinePlayer(name: String): OfflinePlayer? = Bukkit.getOfflinePlayerIfCached(name)
 
     override fun minecraftVersion(): String = Bukkit.getMinecraftVersion()
-
-    override fun teleport(entity: Entity, location: Location): CompletableFuture<Boolean> =
-        entity.teleportAsync(location)
 
     // getPotentialRespawnLocation is newer than 1.20.6; this older name reaches it on newer Paper.
     @Suppress("DEPRECATION")

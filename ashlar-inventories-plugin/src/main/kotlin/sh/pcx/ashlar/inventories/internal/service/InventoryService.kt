@@ -1,5 +1,7 @@
 package sh.pcx.ashlar.inventories.internal.service
 
+import sh.pcx.mortar.bukkit.teleport.TeleportResult
+import sh.pcx.mortar.model.lang.Message
 import sh.pcx.ashlar.inventories.internal.util.modernMaterials
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.model.legacy.event.GroupChangeEvent
@@ -76,6 +78,18 @@ class InventoryService(
     // group they left. Taken by the switch that follows.
     private val departures = ConcurrentHashMap<UUID, Location>()
 
+    // Players about to be moved to an exact place in another world (a home): see expectExactArrival.
+    private class ExactArrival(val world: String, val until: Long)
+    private val exactArrivals = ConcurrentHashMap<UUID, ExactArrival>()
+
+    /**
+     * Another plugin is about to move [uuid] to an exact place in [world]: the switch that follows
+     * applies no last location. Forgotten after a few seconds, when the move did not happen.
+     */
+    fun expectExactArrival(uuid: UUID, world: String) {
+        exactArrivals[uuid] = ExactArrival(world, System.nanoTime() + EXACT_ARRIVAL_NANOS)
+    }
+
     // The group each online player held before the current one, for /ashinv return.
     private val previousGroups = ConcurrentHashMap<UUID, String>()
 
@@ -143,6 +157,9 @@ class InventoryService(
 
     private companion object {
         const val LOCK_RELEASE_RETRY_MILLIS = 5_000L
+
+        /** How long after a hand-off's yes the player may still arrive. */
+        const val EXACT_ARRIVAL_NANOS = 15_000_000_000L
 
         /** Switches that follow from where the player is, not from somebody asking for one. */
         private val OWN_MOVEMENT = setOf(
@@ -646,6 +663,7 @@ class InventoryService(
             heldExtra.remove(player.uniqueId)
             heldBalances.remove(player.uniqueId)
             departures.remove(player.uniqueId)
+            exactArrivals.remove(player.uniqueId)
             previousGroups.remove(player.uniqueId)
             activeSnapshots.remove(player.uniqueId)
             notLoadedOnJoin.remove(player.uniqueId)
@@ -665,6 +683,7 @@ class InventoryService(
         } finally {
             // Used by the save above, if any; a later one must not take it for its own.
             departures.remove(player.uniqueId)
+            exactArrivals.remove(player.uniqueId)
         }
     }
 
@@ -1399,6 +1418,9 @@ class InventoryService(
         }
     }
 
+    /** The group whose inventory [player] carries, also before their join has loaded it. On their thread. */
+    fun carriedGroup(player: Player): String? = playerGroups[player.uniqueId] ?: HeldMark.read(player)?.group
+
     // =========================================================================
     // Per-group respawn point
     // =========================================================================
@@ -1497,9 +1519,12 @@ class InventoryService(
      * Puts [player] back at their last location in [toGroup] after a world change into it, as
      * restore-location says. It never fights the teleport that caused the switch: with at-spawn it
      * only replaces an arrival at the destination world's spawn (a plain "go to that world"), and
-     * it never happens on join, a gamemode change or a respawn (not world-change switches).
+     * it never happens on join, a gamemode change or a respawn (not world-change switches), nor
+     * after a hand-off that said they go to an exact place ([expectExactArrival]).
      */
     private suspend fun restoreLocationOnEntry(player: Player, toGroup: InventoryGroup, loaded: PlayerData?) {
+        val exact = exactArrivals.remove(player.uniqueId)
+        if (exact != null && exact.world == player.world.name && System.nanoTime() - exact.until < 0) return
         val mode = groupService.effectiveSettings(toGroup).restoreLocation
         if (mode == LocationRestoreMode.NEVER) return
         val target = lastLocation(player, toGroup.name, loaded) ?: return
@@ -1510,8 +1535,11 @@ class InventoryService(
             messageService.send(player, "location-unsafe", "group" to toGroup.name)
             return
         }
-        if (teleport(player, target)) {
-            Logging.debug { "Restored ${player.name}'s last location in '${toGroup.name}'" }
+        // One in flight that nobody but its owner may end (an eviction, a match) keeps the player where it puts them.
+        val moved = teleport(player, target, orNearby = false, cause = "plugin")
+        Logging.debug {
+            if (moved.moved()) "Restored ${player.name}'s last location in '${toGroup.name}'"
+            else "${player.name}'s last location in '${toGroup.name}' was not restored: ${moved.outcome()} ${moved.detail()}"
         }
     }
 
@@ -1551,38 +1579,45 @@ class InventoryService(
         }
     }
 
-    /** Teleports [player] to [target] from their thread; true when it happened. */
-    private suspend fun teleport(player: Player, target: Location): Boolean {
-        val future = onPlayerThread(player) { ServerPlatform.bridge.teleport(it, target) } ?: return false
-        return try {
-            future.await()
-        } catch (e: Exception) {
-            Logging.error("Could not teleport ${player.name} to their last location", e)
-            false
-        }
-    }
+    /**
+     * Moves [player] to [target]: exactly there when it is safe, or else with [orNearby] to the
+     * nearest safe spot. Without an answer from the server's plugins they stay where they are.
+     */
+    private suspend fun teleport(player: Player, target: Location, orNearby: Boolean, cause: String): TeleportResult =
+        plugin.teleport(player, target, orNearby && !isSafe(target), cause).await()
 
     /** What [returnToGroup] did. */
     enum class ReturnResult { TELEPORTED, NO_LOCATION, UNSAFE, SAME_GROUP, NO_PREVIOUS_GROUP, UNKNOWN_GROUP, FAILED }
 
+    /** [refusal]: why the teleport did not happen, for the player. */
+    data class Returned(val result: ReturnResult, val group: String?, val refusal: Message? = null)
+
     /**
      * Teleports [player] to their last location in [groupName] (default: the group they held
-     * before the current one), from its stored record. The switch into that group then happens
-     * as for any world change.
+     * before the current one), from its stored record, or to the nearest safe spot there. The
+     * switch into that group then happens as for any world change.
      */
-    suspend fun returnToGroup(player: Player, groupName: String? = null): Pair<ReturnResult, String?> {
-        val name = groupName ?: previousGroups[player.uniqueId] ?: return ReturnResult.NO_PREVIOUS_GROUP to null
-        val group = groupService.getGroup(name) ?: return ReturnResult.UNKNOWN_GROUP to name
+    suspend fun returnToGroup(player: Player, groupName: String? = null): Returned {
+        val name = groupName ?: previousGroups[player.uniqueId] ?: return Returned(ReturnResult.NO_PREVIOUS_GROUP, null)
+        val group = groupService.getGroup(name) ?: return Returned(ReturnResult.UNKNOWN_GROUP, name)
         val target = onPlayer(player) {
             switchGuard.withLock(player.uniqueId) {
                 if (playerGroups[player.uniqueId] == group.name) return@withLock null
                 Optional(lastLocation(player, group.name, null))
             }
-        } ?: return ReturnResult.SAME_GROUP to group.name
+        } ?: return Returned(ReturnResult.SAME_GROUP, group.name)
         val location = target.value?.takeIf { inGroup(player, it.world!!.name, group.name) }
-            ?: return ReturnResult.NO_LOCATION to group.name
-        if (!isSafe(location)) return ReturnResult.UNSAFE to group.name
-        return (if (teleport(player, location)) ReturnResult.TELEPORTED else ReturnResult.FAILED) to group.name
+            ?: return Returned(ReturnResult.NO_LOCATION, group.name)
+        // Outside the guard: the teleport has their inventory stored first, which takes it.
+        val moved = teleport(player, location, orNearby = true, cause = "command")
+        return when {
+            moved.moved() -> Returned(ReturnResult.TELEPORTED, group.name)
+            moved.outcome() == TeleportResult.Outcome.NO_SAFE_SPOT -> Returned(ReturnResult.UNSAFE, group.name)
+            else -> {
+                Logging.debug { "/ashinv return of ${player.name} to '${group.name}' ended ${moved.outcome()}: ${moved.detail()}" }
+                Returned(ReturnResult.FAILED, group.name, moved.message().orElse(null))
+            }
+        }
     }
 
     private class Optional<T>(val value: T?)

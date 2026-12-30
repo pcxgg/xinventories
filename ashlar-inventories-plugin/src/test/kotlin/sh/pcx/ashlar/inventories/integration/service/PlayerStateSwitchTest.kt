@@ -1,5 +1,6 @@
 package sh.pcx.ashlar.inventories.integration.service
 
+import sh.pcx.mortar.bukkit.teleport.TeleportResult
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineDispatcher
@@ -73,6 +74,13 @@ class PlayerStateSwitchTest {
     private val storageServices = mutableListOf<StorageService>()
     val messages = mutableListOf<String>()
 
+    /** The teleports asked of Mortar, and how they end. */
+    private val asked = mutableListOf<String>()
+    private var teleportAnswer = teleportEnding(TeleportResult.Outcome.TELEPORTED)
+
+    private fun teleportEnding(outcome: TeleportResult.Outcome) =
+        TeleportResult(outcome, null, java.time.Duration.ZERO, "for the test")
+
     /** Group settings for each test; alpha holds world_a and world_a2, beta holds world_b. */
     var alphaSettings = GroupSettings()
     var betaSettings = GroupSettings()
@@ -98,8 +106,6 @@ class PlayerStateSwitchTest {
         val detected = ServerPlatform.bridge
         ServerPlatform.override(object : PlatformBridge by detected {
             override fun respawnLocation(player: Player) = player.respawnLocation
-            override fun teleport(entity: Entity, location: org.bukkit.Location) =
-                java.util.concurrent.CompletableFuture.completedFuture(entity.teleport(location))
         })
     }
 
@@ -141,6 +147,14 @@ class PlayerStateSwitchTest {
                     override fun isOwnedByCurrentThread(entity: Entity) = true
                     override fun isOwnedByCurrentThread(location: org.bukkit.Location) = true
                 }
+            }
+            // Mortar's safe teleport, which needs a running plugin: what it does is Mortar's to test.
+            every { teleport(any(), any(), any(), any()) } answers {
+                asked += "${arg<String>(3)} nearest=${thirdArg<Boolean>()}"
+                val player = firstArg<PlayerMock>()
+                val answer = teleportAnswer
+                if (answer.moved()) player.teleport(secondArg<org.bukkit.Location>())
+                java.util.concurrent.CompletableFuture.completedFuture(answer)
             }
             every { configManager.mainConfig } returns this@Fixture.config
             every { configManager.groupsConfig } returns GroupsConfig()
@@ -442,14 +456,14 @@ class PlayerStateSwitchTest {
         val player = player(worldA)
         fx.service.handlePlayerJoin(player)
         fx.tick()
-        assertEquals(InventoryService.ReturnResult.NO_PREVIOUS_GROUP, fx.service.returnToGroup(player).first)
-        assertEquals(InventoryService.ReturnResult.SAME_GROUP, fx.service.returnToGroup(player, "alpha").first)
+        assertEquals(InventoryService.ReturnResult.NO_PREVIOUS_GROUP, fx.service.returnToGroup(player).result)
+        assertEquals(InventoryService.ReturnResult.SAME_GROUP, fx.service.returnToGroup(player, "alpha").result)
 
         val left = near(worldA, 5.0, 7.0)
         player.teleport(left)
         player.inventory.setItem(0, ItemStack(Material.DIAMOND, 1))
         fx.moveTo(player, worldB.spawnLocation)
-        assertEquals(InventoryService.ReturnResult.SAME_GROUP, fx.service.returnToGroup(player, "beta").first)
+        assertEquals(InventoryService.ReturnResult.SAME_GROUP, fx.service.returnToGroup(player, "beta").result)
 
         val (result, group) = fx.service.returnToGroup(player)
         assertEquals(InventoryService.ReturnResult.TELEPORTED, result)
@@ -460,6 +474,53 @@ class PlayerStateSwitchTest {
         fx.tick()
         assertEquals("alpha", fx.service.getCurrentGroup(player))
         assertEquals(mapOf(0 to Material.DIAMOND), player.items())
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML"])
+    @DisplayName("/ashinv return: exactly there when safe, else the nearest safe spot, and a refusal is passed on")
+    fun returnThroughTheSafeTeleport(type: StorageType): Unit = runBlocking {
+        alphaSettings = GroupSettings(saveLocation = true)
+        val fx = fixture(type, "return-safe")
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        val left = near(worldA, 5.0, 7.0)
+        player.teleport(left)
+        fx.moveTo(player, worldB.spawnLocation)
+
+        teleportAnswer = teleportEnding(TeleportResult.Outcome.ENTRY_REFUSED)
+        val refused = fx.service.returnToGroup(player)
+        assertEquals(InventoryService.ReturnResult.FAILED, refused.result)
+        assertEquals("mortar.teleport.denied", refused.refusal!!.key())
+        assertEquals("world_b", player.world.name)
+
+        worldA.getBlockAt(left.blockX, (left.y + 0.5).toInt(), left.blockZ).type = Material.STONE
+        teleportAnswer = teleportEnding(TeleportResult.Outcome.NO_SAFE_SPOT)
+        assertEquals(InventoryService.ReturnResult.UNSAFE, fx.service.returnToGroup(player).result)
+        assertEquals(listOf("command nearest=false", "command nearest=true"), asked)
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML"])
+    @DisplayName("restore-location leaves a player alone whom another plugin moved to an exact place, once")
+    fun exactArrival(type: StorageType): Unit = runBlocking {
+        alphaSettings = GroupSettings(saveLocation = true, restoreLocation = LocationRestoreMode.ALWAYS)
+        val fx = fixture(type, "restore-exact")
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        val left = near(worldA, 5.0, 7.0)
+        player.teleport(left)
+        fx.moveTo(player, worldB.spawnLocation)
+
+        fx.service.expectExactArrival(player.uniqueId, "world_a2")
+        fx.moveTo(player, near(worldA2, 20.0, 20.0))
+        assertEquals(near(worldA2, 20.0, 20.0).toVector(), player.location.toVector())
+
+        fx.moveTo(player, worldB.spawnLocation)
+        fx.moveTo(player, near(worldA2, 30.0, 30.0))
+        assertEquals("the last place in the group again" to near(worldA2, 20.0, 20.0).toVector(), "the last place in the group again" to player.location.toVector())
     }
 
     @ParameterizedTest
@@ -500,8 +561,8 @@ class PlayerStateSwitchTest {
         val player = player(worldA)
         fx.service.handlePlayerJoin(player)
         fx.tick()
-        assertEquals(InventoryService.ReturnResult.NO_LOCATION, fx.service.returnToGroup(player, "beta").first)
-        assertEquals(InventoryService.ReturnResult.UNKNOWN_GROUP, fx.service.returnToGroup(player, "nope").first)
+        assertEquals(InventoryService.ReturnResult.NO_LOCATION, fx.service.returnToGroup(player, "beta").result)
+        assertEquals(InventoryService.ReturnResult.UNKNOWN_GROUP, fx.service.returnToGroup(player, "nope").result)
     }
 
     @ParameterizedTest

@@ -4,7 +4,6 @@ import sh.pcx.ashlar.inventories.internal.gui.Words
 import sh.pcx.mortar.menus.SlotClick
 import kotlinx.coroutines.launch
 import org.bukkit.Bukkit
-import sh.pcx.ashlar.inventories.internal.platform.ServerPlatform
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import sh.pcx.ashlar.inventories.PluginContext
@@ -328,15 +327,11 @@ class DeathRecoveryGUI(
         }
 
         val location = org.bukkit.Location(world, deathRecord.x, deathRecord.y, deathRecord.z)
-        // Asynchronous where the server supports it: on Folia the target may be in another region,
-        // which a synchronous teleport cannot reach.
-        ServerPlatform.bridge.teleport(player, location).whenComplete { moved, error ->
-            if (moved == true) {
-                messages.sendRaw(player, "gui-deaths-teleported", "location" to deathRecord.getLocationString())
-            } else if (error?.message != null) {
-                messages.sendRaw(player, "gui-deaths-teleport-failed-reason", "error" to messages.describe(player, error))
-            } else {
-                messages.sendRaw(player, "gui-deaths-teleport-failed")
+        // To the nearest safe spot: they may have died in lava or below the world.
+        plugin.teleport(player, location, nearestSafe = true, cause = "command").thenAccept { result ->
+            when {
+                result.moved() -> messages.sendRaw(player, "gui-deaths-teleported", "location" to deathRecord.getLocationString())
+                else -> result.message().ifPresent { plugin.tell(player, it) }
             }
         }
     }

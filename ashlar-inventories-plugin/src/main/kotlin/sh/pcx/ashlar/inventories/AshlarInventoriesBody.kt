@@ -3,7 +3,9 @@ package sh.pcx.ashlar.inventories
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import org.bukkit.Location
 import org.bukkit.entity.Entity
+import org.bukkit.entity.Player
 import org.bukkit.plugin.java.JavaPlugin
 import sh.pcx.ashlar.inventories.internal.command.CommandManager
 import sh.pcx.ashlar.inventories.internal.command.InventoriesCommand
@@ -33,10 +35,14 @@ import sh.pcx.ashlar.inventories.module.menuModules
 import sh.pcx.mortar.bukkit.Boot
 import sh.pcx.mortar.bukkit.BukkitBody
 import sh.pcx.mortar.bukkit.lifecycle.Mortar
+import sh.pcx.mortar.bukkit.teleport.TeleportResult
+import sh.pcx.mortar.integrations.broker.BrokerService
 import sh.pcx.mortar.kotlin.MortarCoroutines
 import sh.pcx.mortar.kotlin.mortar
+import sh.pcx.mortar.model.lang.Message
 import java.io.IOException
 import java.time.Duration
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -81,6 +87,9 @@ class AshlarInventoriesBody : BukkitBody, PluginContext {
         internal set
     override lateinit var hookManager: HookManager
         internal set
+
+    /** What this plugin and its siblings on the server ask each other (module/ApiModule.kt). */
+    internal val broker: BrokerService<Settings> = BrokerService.create()
 
     internal val job = SupervisorJob()
     override val coroutineContext
@@ -150,6 +159,13 @@ class AshlarInventoriesBody : BukkitBody, PluginContext {
         }
         return AshlarInventoriesBody::class.java.classLoader
     }
+
+    override fun teleport(player: Player, target: Location, nearestSafe: Boolean, cause: String): CompletableFuture<TeleportResult> {
+        val request = mortar.teleports().to(player, target).cause(cause)
+        return (if (nearestSafe) request.safe() else request).start()
+    }
+
+    override fun tell(player: Player, message: Message) = mortar.texts().send(player, message)
 
     override fun reload(): Boolean {
         Logging.info("Reloading the configuration...")

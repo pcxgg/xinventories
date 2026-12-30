@@ -1,5 +1,10 @@
 package sh.pcx.ashlar.inventories
 
+import org.bukkit.Location
+import org.bukkit.entity.Player
+import sh.pcx.mortar.bukkit.teleport.TeleportResult
+import sh.pcx.mortar.model.lang.Message
+import java.util.concurrent.CompletableFuture
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import org.bukkit.command.CommandSender
@@ -91,6 +96,17 @@ interface PluginContext : CoroutineScope {
      */
     val scope: CoroutineScope
         get() = this
+
+    /**
+     * Moves [player] to [target] through Mortar's safe teleport: one at a time across the PCX plugins,
+     * with Ashlar Worlds asked before they enter another world. With [nearestSafe] they land on the
+     * safe spot nearest to it, or stay (NO_SAFE_SPOT); without it, exactly there. Any thread; the
+     * result always comes, never as a failure.
+     */
+    fun teleport(player: Player, target: Location, nearestSafe: Boolean, cause: String): CompletableFuture<TeleportResult>
+
+    /** Sends one of Mortar's own messages, such as [TeleportResult.message], in the player's language. */
+    fun tell(player: Player, message: Message)
 
     /**
      * Reloads the plugin configuration.

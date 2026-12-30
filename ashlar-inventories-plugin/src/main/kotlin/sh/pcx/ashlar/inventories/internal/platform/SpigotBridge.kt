@@ -8,13 +8,11 @@ import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.OfflinePlayer
 import org.bukkit.command.CommandSender
-import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.ItemMeta
-import java.util.concurrent.CompletableFuture
 
 /**
  * The Bukkit-API implementation, for Spigot and anything else without Paper's API. Components are
@@ -88,9 +86,6 @@ object SpigotBridge : PlatformBridge {
     override fun cachedOfflinePlayer(name: String): OfflinePlayer? = null
 
     override fun minecraftVersion(): String = Bukkit.getBukkitVersion().substringBefore('-')
-
-    override fun teleport(entity: Entity, location: Location): CompletableFuture<Boolean> =
-        CompletableFuture.completedFuture(entity.teleport(location))
 
     override fun respawnLocation(player: Player): Location? = player.respawnLocation
 

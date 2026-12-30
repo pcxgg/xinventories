@@ -4,14 +4,12 @@ import net.kyori.adventure.text.Component
 import org.bukkit.Location
 import org.bukkit.OfflinePlayer
 import org.bukkit.command.CommandSender
-import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.ItemMeta
 import sh.pcx.ashlar.inventories.internal.util.Logging
-import java.util.concurrent.CompletableFuture
 
 /** The server software the plugin runs on, from the API it offers (not its brand string). */
 enum class PlatformKind(val displayName: String) {
@@ -67,12 +65,6 @@ interface PlatformBridge {
 
     /** The Minecraft version, e.g. "1.21.4" or "26.3". */
     fun minecraftVersion(): String
-
-    /**
-     * Teleports [entity]. Asynchronous where the server supports it (required across regions on
-     * Folia); completes with whether it happened.
-     */
-    fun teleport(entity: Entity, location: Location): CompletableFuture<Boolean>
 
     /**
      * Where [player] respawns (bed, anchor or a set spawn point), without loading its chunk where

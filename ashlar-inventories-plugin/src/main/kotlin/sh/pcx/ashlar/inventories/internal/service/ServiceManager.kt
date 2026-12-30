@@ -156,9 +156,7 @@ class ServiceManager(
         groupService = GroupService(plugin)
         groupService.initialize()
         // Region groups: WorldGuard loads before this plugin (softdepend), so it is enabled now.
-        groupService.regionProvider = sh.pcx.ashlar.inventories.internal.hook.RegionProvider.detect(
-            plugin.plugin.server.pluginManager
-        )
+        groupService.regionProvider = sh.pcx.ashlar.inventories.internal.hook.RegionProvider.detect()
         Logging.debug { "GroupService initialized" }
 
         // Storage service (no service dependencies)

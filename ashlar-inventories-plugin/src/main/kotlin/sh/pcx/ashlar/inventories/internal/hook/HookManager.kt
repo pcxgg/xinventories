@@ -12,7 +12,6 @@ import org.bukkit.entity.Player
 class HookManager(private val plugin: PluginContext) {
 
     private var placeholderAPIHook: PlaceholderAPIHook? = null
-    private var oldPlaceholderAPIHook: PlaceholderAPIHook? = null
     private var vaultHook: VaultHook? = null
     private var luckPermsHook: LuckPermsHook? = null
     private var economyProvider: XInventoriesEconomyProvider? = null
@@ -24,10 +23,14 @@ class HookManager(private val plugin: PluginContext) {
         // PlaceholderAPI
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
             try {
-                placeholderAPIHook = PlaceholderAPIHook(plugin)
-                placeholderAPIHook?.register()
-                oldPlaceholderAPIHook = PlaceholderAPIHook(plugin, PlaceholderAPIHook.OLD_IDENTIFIER).also { it.register() }
-                Logging.info("PlaceholderAPI hook registered")
+                val hook = PlaceholderAPIHook(plugin)
+                if (hook.register()) {
+                    placeholderAPIHook = hook
+                    Logging.info("PlaceholderAPI hook registered")
+                } else {
+                    hook.shutdown()
+                    Logging.warning("PlaceholderAPI did not take the placeholders of Ashlar Inventories")
+                }
             } catch (e: Exception) {
                 placeholderAPIHook = null
                 Logging.warning("Failed to register PlaceholderAPI hook: ${e.message}")
@@ -105,12 +108,8 @@ class HookManager(private val plugin: PluginContext) {
      * Unregisters all hooks.
      */
     fun unregisterHooks() {
-        placeholderAPIHook?.unregister()
         placeholderAPIHook?.shutdown()
         placeholderAPIHook = null
-        oldPlaceholderAPIHook?.unregister()
-        oldPlaceholderAPIHook?.shutdown()
-        oldPlaceholderAPIHook = null
 
         // Unregister LuckPerms hook
         luckPermsHook?.unregister()

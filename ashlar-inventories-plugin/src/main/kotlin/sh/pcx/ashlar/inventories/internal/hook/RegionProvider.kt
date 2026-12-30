@@ -1,8 +1,8 @@
 package sh.pcx.ashlar.inventories.internal.hook
 
 import org.bukkit.Location
-import org.bukkit.plugin.PluginManager
 import sh.pcx.ashlar.inventories.internal.util.Logging
+import sh.pcx.mortar.integrations.regions.Regions
 
 /**
  * Which protection regions a location is in, for groups bound to regions (groups.yml `regions`).
@@ -19,22 +19,14 @@ fun interface RegionProvider {
         val NONE = RegionProvider { emptySet() }
 
         /**
-         * WorldGuard's regions when WorldGuard is installed and enabled, [NONE] otherwise. A
-         * WorldGuard whose API does not match is reported once and treated as absent.
+         * WorldGuard's regions, through Mortar, when WorldGuard is enabled; [NONE] otherwise. A
+         * WorldGuard Mortar cannot use is reported and treated as absent.
          */
-        fun detect(plugins: PluginManager): RegionProvider {
-            val worldGuard = plugins.getPlugin("WorldGuard")
-            if (worldGuard == null || !worldGuard.isEnabled) return NONE
-            return try {
-                WorldGuardRegionProvider().also {
-                    Logging.info("WorldGuard found: groups can be bound to regions")
-                }
-            } catch (e: LinkageError) {
-                Logging.warning("WorldGuard ${worldGuard.description.version} is not supported (${e.message}); region groups are off")
-                NONE
-            } catch (e: RuntimeException) {
-                Logging.warning("Could not hook into WorldGuard (${e.message}); region groups are off")
-                NONE
+        fun detect(regions: Regions = Regions.find { Logging.warning(it) }): RegionProvider {
+            if (!regions.available()) return NONE
+            Logging.info("WorldGuard found: groups can be bound to regions")
+            return RegionProvider { location ->
+                if (location.world == null) emptySet() else regions.at(location).mapTo(HashSet()) { it.id() }
             }
         }
     }

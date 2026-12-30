@@ -1,90 +1,56 @@
 package sh.pcx.ashlar.inventories.internal.integration
 
-import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.model.PlaceholderCondition
 import sh.pcx.ashlar.inventories.internal.util.Logging
-import org.bukkit.Bukkit
 import org.bukkit.entity.Player
+import sh.pcx.mortar.integrations.placeholders.Placeholders
 
 /**
- * Integration with PlaceholderAPI for placeholder-based conditions.
- * Uses soft dependency pattern - checks if PAPI is present before using.
+ * Other plugins' placeholders in group conditions (groups.yml), through Mortar: a value is plain
+ * text, without colour codes or control characters. Without PlaceholderAPI no such condition is met.
  */
-class PlaceholderAPIIntegration(private val plugin: PluginContext) {
-
-    private var papiAvailable: Boolean = false
+class PlaceholderAPIIntegration(
+    private val find: () -> Placeholders = { Placeholders.find { Logging.warning(it) } }
+) {
+    @Volatile
+    private var placeholders = find()
 
     init {
-        checkAvailability()
+        reportAvailability()
     }
 
-    /**
-     * Checks if PlaceholderAPI is available.
-     */
+    /** Looks for PlaceholderAPI again (on /ashinv reload). */
     fun checkAvailability() {
-        papiAvailable = Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null
-        if (papiAvailable) {
-            Logging.debug { "PlaceholderAPI found - placeholder conditions enabled" }
-        } else {
-            Logging.debug { "PlaceholderAPI not found - placeholder conditions disabled" }
-        }
+        placeholders = find()
+        reportAvailability()
+    }
+
+    private fun reportAvailability() {
+        Logging.debug { "Placeholder conditions ${if (isAvailable()) "enabled" else "disabled: no PlaceholderAPI"}" }
     }
 
     /**
      * Returns whether PlaceholderAPI is available.
      */
-    fun isAvailable(): Boolean = papiAvailable
+    fun isAvailable(): Boolean = placeholders.available()
 
     /**
-     * Parses placeholders in a string for a player.
+     * Evaluates a placeholder condition for a player, on their thread.
      *
-     * @param player The player to parse placeholders for
-     * @param text The text containing placeholders
-     * @return The text with placeholders replaced, or original text if PAPI unavailable
-     */
-    fun parsePlaceholders(player: Player, text: String): String {
-        if (!papiAvailable) return text
-
-        return try {
-            me.clip.placeholderapi.PlaceholderAPI.setPlaceholders(player, text)
-        } catch (e: Exception) {
-            Logging.debug { "Failed to parse placeholder: ${e.message}" }
-            text
-        }
-    }
-
-    /**
-     * Evaluates a placeholder condition for a player.
-     *
-     * @param player The player to evaluate the condition for
-     * @param condition The condition to evaluate
-     * @return true if the condition is met, false otherwise (also false if PAPI unavailable)
+     * @return true if the condition is met; false when it is not, when PlaceholderAPI is missing or
+     * a placeholder in it is unknown
      */
     fun evaluateCondition(player: Player, condition: PlaceholderCondition): Boolean {
-        if (!papiAvailable) {
-            Logging.debug { "PlaceholderAPI not available, condition evaluation returns false" }
+        val actualValue = getPlaceholderValue(player, condition.placeholder)
+        if (actualValue == null) {
+            Logging.debug { "Placeholder ${condition.placeholder} not resolved for ${player.name}" }
             return false
         }
-
         return try {
-            val actualValue = me.clip.placeholderapi.PlaceholderAPI.setPlaceholders(
-                player,
-                condition.placeholder
-            )
-
-            // If placeholder wasn't replaced (returns original), condition fails
-            if (actualValue == condition.placeholder) {
-                Logging.debug { "Placeholder ${condition.placeholder} not resolved for ${player.name}" }
-                return false
+            condition.evaluate(actualValue).also {
+                Logging.debug { "Placeholder condition: ${condition.toDisplayString()} | actual='$actualValue' | result=$it" }
             }
-
-            val result = condition.evaluate(actualValue)
-            Logging.debug {
-                "Placeholder condition: ${condition.toDisplayString()} " +
-                "| actual='$actualValue' | result=$result"
-            }
-            result
-        } catch (e: Exception) {
+        } catch (e: RuntimeException) {
             Logging.debug { "Failed to evaluate placeholder condition: ${e.message}" }
             false
         }
@@ -104,7 +70,7 @@ class PlaceholderAPIIntegration(private val plugin: PluginContext) {
         requireAll: Boolean = true
     ): Boolean {
         if (conditions.isEmpty()) return true
-        if (!papiAvailable) return false
+        if (!isAvailable()) return false
 
         return if (requireAll) {
             conditions.all { evaluateCondition(player, it) }
@@ -121,13 +87,17 @@ class PlaceholderAPIIntegration(private val plugin: PluginContext) {
      * @return The resolved value or null if unavailable/unresolved
      */
     fun getPlaceholderValue(player: Player, placeholder: String): String? {
-        if (!papiAvailable) return null
-
+        if (!isAvailable() || !TOKEN.containsMatchIn(placeholder)) return null
         return try {
-            val value = me.clip.placeholderapi.PlaceholderAPI.setPlaceholders(player, placeholder)
-            if (value == placeholder) null else value
-        } catch (e: Exception) {
+            TOKEN.replace(placeholder) { token ->
+                placeholders.value(player, token.value).orElseThrow { NoSuchElementException(token.value) }
+            }
+        } catch (e: RuntimeException) {
             null
         }
+    }
+
+    private companion object {
+        val TOKEN = Regex("%[^%\\s]+%")
     }
 }

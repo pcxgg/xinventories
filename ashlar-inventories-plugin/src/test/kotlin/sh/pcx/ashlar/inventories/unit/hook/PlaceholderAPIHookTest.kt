@@ -2,6 +2,7 @@ package sh.pcx.ashlar.inventories.unit.hook
 
 import io.mockk.*
 import kotlinx.coroutines.runBlocking
+import sh.pcx.mortar.integrations.placeholders.Expansions
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.OfflinePlayer
@@ -146,34 +147,30 @@ class PlaceholderAPIHookTest {
     inner class MetadataTests {
 
         @Test
-        @DisplayName("identifier is 'ashinv', and the name of 1.x beside it")
-        fun identifierIsCorrect() {
-            assertEquals("ashinv", hook.identifier)
-            assertEquals("xinventories", PlaceholderAPIHook(plugin, "xinventories").identifier)
+        @DisplayName("both identifiers are registered, and both go away at the end")
+        fun bothIdentifiers() {
+            val handles = mutableMapOf<String, Expansions.Registered>()
+            mockkStatic(Expansions::class)
+            try {
+                every { Expansions.register(any(), any(), any()) } answers {
+                    mockk<Expansions.Registered>(relaxed = true) { every { registered() } returns true }
+                        .also { handles[secondArg()] = it }
+                }
+                assertTrue(hook.register())
+                assertEquals(setOf("ashinv", "xinventories"), handles.keys)
+                hook.shutdown()
+                handles.values.forEach { verify(exactly = 1) { it.unregister() } }
+            } finally {
+                unmockkStatic(Expansions::class)
+            }
         }
 
         @Test
-        @DisplayName("author should come from plugin description")
-        fun authorFromDescription() {
-            assertEquals("TestAuthor", hook.author)
-        }
-
-        @Test
-        @DisplayName("version should come from plugin description")
-        fun versionFromDescription() {
-            assertEquals("1.1.0", hook.version)
-        }
-
-        @Test
-        @DisplayName("persist should return true")
-        fun persistReturnsTrue() {
-            assertTrue(hook.persist())
-        }
-
-        @Test
-        @DisplayName("canRegister should return true")
-        fun canRegisterReturnsTrue() {
-            assertTrue(hook.canRegister())
+        @DisplayName("every key has an answer, and an unknown one has none")
+        fun everyKeyAnswers() {
+            val player = mockk<org.bukkit.OfflinePlayer>(relaxed = true) { every { uniqueId } returns TEST_UUID }
+            PlaceholderAPIHook.KEYS.forEach { assertNotNull(hook.onRequest(player, it), it) }
+            assertNull(hook.onRequest(player, "nothing"))
         }
     }
 

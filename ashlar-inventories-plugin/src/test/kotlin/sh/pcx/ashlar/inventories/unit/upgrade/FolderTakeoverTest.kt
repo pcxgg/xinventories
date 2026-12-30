@@ -70,6 +70,7 @@ class FolderTakeoverTest {
         File(new, "config.yml").writeText("mine: true\n")
         assertEquals(Outcome.NOTHING_TO_DO, run())
         assertEquals(setOf("config.yml"), state(new).keys)
+        assertTrue(log.any { "nothing is taken over" in it }, "the console says why: $log")
         File(new, "config.yml").delete()
         File(new, "data").mkdirs()
         assertEquals(Outcome.NOTHING_TO_DO, run())

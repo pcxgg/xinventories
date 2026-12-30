@@ -67,7 +67,13 @@ class FolderTakeover(
             }
             return Outcome.NOTHING_TO_DO
         }
-        if (!unfinished && inUse()) return Outcome.NOTHING_TO_DO
+        if (!unfinished && inUse()) {
+            log(
+                "$old is there, but $folder has a $CONFIG or a data folder of its own, so nothing is taken over. If the old " +
+                    "inventories should be: stop the server, move $folder away and start again."
+            )
+            return Outcome.NOTHING_TO_DO
+        }
         try {
             copyAll()
         } catch (e: TakeoverException) {

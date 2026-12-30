@@ -464,10 +464,10 @@ interface Lang {
     @Msg(value = "<gray>Parent: <white><parent></white>", prefixed = false)
     fun groupInfoParent(parent: String): Message
 
-    @Msg("<red>Ashlar Worlds decides which worlds share an inventory. Change it there: <aqua>/ww group</aqua>")
+    @Msg("<red>Ashlar Worlds decides which worlds share an inventory. Change it there: <aqua>/ashworlds group</aqua>")
     fun worldsElsewhere(): Message
 
-    @Msg(value = "<gray>Ashlar Worlds decides which worlds belong to a group <dark_gray>(/ww group)</dark_gray>.", prefixed = false)
+    @Msg(value = "<gray>Ashlar Worlds decides which worlds belong to a group <dark_gray>(/ashworlds group)</dark_gray>.", prefixed = false)
     fun worldsStateFollowing(): Message
 
     @Msg(value = "<yellow>Held: Ashlar Worlds set the world groups and is not running. Nobody's inventory is switched until it is back or an admin runs <aqua>/ashinv group confirm</aqua>.", prefixed = false)
@@ -4336,7 +4336,7 @@ interface Lang {
     @Msg(value = "<yellow>Set by Ashlar Worlds", prefixed = false)
     fun guiWorldmgrElsewhere(): Message
 
-    @Msg(value = "Ashlar Worlds decides which worlds\nshare an inventory.\nChange it there: /ww group", prefixed = false)
+    @Msg(value = "Ashlar Worlds decides which worlds\nshare an inventory.\nChange it there: /ashworlds group", prefixed = false)
     fun guiWorldmgrElsewhereLore(): Message
 
     @Msg(value = "<yellow>Use groups.yml", prefixed = false)

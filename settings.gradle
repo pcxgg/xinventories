@@ -122,6 +122,8 @@ include 'ashlar-inventories-api'
 include 'ashlar-inventories-plugin'
 // Uses the API as another plugin would; the end-to-end tests install it (api.spec.ts). Never released.
 include 'api-consumer'
+// The plugin standing in for Ashlar Worlds on the end-to-end servers. Never released.
+include 'standin-worlds'
 
 // Optional Velocity plugin that tells the backend servers when a player switches (see its README section).
 include 'velocity-companion'

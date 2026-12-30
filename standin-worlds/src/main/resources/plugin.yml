@@ -1,0 +1,13 @@
+# The real plugin's name, so that the server loads it before Ashlar Inventories, as it will the real one.
+name: Ashlar-Worlds
+version: 0.0.0
+main: sh.pcx.standinworlds.StandInWorlds
+api-version: '1.20'
+folia-supported: true
+commands:
+  standinworlds:
+    description: Test only
+    permission: standinworlds.use
+permissions:
+  standinworlds.use:
+    default: op

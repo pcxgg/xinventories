@@ -287,15 +287,19 @@ def stageCommonFiles = { files ->
     }
 }
 // What api.spec.ts needs on the 'local', 'folia' and 'spigot' servers: the plugin that uses the public
-// API (api-consumer), and PlaceholderAPI, without its own web calls.
+// API (api-consumer), and PlaceholderAPI, without its own web calls; and for worlds.spec.ts the plugin that
+// stands in for Ashlar Worlds, which does nothing until that spec tells it to.
 evaluationDependsOn(':api-consumer')
+evaluationDependsOn(':standin-worlds')
+def standInWorldsJar = project(':standin-worlds').tasks.named('jar')
 def apiConsumerJar = project(':api-consumer').tasks.named('jar')
 def placeholderApiUrl = 'https://github.com/PlaceholderAPI/PlaceholderAPI/releases/download/2.12.3/PlaceholderAPI-2.12.3.jar'
 def stageApiFiles = { files ->
     files.file('plugins/ApiConsumer.jar', apiConsumerJar.get().archiveFile.get().asFile)
+    files.file('plugins/StandInWorlds.jar', standInWorldsJar.get().archiveFile.get().asFile)
     files.file('plugins/PlaceholderAPI/config.yml', 'check_updates: false\ncloud_enabled: false\ncloud_sorting: name\ndebug: false\n')
 }
-tasks.matching { it.name.startsWith('plugwrightProvision') || it.name.startsWith('plugwrightTest') }.configureEach { dependsOn apiConsumerJar }
+tasks.matching { it.name.startsWith('plugwrightProvision') || it.name.startsWith('plugwrightTest') }.configureEach { dependsOn apiConsumerJar, standInWorldsJar }
 def stageLocalFiles = { files ->
     stageCommonFiles(files)
     // Put world_nether in its own group so world changes swap inventories.

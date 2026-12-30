@@ -1,0 +1,33 @@
+// Stands in for Ashlar Worlds on the end-to-end servers (worlds.spec.ts), whose own plugin does not
+// exist yet: it sets the world groups every PCX plugin shares, says who may enter a world, and asks this
+// plugin's operations the way another plugin does. It knows the cross-plugin interface only as plain
+// java.util types; no Mortar class is on its class path. Never released.
+plugins {
+    id 'java'
+}
+
+repositories {
+    maven {
+        url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/'
+        content { includeGroup 'org.spigotmc' }
+    }
+    gradle.ext.pcxRepositories(delegate, false)
+}
+
+// The class other plugins know a provider by. It has to come from a class loader of the plugin's own,
+// so it is in the jar as a resource that the plugin defines itself.
+sourceSets { below }
+
+dependencies {
+    compileOnly 'org.spigotmc:spigot-api:1.20.6-R0.1-20240613.150924-57'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xlint:all', '-Xlint:-classfile', '-Werror']
+}
+
+tasks.named('jar') {
+    from(sourceSets.below.output) { rename { it == 'Broker.class' ? 'Broker.bin' : it } }
+}

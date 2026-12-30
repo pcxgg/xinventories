@@ -226,7 +226,9 @@ def spigotJarSha256 = findProperty('spigotJarSha256')?.toString()?.trim()?.toLow
 // The PCX service client: the local server asks a stand-in on e2eServicePort (service.spec.ts
 // starts it while a test runs). Every other server asks port 1, where nothing listens, so no e2e
 // server reaches api.pcx.sh.
-def e2eJvmArgs = ['-Xmx2G', '-Dashinv.service.url=http://127.0.0.1:1']
+// Heap of each server; -Pe2eHeap=1500M for a machine that runs several at once.
+def e2eHeap = "-Xmx${findProperty('e2eHeap') ?: '2G'}".toString()
+def e2eJvmArgs = [e2eHeap, '-Dashinv.service.url=http://127.0.0.1:1']
 def e2eConfigFile = file('src/test/e2e/server-files/config.yml')
 def e2eGroupsFile = file('src/test/e2e/server-files/groups.yml')
 
@@ -303,7 +305,7 @@ plugwright {
             spec.acceptEula.set(true)
             spec.port.set(e2eLocalPort)
             spec.rconPort.set(e2eLocalRconPort)
-            spec.jvmArgs.set(['-Xmx2G', "-Dashinv.service.url=http://127.0.0.1:${e2eServicePort}".toString()])
+            spec.jvmArgs.set([e2eHeap, "-Dashinv.service.url=http://127.0.0.1:${e2eServicePort}".toString()])
             spec.writeFiles { files -> stageLocalFiles(files) }
             spec.installKitHelper.set(true)
             // Room for the load run's bots (e2eLoad).

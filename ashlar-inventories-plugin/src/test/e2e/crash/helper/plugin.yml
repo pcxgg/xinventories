@@ -1,0 +1,9 @@
+name: CrashHelper
+version: '1'
+main: sh.pcx.crash.CrashHelper
+api-version: '1.20'
+folia-supported: true
+softdepend: [Ashlar-Inventories, xInventories]
+commands:
+  ck:
+    description: Counts items and kills the server at a chosen moment

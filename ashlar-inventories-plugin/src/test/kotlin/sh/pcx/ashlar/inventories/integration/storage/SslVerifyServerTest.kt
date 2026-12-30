@@ -101,7 +101,6 @@ class SslVerifyServerTest {
         properties = properties
     )
 
-
     private fun plugin(): MockedPlugin = mockk(relaxed = true) {
         every { this@mockk.plugin } returns this@mockk
         every { this@mockk.dataFolder } returns tempDir.toFile()
@@ -205,7 +204,7 @@ class SslVerifyServerTest {
         val manager = ConfigManager(plugin()).also { assertTrue(it.loadAll()) }
 
         val warning = warnings.single { "ssl-verify" in it }
-        assertTrue("storage.mysql.ssl-verify was written as false" in warning && "NOT checked" in warning, warning)
+        assertTrue("storage.mysql.ssl-verify: written as false" in warning && "NOT checked" in warning, warning)
         // What the owner sees in the console, once.
         println("Migration warning: $warning")
 

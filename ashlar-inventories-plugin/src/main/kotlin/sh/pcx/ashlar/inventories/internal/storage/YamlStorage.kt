@@ -5,7 +5,6 @@ import sh.pcx.ashlar.inventories.internal.model.DeathRecord
 import sh.pcx.ashlar.inventories.internal.model.InventoryVersion
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.model.TemporaryGroupAssignment
-import sh.pcx.ashlar.inventories.internal.model.VersionTrigger
 import sh.pcx.ashlar.inventories.internal.util.ItemFormat
 import sh.pcx.ashlar.inventories.internal.util.HistorySerializer
 import sh.pcx.ashlar.inventories.internal.util.Logging
@@ -742,29 +741,6 @@ class YamlStorage(plugin: PluginContext) : AbstractStorage(plugin) {
                 if (file.exists()) {
                     file.delete()
                 }
-            }
-        }
-    }
-
-    override suspend fun doPruneExpiredTempGroups(): Int {
-        return withContext(Dispatchers.IO) {
-            fileMutex.withLock {
-                var deleted = 0
-                val now = Instant.now().toEpochMilli()
-
-                tempGroupsDir.listFiles { file -> file.extension == "yml" }?.forEach { file ->
-                    try {
-                        val yaml = YamlConfiguration.loadConfiguration(file)
-                        val expiresAt = yaml.getLong("expiresAt")
-                        if (expiresAt < now) {
-                            if (file.delete()) deleted++
-                        }
-                    } catch (e: Exception) {
-                        Logging.error("Failed to check temp group expiration in ${file.name}", e)
-                    }
-                }
-
-                deleted
             }
         }
     }

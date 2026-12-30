@@ -136,29 +136,4 @@ object RecipeSerializer {
             .filter { it.isNotBlank() }
             .toSet()
     }
-
-    /**
-     * Validates a recipe key by checking if the recipe exists.
-     *
-     * @param key The recipe key to validate
-     * @return True if the recipe exists
-     */
-    fun isValidRecipeKey(key: String): Boolean {
-        return try {
-            val namespacedKey = NamespacedKey.fromString(key)
-            if (namespacedKey == null) return false
-
-            // Check if recipe exists by iterating
-            val recipeIterator = Bukkit.recipeIterator()
-            while (recipeIterator.hasNext()) {
-                val recipe = recipeIterator.next()
-                if (recipe is Keyed && recipe.key == namespacedKey) {
-                    return true
-                }
-            }
-            false
-        } catch (e: Exception) {
-            false
-        }
-    }
 }

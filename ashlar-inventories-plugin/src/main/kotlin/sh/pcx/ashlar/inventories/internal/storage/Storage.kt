@@ -347,13 +347,6 @@ interface Storage {
      * @return true if deleted
      */
     suspend fun deleteTempGroupAssignment(playerUuid: UUID): Boolean
-
-    /**
-     * Deletes all expired temporary group assignments.
-     *
-     * @return Number of assignments deleted
-     */
-    suspend fun pruneExpiredTempGroups(): Int
 }
 
 /** A player name stored with a player's records, and when the newest record with it was saved. */

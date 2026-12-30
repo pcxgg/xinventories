@@ -9,8 +9,6 @@ import sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType
 import sh.pcx.ashlar.inventories.internal.storage.StorageFactory
 import sh.pcx.ashlar.inventories.internal.storage.Storage
 import sh.pcx.ashlar.inventories.internal.util.Logging
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -176,29 +174,6 @@ class MigrationService(
                     settings.database.isBlank() -> Result.failure(LocalizedArgumentException("failure-server-no-database", "$name database not configured", "type" to name))
                     else -> Result.success(Unit)
                 }
-            }
-        }
-    }
-
-    /**
-     * Tests connection to a storage backend.
-     */
-    suspend fun testConnection(type: StorageType): Result<Unit> {
-        return withContext(Dispatchers.IO) {
-            try {
-                val storage = createStorage(type)
-                storage.initialize()
-
-                val healthy = storage.isHealthy()
-                storage.shutdown()
-
-                if (healthy) {
-                    Result.success(Unit)
-                } else {
-                    Result.failure(IllegalStateException("Storage not healthy"))
-                }
-            } catch (e: Exception) {
-                Result.failure(e)
             }
         }
     }

@@ -51,16 +51,6 @@ data class TemporaryGroupAssignment(
     }
 
     /**
-     * Gets the total duration of the assignment.
-     */
-    fun getTotalDuration(): Duration = Duration.between(assignedAt, expiresAt)
-
-    /**
-     * Gets the elapsed time since assignment.
-     */
-    fun getElapsedTime(): Duration = Duration.between(assignedAt, Instant.now())
-
-    /**
      * Gets a human-readable remaining time string.
      */
     fun getRemainingTimeString(): String {
@@ -91,19 +81,6 @@ data class TemporaryGroupAssignment(
         return copy(expiresAt = expiresAt.plus(extension))
     }
 
-    /**
-     * Converts to a map for storage.
-     */
-    fun toStorageMap(): Map<String, Any?> = mapOf(
-        "player_uuid" to playerUuid.toString(),
-        "temp_group" to temporaryGroup,
-        "original_group" to originalGroup,
-        "expires_at" to expiresAt.toEpochMilli(),
-        "assigned_by" to assignedBy,
-        "assigned_at" to assignedAt.toEpochMilli(),
-        "reason" to reason
-    )
-
     companion object {
         /**
          * Creates a new temporary group assignment.
@@ -133,25 +110,6 @@ data class TemporaryGroupAssignment(
                 assignedAt = now,
                 reason = reason
             )
-        }
-
-        /**
-         * Creates from a storage map.
-         */
-        fun fromStorageMap(map: Map<String, Any?>): TemporaryGroupAssignment? {
-            return try {
-                TemporaryGroupAssignment(
-                    playerUuid = UUID.fromString(map["player_uuid"] as String),
-                    temporaryGroup = map["temp_group"] as String,
-                    originalGroup = map["original_group"] as String,
-                    expiresAt = Instant.ofEpochMilli(map["expires_at"] as Long),
-                    assignedBy = map["assigned_by"] as String,
-                    assignedAt = Instant.ofEpochMilli(map["assigned_at"] as Long),
-                    reason = map["reason"] as? String
-                )
-            } catch (e: Exception) {
-                null
-            }
         }
 
         /**

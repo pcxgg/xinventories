@@ -27,10 +27,6 @@ data class PlayerInventorySnapshot(
     val potionEffects: List<PotionEffect>,
     val timestamp: Instant
 ) {
-    /**
-     * Creates a mutable builder from this snapshot.
-     */
-    fun toBuilder(): SnapshotBuilder = SnapshotBuilder(this)
 
     companion object {
         /**

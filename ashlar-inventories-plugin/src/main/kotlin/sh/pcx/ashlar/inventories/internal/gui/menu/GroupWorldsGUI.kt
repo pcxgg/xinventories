@@ -9,7 +9,6 @@ import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import org.bukkit.Bukkit
 import org.bukkit.Material
-import org.bukkit.entity.Player
 
 /**
  * GUI for managing worlds assigned to a group.

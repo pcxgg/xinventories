@@ -1,7 +1,6 @@
 package sh.pcx.ashlar.inventories.internal.gui
 
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
@@ -12,7 +11,6 @@ import sh.pcx.ashlar.inventories.internal.util.Logging
 import sh.pcx.mortar.menus.Icon
 import sh.pcx.mortar.menus.SlotClick
 import sh.pcx.mortar.menus.Text
-import java.time.Instant
 
 /**
  * A menu of buttons in a chest, drawn and guarded by Mortar: no click ever moves an item into or

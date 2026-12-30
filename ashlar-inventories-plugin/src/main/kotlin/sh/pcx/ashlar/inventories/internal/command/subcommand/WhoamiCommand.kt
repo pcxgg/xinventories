@@ -2,12 +2,8 @@ package sh.pcx.ashlar.inventories.internal.command.subcommand
 
 import sh.pcx.ashlar.inventories.internal.service.MessageService
 import sh.pcx.ashlar.inventories.PluginContext
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Command to show which group a player is in and why.

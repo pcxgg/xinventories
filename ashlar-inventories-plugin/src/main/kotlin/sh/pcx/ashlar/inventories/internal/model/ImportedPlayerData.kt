@@ -210,19 +210,6 @@ data class ImportedPlayerData(
         return playerData
     }
 
-    /**
-     * Gets a summary of the inventory contents.
-     */
-    fun getInventorySummary(): String = buildString {
-        val totalItems = mainInventory.size + armorInventory.size +
-                         (if (offhand != null) 1 else 0) + enderChest.size
-        append("$totalItems items")
-        if (balance != null) {
-            append(", balance: ${"%.2f".format(balance)}")
-        }
-        append(", level: $level")
-    }
-
     companion object {
         /**
          * Creates empty imported player data.

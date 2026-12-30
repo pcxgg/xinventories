@@ -780,7 +780,7 @@ class StorageService(
             return false
         }
         val written = try {
-            storage.savePlayerData(data)
+            timed(save = true) { storage.savePlayerData(data).also { ok(it) } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1100,12 +1100,30 @@ class StorageService(
             ?: LoadResult.Failed(StorageUnavailableException("$activeType storage cannot be reached right now"))
     }
 
+    /** Told of every call to storage for inventories: a save or a load, how many records, how long it took, whether it worked. */
+    @Volatile
+    var onStorageCall: (save: Boolean, records: Int, durationMs: Long, ok: Boolean) -> Unit = { _, _, _, _ -> }
+
+    private class Verdict(var good: Boolean = false) {
+        fun ok(yes: Boolean) { good = yes }
+    }
+
+    private inline fun <T> timed(save: Boolean, records: Int = 1, call: Verdict.() -> T): T {
+        val start = System.nanoTime()
+        val verdict = Verdict()
+        try {
+            return verdict.call()
+        } finally {
+            onStorageCall(save, records, (System.nanoTime() - start) / 1_000_000, verdict.good)
+        }
+    }
+
     private suspend fun loadFromCacheOrStorage(uuid: UUID, group: String, slot: GameMode?): LoadResult {
         if (slot == null && isGameModeSeparated(group) != false) {
             // No single slot to cache under: compare what is cached (possibly not yet flushed)
             // with what storage reports and take the newest.
             val cached = cache.getAllForPlayer(uuid).values.filter { it.group == group }
-            val stored = storage.loadNewestInGroupResult(uuid, group)
+            val stored = timed(save = false) { storage.loadNewestInGroupResult(uuid, group).also { ok(it !is LoadResult.Failed) } }
             if (stored is LoadResult.Failed) return stored
             val newest = (cached + listOfNotNull(stored.dataOrNull)).maxByOrNull { it.timestamp }
                 ?: return LoadResult.Missing
@@ -1113,7 +1131,7 @@ class StorageService(
         }
 
         cache.get(uuid, group, slot)?.let { return LoadResult.Found(it) }
-        val result = storage.loadPlayerDataResult(uuid, group, slot)
+        val result = timed(save = false) { storage.loadPlayerDataResult(uuid, group, slot).also { ok(it !is LoadResult.Failed) } }
         if (result is LoadResult.Found) {
             // A save that raced this load is newer than what was read; keep the cached entry then.
             val raced = cache.get(uuid, group, slot)
@@ -1554,7 +1572,7 @@ class StorageService(
 
         if (fresh.isNotEmpty()) {
             val saved = try {
-                storage.savePlayerDataBatch(fresh)
+                timed(save = true, records = fresh.size) { storage.savePlayerDataBatch(fresh).also { ok(it == fresh.size) } }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

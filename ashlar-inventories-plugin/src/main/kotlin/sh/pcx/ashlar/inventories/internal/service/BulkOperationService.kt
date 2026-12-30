@@ -11,7 +11,6 @@ import kotlinx.coroutines.withContext
 import org.bukkit.Bukkit
 import org.bukkit.GameMode
 import org.bukkit.command.CommandSender
-import org.bukkit.entity.Player
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.model.AuditAction
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
@@ -127,13 +126,6 @@ class BulkOperationService(
      */
     fun getActiveOperations(): List<BulkOperationProgress> {
         return activeOperations.values.map { it.first }
-    }
-
-    /**
-     * Gets the progress of a specific operation.
-     */
-    fun getProgress(operationId: String): BulkOperationProgress? {
-        return activeOperations[operationId]?.first
     }
 
     /**

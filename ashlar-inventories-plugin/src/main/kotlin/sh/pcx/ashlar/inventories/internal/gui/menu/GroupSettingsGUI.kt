@@ -9,7 +9,6 @@ import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import org.bukkit.Material
-import org.bukkit.entity.Player
 
 /**
  * GUI for editing group settings.

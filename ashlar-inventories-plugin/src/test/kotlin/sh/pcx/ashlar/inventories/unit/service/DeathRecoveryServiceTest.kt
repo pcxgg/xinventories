@@ -584,114 +584,9 @@ class DeathRecoveryServiceTest {
     @DisplayName("captureDeathFromData")
     inner class CaptureDeathFromDataTests {
 
-        @Test
-        @DisplayName("Should capture death from existing player data")
-        fun captureDeathFromExistingPlayerData() = runTest {
-            val playerData = PlayerData(playerUUID, playerName, "survival", GameMode.SURVIVAL)
-            val world = mockk<World>(relaxed = true)
-            every { world.name } returns "world"
-            val location = mockk<Location>(relaxed = true)
-            every { location.world } returns world
-            every { location.x } returns 100.0
-            every { location.y } returns 64.0
-            every { location.z } returns 200.0
 
-            coEvery { storage.saveDeathRecord(any()) } returns true
-            coEvery { storage.loadDeathRecords(playerUUID, any()) } returns emptyList()
 
-            val result = deathRecoveryService.captureDeathFromData(
-                playerData,
-                location,
-                EntityDamageEvent.DamageCause.FALL,
-                null,
-                null
-            )
 
-            assertNotNull(result)
-            assertEquals(playerUUID, result?.playerUuid)
-            coVerify { storage.saveDeathRecord(any()) }
-        }
-
-        @Test
-        @DisplayName("Should return null when disabled")
-        fun returnNullWhenDisabled() = runTest {
-            every { mainConfig.deathRecovery } returns DeathRecoveryConfig(enabled = false)
-
-            val playerData = PlayerData(playerUUID, playerName, "survival", GameMode.SURVIVAL)
-            val location = mockk<Location>(relaxed = true)
-
-            val result = deathRecoveryService.captureDeathFromData(
-                playerData,
-                location,
-                EntityDamageEvent.DamageCause.FALL,
-                null,
-                null
-            )
-
-            assertNull(result)
-        }
-
-        @Test
-        @DisplayName("Should keep the death record for storage, not drop it, when storage does not take it")
-        fun returnNullWhenSaveFails() = runTest {
-            val playerData = PlayerData(playerUUID, playerName, "survival", GameMode.SURVIVAL)
-            val world = mockk<World>(relaxed = true)
-            every { world.name } returns "world"
-            val location = mockk<Location>(relaxed = true)
-            every { location.world } returns world
-            every { location.x } returns 100.0
-            every { location.y } returns 64.0
-            every { location.z } returns 200.0
-
-            coEvery { storage.saveDeathRecord(any()) } returns false
-
-            val result = deathRecoveryService.captureDeathFromData(
-                playerData,
-                location,
-                EntityDamageEvent.DamageCause.FALL,
-                null,
-                null
-            )
-
-            assertNotNull(result, "kept, not dropped")
-            coVerify(exactly = 0) { storage.loadDeathRecords(any(), any()) }
-        }
-
-        @Test
-        @DisplayName("Should not store location when disabled")
-        fun notStoreLocationWhenDisabled() = runTest {
-            every { mainConfig.deathRecovery } returns DeathRecoveryConfig(
-                enabled = true,
-                storeLocation = false
-            )
-
-            val playerData = PlayerData(playerUUID, playerName, "survival", GameMode.SURVIVAL)
-            val world = mockk<World>(relaxed = true)
-            every { world.name } returns "world"
-            val location = mockk<Location>(relaxed = true)
-            every { location.world } returns world
-            every { location.x } returns 100.0
-            every { location.y } returns 64.0
-            every { location.z } returns 200.0
-
-            coEvery { storage.saveDeathRecord(any()) } returns true
-            coEvery { storage.loadDeathRecords(playerUUID, any()) } returns emptyList()
-
-            val result = deathRecoveryService.captureDeathFromData(
-                playerData,
-                location,
-                EntityDamageEvent.DamageCause.FALL,
-                null,
-                null
-            )
-
-            assertNotNull(result)
-            coVerify {
-                storage.saveDeathRecord(match { record ->
-                    record.x == 0.0 && record.y == 0.0 && record.z == 0.0
-                })
-            }
-        }
     }
 
     // =========================================================================
@@ -1002,28 +897,7 @@ class DeathRecoveryServiceTest {
     @DisplayName("getMostRecentDeath")
     inner class GetMostRecentDeathTests {
 
-        @Test
-        @DisplayName("Should return most recent death record")
-        fun returnMostRecentDeathRecord() = runTest {
-            val record = createMockDeathRecord(id = "death-latest")
 
-            coEvery { storage.loadDeathRecords(playerUUID, 1) } returns listOf(record)
-
-            val result = deathRecoveryService.getMostRecentDeath(playerUUID)
-
-            assertNotNull(result)
-            assertEquals("death-latest", result?.id)
-        }
-
-        @Test
-        @DisplayName("Should return null when no records")
-        fun returnNullWhenNoRecords() = runTest {
-            coEvery { storage.loadDeathRecords(playerUUID, 1) } returns emptyList()
-
-            val result = deathRecoveryService.getMostRecentDeath(playerUUID)
-
-            assertNull(result)
-        }
     }
 
     // =========================================================================
@@ -1077,89 +951,7 @@ class DeathRecoveryServiceTest {
             unmockkObject(PlayerData)
         }
 
-        @Test
-        @DisplayName("Should store all info when all options enabled")
-        fun storeAllInfoWhenAllOptionsEnabled() = runTest {
-            every { mainConfig.deathRecovery } returns DeathRecoveryConfig(
-                enabled = true,
-                storeLocation = true,
-                storeDeathCause = true,
-                storeKiller = true
-            )
 
-            val playerData = PlayerData(playerUUID, playerName, "survival", GameMode.SURVIVAL)
-            val world = mockk<World>(relaxed = true)
-            every { world.name } returns "world"
-            val location = mockk<Location>(relaxed = true)
-            every { location.world } returns world
-            every { location.x } returns 100.0
-            every { location.y } returns 64.0
-            every { location.z } returns 200.0
-
-            coEvery { storage.saveDeathRecord(any()) } returns true
-            coEvery { storage.loadDeathRecords(playerUUID, any()) } returns emptyList()
-
-            deathRecoveryService.captureDeathFromData(
-                playerData,
-                location,
-                EntityDamageEvent.DamageCause.ENTITY_ATTACK,
-                killerName,
-                killerUUID
-            )
-
-            coVerify {
-                storage.saveDeathRecord(match { record ->
-                    record.x == 100.0 &&
-                    record.y == 64.0 &&
-                    record.z == 200.0 &&
-                    record.deathCause == "ENTITY_ATTACK" &&
-                    record.killerName == killerName &&
-                    record.killerUuid == killerUUID
-                })
-            }
-        }
-
-        @Test
-        @DisplayName("Should not store any optional info when all options disabled")
-        fun notStoreOptionalInfoWhenAllOptionsDisabled() = runTest {
-            every { mainConfig.deathRecovery } returns DeathRecoveryConfig(
-                enabled = true,
-                storeLocation = false,
-                storeDeathCause = false,
-                storeKiller = false
-            )
-
-            val playerData = PlayerData(playerUUID, playerName, "survival", GameMode.SURVIVAL)
-            val world = mockk<World>(relaxed = true)
-            every { world.name } returns "world"
-            val location = mockk<Location>(relaxed = true)
-            every { location.world } returns world
-            every { location.x } returns 100.0
-            every { location.y } returns 64.0
-            every { location.z } returns 200.0
-
-            coEvery { storage.saveDeathRecord(any()) } returns true
-            coEvery { storage.loadDeathRecords(playerUUID, any()) } returns emptyList()
-
-            deathRecoveryService.captureDeathFromData(
-                playerData,
-                location,
-                EntityDamageEvent.DamageCause.ENTITY_ATTACK,
-                killerName,
-                killerUUID
-            )
-
-            coVerify {
-                storage.saveDeathRecord(match { record ->
-                    record.x == 0.0 &&
-                    record.y == 0.0 &&
-                    record.z == 0.0 &&
-                    record.deathCause == null &&
-                    record.killerName == null &&
-                    record.killerUuid == null
-                })
-            }
-        }
     }
 
     // =========================================================================
@@ -1170,65 +962,7 @@ class DeathRecoveryServiceTest {
     @DisplayName("Edge Cases")
     inner class EdgeCasesTests {
 
-        @Test
-        @DisplayName("Should handle null damage cause")
-        fun handleNullDamageCause() = runTest {
-            val playerData = PlayerData(playerUUID, playerName, "survival", GameMode.SURVIVAL)
-            val world = mockk<World>(relaxed = true)
-            every { world.name } returns "world"
-            val location = mockk<Location>(relaxed = true)
-            every { location.world } returns world
-            every { location.x } returns 100.0
-            every { location.y } returns 64.0
-            every { location.z } returns 200.0
 
-            coEvery { storage.saveDeathRecord(any()) } returns true
-            coEvery { storage.loadDeathRecords(playerUUID, any()) } returns emptyList()
-
-            val result = deathRecoveryService.captureDeathFromData(
-                playerData,
-                location,
-                null,
-                null,
-                null
-            )
-
-            assertNotNull(result)
-            coVerify {
-                storage.saveDeathRecord(match { record ->
-                    record.deathCause == null
-                })
-            }
-        }
-
-        @Test
-        @DisplayName("Should handle world with null name")
-        fun handleWorldWithNullName() = runTest {
-            val playerData = PlayerData(playerUUID, playerName, "survival", GameMode.SURVIVAL)
-            val location = mockk<Location>(relaxed = true)
-            every { location.world } returns null
-            every { location.x } returns 100.0
-            every { location.y } returns 64.0
-            every { location.z } returns 200.0
-
-            coEvery { storage.saveDeathRecord(any()) } returns true
-            coEvery { storage.loadDeathRecords(playerUUID, any()) } returns emptyList()
-
-            val result = deathRecoveryService.captureDeathFromData(
-                playerData,
-                location,
-                EntityDamageEvent.DamageCause.FALL,
-                null,
-                null
-            )
-
-            assertNotNull(result)
-            coVerify {
-                storage.saveDeathRecord(match { record ->
-                    record.world == "unknown"
-                })
-            }
-        }
 
         @Test
         @DisplayName("Should handle empty death records list when pruning")
@@ -1297,47 +1031,5 @@ class DeathRecoveryServiceTest {
             unmockkObject(PlayerData)
         }
 
-        @Test
-        @DisplayName("Should handle different damage causes")
-        fun handleDifferentDamageCauses() = runTest {
-            val playerData = PlayerData(playerUUID, playerName, "survival", GameMode.SURVIVAL)
-            val world = mockk<World>(relaxed = true)
-            every { world.name } returns "world"
-            val location = mockk<Location>(relaxed = true)
-            every { location.world } returns world
-            every { location.x } returns 100.0
-            every { location.y } returns 64.0
-            every { location.z } returns 200.0
-
-            val damageCauses = listOf(
-                EntityDamageEvent.DamageCause.FALL,
-                EntityDamageEvent.DamageCause.DROWNING,
-                EntityDamageEvent.DamageCause.FIRE,
-                EntityDamageEvent.DamageCause.ENTITY_ATTACK,
-                EntityDamageEvent.DamageCause.VOID
-            )
-
-            for (cause in damageCauses) {
-                coEvery { storage.saveDeathRecord(any()) } returns true
-                coEvery { storage.loadDeathRecords(playerUUID, any()) } returns emptyList()
-
-                val result = deathRecoveryService.captureDeathFromData(
-                    playerData,
-                    location,
-                    cause,
-                    null,
-                    null
-                )
-
-                assertNotNull(result)
-                coVerify {
-                    storage.saveDeathRecord(match { record ->
-                        record.deathCause == cause.name
-                    })
-                }
-
-                clearMocks(storage, answers = false)
-            }
-        }
     }
 }

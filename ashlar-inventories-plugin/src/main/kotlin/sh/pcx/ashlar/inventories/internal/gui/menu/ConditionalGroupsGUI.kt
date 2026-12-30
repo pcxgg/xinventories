@@ -4,7 +4,6 @@ import sh.pcx.ashlar.inventories.internal.gui.Words
 import sh.pcx.ashlar.inventories.internal.gui.Shade
 import sh.pcx.mortar.menus.SlotClick
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.internal.util.HistoryText
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.Field
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
@@ -16,14 +15,9 @@ import sh.pcx.ashlar.inventories.internal.model.GroupConditions
 import sh.pcx.ashlar.inventories.internal.model.PlaceholderCondition
 import sh.pcx.ashlar.inventories.internal.model.TimeRange
 import sh.pcx.ashlar.inventories.internal.util.Logging
-import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import sh.pcx.mortar.menus.FormValues
-import java.time.Instant
-import java.time.ZoneId
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 
 /**
  * GUI for editing conditional group assignments.

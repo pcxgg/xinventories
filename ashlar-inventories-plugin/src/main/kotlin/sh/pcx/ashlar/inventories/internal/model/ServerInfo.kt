@@ -46,11 +46,4 @@ data class ServerInfo(
             )
         }
     }
-
-    /**
-     * Returns the time since the last heartbeat in seconds.
-     */
-    fun secondsSinceHeartbeat(): Long {
-        return Instant.now().epochSecond - lastHeartbeat.epochSecond
-    }
 }

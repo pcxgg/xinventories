@@ -3,8 +3,6 @@ package sh.pcx.ashlar.inventories.internal.gui.menu
 import sh.pcx.ashlar.inventories.internal.gui.Words
 import sh.pcx.ashlar.inventories.internal.gui.Shade
 import sh.pcx.mortar.menus.SlotClick
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.launch
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.util.Labels
 import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventoryUnlockEvent
@@ -22,9 +20,6 @@ import org.bukkit.Material
 import org.bukkit.entity.Player
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.UUID
 
 /**
  * GUI for managing inventory locks.

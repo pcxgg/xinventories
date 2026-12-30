@@ -449,57 +449,9 @@ class PlayerDataCacheTest {
     @DisplayName("Invalidate by Group")
     inner class InvalidateByGroupTests {
 
-        @Test
-        fun `should invalidate all entries for a group`() {
-            val data1 = createTestPlayerData(testUuid1, "world", GameMode.SURVIVAL)
-            val data2 = createTestPlayerData(testUuid2, "world", GameMode.CREATIVE)
-            val data3 = createTestPlayerData(testUuid3, "world", GameMode.SURVIVAL)
 
-            enabledCache.put(data1)
-            enabledCache.put(data2)
-            enabledCache.put(data3)
 
-            val count = enabledCache.invalidateGroup("world")
 
-            assertEquals(3, count)
-            Assertions.assertNull(enabledCache.get(testUuid1, "world", GameMode.SURVIVAL))
-            Assertions.assertNull(enabledCache.get(testUuid2, "world", GameMode.CREATIVE))
-            Assertions.assertNull(enabledCache.get(testUuid3, "world", GameMode.SURVIVAL))
-        }
-
-        @Test
-        fun `should not affect other groups when invalidating by group`() {
-            val data1 = createTestPlayerData(testUuid1, "world", GameMode.SURVIVAL)
-            val data2 = createTestPlayerData(testUuid1, "nether", GameMode.SURVIVAL)
-
-            enabledCache.put(data1)
-            enabledCache.put(data2)
-
-            enabledCache.invalidateGroup("world")
-
-            Assertions.assertNull(enabledCache.get(testUuid1, "world", GameMode.SURVIVAL))
-            Assertions.assertNotNull(enabledCache.get(testUuid1, "nether", GameMode.SURVIVAL))
-        }
-
-        @Test
-        fun `should remove dirty tracking when invalidating group`() {
-            val data1 = createTestPlayerData(testUuid1, "world", GameMode.SURVIVAL)
-            val data2 = createTestPlayerData(testUuid2, "world", GameMode.SURVIVAL)
-
-            enabledCache.put(data1, markDirty = true)
-            enabledCache.put(data2, markDirty = true)
-            assertEquals(2, enabledCache.getDirtyCount())
-
-            enabledCache.invalidateGroup("world")
-
-            assertEquals(0, enabledCache.getDirtyCount())
-        }
-
-        @Test
-        fun `should return zero when group has no entries`() {
-            val count = enabledCache.invalidateGroup("nonexistent")
-            assertEquals(0, count)
-        }
     }
 
     // ============================================
@@ -624,11 +576,6 @@ class PlayerDataCacheTest {
             Assertions.assertNull(result)
         }
 
-        @Test
-        fun `should return zero on invalidateGroup when disabled`() {
-            val count = disabledCache.invalidateGroup("world")
-            assertEquals(0, count)
-        }
 
         @Test
         fun `should return zero on clear when disabled`() {

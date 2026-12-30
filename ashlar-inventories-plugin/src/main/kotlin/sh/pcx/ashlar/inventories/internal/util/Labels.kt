@@ -1,16 +1,11 @@
 package sh.pcx.ashlar.inventories.internal.util
 
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.TextReplacementConfig
 import org.bukkit.GameMode
-import org.bukkit.Material
-import org.bukkit.potion.PotionEffectType
 import sh.pcx.ashlar.inventories.internal.model.AuditAction
 import sh.pcx.ashlar.inventories.internal.model.AuditEntry
 import sh.pcx.ashlar.inventories.internal.model.ComparisonOperator
 import sh.pcx.ashlar.inventories.internal.model.LockScope
 import sh.pcx.ashlar.inventories.internal.model.SlotMode
-import sh.pcx.ashlar.inventories.internal.service.BulkOperationType
 
 /** Where a label's words come from: the message files, as plain text (commands) or as a menu's words. */
 interface LabelSource<T> {
@@ -95,15 +90,6 @@ object Labels {
             ComparisonOperator.GREATER_OR_EQUAL -> "label-operator-greater-or-equal"
             ComparisonOperator.LESS_OR_EQUAL -> "label-operator-less-or-equal"
             ComparisonOperator.CONTAINS -> "label-operator-contains"
-        }
-    )
-
-    fun <T> bulkOperation(messages: LabelSource<T>, type: BulkOperationType): T = messages.getRaw(
-        when (type) {
-            BulkOperationType.CLEAR -> "label-bulk-clear"
-            BulkOperationType.APPLY_TEMPLATE -> "label-bulk-apply-template"
-            BulkOperationType.RESET_STATS -> "label-bulk-reset-stats"
-            BulkOperationType.EXPORT -> "label-bulk-export"
         }
     )
 }

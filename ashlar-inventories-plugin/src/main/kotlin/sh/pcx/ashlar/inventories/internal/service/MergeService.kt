@@ -7,7 +7,6 @@ import sh.pcx.ashlar.inventories.internal.util.LocalizedException
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import kotlinx.coroutines.CoroutineScope
 import org.bukkit.GameMode
-import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap

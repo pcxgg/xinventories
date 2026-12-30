@@ -3,7 +3,6 @@ package sh.pcx.ashlar.inventories.internal.cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.github.benmanes.caffeine.cache.Cache as CaffeineNativeCache
 import sh.pcx.ashlar.inventories.internal.model.legacy.model.CacheStatistics
-import kotlinx.coroutines.runBlocking
 import java.util.concurrent.TimeUnit
 
 /**

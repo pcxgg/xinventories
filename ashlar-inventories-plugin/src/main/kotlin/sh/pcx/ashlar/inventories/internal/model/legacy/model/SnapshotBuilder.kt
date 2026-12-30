@@ -37,20 +37,6 @@ class SnapshotBuilder(snapshot: PlayerInventorySnapshot) {
         return this
     }
 
-    fun setArmor(slot: Int, item: ItemStack?): SnapshotBuilder {
-        if (item == null || item.type.isAir) {
-            armorInventory.remove(slot)
-        } else {
-            armorInventory[slot] = item.clone()
-        }
-        return this
-    }
-
-    fun setOffhand(item: ItemStack?): SnapshotBuilder {
-        offhandItem = item?.clone()
-        return this
-    }
-
     fun clearInventory(): SnapshotBuilder {
         mainInventory.clear()
         armorInventory.clear()
@@ -60,11 +46,6 @@ class SnapshotBuilder(snapshot: PlayerInventorySnapshot) {
 
     fun clearEffects(): SnapshotBuilder {
         potionEffects.clear()
-        return this
-    }
-
-    fun addEffect(effect: PotionEffect): SnapshotBuilder {
-        potionEffects.add(effect)
         return this
     }
 

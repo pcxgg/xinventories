@@ -3,7 +3,6 @@ package sh.pcx.ashlar.inventories.internal.gui.menu
 import sh.pcx.ashlar.inventories.internal.gui.Words
 import sh.pcx.ashlar.inventories.internal.gui.Shade
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.internal.util.Labels
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem

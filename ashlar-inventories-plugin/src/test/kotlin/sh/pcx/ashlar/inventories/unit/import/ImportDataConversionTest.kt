@@ -88,51 +88,8 @@ class ImportDataConversionTest {
     @DisplayName("ImportMapping Tests")
     inner class ImportMappingTests {
 
-        @Test
-        @DisplayName("should create identity mapping")
-        fun createIdentityMapping() {
-            val groups = listOf(
-                ImportGroup("survival", setOf("world")),
-                ImportGroup("creative", setOf("creative"))
-            )
 
-            val mapping = ImportMapping.identity("pwi", groups)
 
-            assertEquals("pwi", mapping.source)
-            assertEquals("survival", mapping.getTargetGroup("survival"))
-            assertEquals("creative", mapping.getTargetGroup("creative"))
-        }
-
-        @Test
-        @DisplayName("should return source group for unmapped groups")
-        fun returnSourceGroupForUnmapped() {
-            val mapping = ImportMapping(
-                source = "pwi",
-                groupMappings = mapOf("survival" to "main")
-            )
-
-            assertEquals("main", mapping.getTargetGroup("survival"))
-            assertEquals("unmapped", mapping.getTargetGroup("unmapped"))
-        }
-
-        @Test
-        @DisplayName("should track mapped source groups")
-        fun trackMappedSourceGroups() {
-            val mapping = ImportMapping(
-                source = "pwi",
-                groupMappings = mapOf(
-                    "survival" to "main",
-                    "creative" to "build"
-                )
-            )
-
-            assertTrue(mapping.hasMappingFor("survival"))
-            assertTrue(mapping.hasMappingFor("creative"))
-            assertFalse(mapping.hasMappingFor("minigames"))
-
-            assertEquals(setOf("survival", "creative"), mapping.getMappedSourceGroups())
-            assertEquals(setOf("main", "build"), mapping.getTargetGroups())
-        }
 
         @Test
         @DisplayName("should create empty mapping")
@@ -308,53 +265,7 @@ class ImportDataConversionTest {
             assertEquals(64, playerData.mainInventory[0]?.amount)
         }
 
-        @Test
-        @DisplayName("should generate inventory summary")
-        fun generateInventorySummary() {
-            val data = ImportedPlayerData(
-                uuid = testUuid,
-                playerName = "TestPlayer",
-                sourceGroup = "survival",
-                gameMode = GameMode.SURVIVAL,
-                mainInventory = mapOf(0 to ItemStack(Material.DIAMOND)),
-                armorInventory = mapOf(3 to ItemStack(Material.DIAMOND_HELMET)),
-                offhand = ItemStack(Material.SHIELD),
-                enderChest = mapOf(0 to ItemStack(Material.GOLD_INGOT)),
-                health = 20.0,
-                maxHealth = 20.0,
-                foodLevel = 20,
-                saturation = 5.0f,
-                exhaustion = 0.0f,
-                experience = 0.0f,
-                level = 30,
-                totalExperience = 0,
-                potionEffects = emptyList(),
-                balance = 1500.50,
-                sourceTimestamp = null,
-                sourceId = "pwi"
-            )
 
-            val summary = data.getInventorySummary()
-
-            assertTrue(summary.contains("4 items"))
-            assertTrue(summary.contains("1500.50"))
-            assertTrue(summary.contains("level: 30"))
-        }
-
-        @Test
-        @DisplayName("should handle null balance in summary")
-        fun handleNullBalanceInSummary() {
-            val data = ImportedPlayerData.empty(
-                uuid = testUuid,
-                playerName = "TestPlayer",
-                sourceGroup = "survival",
-                sourceId = "pwi"
-            )
-
-            val summary = data.getInventorySummary()
-
-            assertFalse(summary.contains("balance"))
-        }
     }
 
     @Nested

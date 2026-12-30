@@ -90,41 +90,8 @@ class PlayerAdvancementsTest {
     @DisplayName("withCompleted Operations")
     inner class WithCompletedTests {
 
-        @Test
-        @DisplayName("should add new advancement")
-        fun addNewAdvancement() {
-            val original = PlayerAdvancements.empty()
-            val updated = original.withCompleted("minecraft:story/mine_stone")
 
-            assertEquals(0, original.size) // Original unchanged
-            assertEquals(1, updated.size)
-            assertTrue(updated.isCompleted("minecraft:story/mine_stone"))
-        }
 
-        @Test
-        @DisplayName("should not duplicate existing advancement")
-        fun noDuplicateAdvancement() {
-            val original = PlayerAdvancements(setOf("minecraft:story/mine_stone"))
-            val updated = original.withCompleted("minecraft:story/mine_stone")
-
-            assertEquals(1, original.size)
-            assertEquals(1, updated.size)
-        }
-
-        @Test
-        @DisplayName("should preserve other advancements when adding")
-        fun preserveOtherAdvancements() {
-            val original = PlayerAdvancements(setOf(
-                "minecraft:story/mine_stone",
-                "minecraft:story/smelt_iron"
-            ))
-            val updated = original.withCompleted("minecraft:nether/return_to_sender")
-
-            assertEquals(3, updated.size)
-            assertTrue(updated.isCompleted("minecraft:story/mine_stone"))
-            assertTrue(updated.isCompleted("minecraft:story/smelt_iron"))
-            assertTrue(updated.isCompleted("minecraft:nether/return_to_sender"))
-        }
     }
 
     // ============================================================
@@ -135,45 +102,8 @@ class PlayerAdvancementsTest {
     @DisplayName("withAllCompleted Operations")
     inner class WithAllCompletedTests {
 
-        @Test
-        @DisplayName("should add multiple advancements")
-        fun addMultipleAdvancements() {
-            val original = PlayerAdvancements.empty()
-            val toAdd = setOf(
-                "minecraft:story/mine_stone",
-                "minecraft:story/smelt_iron",
-                "minecraft:nether/return_to_sender"
-            )
-            val updated = original.withAllCompleted(toAdd)
 
-            assertEquals(0, original.size) // Original unchanged
-            assertEquals(3, updated.size)
-            assertTrue(updated.isCompleted("minecraft:story/mine_stone"))
-            assertTrue(updated.isCompleted("minecraft:story/smelt_iron"))
-            assertTrue(updated.isCompleted("minecraft:nether/return_to_sender"))
-        }
 
-        @Test
-        @DisplayName("should handle empty set")
-        fun handleEmptySet() {
-            val original = PlayerAdvancements(setOf("minecraft:story/mine_stone"))
-            val updated = original.withAllCompleted(emptySet())
-
-            assertEquals(original, updated)
-        }
-
-        @Test
-        @DisplayName("should merge without duplicates")
-        fun mergeWithoutDuplicates() {
-            val original = PlayerAdvancements(setOf("minecraft:story/mine_stone"))
-            val toAdd = setOf(
-                "minecraft:story/mine_stone",  // Already exists
-                "minecraft:story/smelt_iron"   // New
-            )
-            val updated = original.withAllCompleted(toAdd)
-
-            assertEquals(2, updated.size)
-        }
     }
 
     // ============================================================
@@ -184,38 +114,8 @@ class PlayerAdvancementsTest {
     @DisplayName("withoutCompleted Operations")
     inner class WithoutCompletedTests {
 
-        @Test
-        @DisplayName("should remove existing advancement")
-        fun removeExistingAdvancement() {
-            val original = PlayerAdvancements(setOf(
-                "minecraft:story/mine_stone",
-                "minecraft:story/smelt_iron"
-            ))
-            val updated = original.withoutCompleted("minecraft:story/mine_stone")
 
-            assertEquals(2, original.size) // Original unchanged
-            assertEquals(1, updated.size)
-            assertFalse(updated.isCompleted("minecraft:story/mine_stone"))
-            assertTrue(updated.isCompleted("minecraft:story/smelt_iron"))
-        }
 
-        @Test
-        @DisplayName("should handle removing non-existent advancement")
-        fun removeNonExistent() {
-            val original = PlayerAdvancements(setOf("minecraft:story/mine_stone"))
-            val updated = original.withoutCompleted("minecraft:story/smelt_iron")
-
-            assertEquals(original.size, updated.size)
-        }
-
-        @Test
-        @DisplayName("should handle removing from empty")
-        fun removeFromEmpty() {
-            val original = PlayerAdvancements.empty()
-            val updated = original.withoutCompleted("minecraft:story/mine_stone")
-
-            assertTrue(updated.isEmpty())
-        }
     }
 
     // ============================================================
@@ -381,54 +281,8 @@ class PlayerAdvancementsTest {
     @DisplayName("Immutability")
     inner class ImmutabilityTests {
 
-        @Test
-        @DisplayName("withCompleted() should return new instance")
-        fun withCompletedReturnsNewInstance() {
-            val original = PlayerAdvancements(setOf("minecraft:story/mine_stone"))
-            val updated = original.withCompleted("minecraft:story/smelt_iron")
 
-            assertNotSame(original, updated)
-            assertEquals(1, original.size)
-            assertEquals(2, updated.size)
-        }
 
-        @Test
-        @DisplayName("withAllCompleted() should return new instance")
-        fun withAllCompletedReturnsNewInstance() {
-            val original = PlayerAdvancements(setOf("minecraft:story/mine_stone"))
-            val updated = original.withAllCompleted(setOf("minecraft:story/smelt_iron"))
 
-            assertNotSame(original, updated)
-            assertEquals(1, original.size)
-            assertEquals(2, updated.size)
-        }
-
-        @Test
-        @DisplayName("withoutCompleted() should return new instance")
-        fun withoutCompletedReturnsNewInstance() {
-            val original = PlayerAdvancements(setOf(
-                "minecraft:story/mine_stone",
-                "minecraft:story/smelt_iron"
-            ))
-            val updated = original.withoutCompleted("minecraft:story/mine_stone")
-
-            assertNotSame(original, updated)
-            assertEquals(2, original.size)
-            assertEquals(1, updated.size)
-        }
-
-        @Test
-        @DisplayName("should not share state between instances created via withCompleted()")
-        fun noSharedStateBetweenInstances() {
-            val original = PlayerAdvancements(setOf("minecraft:story/mine_stone"))
-            val updated = original.withCompleted("minecraft:story/smelt_iron")
-
-            // Modifying one should not affect the other
-            val furtherUpdated = updated.withCompleted("minecraft:nether/return_to_sender")
-
-            assertEquals(1, original.size)
-            assertEquals(2, updated.size)
-            assertEquals(3, furtherUpdated.size)
-        }
     }
 }

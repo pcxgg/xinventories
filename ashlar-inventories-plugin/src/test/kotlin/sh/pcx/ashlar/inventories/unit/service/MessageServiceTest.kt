@@ -515,38 +515,8 @@ class MessageServiceTest {
     @DisplayName("sendComponent")
     inner class SendComponentTests {
 
-        @Test
-        @DisplayName("Should send custom component to CommandSender")
-        fun sendCustomComponentToSender() {
-            val sender = createMockCommandSender()
-            val component = Component.text("Custom message")
 
-            messageService.sendComponent(sender, component)
 
-            verify { sender.sendMessage(component) }
-        }
-
-        @Test
-        @DisplayName("Should send custom component to Player")
-        fun sendCustomComponentToPlayer() {
-            val player = createMockPlayer()
-            val component = Component.text("Player message")
-
-            messageService.sendComponent(player, component)
-
-            verify { player.sendMessage(component) }
-        }
-
-        @Test
-        @DisplayName("Should send empty component")
-        fun sendEmptyComponent() {
-            val sender = createMockCommandSender()
-            val component = Component.empty()
-
-            messageService.sendComponent(sender, component)
-
-            verify { sender.sendMessage(component) }
-        }
     }
 
     // =========================================================================
@@ -557,58 +527,8 @@ class MessageServiceTest {
     @DisplayName("sendMiniMessage")
     inner class SendMiniMessageTests {
 
-        @Test
-        @DisplayName("Should send parsed MiniMessage string")
-        fun sendParsedMiniMessageString() {
-            val sender = createMockCommandSender()
-            val messageSlot = slot<Component>()
 
-            every { sender.sendMessage(capture(messageSlot)) } just Runs
 
-            messageService.sendMiniMessage(sender, "<green>Success!</green>")
-
-            verify { sender.sendMessage(any<Component>()) }
-            val text = messageSlot.captured.toPlainText()
-            assertTrue(text.contains("Success!"))
-        }
-
-        @Test
-        @DisplayName("Should send MiniMessage with placeholders")
-        fun sendMiniMessageWithPlaceholders() {
-            val player = createMockPlayer()
-            val messageSlot = slot<Component>()
-
-            every { player.sendMessage(capture(messageSlot)) } just Runs
-
-            messageService.sendMiniMessage(
-                player,
-                "<aqua>{player}</aqua> joined the server!",
-                "player" to "NewPlayer"
-            )
-
-            verify { player.sendMessage(any<Component>()) }
-            val text = messageSlot.captured.toPlainText()
-            assertTrue(text.contains("NewPlayer"))
-            assertFalse(text.contains("{player}"))
-        }
-
-        @Test
-        @DisplayName("Should handle complex MiniMessage formatting")
-        fun handleComplexMiniMessageFormatting() {
-            val sender = createMockCommandSender()
-            val messageSlot = slot<Component>()
-
-            every { sender.sendMessage(capture(messageSlot)) } just Runs
-
-            messageService.sendMiniMessage(
-                sender,
-                "<gradient:#5e4fa2:#9e7bb5><bold>Welcome!</bold></gradient>"
-            )
-
-            verify { sender.sendMessage(any<Component>()) }
-            val text = messageSlot.captured.toPlainText()
-            assertTrue(text.contains("Welcome!"))
-        }
     }
 
     // =========================================================================
@@ -849,67 +769,9 @@ class MessageServiceTest {
     @DisplayName("warnAdmins")
     inner class WarnAdminsTests {
 
-        @Test
-        @DisplayName("Should warn admins when admin notifications are enabled")
-        fun warnAdminsWhenEnabled() {
-            val admin = createMockPlayer(name = "Admin", hasPermission = true)
-            val user = createMockPlayer(name = "User", hasPermission = false)
 
-            every { mainConfig.features } returns FeaturesConfig(adminNotifications = true)
-            every { server.onlinePlayers } returns listOf(admin, user)
 
-            messageService.warnAdmins("Test warning message")
 
-            verify(exactly = 1) { admin.sendMessage(any<Component>()) }
-            verify(exactly = 0) { user.sendMessage(any<Component>()) }
-        }
-
-        @Test
-        @DisplayName("Should not warn admins when admin notifications are disabled")
-        fun noWarnAdminsWhenDisabled() {
-            val admin = createMockPlayer(name = "Admin", hasPermission = true)
-
-            every { mainConfig.features } returns FeaturesConfig(adminNotifications = false)
-            every { server.onlinePlayers } returns listOf(admin)
-
-            messageService.warnAdmins("Test warning message")
-
-            verify(exactly = 0) { admin.sendMessage(any<Component>()) }
-        }
-
-        @Test
-        @DisplayName("Should send admin-warning message with message placeholder")
-        fun sendAdminWarningMessage() {
-            val admin = createMockPlayer(name = "Admin", hasPermission = true)
-            val messageSlot = slot<Component>()
-
-            every { mainConfig.features } returns FeaturesConfig(adminNotifications = true)
-            every { server.onlinePlayers } returns listOf(admin)
-            every { admin.sendMessage(capture(messageSlot)) } just Runs
-
-            messageService.warnAdmins("Cache is nearly full")
-
-            val text = messageSlot.captured.toPlainText()
-            assertTrue(text.contains("Cache is nearly full"))
-        }
-
-        @Test
-        @DisplayName("Should only warn players with ashlar.inventories.admin permission")
-        fun onlyWarnAdminPermission() {
-            val adminPlayer = createMockPlayer(name = "Admin")
-            every { adminPlayer.hasPermission("ashlar.inventories.admin") } returns true
-
-            val moderator = createMockPlayer(name = "Mod")
-            every { moderator.hasPermission("ashlar.inventories.admin") } returns false
-
-            every { mainConfig.features } returns FeaturesConfig(adminNotifications = true)
-            every { server.onlinePlayers } returns listOf(adminPlayer, moderator)
-
-            messageService.warnAdmins("Test warning")
-
-            verify(exactly = 1) { adminPlayer.sendMessage(any<Component>()) }
-            verify(exactly = 0) { moderator.sendMessage(any<Component>()) }
-        }
     }
 
     // =========================================================================

@@ -40,39 +40,7 @@ class TemporaryGroupServiceTest {
             assertEquals("Special event", assignment.reason)
         }
 
-        @Test
-        @DisplayName("total duration is calculated correctly")
-        fun totalDurationIsCorrect() {
-            val now = Instant.now()
-            val assignment = TemporaryGroupAssignment(
-                playerUuid = UUID.randomUUID(),
-                temporaryGroup = "event",
-                originalGroup = "survival",
-                expiresAt = now.plus(Duration.ofHours(3)),
-                assignedBy = "Admin",
-                assignedAt = now
-            )
 
-            val total = assignment.getTotalDuration()
-            assertEquals(3, total.toHours())
-        }
-
-        @Test
-        @DisplayName("elapsed time increases over time")
-        fun elapsedTimeIncreasesOverTime() {
-            val pastTime = Instant.now().minus(Duration.ofMinutes(10))
-            val assignment = TemporaryGroupAssignment(
-                playerUuid = UUID.randomUUID(),
-                temporaryGroup = "event",
-                originalGroup = "survival",
-                expiresAt = Instant.now().plus(Duration.ofHours(1)),
-                assignedBy = "Admin",
-                assignedAt = pastTime
-            )
-
-            val elapsed = assignment.getElapsedTime()
-            assertTrue(elapsed.toMinutes() >= 9) // At least 9 minutes
-        }
 
         @Test
         @DisplayName("copy preserves immutability")

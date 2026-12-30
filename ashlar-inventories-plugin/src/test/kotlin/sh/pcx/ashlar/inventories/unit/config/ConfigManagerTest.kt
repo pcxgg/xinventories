@@ -1366,7 +1366,6 @@ class MessagesConfigTest {
             val defaults = MessagesConfig.defaultMessages()
 
             assertTrue(defaults.containsKey("admin-error"))
-            assertTrue(defaults.containsKey("admin-warning"))
         }
     }
 }

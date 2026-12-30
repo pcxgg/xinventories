@@ -40,16 +40,6 @@ data class PlayerStatistics(
     }
 
     /**
-     * Creates a new PlayerStatistics with multiple updated values.
-     *
-     * @param updates Map of statistic keys to new values
-     * @return A new PlayerStatistics instance with the updated values
-     */
-    fun withAll(updates: Map<String, Int>): PlayerStatistics {
-        return copy(statistics = statistics + updates)
-    }
-
-    /**
      * Checks if this contains any statistics.
      */
     fun isEmpty(): Boolean = statistics.isEmpty()

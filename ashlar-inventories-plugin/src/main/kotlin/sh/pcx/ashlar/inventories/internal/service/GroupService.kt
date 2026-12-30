@@ -384,11 +384,6 @@ class GroupService(private val plugin: PluginContext) {
     }
 
     /**
-     * Gets the group for a player as API model.
-     */
-    fun getGroupForPlayerApi(player: Player): InventoryGroup = getGroupForPlayer(player).toApiModel()
-
-    /**
      * Gets the reason why a player is in their current group.
      */
     fun getGroupMatchReason(player: Player): String {
@@ -602,13 +597,6 @@ class GroupService(private val plugin: PluginContext) {
         return groups[groupName]?.patternStrings ?: emptyList()
     }
 
-    /**
-     * Tests if a world matches a pattern in a group.
-     */
-    fun testPattern(worldName: String, groupName: String): Boolean {
-        return groups[groupName]?.matchesPattern(worldName) ?: false
-    }
-
     // ═══════════════════════════════════════════════════════════════════
     // World Group Inheritance
     // ═══════════════════════════════════════════════════════════════════
@@ -656,23 +644,6 @@ class GroupService(private val plugin: PluginContext) {
     }
 
     /**
-     * Gets the resolved settings for a group as an API-friendly result.
-     *
-     * @param groupName The name of the group
-     * @return Result containing the resolved settings or an error
-     */
-    fun resolveSettingsResult(groupName: String): Result<GroupSettings> {
-        val group = getGroup(groupName)
-            ?: return Result.failure(LocalizedArgumentException("failure-group-not-found", "Group '$groupName' not found", "group" to groupName))
-
-        return try {
-            Result.success(resolveSettings(groupName))
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    /**
      * Checks if a group has circular inheritance.
      *
      * @param groupName The starting group name
@@ -689,89 +660,6 @@ class GroupService(private val plugin: PluginContext) {
 
         visited.add(groupName)
         return hasCircularInheritance(parentName, visited)
-    }
-
-    /**
-     * Validates inheritance for all groups.
-     *
-     * @return Map of group name to list of validation errors
-     */
-    fun validateInheritance(): Map<String, List<String>> {
-        val errors = mutableMapOf<String, MutableList<String>>()
-
-        for ((name, group) in groups) {
-            val groupErrors = mutableListOf<String>()
-
-            // Check parent exists
-            group.parent?.let { parentName ->
-                if (!groups.containsKey(parentName)) {
-                    groupErrors.add("Parent group '$parentName' does not exist")
-                }
-            }
-
-            // Check for circular inheritance
-            if (hasCircularInheritance(name)) {
-                groupErrors.add("Circular inheritance detected")
-            }
-
-            if (groupErrors.isNotEmpty()) {
-                errors[name] = groupErrors
-            }
-        }
-
-        return errors
-    }
-
-    /**
-     * Gets the inheritance chain for a group.
-     *
-     * @param groupName The starting group name
-     * @return List of group names from child to root, or empty if group not found
-     */
-    fun getInheritanceChain(groupName: String): List<String> {
-        val chain = mutableListOf<String>()
-        val visited = mutableSetOf<String>()
-
-        var current: String? = groupName
-        while (current != null && !visited.contains(current)) {
-            val group = getGroup(current) ?: break
-            chain.add(current)
-            visited.add(current)
-            current = group.parent
-        }
-
-        return chain
-    }
-
-    /**
-     * Gets all groups that inherit from a given group (direct children).
-     *
-     * @param groupName The parent group name
-     * @return List of child group names
-     */
-    fun getChildGroups(groupName: String): List<String> {
-        return groups.values
-            .filter { it.parent == groupName }
-            .map { it.name }
-    }
-
-    /**
-     * Gets all groups that inherit from a given group (all descendants).
-     *
-     * @param groupName The ancestor group name
-     * @return List of descendant group names
-     */
-    fun getAllDescendants(groupName: String): List<String> {
-        val descendants = mutableListOf<String>()
-        val toProcess = getChildGroups(groupName).toMutableList()
-
-        while (toProcess.isNotEmpty()) {
-            val child = toProcess.removeAt(0)
-            descendants.add(child)
-            toProcess.addAll(getChildGroups(child))
-        }
-
-        return descendants
     }
 
     /**

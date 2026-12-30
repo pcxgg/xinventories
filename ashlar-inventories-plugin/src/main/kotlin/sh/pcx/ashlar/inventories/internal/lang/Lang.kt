@@ -240,9 +240,6 @@ interface Lang {
     @Msg("<red>Economy integration is not enabled.")
     fun economyDisabled(): Message
 
-    @Msg("<yellow>The item filter of group <aqua><group></aqua> took <aqua><count></aqua> item(s) out of your inventory.")
-    fun nbtFilterRemoved(group: String, count: String): Message
-
     @Msg(value = "<gold>Ashlar Inventories <white><latest></white> is available; this server runs <version>. <gray><url>", prefixed = false)
     fun updateAvailable(latest: String, version: String, url: String): Message
 
@@ -568,9 +565,6 @@ interface Lang {
     @Msg(value = "<dark_red>[Ashlar Inventories Error]</dark_red> <red><message></red>", prefixed = false)
     fun adminError(message: String): Message
 
-    @Msg(value = "<gold>[Ashlar Inventories Warning]</gold> <yellow><message></yellow>", prefixed = false)
-    fun adminWarning(message: String): Message
-
     @Msg("<red>Could not save <white><player></white>'s <aqua><group></aqua> inventory; they keep it and stay in that group. See the console.")
     fun adminSwitchSaveFailed(player: String, group: String): Message
 
@@ -867,18 +861,6 @@ interface Lang {
 
     @Msg(value = "contains", prefixed = false)
     fun labelOperatorContains(): Message
-
-    @Msg(value = "Clear", prefixed = false)
-    fun labelBulkClear(): Message
-
-    @Msg(value = "Apply Template", prefixed = false)
-    fun labelBulkApplyTemplate(): Message
-
-    @Msg(value = "Reset Stats", prefixed = false)
-    fun labelBulkResetStats(): Message
-
-    @Msg(value = "Export", prefixed = false)
-    fun labelBulkExport(): Message
 
     @Msg(value = "Combine", prefixed = false)
     fun labelMergeStrategyCombine(): Message

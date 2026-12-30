@@ -10,7 +10,6 @@ import sh.pcx.ashlar.inventories.internal.model.legacy.model.CacheStatistics
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.time.Duration
 import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.LongAdder
 
@@ -195,6 +194,12 @@ class MetricsService(
     // Recording Methods
     // =========================================================================
 
+    /** One call to storage ([StorageService.onStorageCall]) for [records] saves or loads. */
+    fun recordStorage(save: Boolean, records: Int, durationMs: Long, ok: Boolean) {
+        repeat(records) { if (save) recordSave(durationMs / records) else recordLoad(durationMs / records) }
+        if (!ok) recordError()
+    }
+
     /**
      * Records a save operation.
      */
@@ -218,30 +223,6 @@ class MetricsService(
      */
     fun recordError() {
         errorCount.increment()
-    }
-
-    /**
-     * Times and records a save operation.
-     */
-    inline fun <T> timedSave(block: () -> T): T {
-        val start = System.currentTimeMillis()
-        try {
-            return block()
-        } finally {
-            recordSave(System.currentTimeMillis() - start)
-        }
-    }
-
-    /**
-     * Times and records a load operation.
-     */
-    inline fun <T> timedLoad(block: () -> T): T {
-        val start = System.currentTimeMillis()
-        try {
-            return block()
-        } finally {
-            recordLoad(System.currentTimeMillis() - start)
-        }
     }
 
     // =========================================================================

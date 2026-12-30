@@ -223,24 +223,6 @@ class ConfiscationStorage(private val plugin: PluginContext) {
     }
 
     /**
-     * Deletes all confiscated items for a player.
-     */
-    @Synchronized
-    fun deleteAllForPlayer(uuid: UUID): Int {
-        val conn = connection ?: return 0
-
-        try {
-            conn.prepareStatement("DELETE FROM xinv_confiscations WHERE player_uuid = ? AND pending = 0").use { stmt ->
-                stmt.setString(1, uuid.toString())
-                return stmt.executeUpdate()
-            }
-        } catch (e: Exception) {
-            Logging.error("Failed to delete confiscated items for player $uuid", e)
-            return 0
-        }
-    }
-
-    /**
      * Gets the count of confiscated items for a player.
      */
     @Synchronized
@@ -281,24 +263,6 @@ class ConfiscationStorage(private val plugin: PluginContext) {
             }
         } catch (e: Exception) {
             Logging.error("Failed to cleanup confiscated items", e)
-            return 0
-        }
-    }
-
-    /**
-     * Gets total count of confiscated items.
-     */
-    @Synchronized
-    fun getTotalCount(): Int {
-        val conn = connection ?: return 0
-
-        try {
-            conn.createStatement().use { stmt ->
-                val rs = stmt.executeQuery("SELECT COUNT(*) FROM xinv_confiscations WHERE pending = 0")
-                return if (rs.next()) rs.getInt(1) else 0
-            }
-        } catch (e: Exception) {
-            Logging.error("Failed to get total confiscation count", e)
             return 0
         }
     }

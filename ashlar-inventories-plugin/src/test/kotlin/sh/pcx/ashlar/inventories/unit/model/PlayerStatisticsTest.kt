@@ -135,50 +135,8 @@ class PlayerStatisticsTest {
     @DisplayName("WithAll Operations")
     inner class WithAllTests {
 
-        @Test
-        @DisplayName("should add multiple statistics")
-        fun addMultipleStatistics() {
-            val original = PlayerStatistics.empty()
-            val updates = mapOf(
-                "DEATHS" to 5,
-                "JUMP" to 100,
-                "WALK_ONE_CM" to 50000
-            )
-            val updated = original.withAll(updates)
 
-            assertEquals(0, original.size) // Original unchanged
-            assertEquals(3, updated.size)
-            assertEquals(5, updated.get("DEATHS"))
-            assertEquals(100, updated.get("JUMP"))
-            assertEquals(50000, updated.get("WALK_ONE_CM"))
-        }
 
-        @Test
-        @DisplayName("should update multiple existing statistics")
-        fun updateMultipleStatistics() {
-            val original = PlayerStatistics(mapOf(
-                "DEATHS" to 5,
-                "JUMP" to 50
-            ))
-            val updates = mapOf(
-                "DEATHS" to 10,
-                "JUMP" to 100
-            )
-            val updated = original.withAll(updates)
-
-            assertEquals(5, original.get("DEATHS")) // Original unchanged
-            assertEquals(10, updated.get("DEATHS"))
-            assertEquals(100, updated.get("JUMP"))
-        }
-
-        @Test
-        @DisplayName("should handle empty update map")
-        fun handleEmptyUpdate() {
-            val original = PlayerStatistics(mapOf("DEATHS" to 5))
-            val updated = original.withAll(emptyMap())
-
-            assertEquals(original, updated)
-        }
     }
 
     // ============================================================
@@ -355,16 +313,6 @@ class PlayerStatisticsTest {
             assertEquals(2, updated.size)
         }
 
-        @Test
-        @DisplayName("withAll() should return new instance")
-        fun withAllReturnsNewInstance() {
-            val original = PlayerStatistics(mapOf("DEATHS" to 5))
-            val updated = original.withAll(mapOf("JUMP" to 100))
-
-            assertNotSame(original, updated)
-            assertEquals(1, original.size)
-            assertEquals(2, updated.size)
-        }
 
         @Test
         @DisplayName("should not share state between instances created via with()")

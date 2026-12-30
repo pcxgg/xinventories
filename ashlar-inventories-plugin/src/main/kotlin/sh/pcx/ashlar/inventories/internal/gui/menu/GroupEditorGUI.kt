@@ -3,15 +3,12 @@ package sh.pcx.ashlar.inventories.internal.gui.menu
 import sh.pcx.ashlar.inventories.internal.gui.Words
 import sh.pcx.ashlar.inventories.internal.gui.Shade
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import sh.pcx.ashlar.inventories.internal.model.Group
-import org.bukkit.Bukkit
 import org.bukkit.Material
-import org.bukkit.entity.Player
 
 /**
  * GUI for editing a group's configuration.

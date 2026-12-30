@@ -11,7 +11,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.internal.gui.menu.MaterialCategory
 import sh.pcx.ashlar.inventories.internal.gui.menu.SearchResult
 import sh.pcx.ashlar.inventories.internal.gui.menu.SearchScope
 import sh.pcx.ashlar.inventories.internal.gui.menu.SearchType

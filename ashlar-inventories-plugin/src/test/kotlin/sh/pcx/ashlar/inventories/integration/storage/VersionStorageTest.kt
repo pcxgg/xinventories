@@ -1,6 +1,5 @@
 package sh.pcx.ashlar.inventories.integration.storage
 
-import kotlinx.coroutines.runBlocking
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.inventory.ItemStack

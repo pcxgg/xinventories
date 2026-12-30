@@ -108,7 +108,6 @@ class RedisSyncService(
             serverId = config.serverId,
             channel = config.redis.channel,
             intervalSeconds = config.heartbeat.intervalSeconds,
-            timeoutSeconds = config.heartbeat.timeoutSeconds,
             scope = scope,
             playerCountProvider = { plugin.plugin.server.onlinePlayers.size }
         )

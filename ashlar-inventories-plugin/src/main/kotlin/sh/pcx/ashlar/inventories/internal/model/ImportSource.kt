@@ -52,14 +52,6 @@ interface ImportSource {
     fun getPlayerData(uuid: UUID, group: String, gameMode: GameMode? = null): ImportedPlayerData?
 
     /**
-     * Gets all available player data across all groups.
-     *
-     * @param uuid The player's UUID
-     * @return Map of group name to imported player data
-     */
-    fun getAllPlayerData(uuid: UUID): Map<String, ImportedPlayerData>
-
-    /**
      * Validates the source data integrity.
      * @return Validation result with any issues found
      */

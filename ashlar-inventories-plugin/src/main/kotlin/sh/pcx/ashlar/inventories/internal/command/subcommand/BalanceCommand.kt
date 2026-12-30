@@ -8,7 +8,6 @@ import sh.pcx.ashlar.inventories.internal.service.GroupService
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Command for managing per-group economy balances.

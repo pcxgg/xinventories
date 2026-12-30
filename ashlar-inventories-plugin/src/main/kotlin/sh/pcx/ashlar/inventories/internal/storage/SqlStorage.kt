@@ -624,13 +624,6 @@ abstract class SqlStorage(
         }
     }
 
-    override suspend fun doPruneExpiredTempGroups(): Int = db { conn ->
-        conn.prepareStatement(schema.deleteExpiredTempGroups).use { stmt ->
-            stmt.setLong(1, Instant.now().toEpochMilli())
-            stmt.executeUpdate()
-        }
-    }
-
     private fun resultSetToTempGroupAssignment(rs: ResultSet): TemporaryGroupAssignment? {
         return try {
             TemporaryGroupAssignment(

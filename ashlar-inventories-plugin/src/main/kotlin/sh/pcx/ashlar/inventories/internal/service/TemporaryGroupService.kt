@@ -289,21 +289,6 @@ class TemporaryGroupService(
     fun getAllAssignments(): Map<UUID, TemporaryGroupAssignment> = assignments.toMap()
 
     /**
-     * Gets assignments for a specific temporary group.
-     *
-     * @param groupName The group name
-     * @return List of assignments for that group
-     */
-    fun getAssignmentsForGroup(groupName: String): List<TemporaryGroupAssignment> {
-        return assignments.values.filter { it.temporaryGroup.equals(groupName, ignoreCase = true) }
-    }
-
-    /**
-     * Gets the number of active assignments.
-     */
-    fun getActiveCount(): Int = assignments.size
-
-    /**
      * Starts the background expiration checker.
      */
     private fun startExpirationChecker() {

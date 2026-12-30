@@ -39,7 +39,6 @@ import sh.pcx.ashlar.inventories.internal.util.ItemCodec
 import sh.pcx.ashlar.inventories.internal.util.ItemFormat
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import sh.pcx.ashlar.inventories.internal.util.PlayerDataSerializer
-import java.io.File
 import java.nio.file.Path
 import java.sql.Connection
 import java.time.Instant

@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.io.TempDir
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
-import sh.pcx.ashlar.inventories.internal.model.legacy.model.BackupMetadata
 import sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType
 import sh.pcx.ashlar.inventories.internal.config.BackupConfig
 import sh.pcx.ashlar.inventories.internal.config.ConfigManager

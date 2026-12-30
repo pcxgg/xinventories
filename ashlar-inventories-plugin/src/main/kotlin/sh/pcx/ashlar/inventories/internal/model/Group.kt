@@ -112,20 +112,5 @@ class Group(
     )
 
     companion object {
-        /**
-         * Creates a Group from the API model.
-         */
-        fun fromApiModel(model: InventoryGroup): Group {
-            val patterns = model.patterns.mapNotNull { WorldPattern.fromString(it) }
-            return Group(
-                name = model.name,
-                worlds = model.worlds,
-                patterns = patterns,
-                priority = model.priority,
-                parent = model.parent,
-                settings = model.settings,
-                isDefault = model.isDefault
-            )
-        }
     }
 }

@@ -3,16 +3,13 @@ package sh.pcx.ashlar.inventories.internal.service
 import kotlinx.coroutines.CoroutineScope
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
-import org.bukkit.inventory.ItemStack
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.model.legacy.event.DupeDetectionEvent
 import sh.pcx.ashlar.inventories.internal.config.AntiDupeConfig
-import sh.pcx.ashlar.inventories.internal.config.DupeSensitivity
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Information about a potential dupe detection.
@@ -200,30 +197,6 @@ class AntiDupeService(
 
     private fun groupKey(uuid: UUID, group: String) = "$uuid:$group"
 
-    /**
-     * Manually triggers a dupe check on a player.
-     */
-    fun manualCheck(player: Player): List<DupeDetection> {
-        if (!isEnabled) return emptyList()
-
-        val detections = mutableListOf<DupeDetection>()
-
-        // Check for rapid switches
-        val lastSwitch = lastSwitchTimes[player.uniqueId]
-        if (lastSwitch != null && System.currentTimeMillis() - lastSwitch < 5000) {
-            detections.add(DupeDetection(
-                player = player.uniqueId,
-                playerName = player.name,
-                type = DupeDetectionType.TIMING_ANOMALY,
-                timestamp = Instant.now(),
-                details = "Recent group switch detected within last 5 seconds",
-                severity = DupeSeverity.LOW
-            ))
-        }
-
-        return detections
-    }
-
     // =========================================================================
     // Player State Methods
     // =========================================================================
@@ -237,43 +210,9 @@ class AntiDupeService(
     }
 
     /**
-     * Unfreezes a player's inventory.
-     */
-    fun unfreezePlayer(player: Player) {
-        frozenPlayers.remove(player.uniqueId)
-        Logging.info("Unfrozen inventory for ${player.name}")
-    }
-
-    /**
      * Checks if a player is frozen.
      */
     fun isFrozen(player: Player): Boolean = frozenPlayers.contains(player.uniqueId)
-
-    /**
-     * Gets all frozen players.
-     */
-    fun getFrozenPlayers(): Set<UUID> = frozenPlayers.toSet()
-
-    /**
-     * Gets recent detections for a player.
-     */
-    fun getRecentDetections(uuid: UUID): List<DupeDetection> {
-        return recentDetections[uuid]?.toList() ?: emptyList()
-    }
-
-    /**
-     * Gets all recent detections.
-     */
-    fun getAllRecentDetections(): Map<UUID, List<DupeDetection>> {
-        return recentDetections.mapValues { it.value.toList() }
-    }
-
-    /**
-     * Clears detections for a player.
-     */
-    fun clearDetections(uuid: UUID) {
-        recentDetections.remove(uuid)
-    }
 
     /**
      * Clears player tracking data on quit.

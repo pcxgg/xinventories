@@ -238,41 +238,6 @@ class ConditionEvaluator(private val plugin: PluginContext) {
     }
 
     /**
-     * Gets a description of why a player matched (or didn't match) a group.
-     */
-    fun getMatchReason(player: Player, group: Group): String {
-        val conditions = group.conditions
-
-        if (conditions == null || !conditions.hasConditions()) {
-            return "No conditions defined - matches by world/pattern"
-        }
-
-        val result = evaluateConditions(player, group, useCache = false)
-
-        return if (result.matches) {
-            "Matched conditions: ${result.matchedConditions.joinToString(", ")}"
-        } else {
-            "Failed conditions: ${result.failedConditions.joinToString(", ")}"
-        }
-    }
-
-    /**
-     * Gets all active conditions for a player across all groups.
-     */
-    fun getActiveConditionsForPlayer(player: Player): Map<String, ConditionEvaluationResult> {
-        val groupService = plugin.serviceManager.groupService
-        val results = mutableMapOf<String, ConditionEvaluationResult>()
-
-        for (group in groupService.getAllGroups()) {
-            if (group.conditions?.hasConditions() == true) {
-                results[group.name] = evaluateConditions(player, group, useCache = false)
-            }
-        }
-
-        return results
-    }
-
-    /**
      * Reloads the evaluator, clearing caches and re-checking PlaceholderAPI.
      */
     fun reload() {

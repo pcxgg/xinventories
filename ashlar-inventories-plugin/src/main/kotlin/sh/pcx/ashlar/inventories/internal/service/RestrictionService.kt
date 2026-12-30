@@ -1,6 +1,5 @@
 package sh.pcx.ashlar.inventories.internal.service
 
-import kotlinx.coroutines.withContext
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.model.legacy.event.ItemRestrictionEvent
 import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryGroup
@@ -14,7 +13,6 @@ import sh.pcx.ashlar.inventories.internal.model.RestrictionViolationAction
 import sh.pcx.ashlar.inventories.internal.storage.ConfiscationStorage
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
@@ -304,27 +302,6 @@ class RestrictionService(
     }
 
     /**
-     * Gets all patterns for a restriction config.
-     */
-    fun getAllPatterns(config: RestrictionConfig): List<Pair<String, Boolean>> {
-        val result = mutableListOf<Pair<String, Boolean>>()
-
-        when (config.mode) {
-            RestrictionMode.BLACKLIST -> {
-                config.blacklist.forEach { result.add(it to true) }
-            }
-            RestrictionMode.WHITELIST -> {
-                config.whitelist.forEach { result.add(it to false) }
-            }
-            RestrictionMode.NONE -> {}
-        }
-
-        config.stripOnExit.forEach { result.add("STRIP:$it" to true) }
-
-        return result
-    }
-
-    /**
      * Validates a pattern string.
      */
     fun validatePattern(pattern: String): Result<ItemPattern> {
@@ -355,13 +332,6 @@ class RestrictionService(
         return confiscationStorage.getItemsForPlayer(playerUuid, limit)
     }
 
-    /**
-     * Gets a specific confiscated item by ID.
-     */
-    suspend fun getConfiscatedItem(id: Long): ConfiscatedItem? {
-        return confiscationStorage.getItemById(id)
-    }
-
     /** Gives [player] their vault item [id], or all of them when null, as far as they fit; the rest stays. */
     suspend fun claimConfiscated(player: Player, id: Long? = null): ConfiscationVault.Claim = vault.claim(player, id)
 
@@ -383,14 +353,6 @@ class RestrictionService(
      */
     suspend fun deleteConfiscatedItem(id: Long): Boolean {
         return confiscationStorage.deleteItem(id)
-    }
-
-    /**
-     * Deletes all confiscated items for a player.
-     * For admin use only.
-     */
-    suspend fun deleteAllConfiscatedItems(playerUuid: UUID): Int {
-        return confiscationStorage.deleteAllForPlayer(playerUuid)
     }
 
     /**

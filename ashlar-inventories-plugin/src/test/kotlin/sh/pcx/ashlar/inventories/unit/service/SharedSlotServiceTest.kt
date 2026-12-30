@@ -9,7 +9,6 @@ import org.bukkit.Material
 import org.bukkit.entity.HumanEntity
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
-import org.bukkit.event.inventory.InventoryAction
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.event.inventory.InventoryType
@@ -1433,70 +1432,9 @@ class SharedSlotServiceTest {
     @DisplayName("updateSyncedSlot")
     inner class UpdateSyncedSlotTests {
 
-        @Test
-        @DisplayName("Should update synced slot data for SYNC mode")
-        fun updateSyncedSlotData() {
-            val player = createMockPlayer()
-            val item = createItem(Material.COMPASS)
 
-            val config = createEnabledConfig(
-                listOf(SharedSlotEntry.single(8, SlotMode.SYNC))
-            )
-            service.initialize(config)
 
-            service.updateSyncedSlot(player, 8, item)
 
-            verify { Logging.debug(any<() -> String>()) }
-        }
-
-        @Test
-        @DisplayName("Should not update for non-SYNC mode slots")
-        fun notUpdateForNonSyncMode() {
-            val player = createMockPlayer()
-            val item = createItem(Material.COMPASS)
-
-            val config = createEnabledConfig(
-                listOf(SharedSlotEntry.single(8, SlotMode.PRESERVE))
-            )
-            service.initialize(config)
-
-            service.updateSyncedSlot(player, 8, item)
-
-            // Should not log debug message for sync update
-            verify(exactly = 0) {
-                Logging.debug(match<() -> String> { it().contains("Updated synced slot") })
-            }
-        }
-
-        @Test
-        @DisplayName("Should not update when disabled")
-        fun notUpdateWhenDisabled() {
-            val player = createMockPlayer()
-            val item = createItem(Material.COMPASS)
-
-            val config = createDisabledConfig()
-            service.initialize(config)
-
-            service.updateSyncedSlot(player, 8, item)
-
-            // No update should happen
-        }
-
-        @Test
-        @DisplayName("Should handle null item")
-        fun handleNullItem() {
-            val player = createMockPlayer()
-
-            val config = createEnabledConfig(
-                listOf(SharedSlotEntry.single(8, SlotMode.SYNC))
-            )
-            service.initialize(config)
-
-            // Should not throw
-            service.updateSyncedSlot(player, 8, null)
-
-            verify { Logging.debug(any<() -> String>()) }
-        }
     }
 
     // =========================================================================

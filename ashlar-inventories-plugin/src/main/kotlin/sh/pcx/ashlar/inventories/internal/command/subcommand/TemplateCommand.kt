@@ -4,7 +4,6 @@ import sh.pcx.ashlar.inventories.internal.service.MessageService
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.gui.menu.TemplateEditorGUI
 import sh.pcx.ashlar.inventories.internal.model.TemplateApplyTrigger
-import sh.pcx.ashlar.inventories.internal.util.Logging
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player

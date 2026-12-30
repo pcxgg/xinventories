@@ -1,9 +1,7 @@
 package sh.pcx.ashlar.inventories.unit.hook
 
 import io.mockk.*
-import kotlinx.coroutines.runBlocking
 import sh.pcx.mortar.integrations.placeholders.Expansions
-import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.OfflinePlayer
 import org.bukkit.World
@@ -14,7 +12,6 @@ import org.bukkit.plugin.PluginDescriptionFile
 import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import kotlin.test.assertNull

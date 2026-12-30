@@ -41,41 +41,6 @@ data class InventoryTemplate(
      */
     val createdBy: UUID? = null
 ) {
-    /**
-     * Creates a copy of this template with a new name.
-     */
-    fun copyWithName(newName: String): InventoryTemplate {
-        val newData = PlayerData(
-            uuid = inventory.uuid,
-            playerName = inventory.playerName,
-            group = inventory.group,
-            gameMode = inventory.gameMode
-        ).also { data ->
-            data.mainInventory.clear()
-            data.mainInventory.putAll(inventory.mainInventory.mapValues { it.value.clone() })
-            data.armorInventory.clear()
-            data.armorInventory.putAll(inventory.armorInventory.mapValues { it.value.clone() })
-            data.offhand = inventory.offhand?.clone()
-            data.enderChest.clear()
-            data.enderChest.putAll(inventory.enderChest.mapValues { it.value.clone() })
-            data.health = inventory.health
-            data.maxHealth = inventory.maxHealth
-            data.foodLevel = inventory.foodLevel
-            data.saturation = inventory.saturation
-            data.exhaustion = inventory.exhaustion
-            data.experience = inventory.experience
-            data.level = inventory.level
-            data.totalExperience = inventory.totalExperience
-            data.potionEffects.clear()
-            data.potionEffects.addAll(inventory.potionEffects)
-        }
-
-        return copy(
-            name = newName,
-            inventory = newData,
-            createdAt = Instant.now()
-        )
-    }
 
     /**
      * Gets the effective display name (displayName or name).

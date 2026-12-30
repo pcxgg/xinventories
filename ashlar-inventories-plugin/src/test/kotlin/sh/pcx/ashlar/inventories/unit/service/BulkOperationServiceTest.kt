@@ -8,8 +8,6 @@ import sh.pcx.ashlar.inventories.internal.service.BulkOperationProgress
 import sh.pcx.ashlar.inventories.internal.service.BulkOperationResult
 import sh.pcx.ashlar.inventories.internal.service.BulkOperationStatus
 import sh.pcx.ashlar.inventories.internal.service.BulkOperationType
-import java.time.Instant
-import java.util.concurrent.atomic.AtomicInteger
 
 @DisplayName("BulkOperationService Components")
 class BulkOperationServiceTest {

@@ -236,7 +236,6 @@ class SqlSchema(val dialect: SqlDialect, prefix: String = DEFAULT_PREFIX) {
     val selectTempGroup = "SELECT * FROM $tempGroups WHERE player_uuid = ?"
     val selectAllTempGroups = "SELECT * FROM $tempGroups"
     val deleteTempGroup = "DELETE FROM $tempGroups WHERE player_uuid = ?"
-    val deleteExpiredTempGroups = "DELETE FROM $tempGroups WHERE expires_at < ?"
 
     /** Insert, or update the non-key columns when a row with the same [key] exists. */
     private fun upsert(table: String, columns: List<String>, key: List<String>): String {

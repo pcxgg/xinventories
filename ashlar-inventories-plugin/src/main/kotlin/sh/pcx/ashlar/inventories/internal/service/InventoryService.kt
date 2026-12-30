@@ -1565,9 +1565,6 @@ class InventoryService(
     /** What [returnToGroup] did. */
     enum class ReturnResult { TELEPORTED, NO_LOCATION, UNSAFE, SAME_GROUP, NO_PREVIOUS_GROUP, UNKNOWN_GROUP, FAILED }
 
-    /** The group [player] held before their current one, if they switched since joining. */
-    fun getPreviousGroup(player: Player): String? = previousGroups[player.uniqueId]
-
     /**
      * Teleports [player] to their last location in [groupName] (default: the group they held
      * before the current one), from its stored record. The switch into that group then happens

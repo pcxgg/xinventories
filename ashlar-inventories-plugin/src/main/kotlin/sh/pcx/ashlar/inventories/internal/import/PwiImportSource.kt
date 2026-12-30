@@ -263,22 +263,6 @@ class PwiImportSource(private val plugin: PluginContext) : ImportSource {
         }
     }
 
-    override fun getAllPlayerData(uuid: UUID): Map<String, ImportedPlayerData> {
-        val result = mutableMapOf<String, ImportedPlayerData>()
-
-        getGroups().forEach { group ->
-            // Try each game mode
-            GameMode.entries.forEach { gameMode ->
-                getPlayerData(uuid, group.name, gameMode)?.let { data ->
-                    val key = "${group.name}:${gameMode.name}"
-                    result[key] = data
-                }
-            }
-        }
-
-        return result
-    }
-
     override fun validate(): ImportValidationResult {
         val issues = mutableListOf<String>()
         val warnings = mutableListOf<String>()

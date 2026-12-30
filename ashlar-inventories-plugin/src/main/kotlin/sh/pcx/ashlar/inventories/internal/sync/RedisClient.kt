@@ -212,13 +212,6 @@ class RedisClient(
     }
 
     /**
-     * Removes all handlers for a channel.
-     */
-    fun removeHandlers(channel: String) {
-        messageHandlers.remove(channel)
-    }
-
-    /**
      * Handles incoming messages and routes to registered handlers.
      */
     private fun handleMessage(channel: String, jsonMessage: String) {

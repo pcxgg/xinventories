@@ -218,13 +218,6 @@ object InventorySerializer {
     }
 
     /**
-     * Converts an ItemStack to a map for YAML serialization.
-     */
-    fun itemStackToMap(item: ItemStack?): Map<String, Any>? {
-        return item?.serialize()
-    }
-
-    /**
      * Converts a map back to an ItemStack.
      * Handles MemorySection objects that may be present when reading from YAML.
      */

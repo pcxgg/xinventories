@@ -87,9 +87,4 @@ class ListenerManager(private val context: PluginContext) {
         registered = false
         Logging.debug { "Unregistered all event listeners" }
     }
-
-    /**
-     * Checks if listeners are registered.
-     */
-    fun isRegistered(): Boolean = registered
 }

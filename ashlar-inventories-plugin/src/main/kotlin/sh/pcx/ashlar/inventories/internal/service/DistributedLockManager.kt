@@ -208,34 +208,6 @@ class DistributedLockManager(
     }
 
     /**
-     * Gets all locks currently held by this server.
-     */
-    fun getLocalLocks(): Map<UUID, LockInfo> {
-        return localLocks.toMap()
-    }
-
-    /**
-     * Gets all locks in the system.
-     */
-    fun getAllLocks(): Map<UUID, LockInfo> {
-        val locks = mutableMapOf<UUID, LockInfo>()
-        val lockKeys = redisClient.keys("$LOCK_KEY_PREFIX*")
-
-        lockKeys.forEach { key ->
-            val value = redisClient.get(key) ?: return@forEach
-            try {
-                val lockInfo = json.decodeFromString<LockInfo>(value)
-                val uuid = UUID.fromString(lockInfo.playerUuid)
-                locks[uuid] = lockInfo
-            } catch (e: Exception) {
-                Logging.error("Failed to parse lock info: $key", e)
-            }
-        }
-
-        return locks
-    }
-
-    /**
      * Checks if we hold a lock locally.
      */
     fun isLocallyLocked(playerUuid: UUID): Boolean {

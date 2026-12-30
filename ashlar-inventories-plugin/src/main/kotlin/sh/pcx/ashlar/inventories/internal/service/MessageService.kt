@@ -119,20 +119,6 @@ class MessageService(private val plugin: PluginContext) : LabelSource<String> {
     fun blank(sender: CommandSender) = sender.sendMessage(Component.empty())
 
     /**
-     * Sends a custom component message.
-     */
-    fun sendComponent(sender: CommandSender, component: Component) {
-        sender.sendMessage(component)
-    }
-
-    /**
-     * Sends a custom message string (parsed as MiniMessage).
-     */
-    fun sendMiniMessage(sender: CommandSender, message: String, vararg placeholders: Pair<String, String>) {
-        sender.sendMessage(message.toComponent(*placeholders))
-    }
-
-    /**
      * Broadcasts a message to all online players with a specific permission.
      */
     fun broadcast(permission: String, key: String, vararg placeholders: Pair<String, String>) {
@@ -167,17 +153,6 @@ class MessageService(private val plugin: PluginContext) : LabelSource<String> {
         plugin.plugin.server.onlinePlayers
             .filter { it.hasPermission("ashlar.inventories.admin") }
             .forEach { it.sendMessage(getFor(it, "admin-error", "message" to message)) }
-    }
-
-    /**
-     * Sends a warning notification to admins.
-     */
-    fun warnAdmins(message: String) {
-        if (!plugin.configManager.mainConfig.features.adminNotifications) return
-
-        plugin.plugin.server.onlinePlayers
-            .filter { it.hasPermission("ashlar.inventories.admin") }
-            .forEach { it.sendMessage(getFor(it, "admin-warning", "message" to message)) }
     }
 
     /**

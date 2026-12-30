@@ -4,14 +4,10 @@ import sh.pcx.ashlar.inventories.internal.service.MessageService
 import sh.pcx.ashlar.inventories.internal.util.PlayerLookup
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.model.InventoryLock
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import java.time.Duration
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Command to lock player inventories.

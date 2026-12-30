@@ -27,36 +27,6 @@ data class PlayerAdvancements(
     fun isCompleted(advancementKey: String): Boolean = completedAdvancements.contains(advancementKey)
 
     /**
-     * Creates a new PlayerAdvancements with an additional completed advancement.
-     *
-     * @param advancementKey The advancement key to add
-     * @return A new PlayerAdvancements instance with the added advancement
-     */
-    fun withCompleted(advancementKey: String): PlayerAdvancements {
-        return copy(completedAdvancements = completedAdvancements + advancementKey)
-    }
-
-    /**
-     * Creates a new PlayerAdvancements with multiple completed advancements.
-     *
-     * @param advancementKeys The advancement keys to add
-     * @return A new PlayerAdvancements instance with the added advancements
-     */
-    fun withAllCompleted(advancementKeys: Set<String>): PlayerAdvancements {
-        return copy(completedAdvancements = completedAdvancements + advancementKeys)
-    }
-
-    /**
-     * Creates a new PlayerAdvancements with an advancement removed.
-     *
-     * @param advancementKey The advancement key to remove
-     * @return A new PlayerAdvancements instance without the specified advancement
-     */
-    fun withoutCompleted(advancementKey: String): PlayerAdvancements {
-        return copy(completedAdvancements = completedAdvancements - advancementKey)
-    }
-
-    /**
      * Checks if this contains any advancements.
      */
     fun isEmpty(): Boolean = completedAdvancements.isEmpty()

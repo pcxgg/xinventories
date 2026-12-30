@@ -336,58 +336,7 @@ class TemporaryGroupAssignmentTest {
     @DisplayName("Storage conversion")
     inner class StorageConversionTests {
 
-        @Test
-        @DisplayName("toStorageMap contains all fields")
-        fun toStorageMapContainsAllFields() {
-            val assignment = TemporaryGroupAssignment.create(
-                playerUuid = testUuid,
-                temporaryGroup = "event",
-                originalGroup = "survival",
-                duration = Duration.ofHours(1),
-                assignedBy = "Admin",
-                reason = "Test reason"
-            )
 
-            val map = assignment.toStorageMap()
 
-            assertEquals(testUuid.toString(), map["player_uuid"])
-            assertEquals("event", map["temp_group"])
-            assertEquals("survival", map["original_group"])
-            assertEquals("Admin", map["assigned_by"])
-            assertEquals("Test reason", map["reason"])
-            assertNotNull(map["expires_at"])
-            assertNotNull(map["assigned_at"])
-        }
-
-        @Test
-        @DisplayName("fromStorageMap reconstructs assignment")
-        fun fromStorageMapReconstructs() {
-            val original = TemporaryGroupAssignment.create(
-                playerUuid = testUuid,
-                temporaryGroup = "event",
-                originalGroup = "survival",
-                duration = Duration.ofHours(1),
-                assignedBy = "Admin",
-                reason = "Test"
-            )
-
-            val map = original.toStorageMap()
-            val reconstructed = TemporaryGroupAssignment.fromStorageMap(map)
-
-            assertNotNull(reconstructed)
-            assertEquals(original.playerUuid, reconstructed!!.playerUuid)
-            assertEquals(original.temporaryGroup, reconstructed.temporaryGroup)
-            assertEquals(original.originalGroup, reconstructed.originalGroup)
-            assertEquals(original.assignedBy, reconstructed.assignedBy)
-            assertEquals(original.reason, reconstructed.reason)
-        }
-
-        @Test
-        @DisplayName("fromStorageMap returns null for invalid data")
-        fun fromStorageMapReturnsNullForInvalid() {
-            val invalidMap = mapOf("invalid" to "data")
-
-            assertNull(TemporaryGroupAssignment.fromStorageMap(invalidMap))
-        }
     }
 }

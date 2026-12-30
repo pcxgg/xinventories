@@ -24,9 +24,6 @@ object Logging {
         this.debug = enabled
     }
 
-    /** Whether `debug: true` is set: the debug lines are written. */
-    val isDebug: Boolean get() = debug
-
     fun info(message: String) {
         logger.info(message)
     }

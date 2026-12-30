@@ -656,72 +656,9 @@ class PlayerDataSerializerTest {
             assertTrue(yamlString.contains("group:"))
         }
 
-        @Test
-        @DisplayName("should convert YAML string back to snapshot")
-        fun testSnapshotFromYamlString() {
-            val original = createSimpleSnapshot()
-            val yamlString = PlayerDataSerializer.snapshotToYamlString(original)
 
-            val restored = PlayerDataSerializer.snapshotFromYamlString(yamlString)
 
-            Assertions.assertNotNull(restored, "Restored snapshot should not be null. YAML: $yamlString")
-            assertEquals(original.uuid, restored!!.uuid)
-            assertEquals(original.playerName, restored.playerName)
-            assertEquals(original.group, restored.group)
-            assertEquals(original.gameMode, restored.gameMode)
-            assertEquals(original.health, restored.health)
-            assertEquals(original.maxHealth, restored.maxHealth)
-            assertEquals(original.foodLevel, restored.foodLevel)
-            assertEquals(original.level, restored.level)
-        }
 
-        @Test
-        @DisplayName("should return null for invalid YAML string")
-        fun testSnapshotFromYamlStringWithInvalidYaml() {
-            val invalidYaml = "this is not valid yaml: [["
-
-            val result = PlayerDataSerializer.snapshotFromYamlString(invalidYaml)
-
-            // Should return null or handle gracefully
-            // Depending on implementation, this might return null or throw
-            // The actual behavior should be graceful handling
-        }
-
-        @Test
-        @DisplayName("should return null for YAML missing required fields")
-        fun testSnapshotFromYamlStringWithMissingFields() {
-            val incompleteYaml = """
-                health: 20.0
-                level: 5
-            """.trimIndent()
-
-            val result = PlayerDataSerializer.snapshotFromYamlString(incompleteYaml)
-
-            Assertions.assertNull(result)
-        }
-
-        @Test
-        @DisplayName("should preserve all snapshot fields through round-trip")
-        fun testSnapshotRoundTrip() {
-            val original = createSimpleSnapshot()
-
-            val yamlString = PlayerDataSerializer.snapshotToYamlString(original)
-            val restored = PlayerDataSerializer.snapshotFromYamlString(yamlString)
-
-            Assertions.assertNotNull(restored, "Restored snapshot should not be null. YAML: $yamlString")
-            assertEquals(original.uuid, restored!!.uuid)
-            assertEquals(original.playerName, restored.playerName)
-            assertEquals(original.group, restored.group)
-            assertEquals(original.gameMode, restored.gameMode)
-            assertEquals(original.health, restored.health, 0.001)
-            assertEquals(original.maxHealth, restored.maxHealth, 0.001)
-            assertEquals(original.foodLevel, restored.foodLevel)
-            assertEquals(original.saturation, restored.saturation, 0.001f)
-            assertEquals(original.exhaustion, restored.exhaustion, 0.001f)
-            assertEquals(original.experience, restored.experience, 0.001f)
-            assertEquals(original.level, restored.level)
-            assertEquals(original.totalExperience, restored.totalExperience)
-        }
 
         /**
          * Creates a simple snapshot without inventory items (which require Bukkit serialization).
@@ -810,96 +747,13 @@ class PlayerDataSerializerTest {
             assertTrue(key.endsWith("_${gameMode.name}"))
         }
 
-        @Test
-        @DisplayName("should parse cache key with GameMode")
-        fun testParseCacheKeyWithGameMode() {
-            val key = "${testUuid}_${testGroup}_SURVIVAL"
 
-            val result = PlayerDataSerializer.parseCacheKey(key)
 
-            Assertions.assertNotNull(result)
-            assertEquals(testUuid, result!!.first)
-            assertEquals(testGroup, result.second)
-            assertEquals(GameMode.SURVIVAL, result.third)
-        }
 
-        @Test
-        @DisplayName("should parse cache key without GameMode")
-        fun testParseCacheKeyWithoutGameMode() {
-            val key = "${testUuid}_${testGroup}"
 
-            val result = PlayerDataSerializer.parseCacheKey(key)
 
-            Assertions.assertNotNull(result)
-            assertEquals(testUuid, result!!.first)
-            assertEquals(testGroup, result.second)
-            Assertions.assertNull(result.third)
-        }
 
-        @Test
-        @DisplayName("should return null for invalid cache key")
-        fun testParseCacheKeyWithInvalidFormat() {
-            val invalidKey = "not-a-valid-key"
 
-            val result = PlayerDataSerializer.parseCacheKey(invalidKey)
-
-            Assertions.assertNull(result)
-        }
-
-        @Test
-        @DisplayName("should return null for empty cache key")
-        fun testParseCacheKeyWithEmptyString() {
-            val result = PlayerDataSerializer.parseCacheKey("")
-
-            Assertions.assertNull(result)
-        }
-
-        @Test
-        @DisplayName("should return null for cache key with invalid UUID")
-        fun testParseCacheKeyWithInvalidUuid() {
-            val invalidKey = "not-a-uuid_${testGroup}_SURVIVAL"
-
-            val result = PlayerDataSerializer.parseCacheKey(invalidKey)
-
-            Assertions.assertNull(result)
-        }
-
-        @Test
-        @DisplayName("should handle cache key with invalid GameMode gracefully")
-        fun testParseCacheKeyWithInvalidGameMode() {
-            val key = "${testUuid}_${testGroup}_INVALID_MODE"
-
-            val result = PlayerDataSerializer.parseCacheKey(key)
-
-            Assertions.assertNotNull(result)
-            assertEquals(testUuid, result!!.first)
-            assertEquals(testGroup, result.second)
-            Assertions.assertNull(result.third) // Invalid gamemode becomes null
-        }
-
-        @Test
-        @DisplayName("should round-trip cache key with GameMode")
-        fun testCacheKeyRoundTripWithGameMode() {
-            val key = PlayerDataSerializer.cacheKey(testUuid, testGroup, GameMode.CREATIVE)
-            val parsed = PlayerDataSerializer.parseCacheKey(key)
-
-            Assertions.assertNotNull(parsed)
-            assertEquals(testUuid, parsed!!.first)
-            assertEquals(testGroup, parsed.second)
-            assertEquals(GameMode.CREATIVE, parsed.third)
-        }
-
-        @Test
-        @DisplayName("should round-trip cache key without GameMode")
-        fun testCacheKeyRoundTripWithoutGameMode() {
-            val key = PlayerDataSerializer.cacheKey(testUuid, testGroup, null)
-            val parsed = PlayerDataSerializer.parseCacheKey(key)
-
-            Assertions.assertNotNull(parsed)
-            assertEquals(testUuid, parsed!!.first)
-            assertEquals(testGroup, parsed.second)
-            Assertions.assertNull(parsed.third)
-        }
     }
 
     // ============================================================

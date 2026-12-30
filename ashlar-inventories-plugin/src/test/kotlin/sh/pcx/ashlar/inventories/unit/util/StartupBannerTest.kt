@@ -5,7 +5,6 @@ import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.slot
 import io.mockk.unmockkAll
-import io.mockk.verify
 import org.bukkit.plugin.PluginDescriptionFile
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach

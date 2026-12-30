@@ -12,8 +12,6 @@ import sh.pcx.ashlar.inventories.internal.integration.PlaceholderAPIIntegration
 import sh.pcx.ashlar.inventories.internal.model.*
 import sh.pcx.ashlar.inventories.internal.service.ConditionEvaluationResult
 import sh.pcx.ashlar.inventories.internal.service.ConditionEvaluator
-import sh.pcx.ashlar.inventories.internal.service.GroupService
-import sh.pcx.ashlar.inventories.internal.service.ServiceManager
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.time.Instant
 import java.time.ZonedDateTime
@@ -910,73 +908,10 @@ class ConditionEvaluatorTest {
     @DisplayName("getMatchReason")
     inner class GetMatchReasonTests {
 
-        @Test
-        @DisplayName("Should return 'No conditions' message for groups without conditions")
-        fun noConditionsMessage() {
-            val group = createGroup("test", conditions = null)
 
-            val reason = conditionEvaluator.getMatchReason(player, group)
 
-            assertTrue(reason.contains("No conditions"))
-        }
 
-        @Test
-        @DisplayName("Should return 'No conditions' for empty conditions")
-        fun emptyConditionsMessage() {
-            val group = createGroup("test", conditions = GroupConditions())
 
-            val reason = conditionEvaluator.getMatchReason(player, group)
-
-            assertTrue(reason.contains("No conditions"))
-        }
-
-        @Test
-        @DisplayName("Should return matched conditions when player matches")
-        fun matchedConditionsMessage() {
-            val permission = "xinventories.vip"
-            every { player.hasPermission(permission) } returns true
-
-            val group = createGroup("vip", conditions = GroupConditions(permission = permission))
-
-            val reason = conditionEvaluator.getMatchReason(player, group)
-
-            assertTrue(reason.contains("Matched conditions"))
-            assertTrue(reason.contains(permission))
-        }
-
-        @Test
-        @DisplayName("Should return failed conditions when player does not match")
-        fun failedConditionsMessage() {
-            val permission = "xinventories.vip"
-            every { player.hasPermission(permission) } returns false
-
-            val group = createGroup("vip", conditions = GroupConditions(permission = permission))
-
-            val reason = conditionEvaluator.getMatchReason(player, group)
-
-            assertTrue(reason.contains("Failed conditions"))
-            assertTrue(reason.contains(permission))
-        }
-
-        @Test
-        @DisplayName("Should bypass cache when getting match reason")
-        fun bypassCacheForMatchReason() {
-            val permission = "xinventories.vip"
-            every { player.hasPermission(permission) } returns true
-
-            val group = createGroup("vip", conditions = GroupConditions(permission = permission))
-
-            // Cache a result
-            conditionEvaluator.evaluateConditions(player, group)
-
-            // Change mock
-            every { player.hasPermission(permission) } returns false
-
-            // getMatchReason should use fresh evaluation
-            val reason = conditionEvaluator.getMatchReason(player, group)
-
-            assertTrue(reason.contains("Failed conditions"))
-        }
     }
 
     // =========================================================================
@@ -987,76 +922,8 @@ class ConditionEvaluatorTest {
     @DisplayName("getActiveConditionsForPlayer")
     inner class GetActiveConditionsForPlayerTests {
 
-        @Test
-        @DisplayName("Should return evaluation results for all groups with conditions")
-        fun returnResultsForAllGroupsWithConditions() {
-            val permission = "xinventories.vip"
-            every { player.hasPermission(permission) } returns true
 
-            val group1 = createGroup("vip", conditions = GroupConditions(permission = permission))
-            val group2 = createGroup("event", conditions = GroupConditions(cron = "* * * * *"))
-            val group3 = createGroup("default", conditions = null) // No conditions
 
-            val groupService = mockk<GroupService>()
-            every { groupService.getAllGroups() } returns listOf(group1, group2, group3)
-
-            val serviceManager = mockk<ServiceManager>()
-            every { serviceManager.groupService } returns groupService
-            every { plugin.serviceManager } returns serviceManager
-
-            val results = conditionEvaluator.getActiveConditionsForPlayer(player)
-
-            // Should only include groups with conditions
-            assertEquals(2, results.size)
-            assertTrue(results.containsKey("vip"))
-            assertTrue(results.containsKey("event"))
-            assertFalse(results.containsKey("default"))
-        }
-
-        @Test
-        @DisplayName("Should return empty map when no groups have conditions")
-        fun returnEmptyMapWhenNoConditions() {
-            val group1 = createGroup("default1", conditions = null)
-            val group2 = createGroup("default2", conditions = GroupConditions())
-
-            val groupService = mockk<GroupService>()
-            every { groupService.getAllGroups() } returns listOf(group1, group2)
-
-            val serviceManager = mockk<ServiceManager>()
-            every { serviceManager.groupService } returns groupService
-            every { plugin.serviceManager } returns serviceManager
-
-            val results = conditionEvaluator.getActiveConditionsForPlayer(player)
-
-            assertTrue(results.isEmpty())
-        }
-
-        @Test
-        @DisplayName("Should bypass cache when getting active conditions")
-        fun bypassCacheForActiveConditions() {
-            val permission = "xinventories.vip"
-            every { player.hasPermission(permission) } returns true
-
-            val group = createGroup("vip", conditions = GroupConditions(permission = permission))
-
-            val groupService = mockk<GroupService>()
-            every { groupService.getAllGroups() } returns listOf(group)
-
-            val serviceManager = mockk<ServiceManager>()
-            every { serviceManager.groupService } returns groupService
-            every { plugin.serviceManager } returns serviceManager
-
-            // Cache a result
-            conditionEvaluator.evaluateConditions(player, group)
-
-            // Change mock
-            every { player.hasPermission(permission) } returns false
-
-            // getActiveConditionsForPlayer should use fresh evaluation
-            val results = conditionEvaluator.getActiveConditionsForPlayer(player)
-
-            assertFalse(results["vip"]!!.matches)
-        }
     }
 
     // =========================================================================

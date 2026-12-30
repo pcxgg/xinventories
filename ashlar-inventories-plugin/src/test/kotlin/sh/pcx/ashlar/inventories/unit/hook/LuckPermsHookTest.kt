@@ -3,23 +3,18 @@ package sh.pcx.ashlar.inventories.unit.hook
 import io.mockk.*
 import org.bukkit.Bukkit
 import org.bukkit.Server
-import org.bukkit.World
 import org.bukkit.entity.Player
 import org.bukkit.plugin.ServicesManager
 import org.junit.jupiter.api.*
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertEquals
 import kotlin.test.assertNull
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.hook.LuckPermsHook
-import sh.pcx.ashlar.inventories.internal.model.Group
 import sh.pcx.ashlar.inventories.internal.service.GroupService
 import sh.pcx.ashlar.inventories.internal.service.InventoryService
 import sh.pcx.ashlar.inventories.internal.service.ServiceManager
 import sh.pcx.ashlar.inventories.internal.util.Logging
-import java.util.UUID
 
 /**
  * Unit tests for LuckPermsHook.

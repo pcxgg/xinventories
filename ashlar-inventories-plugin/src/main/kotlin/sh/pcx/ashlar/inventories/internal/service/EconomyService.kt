@@ -8,7 +8,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.bukkit.Bukkit
-import org.bukkit.OfflinePlayer
 import org.bukkit.entity.Player
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -762,12 +761,5 @@ class EconomyService(
             }
         }
         return balanceForRecord(uuid, group)
-    }
-
-    /**
-     * Gets the name of the wrapped economy provider, if any.
-     */
-    fun getWrappedEconomyName(): String? {
-        return vaultBridge?.getProviderName()
     }
 }

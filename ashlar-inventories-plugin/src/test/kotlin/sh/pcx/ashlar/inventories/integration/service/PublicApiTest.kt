@@ -621,4 +621,23 @@ class PublicApiTest {
         storage.loadPlayerDataForUpdate(someone, "alpha", GameMode.SURVIVAL)!!.clearInventory()
         assertEquals(2, storage.loadPlayerData(someone, "alpha", GameMode.SURVIVAL)!!.mainInventory[0]!!.amount)
     }
+
+    @Test
+    fun `saves and loads that reach storage are counted and timed for the statistics`() = runBlocking {
+        val calls = CopyOnWriteArrayList<Triple<Boolean, Int, Boolean>>()
+        storage.onStorageCall = { save, records, ms, ok -> assertTrue(ms >= 0); calls += Triple(save, records, ok) }
+        val someone = UUID.randomUUID()
+        storage.savePlayerDataImmediate(PlayerData(someone, "Someone", "alpha", GameMode.SURVIVAL))
+        storage.clearCache()
+        storage.loadPlayerData(someone, "alpha", GameMode.SURVIVAL)
+        corrupt(someone, "beta")
+        storage.loadPlayerData(someone, "beta", GameMode.SURVIVAL)
+        assertEquals(listOf(Triple(true, 1, true), Triple(false, 1, true), Triple(false, 1, false)), calls)
+
+        val metrics = sh.pcx.ashlar.inventories.internal.service.MetricsService(plugin, scope)
+        calls.forEach { (save, records, ok) -> metrics.recordStorage(save, records, 6, ok) }
+        val seen = metrics.getPerformanceMetrics()
+        assertEquals(listOf(1L, 2L, 1L), listOf(seen.totalSaves, seen.totalLoads, seen.totalErrors))
+        assertEquals(6.0, seen.avgSaveTimeMs)
+    }
 }

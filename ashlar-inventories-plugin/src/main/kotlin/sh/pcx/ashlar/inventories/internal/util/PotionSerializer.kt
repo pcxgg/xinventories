@@ -2,7 +2,6 @@ package sh.pcx.ashlar.inventories.internal.util
 
 import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType
-import org.bukkit.Registry
 
 /**
  * Serializes and deserializes PotionEffect data for storage.

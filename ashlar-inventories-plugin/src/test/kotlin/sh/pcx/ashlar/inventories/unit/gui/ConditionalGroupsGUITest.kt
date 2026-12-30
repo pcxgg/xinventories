@@ -12,7 +12,6 @@ import sh.pcx.ashlar.inventories.internal.model.PlaceholderCondition
 import sh.pcx.ashlar.inventories.internal.model.TimeRange
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
 
 /**
  * Unit tests for ConditionalGroupsGUI logic.

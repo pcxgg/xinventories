@@ -185,38 +185,6 @@ object StatisticsSerializer {
     }
 
     /**
-     * Serializes statistics to a map format for YAML storage.
-     *
-     * @param statistics The statistics to serialize
-     * @return Map suitable for YAML serialization
-     */
-    fun serializeToMap(statistics: PlayerStatistics): Map<String, Int> {
-        return statistics.statistics
-    }
-
-    /**
-     * Deserializes statistics from a map format.
-     *
-     * @param data The map data from YAML
-     * @return PlayerStatistics object
-     */
-    @Suppress("UNCHECKED_CAST")
-    fun deserializeFromMap(data: Map<String, Any>?): PlayerStatistics {
-        if (data == null) return PlayerStatistics.empty()
-
-        val stats = data.mapNotNull { (key, value) ->
-            val intValue = when (value) {
-                is Number -> value.toInt()
-                is String -> value.toIntOrNull()
-                else -> null
-            }
-            if (intValue != null) key to intValue else null
-        }.toMap()
-
-        return PlayerStatistics(stats)
-    }
-
-    /**
      * Serializes statistics to a compact string format for SQL storage.
      *
      * Format: key1=value1;key2=value2;...

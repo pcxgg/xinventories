@@ -39,13 +39,6 @@ class VaultHook(private val plugin: PluginContext) {
     }
 
     /**
-     * Checks if a player is in a specific permission group.
-     */
-    fun isInGroup(player: Player, group: String): Boolean {
-        return permission?.playerInGroup(player, group) ?: false
-    }
-
-    /**
      * Gets the primary group of a player.
      */
     fun getPrimaryGroup(player: Player): String? {

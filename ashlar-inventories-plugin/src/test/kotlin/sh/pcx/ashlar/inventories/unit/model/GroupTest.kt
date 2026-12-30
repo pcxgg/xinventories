@@ -594,75 +594,8 @@ class GroupTest {
             assertFalse(apiModel.isDefault)
         }
 
-        @Test
-        @DisplayName("fromApiModel creates correct Group")
-        fun fromApiModelCreatesCorrectGroup() {
-            val settings = GroupSettings(saveHunger = false)
-            val apiModel = InventoryGroup(
-                name = "creative",
-                worlds = setOf("creative_world"),
-                patterns = listOf("creative_.*"),
-                priority = 5,
-                parent = "default",
-                settings = settings,
-                isDefault = true
-            )
 
-            val group = Group.fromApiModel(apiModel)
 
-            assertEquals("creative", group.name)
-            assertEquals(setOf("creative_world"), group.worlds)
-            assertEquals(listOf("creative_.*"), group.patternStrings)
-            assertEquals(5, group.priority)
-            assertEquals("default", group.parent)
-            assertEquals(settings, group.settings)
-            assertTrue(group.isDefault)
-        }
-
-        @Test
-        @DisplayName("fromApiModel skips invalid patterns")
-        fun fromApiModelSkipsInvalidPatterns() {
-            val apiModel = InventoryGroup(
-                name = "test",
-                worlds = emptySet(),
-                patterns = listOf("valid.*", "[invalid", "another_valid"),
-                priority = 0,
-                parent = null,
-                settings = GroupSettings(),
-                isDefault = false
-            )
-
-            val group = Group.fromApiModel(apiModel)
-
-            // Only valid patterns should be included
-            assertEquals(2, group.patterns.size)
-            assertEquals(listOf("valid.*", "another_valid"), group.patternStrings)
-        }
-
-        @Test
-        @DisplayName("round trip conversion preserves data")
-        fun roundTripConversionPreservesData() {
-            val originalGroup = Group(
-                name = "test",
-                worlds = setOf("world1", "world2"),
-                patterns = listOf(WorldPattern.fromStringOrThrow("pattern_.*")),
-                priority = 7,
-                parent = "parent_group",
-                settings = GroupSettings(saveEnderChest = false),
-                isDefault = true
-            )
-
-            val apiModel = originalGroup.toApiModel()
-            val restoredGroup = Group.fromApiModel(apiModel)
-
-            assertEquals(originalGroup.name, restoredGroup.name)
-            assertEquals(originalGroup.worlds, restoredGroup.worlds)
-            assertEquals(originalGroup.patternStrings, restoredGroup.patternStrings)
-            assertEquals(originalGroup.priority, restoredGroup.priority)
-            assertEquals(originalGroup.parent, restoredGroup.parent)
-            assertEquals(originalGroup.settings, restoredGroup.settings)
-            assertEquals(originalGroup.isDefault, restoredGroup.isDefault)
-        }
     }
 
     @Nested

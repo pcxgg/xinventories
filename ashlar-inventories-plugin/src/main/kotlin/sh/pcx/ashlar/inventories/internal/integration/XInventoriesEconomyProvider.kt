@@ -118,11 +118,6 @@ class XInventoriesEconomyProvider(
     private fun failure(player: OfflinePlayer, group: String, message: String) =
         EconomyResponse(0.0, economyService.getBalance(player.uniqueId, group), EconomyResponse.ResponseType.FAILURE, message)
 
-    /**
-     * Checks if this provider is registered.
-     */
-    fun isRegistered(): Boolean = registered
-
     // ═══════════════════════════════════════════════════════════════════
     // Economy Interface Implementation
     // ═══════════════════════════════════════════════════════════════════

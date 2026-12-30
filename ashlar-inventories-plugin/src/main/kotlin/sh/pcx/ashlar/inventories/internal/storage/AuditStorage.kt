@@ -95,39 +95,6 @@ class AuditStorage(private val plugin: PluginContext) {
     }
 
     /**
-     * Records an audit entry immediately without buffering.
-     */
-    suspend fun recordImmediate(entry: AuditEntry): Long {
-        val conn = connection ?: return -1
-
-        try {
-            val sql = """
-                INSERT INTO xinv_audit (timestamp, actor_uuid, actor_name, target_uuid, target_name, action, group_name, details, server_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """.trimIndent()
-
-            conn.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS).use { stmt ->
-                stmt.setLong(1, entry.timestamp.toEpochMilli())
-                stmt.setString(2, entry.actor?.toString())
-                stmt.setString(3, entry.actorName)
-                stmt.setString(4, entry.target.toString())
-                stmt.setString(5, entry.targetName)
-                stmt.setString(6, entry.action.name)
-                stmt.setString(7, entry.group)
-                stmt.setString(8, entry.details)
-                stmt.setString(9, entry.serverId)
-                stmt.executeUpdate()
-
-                val rs = stmt.generatedKeys
-                return if (rs.next()) rs.getLong(1) else -1
-            }
-        } catch (e: Exception) {
-            Logging.error("Failed to record audit entry", e)
-            return -1
-        }
-    }
-
-    /**
      * Flushes the write buffer to storage.
      */
     suspend fun flushBuffer(): Int {

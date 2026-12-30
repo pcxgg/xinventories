@@ -4,7 +4,6 @@ import sh.pcx.ashlar.inventories.internal.gui.Words
 import sh.pcx.ashlar.inventories.internal.gui.Shade
 import sh.pcx.mortar.menus.SlotClick
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.internal.util.Labels
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.Field
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
@@ -17,7 +16,6 @@ import sh.pcx.ashlar.inventories.internal.model.RestrictionViolationAction
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.inventory.ItemStack
 
 /**
  * GUI for editing item restrictions for a group.

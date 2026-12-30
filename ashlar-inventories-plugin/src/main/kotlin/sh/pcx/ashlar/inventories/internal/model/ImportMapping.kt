@@ -20,34 +20,6 @@ data class ImportMapping(
      */
     val options: ImportOptions = ImportOptions()
 ) {
-    /**
-     * Gets the target Ashlar Inventories group for a source group.
-     * Returns the source group name if no mapping is defined.
-     */
-    fun getTargetGroup(sourceGroup: String): String {
-        return groupMappings[sourceGroup] ?: sourceGroup
-    }
-
-    /**
-     * Checks if a source group has an explicit mapping.
-     */
-    fun hasMappingFor(sourceGroup: String): Boolean {
-        return groupMappings.containsKey(sourceGroup)
-    }
-
-    /**
-     * Gets all source groups that are mapped.
-     */
-    fun getMappedSourceGroups(): Set<String> {
-        return groupMappings.keys
-    }
-
-    /**
-     * Gets all target groups.
-     */
-    fun getTargetGroups(): Set<String> {
-        return groupMappings.values.toSet()
-    }
 
     companion object {
         /**

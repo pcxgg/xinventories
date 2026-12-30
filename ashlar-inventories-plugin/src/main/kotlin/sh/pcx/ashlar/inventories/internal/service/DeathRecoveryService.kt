@@ -113,34 +113,6 @@ class DeathRecoveryService(
     }
 
     /**
-     * Captures death from existing player data (used when inventory already captured).
-     */
-    suspend fun captureDeathFromData(
-        playerData: PlayerData,
-        location: Location,
-        damageCause: EntityDamageEvent.DamageCause?,
-        killerName: String?,
-        killerUuid: UUID?
-    ): DeathRecord? {
-        if (!config.enabled) return null
-
-        val deathRecord = DeathRecord.create(
-            playerData = playerData,
-            location = if (config.storeLocation) location else Location(null, 0.0, 0.0, 0.0),
-            deathCause = if (config.storeDeathCause) damageCause?.name else null,
-            killerName = if (config.storeKiller) killerName else null,
-            killerUuid = if (config.storeKiller) killerUuid else null
-        )
-
-        val saved = storageService.saveDeathRecord(deathRecord)
-
-        if (saved == StorageService.HistorySave.WRITTEN) prunePlayerDeathRecords(playerData.uuid)
-
-        Logging.debug { "Captured death record ${deathRecord.id} from data for ${playerData.uuid}" }
-        return deathRecord
-    }
-
-    /**
      * Gets death records for a player.
      *
      * @param playerUuid The player's UUID
@@ -249,13 +221,5 @@ class DeathRecoveryService(
     suspend fun getDeathRecordCount(playerUuid: UUID): Int {
         val records = getDeathRecords(playerUuid, Int.MAX_VALUE)
         return records.size
-    }
-
-    /**
-     * Gets the most recent death record for a player.
-     */
-    suspend fun getMostRecentDeath(playerUuid: UUID): DeathRecord? {
-        val records = getDeathRecords(playerUuid, 1)
-        return records.firstOrNull()
     }
 }

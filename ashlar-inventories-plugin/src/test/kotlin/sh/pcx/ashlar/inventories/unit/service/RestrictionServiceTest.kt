@@ -892,67 +892,9 @@ class RestrictionServiceTest {
     @DisplayName("getAllPatterns")
     inner class GetAllPatternsTests {
 
-        @Test
-        @DisplayName("Should return blacklist patterns in BLACKLIST mode")
-        fun blacklistModePatterns() {
-            val config = RestrictionConfig(
-                mode = RestrictionMode.BLACKLIST,
-                blacklist = listOf("DIAMOND", "EMERALD"),
-                whitelist = listOf("STONE")
-            )
 
-            val patterns = restrictionService.getAllPatterns(config)
 
-            assertEquals(2, patterns.size)
-            assertTrue(patterns.any { it.first == "DIAMOND" && it.second })
-            assertTrue(patterns.any { it.first == "EMERALD" && it.second })
-        }
 
-        @Test
-        @DisplayName("Should return whitelist patterns in WHITELIST mode")
-        fun whitelistModePatterns() {
-            val config = RestrictionConfig(
-                mode = RestrictionMode.WHITELIST,
-                blacklist = listOf("DIAMOND"),
-                whitelist = listOf("STONE", "DIRT")
-            )
-
-            val patterns = restrictionService.getAllPatterns(config)
-
-            assertEquals(2, patterns.size)
-            assertTrue(patterns.any { it.first == "STONE" && !it.second })
-            assertTrue(patterns.any { it.first == "DIRT" && !it.second })
-        }
-
-        @Test
-        @DisplayName("Should return empty list in NONE mode")
-        fun noneModePatterns() {
-            val config = RestrictionConfig(
-                mode = RestrictionMode.NONE,
-                blacklist = listOf("DIAMOND"),
-                whitelist = listOf("STONE")
-            )
-
-            val patterns = restrictionService.getAllPatterns(config)
-
-            assertTrue(patterns.none { !it.first.startsWith("STRIP:") })
-        }
-
-        @Test
-        @DisplayName("Should include stripOnExit patterns with STRIP prefix")
-        fun includeStripOnExitPatterns() {
-            val config = RestrictionConfig(
-                mode = RestrictionMode.BLACKLIST,
-                blacklist = listOf("DIAMOND"),
-                stripOnExit = listOf("EMERALD", "GOLD_INGOT")
-            )
-
-            val patterns = restrictionService.getAllPatterns(config)
-
-            assertEquals(3, patterns.size)
-            assertTrue(patterns.any { it.first == "STRIP:EMERALD" && it.second })
-            assertTrue(patterns.any { it.first == "STRIP:GOLD_INGOT" && it.second })
-        }
     }
 
     // =========================================================================
@@ -1045,38 +987,7 @@ class RestrictionServiceTest {
             assertEquals("DIAMOND", result[0].itemType)
         }
 
-        @Test
-        @DisplayName("Should get confiscated item by ID")
-        fun getConfiscatedItemById() = runTest {
-            val item = ConfiscatedItem(
-                id = 1L,
-                playerUuid = playerUUID,
-                itemData = "data",
-                itemType = "DIAMOND",
-                itemName = "Diamond",
-                amount = 1,
-                confiscatedAt = Instant.now(),
-                reason = "Restricted item",
-                groupName = "survival",
-                worldName = "world"
-            )
-            coEvery { confiscationStorage.getItemById(1L) } returns item
 
-            val result = serviceWithStorage.getConfiscatedItem(1L)
-
-            assertTrue(result != null, "Result should not be null")
-            assertEquals(1L, result!!.id)
-        }
-
-        @Test
-        @DisplayName("Should return null for non-existent confiscated item")
-        fun getNonExistentConfiscatedItem() = runTest {
-            coEvery { confiscationStorage.getItemById(999L) } returns null
-
-            val result = serviceWithStorage.getConfiscatedItem(999L)
-
-            assertTrue(result == null, "Result should be null")
-        }
 
         @Test
         @DisplayName("Should get confiscated item count for player")
@@ -1099,15 +1010,6 @@ class RestrictionServiceTest {
             coVerify { confiscationStorage.deleteItem(1L) }
         }
 
-        @Test
-        @DisplayName("Should delete all confiscated items for player")
-        fun deleteAllConfiscatedItems() = runTest {
-            coEvery { confiscationStorage.deleteAllForPlayer(playerUUID) } returns 3
-
-            val count = serviceWithStorage.deleteAllConfiscatedItems(playerUUID)
-
-            assertEquals(3, count)
-        }
 
         @Test
         @DisplayName("Should cleanup old confiscations")

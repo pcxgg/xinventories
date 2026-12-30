@@ -7,7 +7,6 @@ import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import org.bukkit.Material
-import org.bukkit.entity.Player
 
 /**
  * GUI showing details of a specific group.

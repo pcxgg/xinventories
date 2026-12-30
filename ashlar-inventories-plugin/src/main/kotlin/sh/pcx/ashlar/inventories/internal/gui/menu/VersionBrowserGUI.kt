@@ -2,7 +2,6 @@ package sh.pcx.ashlar.inventories.internal.gui.menu
 
 import sh.pcx.ashlar.inventories.internal.gui.Words
 import sh.pcx.mortar.menus.SlotClick
-import sh.pcx.ashlar.inventories.internal.util.HistoryText
 import kotlinx.coroutines.launch
 import org.bukkit.Bukkit
 import org.bukkit.Material
@@ -17,8 +16,6 @@ import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import sh.pcx.ashlar.inventories.internal.model.InventoryVersion
 import sh.pcx.ashlar.inventories.internal.model.VersionTrigger
 import sh.pcx.ashlar.inventories.internal.util.Logging
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.*
 
 /**
@@ -39,7 +36,6 @@ class VersionBrowserGUI(
 
     private val itemsPerPage = 28 // 4 rows x 7 columns
     private var versions: List<InventoryVersion> = emptyList()
-    private var selectedVersion: InventoryVersion? = null
 
     override fun open(player: Player) = openAfterLoading(player) {
         loadVersions()

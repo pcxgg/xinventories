@@ -5,7 +5,6 @@ import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventoryLoadEvent
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
-import org.bukkit.entity.Player
 
 /**
  * Force loads player inventory.

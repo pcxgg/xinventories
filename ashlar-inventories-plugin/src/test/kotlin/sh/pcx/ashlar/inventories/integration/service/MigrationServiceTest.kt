@@ -844,57 +844,8 @@ class MigrationServiceTest {
     @DisplayName("Storage Connection Testing")
     inner class ConnectionTestingTests {
 
-        @Test
-        @DisplayName("Should successfully test healthy storage connection")
-        fun testHealthyConnection() = runTest {
-            // Arrange
-            val storage = createMockStorage("YAML")
-            coEvery { storage.isHealthy() } returns true
-            setupStorageInitShutdown(storage)
 
-            val service = createMigrationServiceWithTestConnection(storage)
 
-            // Act
-            val result = service.testConnection(StorageType.YAML)
-
-            // Assert
-            assertTrue(result.isSuccess)
-        }
-
-        @Test
-        @DisplayName("Should fail test for unhealthy storage connection")
-        fun testUnhealthyConnection() = runTest {
-            // Arrange
-            val storage = createMockStorage("YAML")
-            coEvery { storage.isHealthy() } returns false
-            setupStorageInitShutdown(storage)
-
-            val service = createMigrationServiceWithTestConnection(storage)
-
-            // Act
-            val result = service.testConnection(StorageType.YAML)
-
-            // Assert
-            assertTrue(result.isFailure)
-            assertTrue(result.exceptionOrNull()?.message?.contains("not healthy") == true)
-        }
-
-        @Test
-        @DisplayName("Should handle connection test exception")
-        fun handleConnectionTestException() = runTest {
-            // Arrange
-            val storage = createMockStorage("YAML")
-            coEvery { storage.initialize() } throws RuntimeException("Connection failed")
-
-            val service = createMigrationServiceWithTestConnection(storage)
-
-            // Act
-            val result = service.testConnection(StorageType.YAML)
-
-            // Assert
-            assertTrue(result.isFailure)
-            assertTrue(result.exceptionOrNull()?.message?.contains("Connection failed") == true)
-        }
     }
 
     // ==================== Error Handling Tests ====================

@@ -157,22 +157,6 @@ class PlayerDataCache(config: CacheConfig) {
     }
 
     /**
-     * Invalidates all cache entries for a group.
-     *
-     * @param group Group name
-     * @return Number of entries invalidated
-     */
-    fun invalidateGroup(group: String): Int {
-        pending.keys.removeIf { isGroupKey(it, group) }
-        if (!enabled) return 0
-
-        val count = cache.invalidateIf { key -> isGroupKey(key, group) }
-
-        Logging.debug { "Invalidated $count cache entries for group $group" }
-        return count
-    }
-
-    /**
      * Invalidates every entry a player has in a group: the combined slot and each gamemode.
      *
      * @return Number of entries invalidated

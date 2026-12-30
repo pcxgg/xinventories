@@ -75,29 +75,6 @@ object AdvancementSerializer {
     }
 
     /**
-     * Clears all advancements for a player.
-     *
-     * @param player The player to clear advancements for
-     */
-    fun clearPlayerAdvancements(player: Player) {
-        val iterator = Bukkit.advancementIterator()
-        while (iterator.hasNext()) {
-            val advancement = iterator.next()
-            val progress = player.getAdvancementProgress(advancement)
-
-            if (progress.isDone || progress.awardedCriteria.isNotEmpty()) {
-                try {
-                    advancement.criteria.forEach { criterion ->
-                        progress.revokeCriteria(criterion)
-                    }
-                } catch (e: Exception) {
-                    Logging.debug { "Failed to clear advancement ${advancement.key}: ${e.message}" }
-                }
-            }
-        }
-    }
-
-    /**
      * Serializes advancements to a list format for YAML storage.
      *
      * @param advancements The advancements to serialize
@@ -145,20 +122,5 @@ object AdvancementSerializer {
             .toSet()
 
         return PlayerAdvancements(keys)
-    }
-
-    /**
-     * Validates an advancement key by checking if the advancement exists.
-     *
-     * @param key The advancement key to validate
-     * @return True if the advancement exists
-     */
-    fun isValidAdvancementKey(key: String): Boolean {
-        return try {
-            val namespacedKey = NamespacedKey.fromString(key)
-            namespacedKey != null && Bukkit.getAdvancement(namespacedKey) != null
-        } catch (e: Exception) {
-            false
-        }
     }
 }

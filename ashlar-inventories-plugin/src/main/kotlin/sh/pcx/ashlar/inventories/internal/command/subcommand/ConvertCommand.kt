@@ -4,7 +4,6 @@ import sh.pcx.ashlar.inventories.internal.service.MessageService
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType
 import org.bukkit.command.CommandSender
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Converts/migrates data between storage backends.

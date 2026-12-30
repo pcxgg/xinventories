@@ -410,21 +410,6 @@ class MviImportSource(private val plugin: PluginContext) : ImportSource {
         const val NAMES_CACHE_MS = 30_000L
     }
 
-    override fun getAllPlayerData(uuid: UUID): Map<String, ImportedPlayerData> {
-        val result = mutableMapOf<String, ImportedPlayerData>()
-
-        getGroups().forEach { group ->
-            GameMode.entries.forEach { gameMode ->
-                getPlayerData(uuid, group.name, gameMode)?.let { data ->
-                    val key = "${group.name}:${gameMode.name}"
-                    result[key] = data
-                }
-            }
-        }
-
-        return result
-    }
-
     override fun validate(): ImportValidationResult {
         val issues = mutableListOf<String>()
         val warnings = mutableListOf<String>()

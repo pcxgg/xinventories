@@ -1,8 +1,6 @@
 package sh.pcx.ashlar.inventories.internal.util
 
-import sh.pcx.ashlar.inventories.internal.model.legacy.model.InventoryContents
 import sh.pcx.ashlar.inventories.internal.model.legacy.model.PlayerInventorySnapshot
-import sh.pcx.ashlar.inventories.internal.model.PlayerAdvancements
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.model.PlayerStatistics
 import sh.pcx.ashlar.inventories.internal.serializer.AdvancementSerializer
@@ -522,20 +520,6 @@ object PlayerDataSerializer {
     }
 
     /**
-     * Deserializes a PlayerInventorySnapshot from YAML string.
-     */
-    fun snapshotFromYamlString(yamlString: String): PlayerInventorySnapshot? {
-        return try {
-            val yaml = YamlConfiguration()
-            yaml.loadFromString(yamlString)
-            fromYaml(yaml)?.toSnapshot()
-        } catch (e: Exception) {
-            Logging.error("Failed to parse snapshot from YAML string", e)
-            null
-        }
-    }
-
-    /**
      * Layout version written with every record (`format-version` / `format_version`).
      *
      * 1: every release before 1.3.0 (no marker). 2: 1.3.0, which added the record's item format
@@ -565,26 +549,6 @@ object PlayerDataSerializer {
             "${uuid}_${group}_${gameMode.name}"
         } else {
             "${uuid}_${group}"
-        }
-    }
-
-    /**
-     * Parses a cache key back to components.
-     */
-    fun parseCacheKey(key: String): Triple<UUID, String, GameMode?>? {
-        return try {
-            val parts = key.split("_")
-            if (parts.size < 2) return null
-
-            val uuid = UUID.fromString(parts[0])
-            val group = parts[1]
-            val gameMode = if (parts.size > 2) {
-                try { GameMode.valueOf(parts[2]) } catch (e: Exception) { null }
-            } else null
-
-            Triple(uuid, group, gameMode)
-        } catch (e: Exception) {
-            null
         }
     }
 }

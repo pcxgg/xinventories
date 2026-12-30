@@ -71,35 +71,6 @@ data class InventoryContents(
     }
 
     /**
-     * Applies these contents to a player.
-     */
-    fun applyTo(player: Player) {
-        // Clear current inventory
-        player.inventory.clear()
-
-        // Apply main inventory
-        main.forEach { (slot, item) ->
-            player.inventory.setItem(slot, item.clone())
-        }
-
-        // Apply armor
-        val armorContents = arrayOfNulls<ItemStack>(4)
-        armor.forEach { (slot, item) ->
-            armorContents[slot] = item.clone()
-        }
-        player.inventory.setArmorContents(armorContents)
-
-        // Apply offhand
-        player.inventory.setItemInOffHand(offhand?.clone())
-
-        // Apply ender chest
-        player.enderChest.clear()
-        enderChest.forEach { (slot, item) ->
-            player.enderChest.setItem(slot, item.clone())
-        }
-    }
-
-    /**
      * Gets total item count across all inventories.
      */
     fun totalItems(): Int {

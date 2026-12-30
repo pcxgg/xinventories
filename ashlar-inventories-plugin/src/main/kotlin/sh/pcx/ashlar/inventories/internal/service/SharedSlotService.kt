@@ -199,30 +199,6 @@ class SharedSlotService(
         }
     }
 
-    /**
-     * Converts a raw slot from inventory click to our slot numbering.
-     */
-    private fun convertRawSlot(rawSlot: Int, inventoryType: org.bukkit.event.inventory.InventoryType): Int? {
-        // For player inventory views, the raw slot mapping is:
-        // 0-8: Crafting slots (not relevant)
-        // 9-35: Main inventory (maps to our 9-35)
-        // 36-44: Hotbar (maps to our 0-8)
-
-        // This depends heavily on the inventory type being viewed
-        if (inventoryType == org.bukkit.event.inventory.InventoryType.PLAYER ||
-            inventoryType == org.bukkit.event.inventory.InventoryType.CRAFTING) {
-            return when {
-                rawSlot in 9..35 -> rawSlot
-                rawSlot in 36..44 -> rawSlot - 36
-                else -> null
-            }
-        }
-
-        // For chest-like inventories, bottom inventory is the player inventory
-        // This is more complex and depends on the top inventory size
-        return null
-    }
-
     // =========================================================================
     // Event Handlers for LOCK mode
     // =========================================================================
@@ -330,20 +306,5 @@ class SharedSlotService(
         sharedSlotCache.clear()
         syncedSlotData.clear()
         Logging.debug { "Shared slot cache cleared" }
-    }
-
-    /**
-     * Updates synced slot data when a player modifies a synced slot.
-     */
-    fun updateSyncedSlot(player: Player, slot: Int, item: ItemStack?) {
-        if (!config.enabled) return
-
-        val entry = config.getEntryForSlot(slot)
-        if (entry?.mode != SlotMode.SYNC) return
-
-        val syncedSlots = syncedSlotData.computeIfAbsent(player.uniqueId) { mutableMapOf() }
-        syncedSlots[slot] = item?.clone()
-
-        Logging.debug { "Updated synced slot $slot for ${player.name}" }
     }
 }

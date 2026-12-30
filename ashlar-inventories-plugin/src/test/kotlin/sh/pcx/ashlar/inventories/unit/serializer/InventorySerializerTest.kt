@@ -5,7 +5,6 @@ import org.mockbukkit.mockbukkit.ServerMock
 import org.bukkit.Material
 import org.bukkit.enchantments.Enchantment
 import org.bukkit.inventory.ItemStack
-import org.bukkit.inventory.meta.ItemMeta
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Disabled
@@ -527,31 +526,7 @@ class InventorySerializerTest {
     @DisplayName("YAML Map Conversion")
     inner class YamlMapConversionTests {
 
-        @Test
-        @DisplayName("should convert ItemStack to map")
-        fun `itemStackToMap returns serialized map`() {
-            // Given
-            val item = ItemStack(Material.DIAMOND_SWORD, 1)
 
-            // When
-            val map = InventorySerializer.itemStackToMap(item)
-
-            // Then
-            assertNotNull(map)
-            // MockBukkit 4.101.0 uses various keys for serialization
-            // We just need to ensure it returns non-null data that can be deserialized
-            assertTrue(map.isNotEmpty(), "Map should contain serialization data")
-        }
-
-        @Test
-        @DisplayName("should return null for null ItemStack")
-        fun `itemStackToMap returns null for null item`() {
-            // When
-            val map = InventorySerializer.itemStackToMap(null)
-
-            // Then
-            assertNull(map)
-        }
 
         @Test
         @DisplayName("should convert map back to ItemStack")

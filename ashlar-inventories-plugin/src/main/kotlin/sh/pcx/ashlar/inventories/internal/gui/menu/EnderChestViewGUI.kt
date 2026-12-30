@@ -11,7 +11,6 @@ import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.inventory.ItemStack
 import java.util.*
 
 /**

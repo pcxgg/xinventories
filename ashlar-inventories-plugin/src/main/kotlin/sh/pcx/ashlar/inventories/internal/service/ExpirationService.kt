@@ -109,15 +109,6 @@ class ExpirationService(
     }
 
     /**
-     * Records player activity.
-     *
-     * @param playerUuid The player's UUID
-     */
-    fun recordActivity(playerUuid: UUID) {
-        lastActivityCache[playerUuid] = Instant.now()
-    }
-
-    /**
      * Gets the last activity time for a player.
      *
      * @param playerUuid The player's UUID

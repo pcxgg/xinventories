@@ -2,7 +2,6 @@ package sh.pcx.ashlar.inventories.internal.listener
 
 import sh.pcx.ashlar.inventories.internal.service.effectiveSettings
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import kotlinx.coroutines.launch
 import org.bukkit.entity.Player

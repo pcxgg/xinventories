@@ -13,7 +13,6 @@ import kotlinx.coroutines.runBlocking
 import org.bukkit.GameMode
 import org.bukkit.World
 import org.bukkit.entity.Entity
-import org.bukkit.entity.Player
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue

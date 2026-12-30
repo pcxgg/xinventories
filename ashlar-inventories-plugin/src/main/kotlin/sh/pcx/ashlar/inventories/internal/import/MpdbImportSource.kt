@@ -178,9 +178,6 @@ class MpdbImportSource internal constructor(
         )
     }
 
-    override fun getAllPlayerData(uuid: UUID): Map<String, ImportedPlayerData> =
-        getPlayerData(uuid, GROUP, null)?.let { mapOf(GROUP to it) }.orEmpty()
-
     override fun validate(): ImportValidationResult {
         val settings = settings() ?: return ImportValidationResult(
             isValid = false,

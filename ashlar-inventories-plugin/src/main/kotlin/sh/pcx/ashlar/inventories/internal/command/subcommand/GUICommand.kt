@@ -3,8 +3,6 @@ package sh.pcx.ashlar.inventories.internal.command.subcommand
 import sh.pcx.ashlar.inventories.internal.util.modernMaterials
 import sh.pcx.ashlar.inventories.internal.service.MessageService
 import sh.pcx.ashlar.inventories.internal.util.PlayerLookup
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.command.CommandSender
@@ -20,12 +18,10 @@ import sh.pcx.ashlar.inventories.internal.gui.menu.InventoryEditorGUI
 import sh.pcx.ashlar.inventories.internal.gui.menu.InventorySearchGUI
 import sh.pcx.ashlar.inventories.internal.gui.menu.MainMenuGUI
 import sh.pcx.ashlar.inventories.internal.gui.menu.PlayerLookupGUI
-import sh.pcx.ashlar.inventories.internal.gui.menu.SearchResultsGUI
 import sh.pcx.ashlar.inventories.internal.gui.menu.SearchScopeSelectGUI
 import sh.pcx.ashlar.inventories.internal.gui.menu.SearchType
 import sh.pcx.ashlar.inventories.internal.gui.menu.TemplateManagerGUI
 import sh.pcx.ashlar.inventories.internal.gui.menu.VersionBrowserGUI
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Opens the admin GUI.

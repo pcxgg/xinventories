@@ -90,9 +90,6 @@ class ServiceManager(
         private set
 
     // Advanced Features services
-    lateinit var nbtFilterService: NBTFilterService
-        private set
-
     lateinit var expirationService: ExpirationService
         private set
 
@@ -254,6 +251,7 @@ class ServiceManager(
         // Metrics service (no dependencies)
         metricsService = MetricsService(plugin, scope)
         metricsService.initialize()
+        storageService.onStorageCall = metricsService::recordStorage
         Logging.debug { "MetricsService initialized" }
 
         // Audit service (depends on scope)
@@ -271,11 +269,6 @@ class ServiceManager(
         Logging.debug { "AntiDupeService initialized" }
 
         // Advanced Features services
-
-        // NBT filter service (depends on message service)
-        nbtFilterService = NBTFilterService(plugin, scope, messageService)
-        nbtFilterService.initialize()
-        Logging.debug { "NBTFilterService initialized" }
 
         // Expiration service (depends on storage, backup service)
         expirationService = ExpirationService(plugin, scope, storageService, backupService)
@@ -497,14 +490,6 @@ class ServiceManager(
             Logging.error("Error shutting down ExpirationService", e)
         }
 
-        // NBT filter service
-        try {
-            nbtFilterService.shutdown()
-            Logging.debug { "NBTFilterService shut down" }
-        } catch (e: Exception) {
-            Logging.error("Error shutting down NBTFilterService", e)
-        }
-
         // Anti-dupe service
         try {
             antiDupeService.shutdown()
@@ -643,9 +628,6 @@ class ServiceManager(
         // Reload anti-dupe service
         antiDupeService.reload()
 
-        // Reload NBT filter service
-        nbtFilterService.reload()
-
         // Reload expiration service
         expirationService.reload()
 
@@ -663,22 +645,4 @@ class ServiceManager(
      * Checks if all services are initialized.
      */
     fun isInitialized(): Boolean = initialized
-
-    /**
-     * Gets service health status.
-     */
-    suspend fun getHealthStatus(): Map<String, Boolean> {
-        val healthMap = mutableMapOf(
-            "storage" to storageService.isHealthy(),
-            "cache" to storageService.cache.isEnabled(),
-            "groups" to (groupService.getAllGroups().isNotEmpty())
-        )
-
-        // Add sync health if enabled
-        syncService?.let {
-            healthMap["sync"] = it.isEnabled
-        }
-
-        return healthMap
-    }
 }

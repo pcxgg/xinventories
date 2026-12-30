@@ -12,8 +12,6 @@ import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import sh.pcx.ashlar.inventories.internal.util.toReadableSize
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /**
  * Backup manager GUI for viewing and managing backups.

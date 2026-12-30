@@ -67,38 +67,7 @@ class ServerInfoTest {
     @DisplayName("secondsSinceHeartbeat")
     inner class SecondsSinceHeartbeatTests {
 
-        @Test
-        @DisplayName("should return small value for recent heartbeat")
-        fun testRecentHeartbeat() {
-            val serverInfo = ServerInfo(
-                serverId = "server-1",
-                lastHeartbeat = Instant.now(),
-                playerCount = 10,
-                isHealthy = true
-            )
 
-            val seconds = serverInfo.secondsSinceHeartbeat()
-
-            assertTrue(seconds >= 0)
-            assertTrue(seconds < 2) // Should be very recent
-        }
-
-        @Test
-        @DisplayName("should return correct value for old heartbeat")
-        fun testOldHeartbeat() {
-            val thirtySecondsAgo = Instant.now().minusSeconds(30)
-            val serverInfo = ServerInfo(
-                serverId = "server-1",
-                lastHeartbeat = thirtySecondsAgo,
-                playerCount = 10,
-                isHealthy = false
-            )
-
-            val seconds = serverInfo.secondsSinceHeartbeat()
-
-            assertTrue(seconds >= 29)
-            assertTrue(seconds <= 31)
-        }
     }
 
     @Nested

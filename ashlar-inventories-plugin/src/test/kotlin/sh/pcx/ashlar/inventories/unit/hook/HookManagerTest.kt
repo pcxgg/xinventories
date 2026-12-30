@@ -21,10 +21,8 @@ import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.EconomyConfig
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import sh.pcx.ashlar.inventories.internal.hook.HookManager
-import sh.pcx.ashlar.inventories.internal.hook.LuckPermsHook
 import sh.pcx.ashlar.inventories.internal.hook.PlaceholderAPIHook
 import sh.pcx.ashlar.inventories.internal.hook.VaultHook
-import sh.pcx.ashlar.inventories.internal.integration.XInventoriesEconomyProvider
 import sh.pcx.ashlar.inventories.internal.service.EconomyService
 import sh.pcx.ashlar.inventories.internal.service.GroupService
 import sh.pcx.ashlar.inventories.internal.service.ServiceManager

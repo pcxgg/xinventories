@@ -6,7 +6,6 @@ import sh.pcx.ashlar.inventories.internal.util.Logging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.bukkit.command.CommandSender
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Reloads the plugin configuration.

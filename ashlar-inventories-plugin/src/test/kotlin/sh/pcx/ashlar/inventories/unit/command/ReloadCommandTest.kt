@@ -3,7 +3,6 @@ package sh.pcx.ashlar.inventories.unit.command
 import sh.pcx.ashlar.inventories.testsupport.englishRawMessages
 import io.mockk.*
 import kotlinx.coroutines.test.runTest
-import net.kyori.adventure.text.Component
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.junit.jupiter.api.*

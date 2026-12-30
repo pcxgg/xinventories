@@ -948,17 +948,6 @@ class GroupServiceTest {
             assertEquals(listOf("^new1_.*", "^new2_.*"), patterns)
         }
 
-        @Test
-        @DisplayName("should test pattern matching")
-        fun shouldTestPatternMatching() {
-            setupStandardConfig()
-
-            groupService = GroupService(plugin)
-            groupService.initialize()
-
-            assertTrue(groupService.testPattern("survival_world", "survival"))
-            assertFalse(groupService.testPattern("creative_world", "survival"))
-        }
     }
 
     // ==================== World Resolution: Explicit Assignment Wins ====================
@@ -1030,29 +1019,6 @@ class GroupServiceTest {
             assertEquals("survival", group.name)
         }
 
-        @Test
-        @DisplayName("should match complex regex patterns")
-        fun shouldMatchComplexRegexPatterns() {
-            val groupsConfig = GroupsConfig(
-                groups = mapOf(
-                    "numbered" to GroupConfig(
-                        worlds = emptyList(),
-                        patterns = listOf("^world_[0-9]+$"),
-                        priority = 10
-                    )
-                ),
-                defaultGroup = "numbered"
-            )
-            every { configManager.groupsConfig } returns groupsConfig
-
-            groupService = GroupService(plugin)
-            groupService.initialize()
-
-            assertTrue(groupService.testPattern("world_123", "numbered"))
-            assertTrue(groupService.testPattern("world_0", "numbered"))
-            assertFalse(groupService.testPattern("world_abc", "numbered"))
-            assertFalse(groupService.testPattern("world_12a", "numbered"))
-        }
 
         @Test
         @DisplayName("should support multiple patterns in a group")
@@ -1571,18 +1537,6 @@ class GroupServiceTest {
             assertTrue(patterns.isEmpty())
         }
 
-        @Test
-        @DisplayName("should return false for testPattern with non-existent group")
-        fun shouldReturnFalseForTestPatternWithNonExistentGroup() {
-            setupStandardConfig()
-
-            groupService = GroupService(plugin)
-            groupService.initialize()
-
-            val result = groupService.testPattern("world", "nonexistent")
-
-            assertFalse(result)
-        }
 
         @Test
         @DisplayName("should handle concurrent group operations")

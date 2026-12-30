@@ -4,9 +4,6 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.internal.service.CacheMetrics
-import sh.pcx.ashlar.inventories.internal.service.PerformanceMetrics
-import sh.pcx.ashlar.inventories.internal.service.StorageMetrics
 
 @DisplayName("StatisticsDashboardGUI Logic")
 class StatisticsDashboardGUITest {

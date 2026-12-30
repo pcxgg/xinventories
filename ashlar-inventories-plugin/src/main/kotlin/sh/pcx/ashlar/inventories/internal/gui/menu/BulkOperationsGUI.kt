@@ -3,7 +3,6 @@ package sh.pcx.ashlar.inventories.internal.gui.menu
 import sh.pcx.ashlar.inventories.internal.gui.Words
 import sh.pcx.ashlar.inventories.internal.gui.Shade
 import kotlinx.coroutines.launch
-import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import sh.pcx.ashlar.inventories.PluginContext

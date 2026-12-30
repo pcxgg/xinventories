@@ -310,18 +310,6 @@ class MyWorldsImportSource(private val plugin: PluginContext) : ImportSource {
         }
     }
 
-    override fun getAllPlayerData(uuid: UUID): Map<String, ImportedPlayerData> {
-        val result = mutableMapOf<String, ImportedPlayerData>()
-
-        getGroups().forEach { group ->
-            getPlayerData(uuid, group.name, null)?.let { data ->
-                result[group.name] = data
-            }
-        }
-
-        return result
-    }
-
     override fun validate(): ImportValidationResult {
         val issues = mutableListOf<String>()
         val warnings = mutableListOf<String>()

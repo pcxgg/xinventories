@@ -1,6 +1,5 @@
 package sh.pcx.ashlar.inventories.internal.util
 
-import java.time.DayOfWeek
 import java.time.ZonedDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit

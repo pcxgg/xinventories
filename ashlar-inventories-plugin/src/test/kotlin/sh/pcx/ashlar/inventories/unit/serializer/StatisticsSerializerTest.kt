@@ -16,68 +16,10 @@ class StatisticsSerializerTest {
     @DisplayName("Serialize To Map")
     inner class SerializeToMapTests {
 
-        @Test
-        @DisplayName("should serialize empty statistics to empty map")
-        fun serializeEmpty() {
-            val stats = PlayerStatistics.empty()
-            val map = StatisticsSerializer.serializeToMap(stats)
 
-            assertTrue(map.isEmpty())
-        }
 
-        @Test
-        @DisplayName("should serialize single statistic")
-        fun serializeSingle() {
-            val stats = PlayerStatistics(mapOf("DEATHS" to 5))
-            val map = StatisticsSerializer.serializeToMap(stats)
 
-            assertEquals(1, map.size)
-            assertEquals(5, map["DEATHS"])
-        }
 
-        @Test
-        @DisplayName("should serialize multiple statistics")
-        fun serializeMultiple() {
-            val stats = PlayerStatistics(mapOf(
-                "DEATHS" to 5,
-                "PLAY_ONE_MINUTE" to 72000,
-                "JUMP" to 100
-            ))
-            val map = StatisticsSerializer.serializeToMap(stats)
-
-            assertEquals(3, map.size)
-            assertEquals(5, map["DEATHS"])
-            assertEquals(72000, map["PLAY_ONE_MINUTE"])
-            assertEquals(100, map["JUMP"])
-        }
-
-        @Test
-        @DisplayName("should serialize block statistics with material suffix")
-        fun serializeBlockStats() {
-            val stats = PlayerStatistics(mapOf(
-                "MINE_BLOCK:DIAMOND_ORE" to 100,
-                "MINE_BLOCK:STONE" to 5000
-            ))
-            val map = StatisticsSerializer.serializeToMap(stats)
-
-            assertEquals(2, map.size)
-            assertEquals(100, map["MINE_BLOCK:DIAMOND_ORE"])
-            assertEquals(5000, map["MINE_BLOCK:STONE"])
-        }
-
-        @Test
-        @DisplayName("should serialize entity statistics with entity suffix")
-        fun serializeEntityStats() {
-            val stats = PlayerStatistics(mapOf(
-                "KILL_ENTITY:ZOMBIE" to 50,
-                "ENTITY_KILLED_BY:CREEPER" to 2
-            ))
-            val map = StatisticsSerializer.serializeToMap(stats)
-
-            assertEquals(2, map.size)
-            assertEquals(50, map["KILL_ENTITY:ZOMBIE"])
-            assertEquals(2, map["ENTITY_KILLED_BY:CREEPER"])
-        }
     }
 
     // ============================================================
@@ -88,89 +30,12 @@ class StatisticsSerializerTest {
     @DisplayName("Deserialize From Map")
     inner class DeserializeFromMapTests {
 
-        @Test
-        @DisplayName("should deserialize null to empty statistics")
-        fun deserializeNull() {
-            val stats = StatisticsSerializer.deserializeFromMap(null)
 
-            assertTrue(stats.isEmpty())
-        }
 
-        @Test
-        @DisplayName("should deserialize empty map to empty statistics")
-        fun deserializeEmpty() {
-            val stats = StatisticsSerializer.deserializeFromMap(emptyMap())
 
-            assertTrue(stats.isEmpty())
-        }
 
-        @Test
-        @DisplayName("should deserialize integer values")
-        fun deserializeIntegers() {
-            val data = mapOf<String, Any>(
-                "DEATHS" to 5,
-                "JUMP" to 100
-            )
-            val stats = StatisticsSerializer.deserializeFromMap(data)
 
-            assertEquals(2, stats.size)
-            assertEquals(5, stats.get("DEATHS"))
-            assertEquals(100, stats.get("JUMP"))
-        }
 
-        @Test
-        @DisplayName("should deserialize long values to int")
-        fun deserializeLongs() {
-            val data = mapOf<String, Any>(
-                "PLAY_ONE_MINUTE" to 72000L
-            )
-            val stats = StatisticsSerializer.deserializeFromMap(data)
-
-            assertEquals(72000, stats.get("PLAY_ONE_MINUTE"))
-        }
-
-        @Test
-        @DisplayName("should deserialize string numbers")
-        fun deserializeStringNumbers() {
-            val data = mapOf<String, Any>(
-                "DEATHS" to "5",
-                "JUMP" to "100"
-            )
-            val stats = StatisticsSerializer.deserializeFromMap(data)
-
-            assertEquals(5, stats.get("DEATHS"))
-            assertEquals(100, stats.get("JUMP"))
-        }
-
-        @Test
-        @DisplayName("should skip invalid values")
-        fun skipInvalidValues() {
-            val data = mapOf<String, Any>(
-                "DEATHS" to 5,
-                "INVALID" to "not_a_number",
-                "ALSO_INVALID" to listOf(1, 2, 3)
-            )
-            val stats = StatisticsSerializer.deserializeFromMap(data)
-
-            assertEquals(1, stats.size)
-            assertEquals(5, stats.get("DEATHS"))
-        }
-
-        @Test
-        @DisplayName("should deserialize mixed statistic types")
-        fun deserializeMixedTypes() {
-            val data = mapOf<String, Any>(
-                "DEATHS" to 5,
-                "MINE_BLOCK:DIAMOND_ORE" to 100,
-                "KILL_ENTITY:ZOMBIE" to 50
-            )
-            val stats = StatisticsSerializer.deserializeFromMap(data)
-
-            assertEquals(3, stats.size)
-            assertEquals(5, stats.get("DEATHS"))
-            assertEquals(100, stats.get("MINE_BLOCK:DIAMOND_ORE"))
-            assertEquals(50, stats.get("KILL_ENTITY:ZOMBIE"))
-        }
     }
 
     // ============================================================
@@ -347,21 +212,6 @@ class StatisticsSerializerTest {
     @DisplayName("Round Trip Serialization")
     inner class RoundTripTests {
 
-        @Test
-        @DisplayName("should round-trip through map serialization")
-        fun roundTripMap() {
-            val original = PlayerStatistics(mapOf(
-                "DEATHS" to 5,
-                "MINE_BLOCK:DIAMOND_ORE" to 100,
-                "KILL_ENTITY:ZOMBIE" to 50
-            ))
-
-            val map = StatisticsSerializer.serializeToMap(original)
-            @Suppress("UNCHECKED_CAST")
-            val restored = StatisticsSerializer.deserializeFromMap(map as Map<String, Any>)
-
-            assertEquals(original, restored)
-        }
 
         @Test
         @DisplayName("should round-trip through string serialization")

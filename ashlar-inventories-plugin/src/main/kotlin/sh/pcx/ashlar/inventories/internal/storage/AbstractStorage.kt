@@ -664,24 +664,9 @@ abstract class AbstractStorage(
         }
     }
 
-    /**
-     * Deletes expired temporary group assignments.
-     */
-    override suspend fun pruneExpiredTempGroups(): Int {
-        if (!initialized) return 0
-
-        return try {
-            doPruneExpiredTempGroups()
-        } catch (e: Exception) {
-            Logging.error("Failed to prune expired temp groups", e)
-            0
-        }
-    }
-
     // Abstract methods for temporary group storage
     protected abstract suspend fun doSaveTempGroupAssignment(assignment: TemporaryGroupAssignment)
     protected abstract suspend fun doLoadTempGroupAssignment(playerUuid: UUID): TemporaryGroupAssignment?
     protected abstract suspend fun doLoadAllTempGroupAssignments(): List<TemporaryGroupAssignment>
     protected abstract suspend fun doDeleteTempGroupAssignment(playerUuid: UUID)
-    protected abstract suspend fun doPruneExpiredTempGroups(): Int
 }

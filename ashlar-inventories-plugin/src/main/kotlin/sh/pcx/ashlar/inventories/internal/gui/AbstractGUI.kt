@@ -1,72 +1,51 @@
 package sh.pcx.ashlar.inventories.internal.gui
 
-import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.internal.storage.StorageUnavailableException
-import sh.pcx.ashlar.inventories.internal.service.MessageService
-import sh.pcx.ashlar.inventories.internal.util.Logging
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextDecoration
-import sh.pcx.ashlar.inventories.internal.platform.createInventory
+import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.event.inventory.InventoryClickEvent
-import org.bukkit.event.inventory.InventoryCloseEvent
-import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
-import sh.pcx.ashlar.inventories.internal.util.HistoryText
+import sh.pcx.ashlar.inventories.PluginContext
+import sh.pcx.ashlar.inventories.internal.model.PlayerData
+import sh.pcx.ashlar.inventories.internal.storage.StorageUnavailableException
+import sh.pcx.ashlar.inventories.internal.util.Logging
+import sh.pcx.mortar.menus.Icon
+import sh.pcx.mortar.menus.SlotClick
+import sh.pcx.mortar.menus.Text
 import java.time.Instant
 
 /**
- * Abstract base class for GUI implementations.
+ * A menu of buttons in a chest, drawn and guarded by Mortar: no click ever moves an item into or
+ * out of it. A subclass fills [items] with what its slots show; [open] shows it.
  */
 abstract class AbstractGUI(
-    protected val plugin: PluginContext,
-    override val title: Component,
-    override val size: Int
-) : GUI {
+    plugin: PluginContext,
+    val title: Words,
+    val size: Int
+) : MenuPart(plugin) {
 
     protected val items = mutableMapOf<Int, GUIItem>()
 
-    /** Every word a menu shows comes from the messages files. */
-    protected val messages: MessageService get() = plugin.serviceManager.messageService
+    /** What fills the slots without an item of their own; null leaves them empty. */
+    protected open val emptySlots: Material? = Material.GRAY_STAINED_GLASS_PANE
 
-    /** [key] as an item name built by hand: not italic. */
-    protected fun nameOf(key: String, vararg placeholders: Pair<String, String>): Component =
-        messages.get(key, *placeholders).decoration(TextDecoration.ITALIC, false)
+    /** What a menu shows, written for one viewer. */
+    class Drawing(val title: Text, val rows: Int, val icons: Map<Int, Icon>, val buttons: Set<Int>)
 
-    /** [key]'s lines as item lore built by hand: not italic, gray unless a line has a colour of its own. */
-    protected fun loreOf(key: String, vararg placeholders: Pair<String, String>): List<Component> =
-        messages.lines(key, *placeholders).map { it.colorIfAbsent(NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false) }
-    protected var inventory: Inventory? = null
-
-    /** [time] as every menu writes a date: the messages' pattern, the server's time zone, named. */
-    protected fun dateTime(time: Instant): String = HistoryText.dateTime(messages, null, time)
-
-    override fun createInventory(player: Player): Inventory {
-        // Use a custom holder so the inventory carries its own GUI identity. Event handlers can then
-        // recognize our GUIs via the holder instead of a side tracking map, which prevents clicks
-        // from slipping through uncancelled when that map is out of sync (reload/navigation).
-        val holder = XInvGuiHolder(this)
-        val inv = createInventory(holder, size, title)
-        holder.attach(inv)
-
-        // Populate with items from the items map
-        items.forEach { (slot, guiItem) ->
-            if (slot in 0 until size) {
-                inv.setItem(slot, guiItem.itemStack)
-            }
+    /** This menu as [viewer] sees it now. On the viewer's thread. */
+    fun draw(viewer: Player): Drawing {
+        val writing = { Writing(plugin.serviceManager.messageService, viewer) }
+        val icons = HashMap<Int, Icon>()
+        items.forEach { (slot, item) -> icons[slot] = item.icon(writing) }
+        emptySlots?.let { pane ->
+            val filler = GUIComponents.filler(pane).icon(writing)
+            for (slot in 0 until size) icons.putIfAbsent(slot, filler)
         }
-
-        // Fill empty slots if needed
-        fillEmptySlots(inv)
-
-        inventory = inv
-        return inv
+        return Drawing(writing().text(title), size / 9, icons, items.filterValues { it.onClick != null }.keys.toSet())
     }
 
-    override fun open(player: Player) {
+    /** Shows this menu to [player]; the menu they had open makes room without the chest closing. */
+    open fun open(player: Player) {
         plugin.guiManager.open(player, this)
     }
 
@@ -80,7 +59,7 @@ abstract class AbstractGUI(
             try {
                 load()
             } catch (e: StorageUnavailableException) {
-                messages.sendRaw(player, "storage-unavailable-command", "reason" to plugin.serviceManager.storageService.unavailableReason())
+                storageUnavailable(player)
                 return@launch
             } catch (e: Exception) {
                 Logging.error("Failed to load ${this@AbstractGUI.javaClass.simpleName}", e)
@@ -91,72 +70,20 @@ abstract class AbstractGUI(
         }
     }
 
-    /**
-     * Runs [block] in the plugin's scope on [player]'s thread (an action started from a click);
-     * storage being unavailable is reported to them instead of failing silently.
-     */
-    protected fun launchFor(player: Player, block: suspend () -> Unit) {
-        plugin.scope.launch(plugin.dispatcherFor(player)) {
-            try {
-                block()
-            } catch (e: StorageUnavailableException) {
-                messages.sendRaw(player, "storage-unavailable-command", "reason" to plugin.serviceManager.storageService.unavailableReason())
-            }
-        }
+    /** Presses the button in [slot]. False when there is none, or [click] is a key that presses no button. */
+    fun press(player: Player, slot: Int, click: SlotClick): Boolean {
+        val button = items[slot]?.onClick ?: return false
+        if (click !in PRESSES) return false
+        button(MenuClick(player, slot, click, plugin.guiManager))
+        return true
     }
 
-    /**
-     * Runs [block] on the plugin's storage threads and returns its result to the caller's thread.
-     * For reads inside [openAfterLoading] that block (JDBC without a dispatcher of its own, or
-     * walking every stored player): the load itself runs on the viewer's thread.
-     */
-    protected suspend fun <T> offThread(block: suspend () -> T): T = withContext(plugin.storageDispatcher) { block() }
+    /** This menu left [player]'s screen: closed, or another took its place. Not when it is drawn again. */
+    open fun onClose(player: Player) {}
 
-    override fun onClick(event: InventoryClickEvent): Boolean {
-        val slot = event.rawSlot
+    /** Draws this menu again where it is open, after its [items] changed. */
+    protected fun redraw() = plugin.guiManager.redraw(this)
 
-        // Validate slot is within our GUI bounds
-        if (slot < 0 || slot >= size) {
-            // Click in player inventory or outside - ignore
-            return true
-        }
-
-        // Look up the GUIItem for this slot
-        val guiItem = items[slot]
-        Logging.debug { "Click at slot $slot in ${this.javaClass.simpleName}, hasItem=${guiItem != null}, hasHandler=${guiItem?.onClick != null}" }
-
-        if (guiItem != null && guiItem.onClick != null) {
-            try {
-                Logging.debug { "Invoking click handler for slot $slot in ${this.javaClass.simpleName}" }
-                guiItem.onClick.invoke(event)
-                Logging.debug { "Click handler completed for slot $slot" }
-            } catch (e: Exception) {
-                Logging.error("Error in GUI click handler at slot $slot", e)
-            }
-        } else {
-            Logging.debug { "No click handler for slot $slot (item=${guiItem?.itemStack?.type})" }
-        }
-
-        return true // Always cancel
-    }
-
-    override fun onClose(event: InventoryCloseEvent) {
-        // Override in subclasses if needed
-    }
-
-    override fun refresh(player: Player) {
-        val inv = inventory ?: return
-
-        items.forEach { (slot, guiItem) ->
-            if (slot in 0 until size) {
-                inv.setItem(slot, guiItem.itemStack)
-            }
-        }
-    }
-
-    /**
-     * Sets an item in a slot.
-     */
     protected fun setItem(slot: Int, item: GUIItem) {
         if (slot in 0 until size) {
             items[slot] = item
@@ -166,69 +93,38 @@ abstract class AbstractGUI(
     }
 
     /**
-     * Sets an item using row and column.
+     * Shows what [data] holds as real items, to look at only: [shown] draws an item, [gone] an empty
+     * slot of the inventory; empty armour and offhand slots say so.
      */
-    protected fun setItem(row: Int, col: Int, item: GUIItem) {
-        val slot = row * 9 + col
-        setItem(slot, item)
+    protected fun setStoredItems(
+        data: PlayerData,
+        gone: (StoredSlot) -> GUIItem? = { null },
+        shown: (ItemStack, StoredSlot) -> GUIItem = { item, _ -> GUIItem(item) }
+    ) = StoredSlot.all.forEach { stored ->
+        val item = stored.of(data)
+        val icon = if (item != null) shown(item, stored) else stored.placeholder() ?: gone(stored)
+        icon?.let { setItem(stored.slot, it) }
     }
 
-    /**
-     * Fills a row with an item.
-     */
+    protected fun setItem(row: Int, col: Int, item: GUIItem) = setItem(row * 9 + col, item)
+
     protected fun fillRow(row: Int, item: GUIItem) {
-        for (col in 0..8) {
-            setItem(row, col, item)
-        }
+        for (col in 0..8) setItem(row, col, item)
     }
 
-    /**
-     * Fills a column with an item.
-     */
-    protected fun fillColumn(col: Int, item: GUIItem) {
-        for (row in 0 until (size / 9)) {
-            setItem(row, col, item)
-        }
-    }
-
-    /**
-     * Fills the border with an item.
-     */
+    /** Puts [item] into every slot of the edge. */
     protected fun fillBorder(item: GUIItem) {
         val rows = size / 9
-
-        // Top and bottom rows
         fillRow(0, item)
-        if (rows > 1) {
-            fillRow(rows - 1, item)
-        }
-
-        // Left and right columns (excluding corners already filled)
+        if (rows > 1) fillRow(rows - 1, item)
         for (row in 1 until (rows - 1)) {
             setItem(row, 0, item)
             setItem(row, 8, item)
         }
     }
 
-    /**
-     * Fills empty slots with an item.
-     * Note: This only fills the Bukkit inventory visually.
-     * For click handling, items must be added to the items map via setItem().
-     */
-    protected open fun fillEmptySlots(inventory: Inventory) {
-        // Override in subclasses to fill empty slots with filler items
+    private companion object {
+        /** A number key, the drop key or a middle click over a button is no press of it. */
+        val PRESSES = setOf(SlotClick.LEFT, SlotClick.RIGHT, SlotClick.SHIFT_LEFT, SlotClick.SHIFT_RIGHT)
     }
-
-    /**
-     * Gets the number of items registered for click handling.
-     */
-    protected fun getRegisteredItemCount(): Int = items.size
 }
-
-/**
- * Represents an item in a GUI with optional click handler.
- */
-data class GUIItem(
-    val itemStack: ItemStack,
-    val onClick: ((InventoryClickEvent) -> Unit)? = null
-)

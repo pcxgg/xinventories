@@ -1,5 +1,7 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.Shade
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
@@ -7,14 +9,9 @@ import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import sh.pcx.ashlar.inventories.internal.model.Group
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.inventory.Inventory
-import sh.pcx.ashlar.inventories.internal.platform.lore
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * GUI for editing a group's configuration.
@@ -24,7 +21,7 @@ class GroupEditorGUI(
     private val groupName: String
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-groupedit-title", "group" to groupName),
+    Words.of("gui-groupedit-title", "group" to groupName),
     54
 ) {
 
@@ -51,9 +48,9 @@ class GroupEditorGUI(
         // Group info header
         setItem(4, GUIItemBuilder()
             .material(if (group.isDefault) Material.ENDER_CHEST else Material.CHEST)
-            .name(group.name, NamedTextColor.GOLD)
+            .name(group.name, Shade.GOLD)
             .lore(messages.lines(if (group.isDefault) "gui-groupedit-default" else "gui-groupedit-custom"))
-            .lore(messages.lines("gui-groupedit-lore-priority", "priority" to group.priority.toString()))
+            .lore(messages.lines("gui-groupedit-lore-priority", "priority" to group.priority))
             .build()
         )
 
@@ -61,9 +58,9 @@ class GroupEditorGUI(
         setItem(19, GUIItemBuilder()
             .material(Material.GRASS_BLOCK)
             .name(messages.get("gui-groupedit-manage-worlds"))
-            .lore(messages.lines("gui-groupedit-manage-worlds-lore", "worlds" to group.worlds.size.toString()))
+            .lore(messages.lines("gui-groupedit-manage-worlds-lore", "worlds" to group.worlds.size))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 GroupWorldsGUI(plugin, groupName).open(player)
             }
             .build()
@@ -73,9 +70,9 @@ class GroupEditorGUI(
         setItem(21, GUIItemBuilder()
             .material(Material.PAPER)
             .name(messages.get("gui-groupedit-manage-patterns"))
-            .lore(messages.lines("gui-groupedit-manage-patterns-lore", "patterns" to group.patterns.size.toString()))
+            .lore(messages.lines("gui-groupedit-manage-patterns-lore", "patterns" to group.patterns.size))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 GroupPatternsGUI(plugin, groupName).open(player)
             }
             .build()
@@ -87,7 +84,7 @@ class GroupEditorGUI(
             .name(messages.get("gui-groupedit-group-settings"))
             .lore(messages.lines("gui-groupedit-group-settings-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 GroupSettingsGUI(plugin, groupName).open(player)
             }
             .build()
@@ -96,10 +93,10 @@ class GroupEditorGUI(
         // === PRIORITY SECTION ===
         setItem(25, GUIItemBuilder()
             .material(Material.ANVIL)
-            .name(messages.get("gui-groupedit-priority", "priority" to group.priority.toString()))
+            .name(messages.get("gui-groupedit-priority", "priority" to group.priority))
             .lore(messages.lines("gui-groupedit-priority-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 val delta = when {
                     event.isShiftClick && event.isLeftClick -> 10
                     event.isShiftClick && event.isRightClick -> -10
@@ -111,7 +108,7 @@ class GroupEditorGUI(
                     groupService.modifyGroup(groupName) {
                         setPriority(group.priority + delta)
                     }
-                    messages.sendRaw(player, "gui-groupedit-priority-updated", "priority" to (group.priority + delta).toString())
+                    messages.sendRaw(player, "gui-groupedit-priority-updated", "priority" to (group.priority + delta))
                     GroupEditorGUI(plugin, groupName).open(player)
                 }
             }
@@ -125,7 +122,7 @@ class GroupEditorGUI(
             .lore(messages.lines(if (group.conditions?.hasConditions() == true) "gui-groupedit-conditions-set" else "gui-groupedit-no-conditions"))
             .lore(messages.lines("gui-groupedit-conditions-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 ConditionalGroupsGUI(plugin, groupName).open(player)
             }
             .build()
@@ -138,7 +135,7 @@ class GroupEditorGUI(
             .name(messages.get("gui-groupedit-item-restrictions"))
             .lore(messages.lines("gui-groupedit-item-restrictions-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 if (player.hasPermission("ashlar.inventories.command.restrict")) {
                     ItemRestrictionsGUI(plugin, groupName).open(player)
                 } else {
@@ -155,8 +152,9 @@ class GroupEditorGUI(
                 .name(messages.get("gui-groupedit-delete-group"))
                 .lore(messages.lines("gui-groupedit-delete-group-lore"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
-                    if (event.isShiftClick) {
+                    val player = event.player
+                    confirm(player, "group-delete", messages.get("gui-groupedit-delete-group"),
+                        messages.lines("gui-groupedit-delete-confirm", "group" to groupName), no = { GroupEditorGUI(plugin, groupName).open(player) }) {
                         val result = groupService.deleteGroup(groupName)
                         if (result.isSuccess) {
                             messages.sendRaw(player, "gui-groupedit-deleted", "group" to groupName)
@@ -164,8 +162,6 @@ class GroupEditorGUI(
                         } else {
                             messages.sendRaw(player, "gui-groupedit-delete-failed", "error" to messages.describe(player, result.exceptionOrNull()))
                         }
-                    } else {
-                        messages.sendRaw(player, "gui-groupedit-delete-confirm")
                     }
                 }
                 .build()
@@ -180,7 +176,7 @@ class GroupEditorGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-groupedit-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
@@ -192,19 +188,9 @@ class GroupEditorGUI(
             .name(messages.get("gui-groupedit-back"))
             .lore(messages.lines("gui-groupedit-back-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 GroupListGUI(plugin).open(player)
             }
             .build()
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
     }
 }

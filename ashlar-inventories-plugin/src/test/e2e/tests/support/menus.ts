@@ -26,12 +26,13 @@ export function menuEntries(name: string): string[] {
         `xinv gui compare ${name} ${name}`,
         'xinv vault',
         `xinv mine view ${NETHER_GROUP}`,
+        'xinv mine',
     ];
 }
 
 /** The player's own menus: what anyone with the permission (not only staff) can open. */
 export function playerMenuEntries(): string[] {
-    return ['xinv vault', `xinv mine view ${NETHER_GROUP}`];
+    return ['xinv vault', `xinv mine view ${NETHER_GROUP}`, 'xinv mine'];
 }
 
 /**
@@ -63,7 +64,7 @@ export const NEVER_CLICK: NeverClick[] = [
     // Bulk operations and the group browser's quick actions act on every player of a group.
     { menu: /^Bulk Operations$|^Group: |^Select Group - |^Select Template - /, item: /Clear Inventories|Apply Template|Reset Stats|Export Data/ },
     // The import wizard's start button imports into storage.
-    { menu: /^Import Wizard/, item: /Start Import/ },
+    { menu: /^Import \d+\/\d+: /, item: /Start Import/ },
     // Version and death entries: a right click restores over the bot's inventory, shift-right
     // deletes; the preview menus restore with their own button. Covered by their own specs.
     HISTORY_ENTRIES,
@@ -79,6 +80,9 @@ export const NEVER_CLICK: NeverClick[] = [
     { item: /^Save Changes$|^Clear Inventory$/ },
     // Group configuration menus.
     { menu: CONFIG_MENUS },
+    // A player's own menu: Go Back teleports them into another group's inventory, the restore gives
+    // back what a death took. (Reset is not shown without a template.)
+    { menu: /^My Inventories$/, item: /^(Go Back|Restore Last Death|Reset Inventory)$/ },
 ];
 
 /**

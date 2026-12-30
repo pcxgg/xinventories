@@ -36,6 +36,7 @@ class RestrictionService(
 
     // Storage for confiscated items
     private lateinit var confiscationStorage: ConfiscationStorage
+    private lateinit var vault: ConfiscationVault
 
     /**
      * Initializes the restriction service.
@@ -43,6 +44,7 @@ class RestrictionService(
     suspend fun initialize() {
         confiscationStorage = ConfiscationStorage(plugin)
         confiscationStorage.initialize()
+        vault = ConfiscationVault(plugin, confiscationStorage)
         Logging.debug { "RestrictionService initialized" }
     }
 
@@ -212,61 +214,21 @@ class RestrictionService(
             }
         }
 
+        // Into the vault before the slots are cleared; what cannot be stored stays with the player,
+        // and they do not enter or leave with it.
+        if (!shouldBlock && config.onViolation == RestrictionViolationAction.MOVE_TO_VAULT) {
+            val slots = results.filter { it.second == RestrictionResult.REMOVE }.map { it.first }
+            shouldBlock = !moveToVault(player, group, slots.associateWith { violations.getValue(it).second })
+        }
+
         // Apply results if not blocking
-        if (!shouldBlock) {
+        if (!shouldBlock && config.onViolation != RestrictionViolationAction.MOVE_TO_VAULT) {
             for ((slot, result) in results) {
                 if (result == RestrictionResult.REMOVE) {
-                    val item = when {
-                        slot in 0..35 -> player.inventory.getItem(slot)
-                        slot in 36..39 -> player.inventory.armorContents[slot - 36]
-                        slot == 40 -> player.inventory.itemInOffHand
-                        else -> null
-                    }
-
-                    if (item != null) {
-                        // Handle based on violation action
-                        when (config.onViolation) {
-                            RestrictionViolationAction.DROP -> {
-                                player.world.dropItemNaturally(player.location, item)
-                            }
-                            RestrictionViolationAction.MOVE_TO_VAULT -> {
-                                // Store item in confiscation vault
-                                val pattern = violations[slot]?.second ?: "unknown"
-                                val confiscatedItem = ConfiscatedItem.fromItemStack(
-                                    playerUuid = player.uniqueId,
-                                    item = item.clone(),
-                                    reason = "Restricted item: $pattern",
-                                    groupName = group.name,
-                                    worldName = player.world.name
-                                )
-                                scope.launch {
-                                    val id = confiscationStorage.storeItem(confiscatedItem)
-                                    if (id > 0) {
-                                        Logging.debug { "Confiscated item ${item.type.name} from ${player.name} (id: $id)" }
-                                    } else {
-                                        Logging.warning("Failed to store confiscated item, dropping instead")
-                                        plugin.scheduler.runForEntity(player, null) {
-                                            player.world.dropItemNaturally(player.location, item)
-                                        }
-                                    }
-                                }
-                            }
-                            else -> {
-                                // REMOVE - just delete the item
-                            }
-                        }
-
-                        // Clear the slot
-                        when {
-                            slot in 0..35 -> player.inventory.setItem(slot, null)
-                            slot in 36..39 -> {
-                                val armor = player.inventory.armorContents
-                                armor[slot - 36] = null
-                                player.inventory.setArmorContents(armor)
-                            }
-                            slot == 40 -> player.inventory.setItemInOffHand(null)
-                        }
-                    }
+                    val item = itemAt(player, slot) ?: continue
+                    // REMOVE - just delete the item
+                    if (config.onViolation == RestrictionViolationAction.DROP) player.world.dropItemNaturally(player.location, item)
+                    clearSlot(player, slot)
                 }
             }
         }
@@ -298,6 +260,36 @@ class RestrictionService(
         }
 
         return !shouldBlock
+    }
+
+    /** Puts what [player] has in the slots of [patterns] into the vault. False, with nothing taken, when that failed. */
+    private fun moveToVault(player: Player, group: InventoryGroup, patterns: Map<Int, String>): Boolean {
+        val taken = patterns.filterKeys { itemAt(player, it) != null }
+        if (taken.isEmpty()) return true
+        val items = try {
+            taken.map { (slot, pattern) ->
+                ConfiscatedItem.fromItemStack(
+                    player.uniqueId, itemAt(player, slot)!!.clone(), "Restricted item: $pattern", group.name, player.world.name
+                )
+            }
+        } catch (e: IllegalStateException) {
+            Logging.error("Could not write a restricted item of ${player.name} for the vault; it stays with them", e)
+            return false
+        }
+        return vault.confiscate(player, items) { taken.keys.forEach { clearSlot(player, it) } }
+    }
+
+    private fun itemAt(player: Player, slot: Int): ItemStack? = when (slot) {
+        in 0..35 -> player.inventory.getItem(slot)
+        in 36..39 -> player.inventory.armorContents[slot - 36]
+        40 -> player.inventory.itemInOffHand
+        else -> null
+    }?.takeUnless { it.type.isAir }
+
+    private fun clearSlot(player: Player, slot: Int) = when (slot) {
+        in 0..35 -> player.inventory.setItem(slot, null)
+        in 36..39 -> player.inventory.setArmorContents(player.inventory.armorContents.also { it[slot - 36] = null })
+        else -> player.inventory.setItemInOffHand(null)
     }
 
     /**
@@ -370,71 +362,12 @@ class RestrictionService(
         return confiscationStorage.getItemById(id)
     }
 
-    /**
-     * Claims a confiscated item, returning it to the player.
-     * Returns the item if successful, null if failed.
-     */
-    suspend fun claimConfiscatedItem(player: Player, id: Long): ConfiscatedItem? {
-        val item = confiscationStorage.getItemById(id) ?: return null
+    /** Gives [player] their vault item [id], or all of them when null, as far as they fit; the rest stays. */
+    suspend fun claimConfiscated(player: Player, id: Long? = null): ConfiscationVault.Claim = vault.claim(player, id)
 
-        // Verify ownership
-        if (item.playerUuid != player.uniqueId) {
-            Logging.warning("Player ${player.name} tried to claim item $id that belongs to ${item.playerUuid}")
-            return null
-        }
-
-        // Deserialize the item
-        val itemStack = item.toItemStack()
-        if (itemStack == null) {
-            Logging.warning("Failed to deserialize confiscated item $id")
-            return null
-        }
-
-        // Take it out of storage first: a claim that ran twice must not hand it out twice.
-        if (!confiscationStorage.deleteItem(id)) return null
-
-        // Give item to player (or drop if inventory full), on their thread
-        give(player, listOf(itemStack))
-
-        Logging.debug { "Player ${player.name} claimed confiscated item $id (${item.itemType})" }
-        return item
-    }
-
-    /** Puts [stacks] into [player]'s inventory, dropping what does not fit, on the player's thread. */
-    private suspend fun give(player: Player, stacks: List<ItemStack>) {
-        if (stacks.isEmpty()) return
-        withContext(plugin.dispatcherFor(player)) {
-            for (stack in stacks) {
-                player.inventory.addItem(stack).values.forEach { leftoverItem ->
-                    player.world.dropItemNaturally(player.location, leftoverItem)
-                }
-            }
-        }
-    }
-
-    /**
-     * Claims all confiscated items for a player.
-     * Returns the number of items claimed.
-     */
-    suspend fun claimAllConfiscatedItems(player: Player): Int {
-        val items = confiscationStorage.getItemsForPlayer(player.uniqueId)
-        var claimed = 0
-
-        val stacks = mutableListOf<ItemStack>()
-        for (item in items) {
-            val itemStack = item.toItemStack() ?: continue
-            // Out of storage before it is handed out (see claimConfiscatedItem).
-            if (!confiscationStorage.deleteItem(item.id)) continue
-            stacks += itemStack
-            claimed++
-        }
-        give(player, stacks)
-
-        if (claimed > 0) {
-            Logging.debug { "Player ${player.name} claimed $claimed confiscated items" }
-        }
-
-        return claimed
+    /** Finishes what a crash left half done between [player] and their vault; before the vault is shown or counted. */
+    suspend fun settleConfiscations(player: Player) {
+        if (::vault.isInitialized) vault.settle(player)
     }
 
     /**

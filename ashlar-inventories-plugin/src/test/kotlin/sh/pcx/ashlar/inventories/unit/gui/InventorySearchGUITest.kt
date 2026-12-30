@@ -1,5 +1,9 @@
 package sh.pcx.ashlar.inventories.unit.gui
 
+import io.mockk.every
+import io.mockk.mockk
+import sh.pcx.ashlar.inventories.internal.gui.MenuMessages
+import sh.pcx.ashlar.inventories.internal.gui.Words
 import io.mockk.*
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
@@ -168,7 +172,7 @@ class InventorySearchGUITest {
                 playerUuid = uuid,
                 playerName = "TestPlayer",
                 group = "survival",
-                location = "Inventory slot 5",
+                location = Words.plain("Inventory slot 5"),
                 item = item,
                 quantity = 64
             )
@@ -176,7 +180,7 @@ class InventorySearchGUITest {
             assertEquals(uuid, result.playerUuid)
             assertEquals("TestPlayer", result.playerName)
             assertEquals("survival", result.group)
-            assertEquals("Inventory slot 5", result.location)
+            assertEquals("Inventory slot 5", read(result.location))
             assertEquals(64, result.quantity)
             assertEquals(Material.DIAMOND, result.item.type)
         }
@@ -191,12 +195,12 @@ class InventorySearchGUITest {
                 playerUuid = uuid,
                 playerName = "TestPlayer",
                 group = "creative",
-                location = "Chestplate",
+                location = Words.plain("Chestplate"),
                 item = item,
                 quantity = 1
             )
 
-            assertEquals("Chestplate", result.location)
+            assertEquals("Chestplate", read(result.location))
         }
 
         @Test
@@ -209,12 +213,12 @@ class InventorySearchGUITest {
                 playerUuid = uuid,
                 playerName = "TestPlayer",
                 group = "survival",
-                location = "Ender chest slot 10",
+                location = Words.plain("Ender chest slot 10"),
                 item = item,
                 quantity = 32
             )
 
-            assertTrue(result.location.startsWith("Ender chest"))
+            assertTrue(read(result.location).startsWith("Ender chest"))
         }
     }
 
@@ -306,18 +310,20 @@ class InventorySearchGUITest {
                 playerUuid = UUID.fromString("00000000-0000-0000-0000-000000000001"),
                 playerName = "TestPlayer",
                 group = "survival",
-                location = "Inventory slot 5",
+                location = Words.plain("Inventory slot 5"),
                 item = ItemStack(Material.DIAMOND, 64),
                 quantity = 64
             )
 
-            val csvRow = "${result.playerName},${result.playerUuid},${result.group},${result.location},${result.item.type.name},${result.quantity}"
+            val csvRow = "${result.playerName},${result.playerUuid},${result.group},${read(result.location)},${result.item.type.name},${result.quantity}"
 
             assertEquals("TestPlayer,00000000-0000-0000-0000-000000000001,survival,Inventory slot 5,DIAMOND,64", csvRow)
         }
     }
 
     // Helper methods
+
+    private fun read(words: Words): String = MenuMessages(mockk(relaxed = true) { every { stripTags(any()) } answers { firstArg() } }).plain(words)
 
     private fun formatMaterialName(material: Material): String {
         return material.name.lowercase().replace('_', ' ')
@@ -329,7 +335,7 @@ class InventorySearchGUITest {
         playerUuid: UUID = UUID.randomUUID(),
         playerName: String = "TestPlayer",
         group: String = "survival",
-        location: String = "Inventory slot 0",
+        location: Words = Words.plain("Inventory slot 0"),
         material: Material = Material.DIAMOND,
         quantity: Int = 1
     ): SearchResult {

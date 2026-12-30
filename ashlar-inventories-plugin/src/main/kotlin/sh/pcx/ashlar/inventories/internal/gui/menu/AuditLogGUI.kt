@@ -1,15 +1,13 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.Shade
 import kotlinx.coroutines.launch
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import sh.pcx.ashlar.inventories.internal.service.MessageService
-import org.bukkit.inventory.Inventory
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
+import sh.pcx.ashlar.inventories.internal.gui.Field
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
@@ -24,8 +22,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.UUID
-import sh.pcx.ashlar.inventories.internal.platform.lore
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * GUI for viewing audit log entries with filtering and pagination.
@@ -51,7 +47,7 @@ class AuditLogGUI(
     plugin,
     // Just "Audit Log": a filter's name and a player's name do not fit beside it in a title; the
     // filter buttons show what is filtered.
-    plugin.serviceManager.messageService.get("gui-audit-title"),
+    Words.of("gui-audit-title"),
     54
 ) {
     companion object {
@@ -110,7 +106,7 @@ class AuditLogGUI(
             .name(messages.get("gui-audit-filter-by-action"))
             .lore(messages.lines("gui-audit-filter-by-action-lore", "filter" to (filterAction?.let { Labels.auditAction(messages, it) } ?: messages.getRaw("gui-audit-all"))))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 val actions = listOf(null) + AuditAction.entries.toList()
                 val currentIndex = actions.indexOf(filterAction)
                 val nextAction = actions[(currentIndex + 1) % actions.size]
@@ -125,25 +121,19 @@ class AuditLogGUI(
             .name(messages.get("gui-audit-filter-by-player"))
             .lore(messages.lines("gui-audit-filter-by-player-lore", "filter" to (filterPlayerName ?: messages.getRaw("gui-audit-all"))))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 if (event.isShiftClick) {
                     // Clear filter
                     AuditLogGUI(plugin, filterAction, null, null, filterFrom, filterTo, 0).open(player)
                 } else {
-                    player.closeInventory()
-                    messages.sendRaw(player, "gui-audit-enter-player")
-                    plugin.guiManager.registerChatInput(player) { input ->
-                        if (input.lowercase() == "cancel") {
+                    ask(player, "audit-player", messages.get("gui-audit-filter-by-player"), Field("player", messages.get("gui-audit-enter-player"), 16)) { answer ->
+                        val input = answer?.text("player")?.trim()
+                        val target = input?.let(PlayerLookup::known)
+                        if (input != null && target == null) messages.sendRaw(player, "gui-audit-player-not-found", "player" to input)
+                        if (input == null || target == null) {
                             AuditLogGUI(plugin, filterAction, filterPlayer, filterPlayerName, filterFrom, filterTo, currentPage).open(player)
                         } else {
-                            val targetPlayer = PlayerLookup.known(input)
-                            if (targetPlayer == null) {
-                                messages.sendRaw(player, "gui-audit-player-not-found", "player" to input)
-                                AuditLogGUI(plugin, filterAction, filterPlayer, filterPlayerName, filterFrom, filterTo, currentPage).open(player)
-                            } else {
-                                val shownName = PlayerLookup.shownName(targetPlayer, input)
-                                AuditLogGUI(plugin, filterAction, targetPlayer.uniqueId, shownName, filterFrom, filterTo, 0).open(player)
-                            }
+                            AuditLogGUI(plugin, filterAction, target.uniqueId, PlayerLookup.shownName(target, input), filterFrom, filterTo, 0).open(player)
                         }
                     }
                 }
@@ -158,7 +148,7 @@ class AuditLogGUI(
             .lore(getDateFilterDescription())
             .lore(messages.lines("gui-audit-filter-by-date-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 val (from, to) = when {
                     event.isShiftClick -> null to null
                     event.isRightClick -> Instant.now().minus(7, ChronoUnit.DAYS) to Instant.now()
@@ -170,7 +160,7 @@ class AuditLogGUI(
         )
     }
 
-    private fun getDateFilterDescription(): List<Component> {
+    private fun getDateFilterDescription(): Words {
         return when {
             filterFrom == null && filterTo == null -> messages.lines("gui-audit-date-all")
             filterFrom != null && filterTo != null -> messages.lines("gui-audit-date-range",
@@ -212,12 +202,12 @@ class AuditLogGUI(
 
         return GUIItemBuilder()
             .material(material)
-            .name(Component.text(Labels.auditAction(messages, entry.action), color).decoration(TextDecoration.ITALIC, false))
-            .lore(Component.text(dateTime(entry.timestamp), NamedTextColor.GRAY))
+            .name(Labels.auditAction(messages, entry.action).or(color))
+            .lore(dateTime(entry.timestamp).or(Shade.GRAY))
             .lore(messages.lines("gui-audit-entry-lore",
                 "actor" to Labels.auditName(messages, entry.actorName), "target" to Labels.auditName(messages, entry.targetName)))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 showEntryDetails(player, entry)
             }
             .build()
@@ -243,27 +233,27 @@ class AuditLogGUI(
         }
     }
 
-    private fun getActionColor(action: AuditAction): NamedTextColor {
+    private fun getActionColor(action: AuditAction): Shade {
         return when {
-            action.isDestructive -> NamedTextColor.RED
-            action.name.startsWith("ADMIN") -> NamedTextColor.GOLD
-            action.name.startsWith("LOCK") -> NamedTextColor.YELLOW
-            action.name.startsWith("BULK") -> NamedTextColor.LIGHT_PURPLE
-            else -> NamedTextColor.GREEN
+            action.isDestructive -> Shade.RED
+            action.name.startsWith("ADMIN") -> Shade.GOLD
+            action.name.startsWith("LOCK") -> Shade.YELLOW
+            action.name.startsWith("BULK") -> Shade.LIGHT_PURPLE
+            else -> Shade.GREEN
         }
     }
 
     private fun showEntryDetails(player: Player, entry: AuditEntry) {
-        player.sendMessage(Component.text("═══════════════════════════════════════", NamedTextColor.DARK_PURPLE))
-        messages.sendRaw(player, "gui-audit-details-header", "id" to entry.id.toString())
-        player.sendMessage(Component.text("═══════════════════════════════════════", NamedTextColor.DARK_PURPLE))
-        player.sendMessage(messages.get("gui-audit-details-timestamp", "time" to dateTime(entry.timestamp)))
-        player.sendMessage(messages.get("gui-audit-details-action").append(Component.text(Labels.auditAction(messages, entry.action), getActionColor(entry.action))))
+        messages.say(player, DIVIDER)
+        messages.sendRaw(player, "gui-audit-details-header", "id" to entry.id)
+        messages.say(player, DIVIDER)
+        messages.sendRaw(player, "gui-audit-details-timestamp", "time" to dateTime(entry.timestamp))
+        messages.say(player, messages.get("gui-audit-details-action") + Labels.auditAction(messages, entry.action).or(getActionColor(entry.action)))
         messages.sendRaw(player, "gui-audit-details-actor", "actor" to Labels.auditName(messages, entry.actorName))
         if (entry.actor != null) {
-            messages.sendRaw(player, "gui-audit-details-actor-uuid", "uuid" to entry.actor.toString())
+            messages.sendRaw(player, "gui-audit-details-actor-uuid", "uuid" to entry.actor)
         }
-        messages.sendRaw(player, "gui-audit-details-target", "target" to Labels.auditName(messages, entry.targetName), "uuid" to entry.target.toString())
+        messages.sendRaw(player, "gui-audit-details-target", "target" to Labels.auditName(messages, entry.targetName), "uuid" to entry.target)
         if (entry.group != null) {
             messages.sendRaw(player, "gui-audit-details-group", "group" to entry.group)
         }
@@ -273,23 +263,23 @@ class AuditLogGUI(
         if (entry.serverId != null) {
             messages.sendRaw(player, "gui-audit-details-server", "server" to entry.serverId)
         }
-        player.sendMessage(Component.text("═══════════════════════════════════════", NamedTextColor.DARK_PURPLE))
+        messages.say(player, DIVIDER)
     }
 
     private fun setupNavigation() {
         // Back button
         // Opened from the statistics dashboard: back goes there.
-        setItem(5, 0, GUIItem(GUIComponents.backButton(messages) {}.itemStack) { event ->
-            StatisticsDashboardGUI(plugin).open(event.whoClicked as Player)
+        setItem(5, 0, GUIComponents.backButton { event ->
+            StatisticsDashboardGUI(plugin).open(event.player)
         })
 
         // Export button
         setItem(5, 2, GUIItemBuilder()
             .material(Material.PAPER)
             .name(messages.get("gui-audit-export-to-file"))
-            .lore(messages.lines("gui-audit-export-to-file-lore", "count" to entries.size.toString()))
+            .lore(messages.lines("gui-audit-export-to-file-lore", "count" to entries.size))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 exportToFile(player)
             }
             .build()
@@ -298,37 +288,29 @@ class AuditLogGUI(
         // Page info
         setItem(5, 4, GUIItemBuilder()
             .material(Material.BOOK)
-            .name(messages.get("gui-audit-page-of", "page" to (currentPage + 1).toString(), "pages" to totalPages.toString()))
-            .lore(messages.lines("gui-audit-page-of-lore", "count" to entries.size.toString()))
+            .name(messages.get("gui-audit-page-of", "page" to (currentPage + 1), "pages" to totalPages))
+            .lore(messages.lines("gui-audit-page-of-lore", "count" to entries.size))
             .build()
         )
 
         // Previous page
         if (currentPage > 0) {
-            setItem(5, 3, GUIComponents.previousPageButton(messages, currentPage + 1) {
-                // Navigate handled in onClick
-            }.let { item ->
-                GUIItem(item.itemStack) { event ->
-                    val player = event.whoClicked as Player
+            setItem(5, 3, GUIComponents.previousPageButton(currentPage + 1) { event ->
+                    val player = event.player
                     AuditLogGUI(plugin, filterAction, filterPlayer, filterPlayerName, filterFrom, filterTo, currentPage - 1).open(player)
-                }
-            })
+                })
         }
 
         // Next page
         if (currentPage < totalPages - 1) {
-            setItem(5, 5, GUIComponents.nextPageButton(messages, currentPage + 1) {
-                // Navigate handled in onClick
-            }.let { item ->
-                GUIItem(item.itemStack) { event ->
-                    val player = event.whoClicked as Player
+            setItem(5, 5, GUIComponents.nextPageButton(currentPage + 1) { event ->
+                    val player = event.player
                     AuditLogGUI(plugin, filterAction, filterPlayer, filterPlayerName, filterFrom, filterTo, currentPage + 1).open(player)
-                }
-            })
+                })
         }
 
         // Close button
-        setItem(5, 8, GUIComponents.closeButton(messages))
+        setItem(5, 8, GUIComponents.closeButton())
     }
 
     private fun exportToFile(player: Player) {
@@ -346,20 +328,12 @@ class AuditLogGUI(
 
             val success = auditService.exportToCsv(entries, file)
             if (success) {
-                messages.sendRaw(player, "gui-audit-exported", "count" to entries.size.toString(), "file" to file.name)
+                messages.sendRaw(player, "gui-audit-exported", "count" to entries.size, "file" to file.name)
             } else {
                 messages.sendRaw(player, "gui-audit-export-failed")
             }
         }
     }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
-    }
 }
+
+private val DIVIDER = Words.plain("═══════════════════════════════════════") or Shade.DARK_PURPLE

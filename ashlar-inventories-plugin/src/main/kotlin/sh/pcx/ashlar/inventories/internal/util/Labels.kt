@@ -11,7 +11,14 @@ import sh.pcx.ashlar.inventories.internal.model.ComparisonOperator
 import sh.pcx.ashlar.inventories.internal.model.LockScope
 import sh.pcx.ashlar.inventories.internal.model.SlotMode
 import sh.pcx.ashlar.inventories.internal.service.BulkOperationType
-import sh.pcx.ashlar.inventories.internal.service.MessageService
+
+/** Where a label's words come from: the message files, as plain text (commands) or as a menu's words. */
+interface LabelSource<T> {
+    fun getRaw(key: String): T
+
+    /** [text] that is no message: a player's name. */
+    fun asIs(text: String): T
+}
 
 /**
  * The words menus show for the plugin's own values (audit actions, gamemodes, lock scopes, shared
@@ -20,7 +27,7 @@ import sh.pcx.ashlar.inventories.internal.service.MessageService
  */
 object Labels {
 
-    fun auditAction(messages: MessageService, action: AuditAction): String = messages.getRaw(
+    fun <T> auditAction(messages: LabelSource<T>, action: AuditAction): T = messages.getRaw(
         when (action) {
             AuditAction.INVENTORY_SAVE -> "label-action-inventory-save"
             AuditAction.INVENTORY_LOAD -> "label-action-inventory-load"
@@ -47,14 +54,14 @@ object Labels {
      * Who an audit entry names as actor or target: a player's name as stored, the server itself
      * ("SYSTEM"), the console ("CONSOLE") or every player of a group ("BULK") in words.
      */
-    fun auditName(messages: MessageService, name: String): String = when (name) {
+    fun <T> auditName(messages: LabelSource<T>, name: String): T = when (name) {
         AuditEntry.SYSTEM_NAME -> messages.getRaw("label-actor-system")
         AuditEntry.CONSOLE_NAME -> messages.getRaw("label-actor-console")
         AuditEntry.BULK_NAME -> messages.getRaw("label-target-bulk")
-        else -> name
+        else -> messages.asIs(name)
     }
 
-    fun gameMode(messages: MessageService, mode: GameMode): String = messages.getRaw(
+    fun <T> gameMode(messages: LabelSource<T>, mode: GameMode): T = messages.getRaw(
         when (mode) {
             GameMode.SURVIVAL -> "label-gamemode-survival"
             GameMode.CREATIVE -> "label-gamemode-creative"
@@ -63,7 +70,7 @@ object Labels {
         }
     )
 
-    fun lockScope(messages: MessageService, scope: LockScope): String = messages.getRaw(
+    fun <T> lockScope(messages: LabelSource<T>, scope: LockScope): T = messages.getRaw(
         when (scope) {
             LockScope.ALL -> "label-lock-scope-all"
             LockScope.GROUP -> "label-lock-scope-group"
@@ -71,7 +78,7 @@ object Labels {
         }
     )
 
-    fun slotMode(messages: MessageService, mode: SlotMode): String = messages.getRaw(
+    fun <T> slotMode(messages: LabelSource<T>, mode: SlotMode): T = messages.getRaw(
         when (mode) {
             SlotMode.PRESERVE -> "label-slot-mode-preserve"
             SlotMode.LOCK -> "label-slot-mode-lock"
@@ -79,7 +86,7 @@ object Labels {
         }
     )
 
-    fun operator(messages: MessageService, operator: ComparisonOperator): String = messages.getRaw(
+    fun <T> operator(messages: LabelSource<T>, operator: ComparisonOperator): T = messages.getRaw(
         when (operator) {
             ComparisonOperator.EQUALS -> "label-operator-equals"
             ComparisonOperator.NOT_EQUALS -> "label-operator-not-equals"
@@ -91,36 +98,12 @@ object Labels {
         }
     )
 
-    fun bulkOperation(messages: MessageService, type: BulkOperationType): String = messages.getRaw(
+    fun <T> bulkOperation(messages: LabelSource<T>, type: BulkOperationType): T = messages.getRaw(
         when (type) {
             BulkOperationType.CLEAR -> "label-bulk-clear"
             BulkOperationType.APPLY_TEMPLATE -> "label-bulk-apply-template"
             BulkOperationType.RESET_STATS -> "label-bulk-reset-stats"
             BulkOperationType.EXPORT -> "label-bulk-export"
         }
-    )
-
-    /** Minecraft's name for [material], which the client shows in its own language ("Ender Pearl"). */
-    @Suppress("DEPRECATION") // getTranslationKey: the form every supported server has
-    fun itemName(material: Material): Component = Component.translatable(material.translationKey)
-
-    /** Minecraft's name for a potion effect, in the viewer's language ("Speed"). */
-    @Suppress("DEPRECATION")
-    fun effectName(type: PotionEffectType): Component = Component.translatable(type.translationKey)
-
-    /** [text] with every [token] in it replaced by [name]. */
-    fun withName(text: Component, token: String, name: Component): Component = text.replaceText(
-        TextReplacementConfig.builder().matchLiteral(token).replacement(name).build()
-    )
-
-    /**
-     * [text] with every [token] in it (a placeholder left in the text, such as `{item}`) replaced by
-     * Minecraft's name for [material] (see [itemName]), or by [empty] when there is no item.
-     * Message placeholders are plain text, which cannot carry a translated name.
-     */
-    fun withItem(text: Component, material: Material?, empty: String, token: String = "{item}"): Component = text.replaceText(
-        TextReplacementConfig.builder().matchLiteral(token)
-            .replacement(if (material == null || material.isAir) Component.text(empty) else itemName(material))
-            .build()
     )
 }

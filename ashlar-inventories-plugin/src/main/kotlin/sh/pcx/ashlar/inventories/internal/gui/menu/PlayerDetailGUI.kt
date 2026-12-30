@@ -1,28 +1,23 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.Shade
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
-import sh.pcx.ashlar.inventories.internal.gui.hideDefaultTooltip
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import kotlinx.coroutines.launch
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.SkullMeta
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.*
-import sh.pcx.ashlar.inventories.internal.platform.displayName
-import sh.pcx.ashlar.inventories.internal.platform.lore
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * GUI showing details and inventory snapshots for a player.
@@ -33,7 +28,7 @@ class PlayerDetailGUI(
     private val targetName: String
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-player-title", "player" to targetName),
+    Words.of("gui-player-title", "player" to targetName),
     54
 ) {
 
@@ -53,20 +48,8 @@ class PlayerDetailGUI(
         fillBorder(GUIComponents.filler())
 
         // Player head info
-        val headItem = ItemStack(Material.PLAYER_HEAD)
-        val headMeta = headItem.itemMeta as SkullMeta
-        headMeta.hideDefaultTooltip()
-        headMeta.owningPlayer = Bukkit.getOfflinePlayer(targetUUID)
-        headMeta.displayName(
-            Component.text(targetName)
-                .color(NamedTextColor.GOLD)
-                .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)
-        )
-
         val isOnline = Bukkit.getPlayer(targetUUID) != null
-        headMeta.lore(loreOf(if (isOnline) "gui-player-head-online" else "gui-player-head-offline", "uuid" to targetUUID.toString()))
-        headItem.itemMeta = headMeta
-        setItem(1, 4, GUIItem(headItem))
+        setItem(1, 4, GUIItemBuilder().head(targetUUID).name(targetName, Shade.GOLD).lore(messages.lines(if (isOnline) "gui-player-head-online" else "gui-player-head-offline", "uuid" to targetUUID)).build())
 
         // Show the groups and whether they hold data (read in open)
         val groupService = plugin.serviceManager.groupService
@@ -83,8 +66,8 @@ class PlayerDetailGUI(
             }
 
             val color = when {
-                hasData -> NamedTextColor.GOLD
-                else -> NamedTextColor.GRAY
+                hasData -> Shade.GOLD
+                else -> Shade.GRAY
             }
 
             setItem(slot, GUIItemBuilder()
@@ -93,7 +76,7 @@ class PlayerDetailGUI(
                 .lore(messages.lines(if (hasData) "gui-player-group-data" else "gui-player-group-no-data"))
                 .onClick { event ->
                     if (hasData) {
-                        val player = event.whoClicked as Player
+                        val player = event.player
                         InventoryViewGUI(plugin, targetUUID, targetName, group.name).open(player)
                     }
                 }
@@ -113,7 +96,7 @@ class PlayerDetailGUI(
                 .name(messages.get("gui-player-force-save"))
                 .lore(messages.lines("gui-player-force-save-lore"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     val target = Bukkit.getPlayer(targetUUID)
                     if (target != null) {
                         plugin.scope.launch(plugin.dispatcherFor(target)) {
@@ -132,7 +115,7 @@ class PlayerDetailGUI(
                 .name(messages.get("gui-player-force-load"))
                 .lore(messages.lines("gui-player-force-load-lore"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     val target = Bukkit.getPlayer(targetUUID)
                     if (target != null) {
                         // On the target's own thread (their region on Folia): their world is read here.
@@ -160,7 +143,7 @@ class PlayerDetailGUI(
             .name(messages.get("gui-player-back"))
             .lore(messages.lines("gui-player-back-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 PlayerListGUI(plugin).open(player)
             }
             .build()
@@ -171,20 +154,9 @@ class PlayerDetailGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-player-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        // Fill any remaining empty slots both visually AND in the items map
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
     }
 }

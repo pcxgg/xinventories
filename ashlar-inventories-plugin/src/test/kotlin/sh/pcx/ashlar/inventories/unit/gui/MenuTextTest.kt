@@ -17,10 +17,11 @@ import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
+import sh.pcx.ashlar.inventories.testsupport.texts
+import sh.pcx.ashlar.inventories.testsupport.titleFor
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIManager
 import sh.pcx.ashlar.inventories.internal.gui.menu.BulkOperationsGUI
-import sh.pcx.ashlar.inventories.internal.gui.menu.ConfirmationGUI
 import sh.pcx.ashlar.inventories.internal.gui.menu.ExportToolGUI
 import sh.pcx.ashlar.inventories.internal.gui.menu.GroupListGUI
 import sh.pcx.ashlar.inventories.internal.gui.menu.ImportWizardGUI
@@ -62,13 +63,9 @@ class MenuTextTest {
         MockBukkit.unmock()
     }
 
-    /** Every item name and lore line of [gui]'s inventory, as plain text. */
-    private fun texts(gui: AbstractGUI): List<String> = texts(gui.createInventory(admin))
+    private fun texts(gui: AbstractGUI): List<String> = gui.texts(admin)
 
-    private fun texts(inventory: Inventory): List<String> = inventory.contents.filterNotNull().flatMap { item ->
-        val meta = item.itemMeta ?: return@flatMap emptyList()
-        listOfNotNull(meta.displayName()?.let { plain(it) }) + (meta.lore() ?: emptyList()).map { plain(it) }
-    }
+    private fun title(gui: AbstractGUI): String = gui.titleFor(admin)
 
     /** Opens [gui] (menus that load first fill themselves then) and returns its texts. */
     private fun opened(gui: AbstractGUI): List<String> {
@@ -82,7 +79,7 @@ class MenuTextTest {
     @Test
     fun `main menu`() {
         val gui = MainMenuGUI(plugin)
-        assertEquals("Ashlar Inventories Admin", plain(gui.title))
+        assertEquals("Ashlar Inventories Admin", title(gui))
         val texts = texts(gui)
         assertNoMissing(texts)
         listOf("Manage Groups", "View and edit inventory groups", "Lock Manager", "inventory locks", "Close")
@@ -93,7 +90,7 @@ class MenuTextTest {
     fun `version browser without versions`() {
         coEvery { plugin.serviceManager.versioningService.getVersions(any(), any(), any()) } returns emptyList()
         val gui = VersionBrowserGUI(plugin, UUID.randomUUID(), "Alex")
-        assertEquals("Versions: Alex", plain(gui.title))
+        assertEquals("Versions: Alex", title(gui))
         val texts = opened(gui)
         assertNoMissing(texts)
         listOf("Version History", "Player: Alex", "All groups", "No Versions", "- Manual snapshots", "Showing all groups")
@@ -104,7 +101,7 @@ class MenuTextTest {
     fun `death recovery without deaths`() {
         coEvery { plugin.serviceManager.deathRecoveryService.getDeathRecords(any(), any()) } returns emptyList()
         val gui = DeathRecoveryGUI(plugin, UUID.randomUUID(), "Alex")
-        assertEquals("Deaths: Alex", plain(gui.title))
+        assertEquals("Deaths: Alex", title(gui))
         val texts = opened(gui)
         assertNoMissing(texts)
         listOf("Death Recovery", "No Deaths Recorded", "No deaths recorded", "Total deaths: 0")
@@ -129,17 +126,39 @@ class MenuTextTest {
         val stamp = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
             .withZone(java.time.ZoneId.systemDefault()).format(taken)
 
-        assertEquals("Version: $stamp", plain(sh.pcx.ashlar.inventories.internal.gui.menu.VersionPreviewGUI(plugin, uuid, "Alex", version).title))
-        assertEquals("Death: $stamp", plain(sh.pcx.ashlar.inventories.internal.gui.menu.DeathPreviewGUI(plugin, uuid, "Alex", death).title))
+        assertEquals("Version: $stamp", title(sh.pcx.ashlar.inventories.internal.gui.menu.VersionPreviewGUI(plugin, uuid, "Alex", version)))
+        assertEquals("Death: $stamp", title(sh.pcx.ashlar.inventories.internal.gui.menu.DeathPreviewGUI(plugin, uuid, "Alex", death)))
     }
 
     @Test
-    fun `confirmation dialog`() {
-        val gui = ConfirmationGUI(plugin, messages.get("gui-versions-delete-title"),
-            messages.get("gui-versions-delete-line1", "time" to "5 minutes ago"), messages.get("gui-versions-delete-line2"), {}, {})
-        assertEquals("Delete Version?", plain(gui.title))
-        assertEquals(listOf("Confirm", "Click to confirm", "Confirmation Required", "Delete version from 5 minutes ago",
-            "This action cannot be undone!", "Cancel", "Click to cancel"), texts(gui).filter { it.isNotBlank() })
+    fun `deleting a version asks first`() {
+        val uuid = UUID.randomUUID()
+        val data = sh.pcx.ashlar.inventories.internal.model.PlayerData(uuid, "Alex", "survival", org.bukkit.GameMode.SURVIVAL)
+        coEvery { plugin.serviceManager.versioningService.getVersions(any(), any(), any()) } returns listOf(
+            sh.pcx.ashlar.inventories.internal.model.InventoryVersion("v", uuid, "survival", org.bukkit.GameMode.SURVIVAL,
+                java.time.Instant.now().minusSeconds(300), sh.pcx.ashlar.inventories.internal.model.VersionTrigger.MANUAL, data)
+        )
+        val asked = io.mockk.slot<GUIManager.Question>()
+        val answer = io.mockk.slot<(Boolean) -> Unit>()
+        val manager = plugin.guiManager
+        every { manager.confirm(admin, capture(asked), capture(answer)) } returns Unit
+        val gui = VersionBrowserGUI(plugin, uuid, "Alex")
+        gui.open(admin)
+        val slot = gui.draw(admin).buttons.first { it in 9..44 }
+
+        gui.press(admin, slot, sh.pcx.mortar.menus.SlotClick.SHIFT_RIGHT)
+
+        val words = sh.pcx.ashlar.inventories.internal.gui.MenuMessages(messages)
+        assertEquals("Delete Version?", words.plain(asked.captured.title))
+        assertEquals("Delete version from 5 minutes ago\nThis action cannot be undone!", words.plain(asked.captured.body))
+        val versioning = plugin.serviceManager.versioningService
+        val storageThreads = sh.pcx.ashlar.inventories.internal.util.AsyncStorageDispatcher(1)
+        every { plugin.storageDispatcher } returns storageThreads
+        answer.captured(false)
+        io.mockk.coVerify(exactly = 0) { versioning.deleteVersion(any()) }
+        answer.captured(true)
+        io.mockk.coVerify(timeout = 3000, exactly = 1) { versioning.deleteVersion("v") }
+        storageThreads.shutdown()
     }
 
     /** Menus that open without arguments: each shows a title and items from the message files, none missing. */
@@ -157,7 +176,7 @@ class MenuTextTest {
         )
         for ((make, title) in menus) {
             val gui = make()
-            assertEquals(title, plain(gui.title))
+            assertEquals(title, title(gui))
             val texts = opened(gui)
             assertNoMissing(texts)
             assertTrue(texts.isNotEmpty(), "$title shows no text")

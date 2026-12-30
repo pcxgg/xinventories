@@ -31,6 +31,8 @@ data class ConfiscatedItem(
     companion object {
         /**
          * Creates a ConfiscatedItem from an ItemStack.
+         *
+         * @throws IllegalStateException when the item cannot be written: it must then not be taken
          */
         fun fromItemStack(
             playerUuid: UUID,
@@ -39,7 +41,7 @@ data class ConfiscatedItem(
             groupName: String,
             worldName: String?
         ): ConfiscatedItem {
-            val itemData = sh.pcx.ashlar.inventories.internal.util.InventorySerializer.serializeItemStack(item)
+            val itemData = sh.pcx.ashlar.inventories.internal.util.InventorySerializer.serializeItemStack(item, strict = true)
             val displayName = item.itemMeta?.displayName()?.let {
                 net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(it)
             } ?: item.type.name.lowercase().replace("_", " ")

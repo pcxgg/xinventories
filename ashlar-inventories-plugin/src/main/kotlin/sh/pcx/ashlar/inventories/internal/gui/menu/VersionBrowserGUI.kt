@@ -1,23 +1,18 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.mortar.menus.SlotClick
 import sh.pcx.ashlar.inventories.internal.util.HistoryText
 import kotlinx.coroutines.launch
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.event.inventory.ClickType
-import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.util.Labels
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
-import sh.pcx.ashlar.inventories.internal.gui.hideDefaultTooltip
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import sh.pcx.ashlar.inventories.internal.model.InventoryVersion
 import sh.pcx.ashlar.inventories.internal.model.VersionTrigger
@@ -25,9 +20,6 @@ import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.*
-import sh.pcx.ashlar.inventories.internal.platform.displayName
-import sh.pcx.ashlar.inventories.internal.platform.lore
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * GUI for browsing and restoring inventory versions.
@@ -41,7 +33,7 @@ class VersionBrowserGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-versions-title", "player" to targetName),
+    Words.of("gui-versions-title", "player" to targetName),
     54
 ) {
 
@@ -72,7 +64,7 @@ class VersionBrowserGUI(
             .name(messages.get("gui-versions-version-history"))
             .lore(messages.lines("gui-versions-version-history-lore", "player" to targetName))
             .lore(if (groupFilter != null) messages.lines("gui-versions-filter-group", "group" to groupFilter) else messages.lines("gui-versions-filter-all"))
-            .lore(messages.lines("gui-versions-version-history-lore-2", "versions" to versions.size.toString()))
+            .lore(messages.lines("gui-versions-version-history-lore-2", "versions" to versions.size))
             .build()
         )
 
@@ -118,9 +110,9 @@ class VersionBrowserGUI(
             setItem(48, GUIItemBuilder()
                 .material(Material.ARROW)
                 .name(messages.get("gui-versions-previous-page"))
-                .lore(messages.lines("gui-versions-previous-page-lore", "page" to page.toString()))
+                .lore(messages.lines("gui-versions-previous-page-lore", "page" to page))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     VersionBrowserGUI(plugin, targetUUID, targetName, groupFilter, page - 1).open(player)
                 }
                 .build()
@@ -129,8 +121,8 @@ class VersionBrowserGUI(
 
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name(messages.get("gui-versions-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
-            .lore(messages.lines("gui-versions-page-lore", "versions" to versions.size.toString()))
+            .name(messages.get("gui-versions-page", "page" to (page + 1), "pages" to (maxPage + 1)))
+            .lore(messages.lines("gui-versions-page-lore", "versions" to versions.size))
             .build()
         )
 
@@ -138,9 +130,9 @@ class VersionBrowserGUI(
             setItem(50, GUIItemBuilder()
                 .material(Material.ARROW)
                 .name(messages.get("gui-versions-next-page"))
-                .lore(messages.lines("gui-versions-next-page-lore", "page" to (page + 2).toString()))
+                .lore(messages.lines("gui-versions-next-page-lore", "page" to (page + 2)))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     VersionBrowserGUI(plugin, targetUUID, targetName, groupFilter, page + 1).open(player)
                 }
                 .build()
@@ -157,54 +149,45 @@ class VersionBrowserGUI(
             VersionTrigger.SCHEDULED -> Material.CLOCK
         }
 
-        val item = ItemStack(material)
-        val meta = item.itemMeta!!.hideDefaultTooltip()
-
-        meta.displayName(nameOf("gui-versions-entry", "number" to displayNumber.toString()))
-
-        val lore = mutableListOf<Component>()
-        lore += loreOf("gui-versions-entry-time",
-            "time" to dateTime(version.timestamp), "relative" to HistoryText.age(messages, null, version.timestamp))
-        lore += Component.text()
-            .append(messages.get("gui-versions-entry-trigger"))
-            .append(formatTrigger(version.trigger))
-            .build()
-            .decoration(TextDecoration.ITALIC, false)
-        lore += loreOf("gui-versions-entry-group", "group" to version.group)
+        val lore = mutableListOf<Words>()
+        lore += messages.lines("gui-versions-entry-time",
+            "time" to dateTime(version.timestamp), "relative" to messages.age(version.timestamp))
+        lore += messages.get("gui-versions-entry-trigger") + triggerWords(version.trigger)
+        lore += messages.lines("gui-versions-entry-group", "group" to version.group)
         version.gameMode?.let { gm ->
-            lore += loreOf("gui-versions-entry-gamemode", "gamemode" to Labels.gameMode(messages, gm))
+            lore += messages.lines("gui-versions-entry-gamemode", "gamemode" to Labels.gameMode(messages, gm))
         }
-        lore += loreOf("gui-versions-entry-contents", "contents" to HistoryText.contents(messages, null, version.data))
+        lore += messages.lines("gui-versions-entry-contents", "contents" to messages.contents(version.data))
 
         // Metadata
         if (version.metadata.isNotEmpty()) {
-            lore.add(Component.empty())
+            lore.add(Words.none)
             version.metadata["world"]?.let { world ->
-                lore += loreOf("gui-versions-entry-world", "world" to world)
+                lore += messages.lines("gui-versions-entry-world", "world" to world)
             }
             version.metadata["reason"]?.let { reason ->
-                lore += loreOf("gui-versions-entry-reason", "reason" to reason)
+                lore += messages.lines("gui-versions-entry-reason", "reason" to reason)
             }
         }
 
-        lore += loreOf("gui-versions-entry-actions")
+        lore += messages.lines("gui-versions-entry-actions")
 
-        meta.lore(lore)
-        item.itemMeta = meta
-
-        return GUIItem(item) { event ->
-            val player = event.whoClicked as Player
+        return GUIItemBuilder(material)
+            .name(messages.get("gui-versions-entry", "number" to displayNumber))
+            .lore(*lore.toTypedArray())
+            .build().onClick { event ->
+            val player = event.player
 
             when (event.click) {
-                ClickType.LEFT -> {
+                SlotClick.LEFT -> {
                     // Preview version
                     VersionPreviewGUI(plugin, targetUUID, targetName, version).open(player)
                 }
-                ClickType.RIGHT -> {
+                SlotClick.RIGHT -> {
                     // Restore version - show confirmation
                     showRestoreConfirmation(player, version)
                 }
-                ClickType.SHIFT_RIGHT -> {
+                SlotClick.SHIFT_RIGHT -> {
                     // Delete version - show confirmation
                     showDeleteConfirmation(player, version)
                 }
@@ -212,16 +195,6 @@ class VersionBrowserGUI(
                     // Ignore other click types
                 }
             }
-        }
-    }
-
-    private fun formatTrigger(trigger: VersionTrigger): Component {
-        return when (trigger) {
-            VersionTrigger.WORLD_CHANGE -> messages.get("gui-versions-trigger-world-change")
-            VersionTrigger.DISCONNECT -> messages.get("gui-versions-trigger-disconnect")
-            VersionTrigger.MANUAL -> messages.get("gui-versions-trigger-manual")
-            VersionTrigger.DEATH -> messages.get("gui-versions-trigger-death")
-            VersionTrigger.SCHEDULED -> messages.get("gui-versions-trigger-scheduled")
         }
     }
 
@@ -233,18 +206,13 @@ class VersionBrowserGUI(
             return
         }
 
-        ConfirmationGUI(
-            plugin,
-            messages.get("gui-versions-restore-title"),
-            messages.get("gui-versions-restore-line1", "time" to HistoryText.age(messages, null, version.timestamp)),
-            messages.get("gui-versions-restore-line2"),
-            onConfirm = {
-                restoreVersion(player, version, targetPlayer)
-            },
-            onCancel = {
-                VersionBrowserGUI(plugin, targetUUID, targetName, groupFilter, page).open(player)
-            }
-        ).open(player)
+        confirm(
+            player, "version-restore", messages.get("gui-versions-restore-title"),
+            messages.get("gui-versions-restore-line1", "time" to messages.age(version.timestamp)).below(messages.get("gui-versions-restore-line2")),
+            no = { VersionBrowserGUI(plugin, targetUUID, targetName, groupFilter, page).open(player) }
+        ) {
+            restoreVersion(player, version, targetPlayer)
+        }
     }
 
     private fun restoreVersion(admin: Player, version: InventoryVersion, targetPlayer: Player) {
@@ -258,7 +226,7 @@ class VersionBrowserGUI(
 
                 kotlinx.coroutines.withContext(plugin.dispatcherFor(admin)) {
                     if (result.isSuccess) {
-                        messages.sendRaw(admin, "gui-versions-restored", "time" to HistoryText.age(messages, admin, version.timestamp))
+                        messages.sendRaw(admin, "gui-versions-restored", "time" to messages.age(version.timestamp))
                         messages.sendRaw(targetPlayer, "gui-versions-restored-target", "admin" to admin.name)
 
                         // Log to audit
@@ -287,18 +255,13 @@ class VersionBrowserGUI(
     }
 
     private fun showDeleteConfirmation(player: Player, version: InventoryVersion) {
-        ConfirmationGUI(
-            plugin,
-            messages.get("gui-versions-delete-title"),
-            messages.get("gui-versions-delete-line1", "time" to HistoryText.age(messages, null, version.timestamp)),
-            messages.get("gui-versions-delete-line2"),
-            onConfirm = {
-                deleteVersion(player, version)
-            },
-            onCancel = {
-                VersionBrowserGUI(plugin, targetUUID, targetName, groupFilter, page).open(player)
-            }
-        ).open(player)
+        confirm(
+            player, "version-delete", messages.get("gui-versions-delete-title"),
+            messages.get("gui-versions-delete-line1", "time" to messages.age(version.timestamp)).below(messages.get("gui-versions-delete-line2")),
+            no = { VersionBrowserGUI(plugin, targetUUID, targetName, groupFilter, page).open(player) }
+        ) {
+            deleteVersion(player, version)
+        }
     }
 
     private fun deleteVersion(admin: Player, version: InventoryVersion) {
@@ -333,7 +296,7 @@ class VersionBrowserGUI(
             .name(messages.get("gui-versions-back"))
             .lore(messages.lines("gui-versions-back-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 PlayerDetailGUI(plugin, targetUUID, targetName).open(player)
             }
             .build()
@@ -346,7 +309,7 @@ class VersionBrowserGUI(
             .lore(if (groupFilter != null) messages.lines("gui-versions-filter-current", "group" to groupFilter) else messages.lines("gui-versions-filter-showing-all"))
             .lore(messages.lines("gui-versions-filter-by-group-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 // Toggle between showing all and filtering by current world's group
                 val newFilter = if (groupFilter == null) {
                     plugin.serviceManager.groupService.getGroupForWorld(player.world).name
@@ -366,7 +329,7 @@ class VersionBrowserGUI(
                 .name(messages.get("gui-versions-create-snapshot"))
                 .lore(messages.lines("gui-versions-create-snapshot-lore"))
                 .onClick { event ->
-                    val admin = event.whoClicked as Player
+                    val admin = event.player
                     val target = Bukkit.getPlayer(targetUUID)
                     if (target != null) {
                         createManualSnapshot(admin, target)
@@ -383,7 +346,7 @@ class VersionBrowserGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-versions-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
@@ -417,16 +380,6 @@ class VersionBrowserGUI(
             }
         }
     }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
-    }
 }
 
 /**
@@ -439,7 +392,7 @@ class VersionPreviewGUI(
     private val version: InventoryVersion
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-versions-preview-title", "time" to HistoryText.stamp(plugin.serviceManager.messageService, version.timestamp)),
+    Words.of("gui-versions-preview-title", "time" to Words.stamp(version.timestamp)),
     54
 ) {
 
@@ -464,51 +417,12 @@ class VersionPreviewGUI(
         val data = version.data
 
         // Display inventory contents
-        // Main inventory (slots 0-35)
-        for (i in 0..35) {
-            val versionItem = data.mainInventory[i]
-            val currentItem = currentData?.mainInventory?.get(i)
-            val isDifferent = !itemsMatch(versionItem, currentItem)
-
-            if (versionItem != null && versionItem.type != Material.AIR) {
-                setItem(i, createPreviewItem(versionItem, isDifferent, currentItem))
-            } else if (isDifferent && currentItem != null) {
-                // Item was added since this version (show as removed in preview)
-                setItem(i, createRemovedIndicator(currentItem))
-            }
-        }
-
-        // Armor slots
-        val armorSlots = listOf(39, 38, 37, 36)
-        for ((index, armorSlot) in armorSlots.withIndex()) {
-            val versionItem = data.armorInventory[3 - index]
-            val currentItem = currentData?.armorInventory?.get(3 - index)
-            val isDifferent = !itemsMatch(versionItem, currentItem)
-
-            if (versionItem != null && versionItem.type != Material.AIR) {
-                setItem(armorSlot, createPreviewItem(versionItem, isDifferent, currentItem))
-            } else {
-                val placeholder = when (index) {
-                    0 -> createArmorPlaceholder(nameOf("gui-empty-helmet"), Material.LEATHER_HELMET)
-                    1 -> createArmorPlaceholder(nameOf("gui-empty-chestplate"), Material.LEATHER_CHESTPLATE)
-                    2 -> createArmorPlaceholder(nameOf("gui-empty-leggings"), Material.LEATHER_LEGGINGS)
-                    3 -> createArmorPlaceholder(nameOf("gui-empty-boots"), Material.LEATHER_BOOTS)
-                    else -> GUIComponents.filler()
-                }
-                setItem(armorSlot, placeholder)
-            }
-        }
-
-        // Offhand
-        val versionOffhand = data.offhand
-        val currentOffhand = currentData?.offhand
-        val offhandDifferent = !itemsMatch(versionOffhand, currentOffhand)
-
-        if (versionOffhand != null && versionOffhand.type != Material.AIR) {
-            setItem(40, createPreviewItem(versionOffhand, offhandDifferent, currentOffhand))
-        } else {
-            setItem(40, createArmorPlaceholder(nameOf("gui-empty-offhand"), Material.SHIELD))
-        }
+        setStoredItems(
+            data,
+            // Item was added since this version
+            gone = { stored -> stored.of(currentData)?.let(::createRemovedIndicator) },
+            shown = { item, stored -> createPreviewItem(item, stored.of(currentData)) }
+        )
 
         // Info panel
         setupInfoPanel()
@@ -520,58 +434,18 @@ class VersionPreviewGUI(
         return item1.type == item2.type && item1.amount == item2.amount
     }
 
-    private fun createPreviewItem(item: ItemStack, isDifferent: Boolean, currentItem: ItemStack?): GUIItem {
-        val displayItem = item.clone()
-        val meta = displayItem.itemMeta!!
+    private fun createPreviewItem(item: ItemStack, currentItem: ItemStack?): GUIItem = GUIItem(item, when {
+        itemsMatch(item, currentItem) -> messages.lines("gui-versions-unchanged")
+        currentItem == null -> messages.lines("gui-versions-changed").below(messages.lines("gui-versions-currently-empty"))
+        else -> messages.lines("gui-versions-changed").below(
+            messages.lines("gui-versions-currently", "amount" to currentItem.amount).withItem(currentItem.type)
+        )
+    })
 
-        val existingLore = meta.lore()?.toMutableList() ?: mutableListOf()
-        if (existingLore.isNotEmpty()) existingLore.add(Component.empty())
-
-        if (isDifferent) {
-            existingLore += loreOf("gui-versions-changed")
-            if (currentItem == null || currentItem.type == Material.AIR) {
-                existingLore += loreOf("gui-versions-currently-empty")
-            } else {
-                existingLore += loreOf("gui-versions-currently", "amount" to currentItem.amount.toString())
-                    .map { Labels.withItem(it, currentItem.type, "") }
-            }
-        } else {
-            existingLore += loreOf("gui-versions-unchanged")
-        }
-
-        meta.lore(existingLore)
-        displayItem.itemMeta = meta
-
-        return GUIItem(displayItem)
-    }
-
-    private fun createRemovedIndicator(currentItem: ItemStack): GUIItem {
-        val item = ItemStack(Material.RED_STAINED_GLASS_PANE)
-        val meta = item.itemMeta!!.hideDefaultTooltip()
-        meta.displayName(nameOf("gui-versions-added-since"))
-        meta.lore(loreOf("gui-versions-added-since-lore", "amount" to currentItem.amount.toString())
-            .map { Labels.withItem(it, currentItem.type, "") })
-        item.itemMeta = meta
-        return GUIItem(item)
-    }
-
-    private fun createArmorPlaceholder(name: Component, material: Material): GUIItem {
-        val item = ItemStack(material)
-        val meta = item.itemMeta!!.hideDefaultTooltip()
-        meta.displayName(name)
-        item.itemMeta = meta
-        return GUIItem(item)
-    }
-
-    private fun triggerName(trigger: VersionTrigger): String = PlainTextComponentSerializer.plainText().serialize(
-        when (trigger) {
-            VersionTrigger.WORLD_CHANGE -> messages.get("gui-versions-trigger-world-change")
-            VersionTrigger.DISCONNECT -> messages.get("gui-versions-trigger-disconnect")
-            VersionTrigger.MANUAL -> messages.get("gui-versions-trigger-manual")
-            VersionTrigger.DEATH -> messages.get("gui-versions-trigger-death")
-            VersionTrigger.SCHEDULED -> messages.get("gui-versions-trigger-scheduled")
-        }
-    )
+    private fun createRemovedIndicator(currentItem: ItemStack): GUIItem = GUIItemBuilder(Material.RED_STAINED_GLASS_PANE)
+        .name(messages.get("gui-versions-added-since"))
+        .lore(messages.lines("gui-versions-added-since-lore", "amount" to currentItem.amount).withItem(currentItem.type))
+        .build()
 
     private fun setupInfoPanel() {
         // Fill bottom row
@@ -583,7 +457,7 @@ class VersionPreviewGUI(
         setItem(45, GUIItemBuilder()
             .material(Material.CLOCK)
             .name(messages.get("gui-versions-version-info"))
-            .lore(messages.lines("gui-versions-version-info-lore", "time" to dateTime(version.timestamp), "trigger" to triggerName(version.trigger), "group" to version.group))
+            .lore(messages.lines("gui-versions-version-info-lore", "time" to dateTime(version.timestamp), "trigger" to triggerWords(version.trigger), "group" to version.group))
             .build()
         )
 
@@ -592,7 +466,7 @@ class VersionPreviewGUI(
         setItem(46, GUIItemBuilder()
             .material(Material.EXPERIENCE_BOTTLE)
             .name(messages.get("gui-versions-player-stats"))
-            .lore(messages.lines("gui-versions-player-stats-lore", "level" to data.level.toString(), "health" to String.format("%.1f", data.health), "max_health" to String.format("%.1f", data.maxHealth), "food" to data.foodLevel.toString()))
+            .lore(messages.lines("gui-versions-player-stats-lore", "level" to data.level, "health" to String.format("%.1f", data.health), "max_health" to String.format("%.1f", data.maxHealth), "food" to data.foodLevel))
             .build()
         )
 
@@ -610,7 +484,7 @@ class VersionPreviewGUI(
             .name(messages.get("gui-versions-back-to-versions"))
             .lore(messages.lines("gui-versions-back-to-versions-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 VersionBrowserGUI(plugin, targetUUID, targetName).open(player)
             }
             .build()
@@ -624,7 +498,7 @@ class VersionPreviewGUI(
                 .name(messages.get("gui-versions-restore-this-version"))
                 .lore(messages.lines("gui-versions-restore-this-version-lore"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     // Navigate back to browser which handles restoration
                     messages.sendRaw(player, "gui-versions-preview-restore-hint")
                     VersionBrowserGUI(plugin, targetUUID, targetName).open(player)
@@ -638,19 +512,19 @@ class VersionPreviewGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-versions-close-2"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
     }
 
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler(Material.LIGHT_GRAY_STAINED_GLASS_PANE)
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
-    }
+    override val emptySlots: Material? = Material.LIGHT_GRAY_STAINED_GLASS_PANE
 }
+
+private fun triggerWords(trigger: VersionTrigger): Words = Words.of(when (trigger) {
+    VersionTrigger.WORLD_CHANGE -> "gui-versions-trigger-world-change"
+    VersionTrigger.DISCONNECT -> "gui-versions-trigger-disconnect"
+    VersionTrigger.MANUAL -> "gui-versions-trigger-manual"
+    VersionTrigger.DEATH -> "gui-versions-trigger-death"
+    VersionTrigger.SCHEDULED -> "gui-versions-trigger-scheduled"
+})

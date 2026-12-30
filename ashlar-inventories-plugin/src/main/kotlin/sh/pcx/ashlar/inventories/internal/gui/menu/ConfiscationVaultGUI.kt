@@ -1,25 +1,17 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 import sh.pcx.ashlar.inventories.PluginContext
+import sh.pcx.ashlar.inventories.internal.command.subcommand.reportClaim
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
+import sh.pcx.ashlar.inventories.internal.gui.Words
 import sh.pcx.ashlar.inventories.internal.model.ConfiscatedItem
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.UUID
-import sh.pcx.ashlar.inventories.internal.platform.lore
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * GUI for viewing and claiming confiscated items from the player vault.
@@ -33,16 +25,19 @@ class ConfiscationVaultGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    if (isAdmin) plugin.serviceManager.messageService.get("gui-vault-title-admin", "player" to targetName)
-    else plugin.serviceManager.messageService.get("gui-vault-title"),
+    if (isAdmin) Words.of("gui-vault-title-admin", "player" to targetName) else Words.of("gui-vault-title"),
     54
 ) {
+
+    override val emptySlots = Material.LIGHT_GRAY_STAINED_GLASS_PANE
 
     private val itemsPerPage = 36
     private var confiscatedItems: List<ConfiscatedItem> = emptyList()
 
     // Read before the menu opens, without blocking the server thread (see openAfterLoading).
     override fun open(player: Player) = openAfterLoading(player) {
+        // What a killed server left half done is finished first: the menu shows only what is really there.
+        plugin.plugin.server.getPlayer(targetUuid)?.let { plugin.serviceManager.restrictionService.settleConfiscations(it) }
         confiscatedItems = offThread {
             plugin.serviceManager.restrictionService.getConfiscatedItems(targetUuid)
         }
@@ -66,26 +61,7 @@ class ConfiscationVaultGUI(
                 .material(Material.HOPPER)
                 .name(messages.get("gui-vault-claim-all-items"))
                 .lore(messages.lines("gui-vault-claim-all-items-lore", "count" to confiscatedItems.size.toString()))
-                .onClick { event ->
-                    val player = event.whoClicked as Player
-                    if (!isAdmin && player.uniqueId != targetUuid) {
-                        messages.sendRaw(player, "gui-vault-own-only")
-                        return@onClick
-                    }
-                    val targetPlayer = if (isAdmin) plugin.plugin.server.getPlayer(targetUuid) else player
-                    if (targetPlayer == null) {
-                        messages.sendRaw(player, "gui-vault-target-offline")
-                        return@onClick
-                    }
-
-                    plugin.scope.launch(plugin.dispatcherFor(player)) {
-                        val claimed = offThread { plugin.serviceManager.restrictionService.claimAllConfiscatedItems(targetPlayer) }
-                        withContext(plugin.dispatcherFor(player)) {
-                            messages.sendRaw(player, "gui-vault-claimed-all", "count" to claimed.toString())
-                            ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, 0).open(player)
-                        }
-                    }
-                }
+                .onClick { claim(it.player, null) }
                 .build()
             )
         }
@@ -110,7 +86,7 @@ class ConfiscationVaultGUI(
                 .name(messages.get("gui-vault-previous-page"))
                 .lore(messages.lines("gui-vault-previous-page-lore", "page" to page.toString()))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, page - 1).open(player)
                 }
                 .build()
@@ -132,7 +108,7 @@ class ConfiscationVaultGUI(
                 .name(messages.get("gui-vault-next-page"))
                 .lore(messages.lines("gui-vault-next-page-lore", "page" to (page + 2).toString()))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, page + 1).open(player)
                 }
                 .build()
@@ -144,7 +120,7 @@ class ConfiscationVaultGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-vault-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
@@ -174,64 +150,37 @@ class ConfiscationVaultGUI(
         // Try to create a display item from the stored data
         val displayItem = confiscatedItem.toItemStack()?.clone() ?: ItemStack(Material.BARRIER)
 
-        val meta = displayItem.itemMeta!!
-        val existingLore = meta.lore() ?: mutableListOf()
-        val newLore = mutableListOf<Component>()
+        var notes = messages.lines("gui-vault-item-info", "reason" to reasonText(confiscatedItem.reason), "group" to confiscatedItem.groupName)
+        confiscatedItem.worldName?.let { notes = notes.below(messages.lines("gui-vault-item-world", "world" to it)) }
+        notes = notes.below(messages.lines("gui-vault-item-date", "date" to dateTime(confiscatedItem.confiscatedAt)))
+        if (isAdmin) notes = notes.below(messages.lines("gui-vault-item-delete"))
 
-        // Add separator if there's existing lore
-        if (existingLore.isNotEmpty()) {
-            newLore.addAll(existingLore)
-            newLore.add(Component.empty())
+        return GUIItem(displayItem, notes) { event ->
+            if (event.isRightClick && isAdmin) delete(event.player, confiscatedItem) else claim(event.player, confiscatedItem.id)
         }
+    }
 
-        // Add confiscation info
-        newLore += loreOf("gui-vault-item-info", "reason" to reasonText(confiscatedItem.reason), "group" to confiscatedItem.groupName)
-        confiscatedItem.worldName?.let {
-            newLore += loreOf("gui-vault-item-world", "world" to it)
+    private fun delete(player: Player, item: ConfiscatedItem) = launchFor(player) {
+        offThread { plugin.serviceManager.restrictionService.deleteConfiscatedItem(item.id) }
+        messages.sendRaw(player, "gui-vault-deleted")
+        ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, page).open(player)
+    }
+
+    /** Claims item [id], or everything when null, for the vault's owner. */
+    private fun claim(player: Player, id: Long?) {
+        if (!isAdmin && player.uniqueId != targetUuid) {
+            messages.sendRaw(player, "gui-vault-own-only")
+            return
         }
-        newLore += loreOf("gui-vault-item-date", "date" to dateTime(confiscatedItem.confiscatedAt))
-        if (isAdmin) {
-            newLore += loreOf("gui-vault-item-delete")
+        val owner = if (isAdmin) plugin.plugin.server.getPlayer(targetUuid) else player
+        if (owner == null) {
+            messages.sendRaw(player, "gui-vault-target-offline")
+            return
         }
-
-        meta.lore(newLore)
-        displayItem.itemMeta = meta
-
-        return GUIItem(displayItem) { event ->
-            val player = event.whoClicked as Player
-
-            if (event.isRightClick && isAdmin) {
-                // Delete the item
-                plugin.scope.launch(plugin.dispatcherFor(player)) {
-                    offThread { plugin.serviceManager.restrictionService.deleteConfiscatedItem(confiscatedItem.id) }
-                    messages.sendRaw(player, "gui-vault-deleted")
-                    ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, page).open(player)
-                }
-            } else {
-                // Claim the item
-                if (!isAdmin && player.uniqueId != targetUuid) {
-                    messages.sendRaw(player, "gui-vault-own-only")
-                    return@GUIItem
-                }
-
-                val targetPlayer = if (isAdmin) plugin.plugin.server.getPlayer(targetUuid) else player
-                if (targetPlayer == null) {
-                    messages.sendRaw(player, "gui-vault-target-offline")
-                    return@GUIItem
-                }
-
-                plugin.scope.launch(plugin.dispatcherFor(player)) {
-                    val claimed = offThread { plugin.serviceManager.restrictionService.claimConfiscatedItem(targetPlayer, confiscatedItem.id) }
-                    withContext(plugin.dispatcherFor(player)) {
-                        if (claimed != null) {
-                            messages.sendRaw(player, "gui-vault-claimed", "item" to claimed.itemType, "amount" to claimed.amount.toString())
-                        } else {
-                            messages.sendRaw(player, "gui-vault-claim-failed")
-                        }
-                        ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, page).open(player)
-                    }
-                }
-            }
+        launchFor(player) {
+            val claim = plugin.serviceManager.restrictionService.claimConfiscated(owner, id)
+            reportClaim(plugin.serviceManager.messageService, player, owner, claim)
+            ConfiscationVaultGUI(plugin, targetUuid, targetName, isAdmin, if (id == null) 0 else page).open(player)
         }
     }
 
@@ -239,24 +188,13 @@ class ConfiscationVaultGUI(
      * The reason a confiscation was stored with, in the configured language: an item taken for a
      * restriction ("Restricted item: <pattern>", how the record is stored) by its message.
      */
-    private fun reasonText(reason: String?): String {
+    private fun reasonText(reason: String?): Words {
         val pattern = reason?.removePrefix(RESTRICTED_REASON)?.takeIf { it != reason }
-            ?: return reason ?: messages.getRaw("error-unknown")
+            ?: return reason?.let(Words::plain) ?: messages.get("error-unknown")
         // The item shows its own name: an exact material pattern ("ENDER_PEARL") says nothing more,
         // and a material's code name is not for players. A wildcard or enchantment pattern is shown.
         val exact = Material.matchMaterial(pattern)?.name == pattern
-        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
-            .serialize(if (exact) messages.get("gui-vault-reason-restricted-item") else messages.get("gui-vault-reason-restricted", "pattern" to pattern))
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler(Material.LIGHT_GRAY_STAINED_GLASS_PANE)
-        for (i in 0 until 36) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
+        return if (exact) messages.get("gui-vault-reason-restricted-item") else messages.get("gui-vault-reason-restricted", "pattern" to pattern)
     }
 
     private companion object {

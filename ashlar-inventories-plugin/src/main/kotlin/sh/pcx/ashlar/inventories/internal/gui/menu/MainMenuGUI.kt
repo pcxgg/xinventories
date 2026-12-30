@@ -1,24 +1,20 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.inventory.Inventory
-import sh.pcx.ashlar.inventories.internal.platform.lore
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * Main admin menu for Ashlar Inventories.
  */
 class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-main-title"),
+    Words.of("gui-main-title"),
     54
 ) {
 
@@ -38,7 +34,7 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
             .name(messages.get("gui-main-manage-groups"))
             .lore(messages.lines("gui-main-manage-groups-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 GroupListGUI(plugin).open(player)
             }
             .build()
@@ -50,7 +46,7 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
             .name(messages.get("gui-main-manage-worlds"))
             .lore(messages.lines("gui-main-manage-worlds-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 WorldManagerGUI(plugin).open(player)
             }
             .build()
@@ -62,7 +58,7 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
             .name(messages.get("gui-main-player-management"))
             .lore(messages.lines("gui-main-player-management-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 PlayerListGUI(plugin).open(player)
             }
             .build()
@@ -74,7 +70,7 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
             .name(messages.get("gui-main-storage-info"))
             .lore(messages.lines("gui-main-storage-info-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 showStorageInfo(player)
             }
             .build()
@@ -88,7 +84,7 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
             .name(messages.get("gui-main-template-manager"))
             .lore(messages.lines("gui-main-template-manager-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 TemplateManagerGUI(plugin).open(player)
             }
             .build()
@@ -100,7 +96,7 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
             .name(messages.get("gui-main-group-browser"))
             .lore(messages.lines("gui-main-group-browser-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 GroupBrowserGUI(plugin).open(player)
             }
             .build()
@@ -112,7 +108,7 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
             .name(messages.get("gui-main-bulk-operations"))
             .lore(messages.lines("gui-main-bulk-operations-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 BulkOperationsGUI(plugin).open(player)
             }
             .build()
@@ -124,7 +120,7 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
             .name(messages.get("gui-main-inventory-search"))
             .lore(messages.lines("gui-main-inventory-search-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 InventorySearchGUI(plugin).open(player)
             }
             .build()
@@ -164,14 +160,14 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
         )
 
         // Close button
-        setItem(5, 4, GUIComponents.closeButton(messages))
+        setItem(5, 4, GUIComponents.closeButton())
     }
 
     /** A button that opens the menu [open] builds for a viewer with [permission]. */
     private fun toolButton(
         material: Material,
-        name: Component,
-        description: List<Component>,
+        name: Words,
+        description: Words,
         permission: String,
         open: () -> AbstractGUI
     ): GUIItem {
@@ -179,11 +175,11 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
             .lore(description)
             .lore(messages.lines("gui-main-tool-click"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 if (player.hasPermission(permission)) {
                     open().open(player)
                 } else {
-                    messages.sendRaw(player, "gui-main-no-permission", "menu" to PlainTextComponentSerializer.plainText().serialize(name))
+                    messages.sendRaw(player, "gui-main-no-permission", "menu" to name)
                 }
             }
             .build()
@@ -195,19 +191,8 @@ class MainMenuGUI(plugin: PluginContext) : AbstractGUI(
         val cacheStats = storageService.getCacheStats()
 
         messages.sendRaw(player, "gui-main-storage-info-chat",
-            "type" to config.storage.type.toString(),
-            "size" to cacheStats.size.toString(), "max" to cacheStats.maxSize.toString(),
+            "type" to config.storage.type,
+            "size" to cacheStats.size, "max" to cacheStats.maxSize,
             "rate" to String.format("%.1f", cacheStats.hitRate * 100))
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        // Fill any remaining empty slots both visually AND in the items map
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
     }
 }

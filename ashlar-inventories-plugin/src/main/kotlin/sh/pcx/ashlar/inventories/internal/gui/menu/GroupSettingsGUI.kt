@@ -1,18 +1,15 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.Shade
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.inventory.Inventory
-import sh.pcx.ashlar.inventories.internal.platform.lore
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * GUI for editing group settings.
@@ -22,7 +19,7 @@ class GroupSettingsGUI(
     private val groupName: String
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-settings-title", "group" to groupName),
+    Words.of("gui-settings-title", "group" to groupName),
     54
 ) {
 
@@ -166,29 +163,29 @@ class GroupSettingsGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-settings-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
     }
 
     private fun createToggleItem(
-        name: String,
+        name: Words,
         material: Material,
         enabled: Boolean,
-        description: List<Component>,
+        description: Words,
         onToggle: (Boolean) -> Unit
     ): GUIItem {
-        val color = if (enabled) NamedTextColor.GREEN else NamedTextColor.RED
+        val color = if (enabled) Shade.GREEN else Shade.RED
         val status = messages.getRaw(if (enabled) "gui-settings-enabled" else "gui-settings-disabled")
 
         return GUIItemBuilder()
             .material(material)
             .name(name, color)
             .lore(description)
-            .lore(messages.lines("gui-settings-lore-status-click-to", "status" to status.toString()))
+            .lore(messages.lines("gui-settings-lore-status-click-to", "status" to status))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 onToggle(!enabled)
                 messages.sendRaw(player, if (!enabled) "gui-settings-turned-on" else "gui-settings-turned-off", "setting" to name)
                 GroupSettingsGUI(plugin, groupName).open(player)
@@ -209,19 +206,9 @@ class GroupSettingsGUI(
             .name(messages.get("gui-settings-back"))
             .lore(messages.lines("gui-settings-back-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 GroupEditorGUI(plugin, groupName).open(player)
             }
             .build()
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
     }
 }

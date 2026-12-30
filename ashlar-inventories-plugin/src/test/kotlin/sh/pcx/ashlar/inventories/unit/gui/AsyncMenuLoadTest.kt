@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
+import sh.pcx.ashlar.inventories.testsupport.stacks
 import sh.pcx.ashlar.inventories.internal.gui.GUIManager
 import sh.pcx.ashlar.inventories.internal.gui.menu.PlayerListGUI
 import sh.pcx.ashlar.inventories.internal.gui.menu.VersionBrowserGUI
@@ -141,11 +142,7 @@ class AsyncMenuLoadTest {
             gui.open(admin)
             org.junit.jupiter.api.Assertions.assertTrue(opened.await(5, java.util.concurrent.TimeUnit.SECONDS))
 
-            val click = mockk<org.bukkit.event.inventory.InventoryClickEvent>(relaxed = true) {
-                every { rawSlot } returns 5 * 9 + 4
-                every { whoClicked } returns admin
-            }
-            gui.onClick(click)
+            gui.press(admin, 5 * 9 + 4, sh.pcx.mortar.menus.SlotClick.LEFT)
 
             org.junit.jupiter.api.Assertions.assertEquals("target-region", worldReadOn.get(5, java.util.concurrent.TimeUnit.SECONDS))
         } finally {
@@ -160,17 +157,19 @@ class AsyncMenuLoadTest {
         every { plugin.storageDispatcher } returns sh.pcx.ashlar.inventories.internal.util.AsyncStorageDispatcher(1)
         val result = CompletableDeferred<sh.pcx.ashlar.inventories.internal.storage.LoadResult>()
         coEvery { plugin.serviceManager.storageService.loadPlayerDataResult(any(), "survival", any()) } coAnswers { result.await() }
+        every { plugin.serviceManager.inventoryService.switchGuard } returns sh.pcx.ashlar.inventories.internal.service.PlayerSwitchGuard()
+        every { plugin.plugin.server } returns server
+        every { guiManager.editors } returns sh.pcx.ashlar.inventories.internal.gui.Editors(plugin)
+        val shown = java.util.concurrent.CompletableFuture<sh.pcx.ashlar.inventories.internal.gui.AbstractGUI>()
         val opened = java.util.concurrent.CountDownLatch(1)
-        every { guiManager.open(admin, any()) } answers { opened.countDown() }
+        every { guiManager.open(admin, any()) } answers { shown.complete(secondArg()); opened.countDown() }
 
-        val gui = sh.pcx.ashlar.inventories.internal.gui.menu.InventoryEditorGUI(plugin, UUID.randomUUID(), "Target", "survival")
-        gui.open(admin)
+        sh.pcx.ashlar.inventories.internal.gui.menu.InventoryEditorGUI(plugin, UUID.randomUUID(), "Target", "survival").open(admin)
 
         org.junit.jupiter.api.Assertions.assertFalse(opened.await(200, java.util.concurrent.TimeUnit.MILLISECONDS))
         result.complete(sh.pcx.ashlar.inventories.internal.storage.LoadResult.Failed(IllegalStateException("corrupt")))
         org.junit.jupiter.api.Assertions.assertTrue(opened.await(5, java.util.concurrent.TimeUnit.SECONDS))
-        org.junit.jupiter.api.Assertions.assertEquals(emptySet<Int>(), gui.editableSlots())
-        val inventory = gui.createInventory(admin)
-        org.junit.jupiter.api.Assertions.assertEquals(org.bukkit.Material.BARRIER, inventory.getItem(22)?.type)
+        org.junit.jupiter.api.Assertions.assertNull(guiManager.editors.of(admin), "no editor is open")
+        org.junit.jupiter.api.Assertions.assertEquals(org.bukkit.Material.BARRIER, shown.get().stacks(admin)[22]?.type)
     }
 }

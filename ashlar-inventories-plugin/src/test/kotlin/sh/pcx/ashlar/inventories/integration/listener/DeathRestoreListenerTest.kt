@@ -23,6 +23,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.entity.PlayerMock
+import sh.pcx.ashlar.inventories.testsupport.addSavingPlayer
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
 import sh.pcx.ashlar.inventories.internal.config.MainConfig
 import sh.pcx.ashlar.inventories.internal.config.SelfServiceConfig
@@ -86,7 +87,7 @@ class DeathRestoreListenerTest {
     fun tearDown() = MockBukkit.unmock()
 
     private fun owner(): PlayerMock =
-        server.addPlayer().also { it.addAttachment(mockPlugin, DeathRestoreService.PERMISSION, true) }
+        server.addSavingPlayer().also { it.addAttachment(mockPlugin, DeathRestoreService.PERMISSION, true) }
 
     private fun marked(owner: Player): ItemStack {
         val drops = mutableListOf(ItemStack(Material.DIAMOND, 3))
@@ -105,7 +106,7 @@ class DeathRestoreListenerTest {
         val item = owner.world.dropItem(owner.location, stack)
         cancelPickups = true
 
-        val event = EntityPickupItemEvent(server.addPlayer(), item, 0)
+        val event = EntityPickupItemEvent(server.addSavingPlayer(), item, 0)
         server.pluginManager.callEvent(event)
 
         assertTrue(event.isCancelled)

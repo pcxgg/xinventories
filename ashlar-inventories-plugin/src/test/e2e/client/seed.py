@@ -266,18 +266,25 @@ def edit_files(folder):
     text = config.read_text(encoding="utf-8")
     text = re.sub(r"(\n  view:\n(?:\s*#.*\n)*\s*enabled:) false", r"\1 true", text, count=1)
     text = re.sub(r"(\n  death-restore:\n(?:\s*#.*\n)*\s*enabled:) false", r"\1 true", text, count=1)
-    text = text.replace("shared-slots:\n  enabled: true\n  slots: []\n", SHARED_SLOTS, 1)
+    text, slots = re.subn(r"\nshared-slots:\n  enabled: true\n(?:\s*#.*\n)*  slots: \[\]\n", lambda _: "\n" + SHARED_SLOTS, text, count=1)
+    if slots != 1:
+        sys.exit("config.yml has no empty shared-slots section to fill")
     text = re.sub(r"(\nbackup:\n(?:\s*#.*\n)*\s*auto-backup:) true", r"\1 false", text, count=1)
     config.write_text(text, encoding="utf-8")
 
     groups = plugin / "groups.yml"
     text = groups.read_text(encoding="utf-8")
-    if "winter_event:" not in text:
-        index = text.index("default-group:")
-        text = text[:index] + WINTER_EVENT + text[index:]
     minigames = text.index("  minigames:")
     text = text[:minigames] + text[minigames:].replace("on-violation: REMOVE", "on-violation: MOVE_TO_VAULT", 1)
     groups.write_text(text, encoding="utf-8")
+
+
+def add_winter_event(folder):
+    """After the players have played: they are operators, so on a winter evening the group would take their inventories."""
+    groups = folder / "plugins" / "Ashlar-Inventories" / "groups.yml"
+    text = groups.read_text(encoding="utf-8")
+    index = text.index("default-group:")
+    groups.write_text(text[:index] + WINTER_EVENT + text[index:], encoding="utf-8")
 
 
 # How long before the copy the newest seeded event happened (see copy): ages read "2 hours ago".
@@ -327,6 +334,7 @@ def make(args):
         time.sleep(35)  # the audit log is written every 30 seconds
     finally:
         server.stop()
+    add_winter_event(folder)
     (folder / "seed.json").write_text(json.dumps({"started": started, "finished": int(time.time() * 1000)}))
     print(f"Seeded {folder} (logs in {work})")
 

@@ -1,19 +1,16 @@
 package sh.pcx.ashlar.inventories.internal.gui.menu
 
+import sh.pcx.ashlar.inventories.internal.gui.Words
+import sh.pcx.ashlar.inventories.internal.gui.Shade
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.gui.AbstractGUI
 import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import sh.pcx.ashlar.inventories.internal.model.Group
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
-import org.bukkit.inventory.Inventory
-import sh.pcx.ashlar.inventories.internal.platform.lore
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 
 /**
  * GUI for managing all world-to-group assignments.
@@ -23,7 +20,7 @@ class WorldManagerGUI(
     private val page: Int = 0
 ) : AbstractGUI(
     plugin,
-    plugin.serviceManager.messageService.get("gui-worldmgr-title"),
+    Words.of("gui-worldmgr-title"),
     54
 ) {
 
@@ -88,7 +85,7 @@ class WorldManagerGUI(
             .name(messages.get("gui-worldmgr-back"))
             .lore(messages.lines("gui-worldmgr-back-lore"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 MainMenuGUI(plugin).open(player)
             }
             .build()
@@ -100,7 +97,7 @@ class WorldManagerGUI(
                 .material(Material.ARROW)
                 .name(messages.get("gui-worldmgr-previous-page"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     WorldManagerGUI(plugin, page - 1).open(player)
                 }
                 .build()
@@ -110,8 +107,8 @@ class WorldManagerGUI(
         // Page indicator
         setItem(49, GUIItemBuilder()
             .material(Material.PAPER)
-            .name(messages.get("gui-worldmgr-page", "page" to (page + 1).toString(), "pages" to (maxPage + 1).toString()))
-            .lore(messages.lines("gui-worldmgr-page-lore", "count" to allWorlds.size.toString()))
+            .name(messages.get("gui-worldmgr-page", "page" to (page + 1), "pages" to (maxPage + 1)))
+            .lore(messages.lines("gui-worldmgr-page-lore", "count" to allWorlds.size))
             .build()
         )
 
@@ -121,7 +118,7 @@ class WorldManagerGUI(
                 .material(Material.ARROW)
                 .name(messages.get("gui-worldmgr-next-page"))
                 .onClick { event ->
-                    val player = event.whoClicked as Player
+                    val player = event.player
                     WorldManagerGUI(plugin, page + 1).open(player)
                 }
                 .build()
@@ -133,7 +130,7 @@ class WorldManagerGUI(
             .material(Material.BARRIER)
             .name(messages.get("gui-worldmgr-close"))
             .onClick { event ->
-                event.whoClicked.closeInventory()
+                event.close()
             }
             .build()
         )
@@ -147,9 +144,9 @@ class WorldManagerGUI(
         }
 
         val color = when (world.assignmentType) {
-            AssignmentType.EXPLICIT -> NamedTextColor.GREEN
-            AssignmentType.PATTERN -> NamedTextColor.YELLOW
-            AssignmentType.DEFAULT -> NamedTextColor.GRAY
+            AssignmentType.EXPLICIT -> Shade.GREEN
+            AssignmentType.PATTERN -> Shade.YELLOW
+            AssignmentType.DEFAULT -> Shade.GRAY
         }
 
         val assignmentLore = when (world.assignmentType) {
@@ -161,11 +158,11 @@ class WorldManagerGUI(
         return GUIItemBuilder()
             .material(material)
             .name(world.name, color)
-            .lore(messages.lines("gui-worldmgr-lore-group", "group" to world.groupName.toString()))
+            .lore(messages.lines("gui-worldmgr-lore-group", "group" to world.groupName))
             .lore(assignmentLore)
             .lore(messages.lines("gui-worldmgr-lore-left-click-cycle"))
             .onClick { event ->
-                val player = event.whoClicked as Player
+                val player = event.player
                 val groupService = plugin.serviceManager.groupService
 
                 if (event.isRightClick) {
@@ -187,16 +184,6 @@ class WorldManagerGUI(
                 WorldManagerGUI(plugin, page).open(player)
             }
             .build()
-    }
-
-    override fun fillEmptySlots(inventory: Inventory) {
-        val filler = GUIComponents.filler()
-        for (i in 0 until size) {
-            if (!items.containsKey(i)) {
-                items[i] = filler
-                inventory.setItem(i, filler.itemStack)
-            }
-        }
     }
 
     private data class WorldInfo(

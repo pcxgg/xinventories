@@ -188,6 +188,18 @@ class PlayerDataTest {
         }
 
         @Test
+        @DisplayName("a record saved at a death does not kill whoever gets it")
+        fun deathRecordLeavesThemAlive() {
+            val record = PlayerData.fromPlayer(player, "default").also { it.health = 0.0 }
+            player.health = 7.0
+
+            record.applyToPlayer(player, GroupSettings())
+
+            Assertions.assertFalse(player.isDead)
+            assertEquals(20.0, player.health)
+        }
+
+        @Test
         @DisplayName("should load health and hunger values")
         fun loadHealthAndHunger() {
             player.health = 15.0

@@ -210,3 +210,34 @@ test('/xinv mine death gives back what was lost at the last death', EVERY_PLATFO
     player.chat('/xinv mine death');
     await expect(player).toHaveReceivedMessage('There is nothing to restore from your last death', { since: again, timeout: 10000 });
 });
+
+test('staff restoring a death leaves the player alive with their items', EVERY_PLATFORM, async ({ player, server }) => {
+    await sleep(1000);
+    await player.makeOp();
+    await server.execute('gamerule keep_inventory false');
+    await server.execute(`gamemode survival ${player.username}`);
+    await player.giveItem('copper_ingot', 9);
+    await expect(player).toContainItem('copper_ingot');
+    await server.execute(`kill ${player.username}`);
+    await sleep(800);
+    await server.execute('kill @e[type=item]');
+    const respawnBy = Date.now() + 10000;
+    while ((await state({ player, server })).dead) {
+        if (Date.now() > respawnBy) throw new Error('bot did not respawn');
+        await sleep(200);
+    }
+    expect(await has({ player, server }, 'copper_ingot')).toBe(0);
+
+    let death = '';
+    const listed = (line: string) => { death ||= /\b1\. ([0-9a-f]{8}) /.exec(line)?.[1] ?? ''; };
+    player.bot.on('messagestr', listed);
+    player.chat(`/ashinv deaths ${player.username}`);
+    await waitFor(() => death !== '', 'the list of deaths', 10000);
+    player.bot.off('messagestr', listed);
+    const marker = player.getMessageBufferIndex();
+    player.chat(`/ashinv deaths ${player.username} restore ${death}`);
+    await expect(player).toHaveReceivedMessage(new RegExp(`Restored death inventory ${death}`), { since: marker, timeout: 10000 });
+    await sleep(1500);
+    expect((await state({ player, server })).dead).toBe(false);
+    expect(await has({ player, server }, 'copper_ingot')).toBe(9);
+});

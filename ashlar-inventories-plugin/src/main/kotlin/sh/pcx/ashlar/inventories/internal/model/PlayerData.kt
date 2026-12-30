@@ -358,7 +358,10 @@ class PlayerData(
             if (maxHealthAttr != null) {
                 maxHealthAttr.baseValue = maxHealth
             }
-            player.health = health.coerceIn(0.0, AttributeCompat.getMaxHealth(player)?.value ?: 20.0)
+            val most = AttributeCompat.getMaxHealth(player)?.value ?: 20.0
+            // Saved at the moment of a death (its record, or a quit from the death screen): set to 0, a
+            // living player would die again and drop what they were just given.
+            player.health = if (health <= 0 && !player.isDead) most else health.coerceIn(0.0, most)
         }
 
         if (settings.saveHunger) {

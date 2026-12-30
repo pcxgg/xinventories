@@ -1,0 +1,68 @@
+# The operations Ashlar Inventories offers other PCX plugins on the same server, for Mortar's broker
+# (mortar { ops { offers ... } }): the shapes are those of internal/ops/OperationWire.kt. Not read by the
+# build yet: the broker of Mortar 0.4.4 offers only Mortar's own operations.
+function: inventories
+operations:
+  ashinv.playergroup.v1:
+    summary: Whose inventory a player carries now, and would carry in another world
+    scope: server
+    verbs:
+      of:
+        summary: "The group whose inventory they carry (absent: none or not known); held: their items must not be read or changed now"
+        takes: {player: UUID}
+        gives: 'Map{inventoryGroup: String?, held: Boolean}'
+        trust: open
+        absent: {caller: "the world's group from worldgroups.v1"}
+        fault: {caller: "the world's group from worldgroups.v1"}
+        paused: fault
+      wouldHold:
+        summary: "The group they would hold in a world, by its key; absent when only their own thread could tell"
+        takes: {player: UUID, world: String}
+        gives: 'Map{inventoryGroup: String?}'
+        trust: open
+        absent: {caller: "the world's group from worldgroups.v1"}
+        fault: {caller: "the world's group from worldgroups.v1"}
+        paused: fault
+      listen:
+        summary: "Each change of a player's group, after the old inventory was stored; joins and quits are not changes"
+        listens: 'Map{player: UUID, from: String?, to: String}'
+        trust: open
+  ashinv.lastlocation.v1:
+    summary: Where a player last was in an inventory group
+    scope: server
+    verbs:
+      of:
+        takes: {player: UUID, inventoryGroup: String}
+        gives: future place?
+        trust: pcx
+        timeout: 2s
+        absent: {answer: {}, text: "ll: destinations are refused"}
+        fault: {answer: {}}
+        paused: fault
+  ashinv.groupbalance.v1:
+    summary: A player's balance in a group, offered only while balances are kept by group
+    scope: server
+    verbs:
+      balance:
+        takes:
+          request: 'Map{player: UUID, inventoryGroup: String, currency: String?}'
+        gives: future BigDecimal
+        trust: pcx
+        timeout: 2s
+        absent: {caller: "refuses a voluntary fee between groups with their own money"}
+        fault: {caller: "refuses a voluntary fee between groups with their own money"}
+        paused: fault
+  ashinv.handoff.v1:
+    summary: Stores a player's inventory before a teleport into a world of another group
+    scope: server
+    verbs:
+      prepare:
+        summary: "ok false: do not move them; reason is offline, busy, storage-down, unknown-world, unreadable or not-saved"
+        takes:
+          move: 'Map{player: UUID, from: String, to: String, explicit: Boolean?, cause: String?}'
+        gives: future result
+        trust: pcx
+        timeout: 5s
+        absent: {answer: {ok: true}, text: "nothing to hand off"}
+        fault: {answer: {ok: false, reason: busy, text: "inventory not saved, try again"}}
+        paused: fault

@@ -4,6 +4,7 @@ import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventoryLockEvent
 import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventoryUnlockEvent
 import sh.pcx.ashlar.inventories.internal.config.LockingConfig
+import sh.pcx.ashlar.inventories.internal.model.AuditAction
 import sh.pcx.ashlar.inventories.internal.model.InventoryLock
 import sh.pcx.ashlar.inventories.internal.model.LockScope
 import sh.pcx.ashlar.inventories.internal.util.Logging
@@ -94,6 +95,7 @@ class LockingService(
      * @param duration Duration of the lock (null for permanent)
      * @param reason Reason for the lock
      * @param scope The scope of the lock
+     * @param byPlugin the plugin that asked for it through the API, for the audit log
      * @return The created lock, or null if locking failed (e.g., cancelled by event)
      */
     fun lockInventory(
@@ -101,16 +103,17 @@ class LockingService(
         lockedBy: UUID?,
         duration: Duration? = null,
         reason: String? = null,
-        scope: LockScope = LockScope.ALL
+        scope: LockScope = LockScope.ALL,
+        byPlugin: String? = null
     ): InventoryLock? {
         val player = Bukkit.getPlayer(playerUuid)
         if (player != null && !plugin.scheduler.isOwnedByCurrentThread(player)) {
             check(!Bukkit.isPrimaryThread()) {
                 "lockInventory for ${player.name} was called on a server thread that does not own the player " +
                     "(${Thread.currentThread().name}); it would have to wait for the player's region. " +
-                    "Use lockInventoryAsync (InventoryLockingAPI.lockAsync) instead."
+                    "Use lockInventoryAsync (lockAsync in the API) instead."
             }
-            return runBlocking { lockInventoryAsync(playerUuid, lockedBy, duration, reason, scope) }
+            return runBlocking { lockInventoryAsync(playerUuid, lockedBy, duration, reason, scope, byPlugin) }
         }
         if (!config.enabled) {
             Logging.debug { "Locking disabled, cannot lock inventory for $playerUuid" }
@@ -118,7 +121,7 @@ class LockingService(
         }
         val lock = InventoryLock.createFullLock(playerUuid, lockedBy, duration, reason)
         if (player != null && lockCancelled(player, lock)) return null
-        return store(lock, reason)
+        return store(lock, reason, byPlugin)
     }
 
     /**
@@ -130,7 +133,8 @@ class LockingService(
         lockedBy: UUID?,
         duration: Duration? = null,
         reason: String? = null,
-        scope: LockScope = LockScope.ALL
+        scope: LockScope = LockScope.ALL,
+        byPlugin: String? = null
     ): InventoryLock? {
         if (!config.enabled) {
             Logging.debug { "Locking disabled, cannot lock inventory for $playerUuid" }
@@ -145,7 +149,7 @@ class LockingService(
             }
             if (cancelled) return null
         }
-        return store(lock, reason)
+        return store(lock, reason, byPlugin)
     }
 
     /** Fires [InventoryLockEvent]; call on [player]'s thread. True when a listener cancelled it. */
@@ -156,10 +160,13 @@ class LockingService(
         return event.isCancelled
     }
 
-    private fun store(lock: InventoryLock, reason: String?): InventoryLock {
+    private fun store(lock: InventoryLock, reason: String?, byPlugin: String?): InventoryLock {
         locks[lock.playerUuid] = lock
         saveLocks()
-        audit { it.logLockBy(lock.lockedBy, lock.playerUuid, nameOf(lock.playerUuid), reason) }
+        audit {
+            if (byPlugin != null) it.logPluginAction(byPlugin, lock.playerUuid, nameOf(lock.playerUuid), AuditAction.LOCK_APPLY, details = reason)
+            else it.logLockBy(lock.lockedBy, lock.playerUuid, nameOf(lock.playerUuid), reason)
+        }
         Logging.info(
             "Locked inventory for ${lock.playerUuid} (duration: ${lock.getRemainingTimeString()}, reason: ${reason ?: "none"})"
         )
@@ -176,13 +183,15 @@ class LockingService(
     fun unlockInventory(
         playerUuid: UUID,
         reason: InventoryUnlockEvent.UnlockReason = InventoryUnlockEvent.UnlockReason.MANUAL,
-        by: CommandSender? = null
+        by: CommandSender? = null,
+        byPlugin: String? = null
     ): Boolean {
         val lock = locks.remove(playerUuid) ?: return false
         audit {
             when {
                 reason == InventoryUnlockEvent.UnlockReason.EXPIRED -> it.logLockExpired(playerUuid, nameOf(playerUuid))
                 by != null -> it.logUnlock(by, playerUuid, nameOf(playerUuid))
+                byPlugin != null -> it.logPluginAction(byPlugin, playerUuid, nameOf(playerUuid), AuditAction.LOCK_REMOVE)
                 else -> it.logUnlock(Bukkit.getConsoleSender(), playerUuid, nameOf(playerUuid))
             }
         }

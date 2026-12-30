@@ -330,6 +330,15 @@ class GroupService(private val plugin: PluginContext) {
         return getGroupForWorld(worldName)
     }
 
+    /**
+     * Whether more than the world decides who is in which group in [worldName]: a region, or conditions
+     * of a group that could match there.
+     */
+    fun dependsOnPlayer(worldName: String): Boolean = hasActiveRegionGroups() || groups.values.any { group ->
+        group.conditions?.hasConditions() == true && (group.worlds.contains(worldName) || group.matchesPattern(worldName) ||
+            group.worlds.isEmpty() && group.patterns.isEmpty() && group.regions.isEmpty())
+    }
+
     /** True when some group is bound to regions and region groups can work (WorldGuard, group-checks.regions). */
     fun hasActiveRegionGroups(): Boolean =
         regionGroupsPresent && regionProvider !== RegionProvider.NONE &&

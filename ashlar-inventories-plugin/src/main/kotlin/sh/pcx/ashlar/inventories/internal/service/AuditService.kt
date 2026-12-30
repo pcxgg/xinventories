@@ -410,6 +410,15 @@ class AuditService(
         record(AuditEntry.system(targetUuid, targetName, AuditAction.INVENTORY_CLEAR, group = group, details = reason, serverId = getServerId()))
     }
 
+    /** Logs what the plugin named [plugin] did through the API. */
+    fun logPluginAction(plugin: String, targetUuid: UUID, targetName: String, action: AuditAction, group: String? = null, details: String? = null) {
+        if (!isEnabled) return
+        record(AuditEntry(
+            actorName = plugin, target = targetUuid, targetName = targetName, action = action, group = group,
+            details = details, serverId = getServerId()
+        ))
+    }
+
     /**
      * Logs a bulk operation.
      */

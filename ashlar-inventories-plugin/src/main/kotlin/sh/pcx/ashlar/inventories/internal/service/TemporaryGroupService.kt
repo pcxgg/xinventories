@@ -8,12 +8,14 @@ import sh.pcx.ashlar.inventories.internal.model.legacy.event.TemporaryGroupAssig
 import sh.pcx.ashlar.inventories.internal.model.legacy.event.TemporaryGroupExpireEvent
 import sh.pcx.ashlar.inventories.internal.model.legacy.event.TemporaryGroupRemoveEvent
 import sh.pcx.ashlar.inventories.internal.model.TemporaryGroupAssignment
+import sh.pcx.ashlar.inventories.internal.service.InventoryService.SwitchOutcome
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import java.time.Duration
@@ -102,9 +104,13 @@ class TemporaryGroupService(
         val tempGroup = groupService.getGroup(temporaryGroup)
             ?: return Result.failure(LocalizedArgumentException("failure-group-not-found", "Group '$temporaryGroup' not found", "group" to temporaryGroup))
 
-        // Get the player's current group
-        val currentGroup = groupService.getGroupForPlayer(player)
-        val originalGroup = assignments[player.uniqueId]?.originalGroup ?: currentGroup.name
+        // The group whose items they carry, not the one their world would give them: the two differ
+        // while an earlier temporary group (or a refused switch) holds them elsewhere.
+        val held = inventoryService.getCurrentGroup(player)
+            ?: return Result.failure(LocalizedException(
+                "failure-tempgroup-not-held", "Which group's inventory the player carries is not known right now; try again in a moment"
+            ))
+        val originalGroup = assignments[player.uniqueId]?.originalGroup ?: held
 
         // Check if already in this temp group
         val existing = assignments[player.uniqueId]
@@ -122,40 +128,33 @@ class TemporaryGroupService(
             reason = reason
         )
 
-        // Fire the assign event
+        // Fire the assign event on the player's thread
         val event = TemporaryGroupAssignEvent(player, assignment)
-        Bukkit.getPluginManager().callEvent(event)
+        withContext(plugin.dispatcherFor(player)) { Bukkit.getPluginManager().callEvent(event) }
 
         if (event.isCancelled) {
             return Result.failure(LocalizedException("failure-tempgroup-cancelled", "Temporary group assignment was cancelled by another plugin"))
         }
 
-        // If replacing an existing assignment, handle the transition
-        if (existing != null) {
-            assignments.remove(player.uniqueId)
-        }
-
-        // Store the assignment
+        // Store the assignment, replacing an earlier one
         assignments[player.uniqueId] = assignment
 
-        // Save to persistent storage
-        saveAssignment(assignment)
-
-        // Switch the player to the temporary group
-        try {
-            val fromGroup = groupService.getGroupApi(currentGroup.name)
-            val toGroup = groupService.getGroupApi(temporaryGroup)
-            if (fromGroup == null || toGroup == null) {
-                throw IllegalStateException("Failed to resolve groups for switch")
-            }
-            inventoryService.switchInventory(player, fromGroup, toGroup, InventorySwitchEvent.SwitchReason.API)
-            Logging.info("Assigned ${player.name} to temporary group '$temporaryGroup' for ${assignment.getRemainingTimeString()}")
+        // Save it, then switch them: without the switch they are not in the group, whatever is stored
+        val outcome = try {
+            saveAssignment(assignment)
+            inventoryService.switchTo(player, tempGroup, InventorySwitchEvent.SwitchReason.API)
         } catch (e: Exception) {
-            // Rollback on failure
-            assignments.remove(player.uniqueId)
-            deleteAssignment(player.uniqueId)
+            rollBack(player.uniqueId, existing)
             return Result.failure(e)
         }
+        if (outcome != SwitchOutcome.SWITCHED && outcome != SwitchOutcome.ALREADY_THERE) {
+            rollBack(player.uniqueId, existing)
+            return Result.failure(LocalizedException(
+                "failure-tempgroup-switch", "The player could not be switched to '$temporaryGroup' ($outcome); nothing was changed",
+                "group" to temporaryGroup
+            ))
+        }
+        Logging.info("Assigned ${player.name} to temporary group '$temporaryGroup' for ${assignment.getRemainingTimeString()}")
 
         // Notify the player
         messageService.send(player, "tempgroup-assigned",
@@ -184,31 +183,59 @@ class TemporaryGroupService(
         // Delete from persistent storage
         deleteAssignment(playerUuid)
 
-        // Fire the remove event
-        val removeEvent = TemporaryGroupRemoveEvent(playerUuid, assignment, reason)
-        Bukkit.getPluginManager().callEvent(removeEvent)
+        val player = Bukkit.getPlayer(playerUuid)
 
-        // Switch the player back if online
-        if (switchBack) {
-            val player = Bukkit.getPlayer(playerUuid)
-            if (player != null) {
-                try {
-                    val fromGroup = groupService.getGroupApi(assignment.temporaryGroup)
-                    val toGroup = groupService.getGroupApi(assignment.originalGroup)
-                    if (fromGroup != null && toGroup != null) {
-                        inventoryService.switchInventory(player, fromGroup, toGroup, InventorySwitchEvent.SwitchReason.API)
-                    }
-                    messageService.send(player, "tempgroup-removed",
-                        "group" to assignment.temporaryGroup
-                    )
-                } catch (e: Exception) {
-                    Logging.error("Failed to restore ${player.name} to original group", e)
-                }
-            }
+        // Fire the remove event, on the player's thread when they are online
+        val removeEvent = TemporaryGroupRemoveEvent(playerUuid, assignment, reason)
+        withContext(player?.let { plugin.dispatcherFor(it) } ?: plugin.globalDispatcher) {
+            Bukkit.getPluginManager().callEvent(removeEvent)
         }
+
+        if (switchBack && player != null) switchBack(player, assignment)
 
         Logging.info("Removed temporary group assignment for $playerUuid (reason: ${reason.name})")
         return true
+    }
+
+    /**
+     * Puts [player] back into their original group, only while they still carry the temporary
+     * group's items: after a world change they hold another group already, and saving that under the
+     * temporary group's name would mix the two up.
+     */
+    private suspend fun switchBack(player: Player, assignment: TemporaryGroupAssignment) {
+        try {
+            val target = groupService.getGroup(assignment.originalGroup)
+                ?: withContext(plugin.dispatcherFor(player)) { groupService.getGroupForPlayer(player) }
+            when (val outcome = inventoryService.switchTo(
+                player, target, InventorySwitchEvent.SwitchReason.API, expectedFrom = assignment.temporaryGroup
+            )) {
+                SwitchOutcome.SWITCHED, SwitchOutcome.ALREADY_THERE, SwitchOutcome.OTHER_GROUP ->
+                    messageService.send(player, "tempgroup-removed", "group" to assignment.temporaryGroup)
+                SwitchOutcome.OFFLINE -> Unit
+                // They keep the temporary group's inventory, saved as such, until their group is next
+                // worked out (a world change, a group check, storage coming back).
+                else -> Logging.warning(
+                    "${player.name}'s temporary group '${assignment.temporaryGroup}' ended, but they could not be switched back to " +
+                        "'${target.name}' ($outcome); they keep its inventory until their next world change"
+                )
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logging.error("Failed to restore ${player.name} to original group", e)
+        }
+    }
+
+    /** The switch did not happen: the assignment there was before, or none. */
+    private suspend fun rollBack(playerUuid: UUID, before: TemporaryGroupAssignment?) {
+        if (before != null) assignments[playerUuid] = before else assignments.remove(playerUuid)
+        try {
+            if (before != null) saveAssignment(before) else deleteAssignment(playerUuid)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logging.warning("Could not take back the temporary group of $playerUuid in storage: ${e.message}")
+        }
     }
 
     /**
@@ -313,7 +340,7 @@ class TemporaryGroupService(
         if (player != null) {
             // Fire the expire event on the player's thread (expiry runs on the global one)
             val event = TemporaryGroupExpireEvent(player, assignment)
-            kotlinx.coroutines.withContext(plugin.dispatcherFor(player)) { Bukkit.getPluginManager().callEvent(event) }
+            withContext(plugin.dispatcherFor(player)) { Bukkit.getPluginManager().callEvent(event) }
 
             if (event.isCancelled) {
                 // Extend by 1 minute if cancelled
@@ -401,17 +428,10 @@ class TemporaryGroupService(
         )
 
         // Ensure they're in the temp group
-        val currentGroup = groupService.getGroupForPlayer(player)
-        if (currentGroup.name != assignment.temporaryGroup) {
-            try {
-                val fromGroup = currentGroup.toApiModel()
-                val toGroup = groupService.getGroupApi(assignment.temporaryGroup)
-                if (toGroup != null) {
-                    inventoryService.switchInventory(player, fromGroup, toGroup, InventorySwitchEvent.SwitchReason.API)
-                }
-            } catch (e: Exception) {
-                Logging.error("Failed to restore temp group for ${player.name} on join", e)
-            }
+        val tempGroup = groupService.getGroup(assignment.temporaryGroup) ?: return
+        val outcome = inventoryService.switchTo(player, tempGroup, InventorySwitchEvent.SwitchReason.API)
+        if (outcome != SwitchOutcome.SWITCHED && outcome != SwitchOutcome.ALREADY_THERE) {
+            Logging.warning("${player.name} could not be put back into their temporary group '${assignment.temporaryGroup}' ($outcome)")
         }
     }
 

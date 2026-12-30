@@ -15,6 +15,7 @@ import org.bukkit.entity.Player
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.model.AuditAction
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
+import sh.pcx.ashlar.inventories.internal.util.LocalizedException
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.io.File
 import java.time.Instant
@@ -95,7 +96,7 @@ data class BulkOperationResult(
     /** English, for the console and the API. */
     val error: String? = null,
     /** [error] in the reader's language when the plugin knows it (MessageService.describe). */
-    val failure: sh.pcx.ashlar.inventories.internal.util.LocalizedException? = null
+    val failure: LocalizedException? = null
 ) {
     /** What went wrong, to show with MessageService.describe. */
     val problem: Throwable? get() = failure ?: error?.let { IllegalStateException(it) }
@@ -111,6 +112,10 @@ class BulkOperationService(
 ) {
     private val activeOperations = ConcurrentHashMap<String, Pair<BulkOperationProgress, Job>>()
     private var operationCounter = 0
+    private val records = StoredRecords(plugin)
+
+    /** Players online with this inventory, or refused by a plugin, are counted as failed, and named in the log. */
+    private fun refused(what: String, e: LocalizedException) = Logging.warning("Bulk $what: skipped, ${e.message}")
 
     /**
      * How many players an operation processes before it pauses for the server: `performance.batch-size`.
@@ -185,12 +190,19 @@ class BulkOperationService(
                     }
 
                     try {
-                        // Delete data for all game modes
-                        for (gameMode in GameMode.entries) {
-                            storageService.deletePlayerData(uuid, groupName, gameMode)
+                        records.change(uuid, groupName) {
+                            records.announce(uuid, groupName, sender.name, after = null) { storageService.loadPlayerData(uuid, groupName, null) }
+                            // Delete data for all game modes
+                            for (gameMode in GameMode.entries) {
+                                storageService.deletePlayerData(uuid, groupName, gameMode)
+                            }
+                            storageService.deletePlayerData(uuid, groupName, null)
+                            check(!storageService.hasPlayerData(uuid, groupName)) { "storage did not delete the record" }
                         }
-                        storageService.deletePlayerData(uuid, groupName, null)
                         progress.markSuccess()
+                    } catch (e: LocalizedException) {
+                        refused("clear", e)
+                        progress.markFailure()
                     } catch (e: Exception) {
                         Logging.error("Failed to clear inventory for $uuid in $groupName", e)
                         progress.markFailure()
@@ -270,7 +282,7 @@ class BulkOperationService(
                 durationMs = 0,
                 status = BulkOperationStatus.FAILED,
                 error = "Template '$templateName' not found",
-                failure = sh.pcx.ashlar.inventories.internal.util.LocalizedException(
+                failure = LocalizedException(
                     "failure-template-not-found", "Template '$templateName' not found", "template" to templateName
                 )
             )
@@ -304,43 +316,49 @@ class BulkOperationService(
                     }
 
                     try {
-                        // Load existing data or create new. An unreadable record throws and is
-                        // counted as a failure: the template is not written over it.
-                        var data = storageService.loadPlayerDataForUpdate(uuid, groupName, GameMode.SURVIVAL)
-                        if (data == null) {
-                            val playerName = Bukkit.getOfflinePlayer(uuid).name ?: "Unknown"
-                            data = PlayerData(uuid, playerName, groupName, GameMode.SURVIVAL)
-                        }
+                        records.change(uuid, groupName) {
+                            // Load existing data or create new. An unreadable record throws and is
+                            // counted as a failure: the template is not written over it.
+                            var data = storageService.loadPlayerDataForUpdate(uuid, groupName, GameMode.SURVIVAL)
+                            if (data == null) {
+                                val playerName = Bukkit.getOfflinePlayer(uuid).name ?: "Unknown"
+                                data = PlayerData(uuid, playerName, groupName, GameMode.SURVIVAL)
+                            }
 
-                        // Apply template data to PlayerData
-                        val templateData = template.inventory
-                        data.mainInventory.clear()
-                        templateData.mainInventory.forEach { (slot, item) ->
-                            data.mainInventory[slot] = item.clone()
-                        }
-                        data.armorInventory.clear()
-                        templateData.armorInventory.forEach { (slot, item) ->
-                            data.armorInventory[slot] = item.clone()
-                        }
-                        data.offhand = templateData.offhand?.clone()
-                        data.enderChest.clear()
-                        templateData.enderChest.forEach { (slot, item) ->
-                            data.enderChest[slot] = item.clone()
-                        }
-                        data.health = templateData.health
-                        data.maxHealth = templateData.maxHealth
-                        data.foodLevel = templateData.foodLevel
-                        data.saturation = templateData.saturation
-                        data.experience = templateData.experience
-                        data.level = templateData.level
-                        data.potionEffects.clear()
-                        data.potionEffects.addAll(templateData.potionEffects)
-                        data.dirty = true
+                            // Apply template data to PlayerData
+                            val templateData = template.inventory
+                            data.mainInventory.clear()
+                            templateData.mainInventory.forEach { (slot, item) ->
+                                data.mainInventory[slot] = item.clone()
+                            }
+                            data.armorInventory.clear()
+                            templateData.armorInventory.forEach { (slot, item) ->
+                                data.armorInventory[slot] = item.clone()
+                            }
+                            data.offhand = templateData.offhand?.clone()
+                            data.enderChest.clear()
+                            templateData.enderChest.forEach { (slot, item) ->
+                                data.enderChest[slot] = item.clone()
+                            }
+                            data.health = templateData.health
+                            data.maxHealth = templateData.maxHealth
+                            data.foodLevel = templateData.foodLevel
+                            data.saturation = templateData.saturation
+                            data.experience = templateData.experience
+                            data.level = templateData.level
+                            data.potionEffects.clear()
+                            data.potionEffects.addAll(templateData.potionEffects)
+                            data.dirty = true
 
-                        // Save
-                        storageService.savePlayerDataImmediate(data)
-                        plugin.serviceManager.antiDupeService.forgetGroupItemCount(uuid, groupName)
+                            // Save
+                            records.announce(uuid, groupName, sender.name, data) { storageService.loadPlayerData(uuid, groupName, GameMode.SURVIVAL) }
+                            check(storageService.savePlayerDataImmediate(data)) { "storage did not take the record" }
+                            plugin.serviceManager.antiDupeService.forgetGroupItemCount(uuid, groupName)
+                        }
                         progress.markSuccess()
+                    } catch (e: LocalizedException) {
+                        refused("template", e)
+                        progress.markFailure()
                     } catch (e: Exception) {
                         Logging.error("Failed to apply template to $uuid in $groupName", e)
                         progress.markFailure()
@@ -436,16 +454,22 @@ class BulkOperationService(
                     }
 
                     try {
-                        // Load and reset stats for all game modes
-                        for (gameMode in listOf(GameMode.SURVIVAL, GameMode.CREATIVE, GameMode.ADVENTURE, GameMode.SPECTATOR, null)) {
-                            // An unreadable record throws: reported as a failure, not skipped.
-                            val data = storageService.loadPlayerDataForUpdate(uuid, groupName, gameMode)
-                            if (data != null) {
-                                data.resetState()
-                                storageService.savePlayerDataImmediate(data)
+                        records.change(uuid, groupName) {
+                            // Load and reset stats for all game modes
+                            for (gameMode in listOf(GameMode.SURVIVAL, GameMode.CREATIVE, GameMode.ADVENTURE, GameMode.SPECTATOR, null)) {
+                                // An unreadable record throws: reported as a failure, not skipped.
+                                val data = storageService.loadPlayerDataForUpdate(uuid, groupName, gameMode)
+                                if (data != null) {
+                                    data.resetState()
+                                    records.announce(uuid, groupName, sender.name, data) { storageService.loadPlayerData(uuid, groupName, gameMode) }
+                                    check(storageService.savePlayerDataImmediate(data)) { "storage did not take the record" }
+                                }
                             }
                         }
                         progress.markSuccess()
+                    } catch (e: LocalizedException) {
+                        refused("reset", e)
+                        progress.markFailure()
                     } catch (e: Exception) {
                         Logging.error("Failed to reset stats for $uuid in $groupName", e)
                         progress.markFailure()

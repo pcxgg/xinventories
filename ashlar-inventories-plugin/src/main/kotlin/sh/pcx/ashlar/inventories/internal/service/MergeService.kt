@@ -3,6 +3,7 @@ package sh.pcx.ashlar.inventories.internal.service
 import sh.pcx.ashlar.inventories.internal.storage.UnreadableRecordException
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
+import sh.pcx.ashlar.inventories.internal.util.LocalizedException
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import kotlinx.coroutines.CoroutineScope
 import org.bukkit.GameMode
@@ -119,6 +120,8 @@ class MergeService(
     private val scope: CoroutineScope,
     private val storageService: StorageService
 ) {
+    private val records = StoredRecords(plugin)
+
     // Pending merges per player (admin performing the merge)
     private val pendingMerges = ConcurrentHashMap<UUID, PendingMerge>()
 
@@ -233,6 +236,33 @@ class MergeService(
         gameMode: GameMode? = null,
         conflictResolutions: Map<Int, ConflictResolution>? = null
     ): MergeResult {
+        // In the player's turn, and never while they are online with the target's inventory.
+        return try {
+            records.change(targetPlayerUUID, targetGroup) {
+                mergeStored(adminUUID, targetPlayerUUID, sourceGroup, targetGroup, strategy, gameMode, conflictResolutions)
+            }
+        } catch (e: LocalizedException) {
+            MergeResult(
+                success = false,
+                mergedData = null,
+                conflicts = emptyList(),
+                overflowItems = emptyList(),
+                message = "Merge refused: ${e.message}. Nothing was changed.",
+                messageKey = e.key,
+                messagePlaceholders = e.placeholders.toList()
+            )
+        }
+    }
+
+    private suspend fun mergeStored(
+        adminUUID: UUID,
+        targetPlayerUUID: UUID,
+        sourceGroup: String,
+        targetGroup: String,
+        strategy: MergeStrategy,
+        gameMode: GameMode?,
+        conflictResolutions: Map<Int, ConflictResolution>?
+    ): MergeResult {
         val (sourceData, targetData) = try {
             loadForMerge(targetPlayerUUID, sourceGroup, targetGroup, gameMode)
         } catch (e: UnreadableRecordException) {
@@ -262,7 +292,9 @@ class MergeService(
 
         if (result.success && result.mergedData != null) {
             // Save the merged data
-            val saveSuccess = storageService.savePlayerData(result.mergedData)
+            val merged = result.mergedData.keepingRestOf(targetData)
+            records.announce(targetPlayerUUID, targetGroup, plugin.plugin.server.getPlayer(adminUUID)?.name ?: "merge", merged) { targetData }
+            val saveSuccess = storageService.savePlayerData(merged)
             if (!saveSuccess) {
                 return MergeResult(
                     success = false,

@@ -7,6 +7,7 @@ import sh.pcx.ashlar.inventories.internal.storage.UnreadableRecordException
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.util.InventorySerializer
+import sh.pcx.ashlar.inventories.internal.util.LocalizedException
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import sh.pcx.ashlar.inventories.internal.util.PotionSerializer
 import kotlinx.coroutines.CoroutineScope
@@ -141,6 +142,8 @@ class ExportService(
     /** This plain text with its `{name}` placeholders filled in. */
     private fun String.fill(vararg values: Pair<String, String>): String =
         values.fold(this) { text, (name, value) -> text.replace("{$name}", value) }
+
+    private val records = StoredRecords(plugin)
 
     private val exportDir: File by lazy {
         File(plugin.plugin.dataFolder, "exports").also { it.mkdirs() }
@@ -502,9 +505,17 @@ class ExportService(
         return InventorySerializer.deserializeItemStack(item.data)
     }
 
-    private fun exportToPlayerData(export: PlayerExportData, targetGroup: String? = null): PlayerData {
-        val uuid = UUID.fromString(export.player.uuid)
-        val group = targetGroup ?: export.group
+    /**
+     * The exported inventory as [uuid]'s record of [group].
+     *
+     * @throws LocalizedException when an item cannot be read: a record without it would replace one
+     * that may still have it
+     */
+    private fun exportToPlayerData(export: PlayerExportData, uuid: UUID, group: String): PlayerData {
+        fun item(where: String, item: SerializedItem) = deserializeItem(item) ?: throw LocalizedException(
+            "failure-export-item", "the item in $where (${item.amount} ${item.type}) cannot be read on this server",
+            "item" to "${item.amount} ${item.type}"
+        )
         val gameMode = try {
             GameMode.valueOf(export.data.gameMode)
         } catch (e: Exception) {
@@ -516,22 +527,22 @@ class ExportService(
         // Deserialize inventory
         for ((slot, item) in export.data.inventory) {
             val slotNum = slot.toIntOrNull() ?: continue
-            deserializeItem(item)?.let { data.mainInventory[slotNum] = it }
+            data.mainInventory[slotNum] = item("slot $slot", item)
         }
 
         // Deserialize armor
         for ((slot, item) in export.data.armor) {
             val slotNum = slot.toIntOrNull() ?: continue
-            deserializeItem(item)?.let { data.armorInventory[slotNum] = it }
+            data.armorInventory[slotNum] = item("armour slot $slot", item)
         }
 
         // Deserialize offhand
-        export.data.offhand?.let { deserializeItem(it) }?.let { data.offhand = it }
+        export.data.offhand?.let { data.offhand = item("the off hand", it) }
 
         // Deserialize ender chest
         for ((slot, item) in export.data.enderChest) {
             val slotNum = slot.toIntOrNull() ?: continue
-            deserializeItem(item)?.let { data.enderChest[slotNum] = it }
+            data.enderChest[slotNum] = item("ender chest slot $slot", item)
         }
 
         // Set stats
@@ -676,9 +687,18 @@ class ExportService(
             )
         }
 
-        val playerData = exportToPlayerData(export, group)
-        val success = storageService.savePlayerData(playerData)
-        if (success) plugin.serviceManager.antiDupeService.forgetGroupItemCount(uuid, group)
+        val success = try {
+            write(uuid, group, export, overwrite, recipient)
+        } catch (e: LocalizedException) {
+            return ImportResult(
+                success = false,
+                playersImported = 0,
+                playersSkipped = 0,
+                playersFailed = 1,
+                errors = listOf(messages.getRawFor(recipient, "export-text-not-imported").fill("error" to messages.describe(recipient, e))),
+                message = messages.getRawFor(recipient, "export-text-import-save-failed")
+            )
+        }
 
         if (success) {
             Logging.info("Imported player ${export.player.name} to group $group")
@@ -701,6 +721,26 @@ class ExportService(
             )
         }
     }
+
+    /**
+     * Writes one exported inventory over [uuid]'s record of [group]; false when storage refused it.
+     *
+     * @throws LocalizedException when that inventory is in use or a plugin refused the change
+     */
+    private suspend fun write(uuid: UUID, group: String, export: PlayerExportData, overwrite: Boolean, recipient: CommandSender?): Boolean =
+        records.change(uuid, group) {
+            // Read in the player's turn: what is replaced now, not what there was before the wait.
+            val replaced = storageService.loadPlayerDataForUpdate(uuid, group, null)
+            if (replaced != null && !overwrite) {
+                // They joined and left while this one waited.
+                throw LocalizedException("failure-record-in-use", "$uuid has a '$group' inventory by now", "player" to export.player.name, "group" to group)
+            }
+            val data = exportToPlayerData(export, uuid, group).keepingRestOf(replaced)
+            records.announce(uuid, group, recipient?.name ?: "JSON import", data) { replaced }
+            storageService.savePlayerData(data).also {
+                if (it) plugin.serviceManager.antiDupeService.forgetGroupItemCount(uuid, group)
+            }
+        }
 
     private suspend fun importBulkExport(
         export: BulkExportData,
@@ -726,9 +766,7 @@ class ExportService(
                     continue
                 }
 
-                val playerData = exportToPlayerData(playerExport, group)
-                val success = storageService.savePlayerData(playerData)
-                if (success) plugin.serviceManager.antiDupeService.forgetGroupItemCount(uuid, group)
+                val success = write(uuid, group, playerExport, overwrite, recipient)
 
                 if (success) {
                     imported++
@@ -738,7 +776,7 @@ class ExportService(
                 }
             } catch (e: Exception) {
                 failed++
-                errors.add(messages.getRawFor(recipient, "export-text-import-error-player").fill("player" to playerExport.player.name, "error" to e.message.orEmpty()))
+                errors.add(messages.getRawFor(recipient, "export-text-import-error-player").fill("player" to playerExport.player.name, "error" to messages.describe(recipient, e)))
             }
         }
 

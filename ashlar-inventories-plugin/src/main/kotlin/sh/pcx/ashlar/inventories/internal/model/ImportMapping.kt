@@ -277,27 +277,4 @@ data class ImportPreview(
      * Sample player data for preview.
      */
     val samplePlayers: List<ImportedPlayerData> = emptyList()
-) {
-    /**
-     * Gets a human-readable summary of the preview.
-     */
-    fun getSummary(): String = buildString {
-        appendLine("Import Preview from $source")
-        appendLine("─".repeat(40))
-        appendLine("Players to import: ${totalPlayers - playersToSkip}")
-        appendLine("Players to skip (existing data): $playersToSkip")
-        appendLine("Total players in source: $totalPlayers")
-        appendLine()
-        appendLine("Group mappings:")
-        mapping.groupMappings.forEach { (source, target) ->
-            appendLine("  $source -> $target")
-        }
-        if (warnings.isNotEmpty()) {
-            appendLine()
-            appendLine("Warnings:")
-            warnings.forEach { warning ->
-                appendLine("  - $warning")
-            }
-        }
-    }
-}
+)

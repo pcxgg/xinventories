@@ -3,7 +3,10 @@ package sh.pcx.crash;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -139,6 +142,9 @@ public final class CrashHelper extends JavaPlugin implements Listener {
         switch (args[0]) {
             case "give" -> player.getInventory().addItem(new ItemStack(Material.valueOf(args[2]), Integer.parseInt(args[3])));
             case "savefile" -> player.saveData();
+            // Folia's console has no /item and no /data for a player: these two do the same there.
+            case "put" -> put(player, args[2], Integer.parseInt(args[3]), Integer.parseInt(args[4]), String.join(" ", List.of(args).subList(5, args.length)));
+            case "look" -> System.out.println("CK look " + player.getName() + " " + args[2] + " " + look(player, args[2]));
             case "count" -> System.out.println("CK count " + player.getName() + " " + player.getWorld().getName() + " "
                     + count(player, Material.DIAMOND) + " " + count(player, Material.EMERALD));
             case "move" -> move(player, Material.valueOf(args[2]));
@@ -160,6 +166,42 @@ public final class CrashHelper extends JavaPlugin implements Listener {
             default -> throw new IllegalArgumentException(args[0]);
         }
         System.out.println("CK done " + args[0] + " " + player.getName());
+    }
+
+    private static void put(Player player, String where, int slot, int amount, String text) {
+        ItemStack item = Bukkit.getItemFactory().createItemStack(text);
+        item.setAmount(amount);
+        (where.equals("ender") ? player.getEnderChest() : player.getInventory()).setItem(slot, item);
+    }
+
+    /** What /data get shows of these: every slot with the item's complete data, in one order. */
+    private static String look(Player player, String what) {
+        return switch (what) {
+            case "Inventory" -> items(player.getInventory().getStorageContents());
+            case "EnderItems" -> items(player.getEnderChest().getContents());
+            case "equipment" -> items(player.getInventory().getArmorContents()) + items(player.getInventory().getExtraContents());
+            case "XpLevel" -> String.valueOf(player.getLevel());
+            default -> throw new IllegalArgumentException(what);
+        };
+    }
+
+    private static String items(ItemStack[] contents) {
+        Map<Integer, Object> slots = new TreeMap<>();
+        for (int i = 0; i < contents.length; i++) {
+            if (contents[i] != null && !contents[i].getType().isAir()) {
+                slots.put(i, ordered(contents[i].serialize()));
+            }
+        }
+        return slots.toString();
+    }
+
+    private static Object ordered(Object value) {
+        if (!(value instanceof Map<?, ?> map)) {
+            return value;
+        }
+        Map<String, Object> sorted = new TreeMap<>();
+        map.forEach((key, inner) -> sorted.put(String.valueOf(key), ordered(inner)));
+        return sorted;
     }
 
     private static int count(Player player, Material material) {

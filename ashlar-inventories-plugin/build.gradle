@@ -252,6 +252,8 @@ tasks.named('test') {
     maxHeapSize = '3g'
     // The PCX service client: nothing listens on port 1, so no test reaches api.pcx.sh.
     systemProperty 'ashinv.service.url', 'http://127.0.0.1:1'
+    // NoNameLookupTest reads the plugin's own classes.
+    systemProperty 'apiCheck.mainClasses', sourceSets.main.output.classesDirs.asPath
     testLogging {
         events 'skipped', 'failed'
         showExceptions true

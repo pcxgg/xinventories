@@ -1,9 +1,9 @@
 // A server that ran xInventories 1.x, then runs Ashlar Inventories on the same folder and database.
 //
 //   node upgrade.mjs --server <jar> --old <xInventories jar> --plugin <jar> --helper <jar from helper/build.sh> --dir <new folder> --port <port>
-//        [--storage yaml|sqlite|mysql|mariadb|postgresql --db ... --db-user u --db-password p] [--java <java>] [--protocol <version>]
+//        [--storage yaml|sqlite|mysql|mariadb|postgresql --db ... --db-user u --db-password p] [--java <java>] [--protocol <version>] [--folia]
 //
-// Compares, as the server prints them (/data get), the players' whole inventories, ender chests and
+// Compares, as the server prints them (/data get; on Folia, which has no /data for players, the helper), the players' whole inventories, ender chests and
 // experience in both groups and in two gamemodes, before and after; and checks the old folder is untouched.
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
@@ -40,9 +40,20 @@ function sorted(text) {
     return open + (open === '{' ? inner.sort() : inner).join(', ') + text.at(-1);
 }
 
+/** Puts an item into a slot: inventory slot 0-40 (39 is the head) or ender chest slot. */
+function put(name, where, slot, amount, item) {
+    if (args.folia) server.send(`ck put ${name} ${where} ${slot} ${amount} minecraft:${item}`);
+    else server.send(`item replace entity ${name} ${where === 'ender' ? 'enderchest.' + slot : slot === 39 ? 'armor.head' : 'container.' + slot} with ${item} ${amount}`);
+}
+
 async function look(name) {
     const seen = {};
     for (const what of ['Inventory', 'EnderItems', 'XpLevel', 'equipment']) {
+        if (args.folia) {
+            const line = await server.ask(`ck look ${name} ${what}`, new RegExp(`CK look ${name} ${what} `));
+            seen[what] = line.slice(line.indexOf(` ${what} `) + what.length + 2).trim();
+            continue;
+        }
         const line = await server.ask(`data get entity ${name} ${what}`, new RegExp(`${name} has the following entity data|Found no elements matching`));
         seen[what] = sorted(line.replace(/\u001b\[[0-9;]*m/g, '').replace(/^.*(?:entity data:|Found no elements matching)/, '').trim());
     }
@@ -93,10 +104,10 @@ try {
     for (const [name, world] of Object.entries(players)) {
         await server.outfit(name, world);
         if (world !== 'world') await server.switchTo(name, 'world');
-        server.send(`item replace entity ${name} container.7 with diamond_sword[custom_name="Zoë's \\"blade\\"",enchantments={"minecraft:sharpness":5},damage=17]`);
-        server.send(`item replace entity ${name} container.20 with bundle[bundle_contents=[{id:"minecraft:apple",count:3}]]`);
-        server.send(`item replace entity ${name} armor.head with iron_helmet`);
-        server.send(`item replace entity ${name} enderchest.4 with gold_ingot 9`);
+        put(name, 'inventory', 7, 1, `diamond_sword[custom_name="Zoë's \\"blade\\"",enchantments={"minecraft:sharpness":5},damage=17]`);
+        put(name, 'inventory', 20, 1, 'bundle[bundle_contents=[{id:"minecraft:apple",count:3}]]');
+        put(name, 'inventory', 39, 1, 'iron_helmet');
+        put(name, 'ender', 4, 9, 'gold_ingot');
         server.send(`xp set ${name} 12 levels`);
         await sleep(500);
         server.send(`gamemode creative ${name}`);

@@ -9,6 +9,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.bukkit.GameMode
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
@@ -21,6 +22,7 @@ import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.lang.reflect.Proxy
 import java.nio.file.Path
 import java.sql.Connection
+import java.sql.SQLException
 import java.sql.SQLTransientConnectionException
 import java.util.UUID
 import java.util.logging.Handler
@@ -44,7 +46,7 @@ class AbandonedReadTest {
     private val records = mutableListOf<LogRecord>()
     private val uuid = UUID(0xABA, 1)
 
-    private fun storage(onQuery: () -> Unit): SqliteStorage {
+    private fun storage(onQuery: () -> Unit, failure: SQLException = NO_CONNECTION): SqliteStorage {
         Logging.init(Logger.getLogger("AbandonedReadTest-${System.nanoTime()}").apply {
             useParentHandlers = false
             addHandler(object : Handler() {
@@ -63,7 +65,7 @@ class AbandonedReadTest {
         // The pool waited for a connection that never came and gave up.
         val failing = Proxy.newProxyInstance(Connection::class.java.classLoader, arrayOf(Connection::class.java)) { _, _, _ ->
             onQuery()
-            throw SQLTransientConnectionException("xInventories-MySQL - Connection is not available, request timed out after 30000ms")
+            throw failure
         } as Connection
         storage.connections = { failing }
         return storage
@@ -90,12 +92,29 @@ class AbandonedReadTest {
     }
 
     @Test
-    fun `a read that fails while its caller still waits is reported`() {
+    fun `a read that finds no connection while its caller still waits is reported as that, not as unreadable`() {
         val storage = storage(onQuery = {})
 
         val result = runBlocking { storage.loadPlayerDataResult(uuid, "survival", GameMode.SURVIVAL) }
 
         assertInstanceOf(LoadResult.Failed::class.java, result)
+        val said = records.filter { it.level.intValue() >= Level.WARNING.intValue() }.map { it.message }
+        assertEquals(1, said.size, "$said")
+        assertTrue(said.single().startsWith("The inventory of $uuid in group 'survival' (SURVIVAL) was not read: the connection to"), "$said")
+        assertTrue(said.single().contains("request timed out after 30000ms"), "$said")
+    }
+
+    @Test
+    fun `a read that fails for any other reason is reported as unreadable`() {
+        val storage = storage(onQuery = {}, failure = SQLException("no such column: gamemode", "42S22"))
+
+        val result = runBlocking { storage.loadPlayerDataResult(uuid, "survival", GameMode.SURVIVAL) }
+
+        assertInstanceOf(LoadResult.Failed::class.java, result)
         assertTrue(severe().any { it.startsWith("Could not read the inventory of $uuid") }, "${severe()}")
+    }
+
+    private companion object {
+        val NO_CONNECTION = SQLTransientConnectionException("xInventories-MySQL - Connection is not available, request timed out after 30000ms")
     }
 }

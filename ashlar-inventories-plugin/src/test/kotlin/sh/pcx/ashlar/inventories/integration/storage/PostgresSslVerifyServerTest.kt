@@ -81,7 +81,6 @@ class PostgresSslVerifyServerTest {
         properties = properties
     )
 
-    private fun driverLoader(): ClassLoader = javaClass.classLoader
 
     private fun plugin(): MockedPlugin = mockk(relaxed = true) {
         every { this@mockk.plugin } returns this@mockk
@@ -90,7 +89,7 @@ class PostgresSslVerifyServerTest {
 
     private fun open(config: SqlServerConfig): PooledSqlStorage = runBlocking {
         val prefix = "s" + UUID.randomUUID().toString().replace("-", "").take(8) + "_"
-        PooledSqlStorage(plugin(), SqlServer.POSTGRESQL, config, prefix, driverLoader()).also {
+        PooledSqlStorage(plugin(), SqlServer.POSTGRESQL, config, prefix).also {
             opened.add(it)
             it.initialize()
         }
@@ -98,9 +97,7 @@ class PostgresSslVerifyServerTest {
 
     /** Whether this session of the storage's own pool is encrypted (pg_stat_ssl). */
     private fun encrypted(storage: PooledSqlStorage): Boolean {
-        val pool = PooledSqlStorage::class.java.getDeclaredField("dataSource").apply { isAccessible = true }
-            .get(storage) as javax.sql.DataSource
-        return pool.connection.use { conn ->
+        return storage.connections().use { conn ->
             conn.createStatement().use { st ->
                 st.executeQuery("SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()").use { rs -> rs.next() && rs.getBoolean(1) }
             }
@@ -110,10 +107,9 @@ class PostgresSslVerifyServerTest {
     private fun assertRefused(config: SqlServerConfig) {
         val refused = assertThrows(Exception::class.java) { open(config) }
         val messages = generateSequence<Throwable>(refused) { it.cause }.mapNotNull { it.message }.toList()
-        val plain = messages.firstOrNull { "TLS certificate did not verify" in it }
+        val plain = messages.firstOrNull { "certificate could not be verified" in it }
         assertTrue(plain != null, messages.joinToString(" | "))
-        assertTrue(plain!!.startsWith("The PostgreSQL server's TLS certificate did not verify"), plain)
-        assertTrue("sslrootcert=" in plain && "ssl-verify: false" in plain && "The driver said: " in plain, plain)
+        assertTrue("ssl-verify to false" in plain!! && "trust-store" in plain && "The driver said: " in plain, plain)
         assertTrue(messages.none { "password authentication failed" in it }, messages.toString())
         println("Refusal: $plain")
     }

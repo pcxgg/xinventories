@@ -14,6 +14,8 @@ import sh.pcx.ashlar.inventories.internal.storage.LoadResult
 import sh.pcx.ashlar.inventories.internal.storage.StaleRecordException
 import sh.pcx.ashlar.inventories.internal.storage.Storage
 import sh.pcx.ashlar.inventories.internal.storage.StorageFactory
+import sh.pcx.ashlar.inventories.internal.storage.WrongStore
+import sh.pcx.ashlar.inventories.internal.storage.WrongStoreException
 import sh.pcx.ashlar.inventories.internal.storage.StorageUnavailableException
 import sh.pcx.ashlar.inventories.internal.storage.UnreadableRecordException
 import sh.pcx.ashlar.inventories.internal.util.Logging
@@ -50,6 +52,10 @@ class StorageService(
         private set
 
     lateinit var cache: PlayerDataCache
+        private set
+
+    /** Which runs of this server crashed; begun by [initialize]. */
+    var runs = RunLog(null)
         private set
 
     private var writeBehindJob: Job? = null
@@ -134,7 +140,7 @@ class StorageService(
         }
 
     // Completed the moment storage stops being available; replaced when it is back. A read that
-    // is still waiting for the database gives up on it (see readUnlessLost).
+    // is still waiting for the database gives up on it (see unlessLost).
     @Volatile
     private var notAvailable = CompletableDeferred<Unit>()
 
@@ -149,6 +155,9 @@ class StorageService(
     /** True while storage can be used; false in protected mode. */
     val isAvailable: Boolean
         get() = availability == Availability.CONNECTED
+
+    // The backend is the one the settings name (tests give their own).
+    private var fromSettings = false
 
     // The current backend's initialize() succeeded, so it may be called.
     @Volatile
@@ -205,6 +214,7 @@ class StorageService(
     /** Initializes the current backend. @return false (and remembers why) when it cannot connect */
     private suspend fun connect(): Boolean = try {
         storage.initialize()
+        refuseWrongStore(storage, runs.recordsIn)
         storageReady = true
         true
     } catch (e: CancellationException) {
@@ -212,6 +222,23 @@ class StorageService(
     } catch (e: Exception) {
         lastConnectionError = reasonOf(e)
         false
+    }
+
+    /**
+     * Refuses an empty [opened] storage when the inventories are known to be elsewhere (see
+     * [WrongStore]). At a start that means protected mode with the reason on the console; nothing
+     * is loaded or saved until the settings are corrected.
+     */
+    private suspend fun refuseWrongStore(opened: Storage, remembered: String?) {
+        if (!fromSettings) return
+        val config = plugin.configManager.mainConfig.storage
+        if (opened.getEntryCount() > 0) {
+            runs.recordsIn = WrongStore.describe(config)
+            return
+        }
+        val reason = WrongStore.reason(plugin.plugin.dataFolder, config, remembered) ?: return
+        opened.shutdown()
+        throw WrongStoreException(reason)
     }
 
     /**
@@ -362,6 +389,7 @@ class StorageService(
      */
     suspend fun initialize() {
         if (initialized) return
+        fromSettings = true
         initialize(
             createStorage(plugin.configManager.mainConfig.storage),
             File(plugin.plugin.dataFolder, PendingJournal.FILE_NAME)
@@ -391,6 +419,14 @@ class StorageService(
         val replayCount = replayJournal()
         history = PendingHistory(journalFile?.let { File(it.absoluteFile.parentFile, PendingHistory.FILE_NAME) })
             .also { it.load() }
+
+        runs = RunLog(journalFile?.let { File(it.absoluteFile.parentFile, RunLog.FILE_NAME) })
+        if (runs.begin()) {
+            Logging.warning(
+                "The server did not stop cleanly last time. Players whose own file is newer than their stored " +
+                    "inventory keep what they carry when they join."
+            )
+        }
 
         storageReady = false
         val connected = connect()
@@ -590,6 +626,7 @@ class StorageService(
 
             val replacement = createStorage(config)
             replacement.initialize()
+            refuseWrongStore(replacement, runs.recordsIn.takeIf { previous.getEntryCount() > 0 })
 
             storage = replacement
             activeBackend = backendKey(config)
@@ -681,6 +718,12 @@ class StorageService(
             )
         }
 
+        if (fromSettings && storageReady && isAvailable && runs.recordsIn == null && storage.getEntryCount() > 0) {
+            runs.recordsIn = WrongStore.describe(plugin.configManager.mainConfig.storage)
+        }
+        // Every save is in storage or in the journal: nothing of this run is missing.
+        if (left == 0 || (journal != null && journalActive)) runs.finish()
+
         // Shutdown storage
         storage.shutdown()
         storageReady = false
@@ -755,6 +798,21 @@ class StorageService(
     }
 
     /**
+     * Writes the save [data], which [savePlayerData] took, to storage now instead of when
+     * write-behind gets to it.
+     *
+     * @return true when storage did not take it: it is still only pending here
+     */
+    suspend fun isLeftUnwritten(data: PlayerData): Boolean {
+        val waiting = cache.getPending(data.uuid, data.group, data.storageGameMode) ?: return false
+        // A newer save of the slot took its place: that one is what must not be lost.
+        // The caller holds the player meanwhile: a database that went away is given up on in seconds.
+        val written = unlessLost({ false }) { writeNow(waiting) }
+        if (!written && !journalActive) updateJournal()
+        return !written
+    }
+
+    /**
      * A write reached storage or was refused: a refusal may mean the connection is lost, a write
      * that went through while it was lost means it is back (sooner than the next reconnect attempt).
      */
@@ -785,10 +843,27 @@ class StorageService(
         val key = versionKey(data)
         val next = maxOf(maxOf(knownVersions[key] ?: 0L, data.version) + 1, clock())
         data.version = next
+        // Whatever note the record came with is about an older save.
+        data.extra.remove(PlayerData.ITEMS_NOTE)
+        data.keepsItemsOf?.let { data.extra[PlayerData.ITEMS_NOTE] = linkedMapOf("items" to it, "record" to next) }
+        data.keepsItemsOf = null
         knownVersions.merge(key, next, ::maxOf)
         replayed.remove(key)
         savedVersions.getOrPut(data.uuid) { ConcurrentHashMap() }
             .merge(PlayerDataSerializer.slotKey(data), next, ::maxOf)
+    }
+
+    /**
+     * Gives [data], captured this moment, its version now rather than when it is saved. The save
+     * itself takes a higher one, so a stored record below this version is older than [data].
+     */
+    fun reserveVersion(data: PlayerData): Long {
+        normalizeSlot(data)
+        val key = versionKey(data)
+        val reserved = maxOf(maxOf(knownVersions[key] ?: 0L, data.version) + 1, clock())
+        knownVersions.merge(key, reserved, ::maxOf)
+        data.version = reserved
+        return reserved
     }
 
     /** Remembers the version of a record that was read, so the next save of it goes above it. */
@@ -941,7 +1016,7 @@ class StorageService(
             }
         }
         var result = if (isAvailable) {
-            readUnlessLost {
+            unlessLost({ LoadResult.Failed(StorageUnavailableException(it)) }) {
                 try {
                     loadFromCacheOrStorage(uuid, group, slot)
                 } catch (e: CancellationException) {
@@ -980,22 +1055,22 @@ class StorageService(
     }
 
     /**
-     * Runs the storage read [read], but gives up on it (storage unavailable) the moment storage is
-     * marked lost, instead of waiting for the database to answer or the pool to time out. A read
+     * Runs [work] against storage, but gives up on it (with [lost], told why) the moment storage is
+     * marked lost, instead of waiting for the database to answer or the pool to time out. Work
      * that has not answered after [slowReadProbeMillis] has storage checked in the background (at
      * most one check at a time), so the first world change of an outage is held within seconds.
-     * The read runs detached from the caller, so giving up does not wait for it; it is cancelled.
+     * The work runs detached from the caller, so giving up does not wait for it; it is cancelled.
      */
-    private suspend fun readUnlessLost(read: suspend () -> LoadResult): LoadResult {
-        val lost = notAvailable
-        if (lost.isCompleted) return LoadResult.Failed(StorageUnavailableException("$activeType storage cannot be reached right now"))
+    private suspend fun <T> unlessLost(lost: (reason: String) -> T, work: suspend () -> T): T {
+        val gone = notAvailable
+        if (gone.isCompleted) return lost("$activeType storage cannot be reached right now")
         val detached = CoroutineScope(currentCoroutineContext().minusKey(Job) + SupervisorJob())
-        val reading = detached.async { read() }
+        val reading = detached.async { work() }
         val checking = detached.launch {
             delay(slowReadProbeMillis)
             if (!running || availability != Availability.CONNECTED || !probing.compareAndSet(false, true)) return@launch
             try {
-                if (!probe()) markLost(lastConnectionError ?: "a read got no answer")
+                if (!probe()) markLost(lastConnectionError ?: "storage gave no answer")
             } finally {
                 probing.set(false)
             }
@@ -1003,9 +1078,7 @@ class StorageService(
         try {
             return select {
                 reading.onAwait { it }
-                lost.onAwait {
-                    LoadResult.Failed(StorageUnavailableException("$activeType storage stopped answering: ${unavailableReason()}"))
-                }
+                gone.onAwait { lost("$activeType storage stopped answering: ${unavailableReason()}") }
             }
         } finally {
             checking.cancel()

@@ -134,7 +134,7 @@ class ServerStorageTest {
     }
 
     private suspend fun storage(server: SqlServer, prefix: String = randomPrefix()): PooledSqlStorage =
-        PooledSqlStorage(plugin(), server, settings(server), prefix, driverLoader(server)).also {
+        PooledSqlStorage(plugin(), server, settings(server), prefix).also {
             opened.add(it)
             it.initialize()
         }
@@ -408,7 +408,7 @@ class ServerStorageTest {
 
         assertEquals(0, second.getEntryCount())
         first.shutdown()
-        val again = PooledSqlStorage(plugin(), server, settings(server), prefix, driverLoader(server)).also { it.initialize() }
+        val again = PooledSqlStorage(plugin(), server, settings(server), prefix).also { it.initialize() }
         try {
             assertEquals(25, again.loadPlayerData(uuid, "survival", GameMode.SURVIVAL)?.level)
         } finally {

@@ -101,8 +101,6 @@ class SslVerifyServerTest {
         properties = properties
     )
 
-    private fun driverLoader(server: SqlServer): ClassLoader? = server.feature?.let { javaClass.classLoader }
-
     private fun plugin(): MockedPlugin = mockk(relaxed = true) {
         every { this@mockk.plugin } returns this@mockk
         every { this@mockk.dataFolder } returns tempDir.toFile()
@@ -110,7 +108,7 @@ class SslVerifyServerTest {
 
     private fun open(server: SqlServer, config: SqlServerConfig): PooledSqlStorage = runBlocking {
         val prefix = "s" + UUID.randomUUID().toString().replace("-", "").take(8) + "_"
-        PooledSqlStorage(plugin(), server, config, prefix, driverLoader(server)).also {
+        PooledSqlStorage(plugin(), server, config, prefix).also {
             opened.add(it)
             it.initialize()
         }
@@ -118,9 +116,7 @@ class SslVerifyServerTest {
 
     /** The cipher of a connection from the storage's own pool: the connection is encrypted. */
     private fun cipher(storage: PooledSqlStorage): String {
-        val pool = PooledSqlStorage::class.java.getDeclaredField("dataSource").apply { isAccessible = true }
-            .get(storage) as javax.sql.DataSource
-        return pool.connection.use { conn ->
+        return storage.connections().use { conn ->
             conn.createStatement().use { st ->
                 st.executeQuery("SHOW SESSION STATUS LIKE 'Ssl_cipher'").use { rs -> if (rs.next()) rs.getString(2) else "" }
             }
@@ -139,9 +135,8 @@ class SslVerifyServerTest {
         assertFalse("Access denied" in chain, chain)
         // The console says so in plain words, then the driver's own text.
         val plain = generateSequence<Throwable>(refused) { it.cause }.mapNotNull { it.message }
-            .first { "TLS certificate did not verify" in it }
-        assertTrue(plain.startsWith("The ${server.displayName} server's TLS certificate did not verify"), plain)
-        assertTrue("ssl-verify: false" in plain && "docs.pcx.sh" in plain && "The driver said: " in plain, plain)
+            .first { "certificate could not be verified" in it }
+        assertTrue("ssl-verify to false" in plain && "trust-store" in plain && "The driver said: " in plain, plain)
         println("Refusal (${server.name}): $plain")
     }
 
@@ -209,7 +204,7 @@ class SslVerifyServerTest {
         val manager = ConfigManager(plugin()).also { assertTrue(it.loadAll()) }
 
         val warning = warnings.single { "ssl-verify" in it }
-        assertTrue("storage.mysql.ssl-verify was written as false" in warning && "NOT checked" in warning, warning)
+        assertTrue("storage.mysql.ssl-verify: written as false" in warning && "NOT checked" in warning, warning)
         // What the owner sees in the console, once.
         println("Migration warning: $warning")
 

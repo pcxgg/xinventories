@@ -65,7 +65,7 @@ class AbandonedReadTest {
             onQuery()
             throw SQLTransientConnectionException("xInventories-MySQL - Connection is not available, request timed out after 30000ms")
         } as Connection
-        SqliteStorage::class.java.getDeclaredField("connection").apply { isAccessible = true }.set(storage, failing)
+        storage.connections = { failing }
         return storage
     }
 

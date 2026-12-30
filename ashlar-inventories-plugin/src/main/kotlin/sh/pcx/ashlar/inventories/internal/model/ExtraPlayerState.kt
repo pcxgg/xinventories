@@ -11,6 +11,7 @@ import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataContainer
 import org.bukkit.persistence.PersistentDataType
 import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
+import sh.pcx.ashlar.inventories.internal.service.HeldMark
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.util.Base64
 
@@ -181,10 +182,21 @@ object ExtraPlayerState {
 
     // ---------------------------------------------------------------- persistent data
 
+    /**
+     * About the player on this server and not about a group: swapping them with the inventory would
+     * tell the wrong story. The mark of whose inventory they carry, and the library's own keys.
+     */
+    private val RESERVED = setOf(HeldMark.NAMESPACE, "mortar")
+
     /** Which keys of the container are kept per group. */
-    class NamespaceFilter(private val allow: List<String>, private val deny: List<String>) {
+    class NamespaceFilter(
+        private val allow: List<String>,
+        private val deny: List<String>,
+        private val reserved: Set<String> = RESERVED
+    ) {
         fun accepts(key: NamespacedKey): Boolean {
             val namespace = key.namespace.lowercase()
+            if (namespace in reserved) return false
             return (allow.isEmpty() || namespace in allow) && namespace !in deny
         }
     }
@@ -192,7 +204,7 @@ object ExtraPlayerState {
     private fun filterOf(settings: GroupSettings) =
         NamespaceFilter(settings.persistentDataAllow.map { it.lowercase() }, settings.persistentDataDeny.map { it.lowercase() })
 
-    private val acceptAll = NamespaceFilter(emptyList(), emptyList())
+    private val acceptAll = NamespaceFilter(emptyList(), emptyList(), reserved = emptySet())
 
     /** The primitive types that are stored; lists and container arrays are left on the player. */
     private enum class StoredType(val type: PersistentDataType<*, *>) {

@@ -11,38 +11,86 @@ import sh.pcx.ashlar.inventories.internal.storage.query.SqlDialect
 import sh.pcx.ashlar.inventories.internal.storage.query.SqlSchema
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import sh.pcx.ashlar.inventories.internal.util.PlayerDataSerializer
+import sh.pcx.mortar.storage.DataSources
+import sh.pcx.mortar.storage.DriverFeatures
+import sh.pcx.mortar.storage.SqlDatabase
+import sh.pcx.mortar.storage.StorageSettings
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 import org.bukkit.GameMode
 import org.bukkit.configuration.file.YamlConfiguration
 import java.io.File
+import java.io.IOException
 import java.sql.Connection
 import java.sql.PreparedStatement
 import java.sql.ResultSet
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 
 /**
  * Everything the SQL backends share: the queries of [schema] and the mapping between rows and
- * objects. A subclass only says how to get a connection ([db]) and sets up its database.
+ * objects, over Mortar's connections, drivers and schema steps. A subclass only says where its
+ * database is ([settings]).
  */
 abstract class SqlStorage(
     plugin: PluginContext,
     val schema: SqlSchema
 ) : AbstractStorage(plugin) {
 
-    /**
-     * Runs [block] with a connection, off the calling thread. [block] must not suspend (SQLite runs
-     * it on a single-thread dispatcher). The connection is in auto-commit mode when handed over and
-     * must be left that way.
-     */
-    protected abstract suspend fun <T> db(block: (Connection) -> T): T
+    /** Where the database is, for Mortar's pool. */
+    protected abstract fun settings(): StorageSettings
+
+    /** Where statements run; never a server thread. */
+    protected abstract val dispatcher: CoroutineDispatcher
+
+    private var database: SqlDatabase? = null
+
+    /** Where [db] gets its connections; replaced in tests. */
+    internal var connections: () -> Connection = { (database ?: error("Database not connected")).connection() }
 
     /**
-     * Brings the database to the newest schema through [SchemaMigrator] (tables, indexes, columns
-     * that older releases lack), recorded in `<prefix>schema_version`.
-     * @throws SchemaTooNewException when a newer Ashlar Inventories wrote the database
+     * Runs [block] with a connection, off the calling thread. [block] must not suspend. The
+     * connection is in auto-commit mode when handed over and must be left that way; for more than
+     * one write see [transaction].
      */
-    protected fun createSchema(conn: Connection) {
-        SchemaMigrator(schema).migrate(conn)
+    protected suspend fun <T> db(block: (Connection) -> T): T = withContext(dispatcher) { connections().use(block) }
+
+    /** Runs [block] in one transaction, again when the database gave it up for another (a deadlock). */
+    protected suspend fun <T> transaction(action: String, block: (Connection) -> T): T = withContext(dispatcher) {
+        (database ?: error("Database not connected")).transaction(action, block)
+    }
+
+    /**
+     * Opens the database through Mortar, which brings the schema up to date ([SchemaSteps]) and
+     * refuses one a newer version wrote.
+     */
+    override suspend fun doInitialize() {
+        withContext(dispatcher) {
+            val settings = settings()
+            val folder = plugin.plugin.dataFolder.toPath()
+            DriverFeatures.prepare(settings, ::fetchDriver, POOL_NAME)
+            // The pool keeps trying for its whole connection-timeout, and this start (or reload)
+            // waits for it: a database that is away is asked once, and retried in the background.
+            if (!settings.type().isFile) DataSources.probe(settings, folder, POOL_NAME, FIRST_ANSWER)
+            database = SqlDatabase.open(settings, folder, SchemaSteps.of(schema), false, Logging::info, Logging::warning, POOL_NAME)
+            Logging.debug { "Opened ${settings.describe()}" }
+        }
+    }
+
+    private fun fetchDriver(feature: String): CompletableFuture<Void> = try {
+        plugin.driverLoader(feature)
+        CompletableFuture.completedFuture(null)
+    } catch (e: IOException) {
+        CompletableFuture.failedFuture(e)
+    }
+
+    override suspend fun doShutdown() {
+        withContext(dispatcher) {
+            database?.close()
+            database = null
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -100,24 +148,15 @@ abstract class SqlStorage(
     override suspend fun doSavePlayerDataBatch(dataList: List<PlayerData>): Int {
         // Serialised first: a failure must not leave a half-written transaction behind.
         val rows = dataList.map { PlayerDataSerializer.toSqlMap(it) }
-        return db { conn ->
-            conn.autoCommit = false
-            try {
-                conn.prepareStatement(schema.upsertPlayerData).use { stmt ->
-                    rows.forEach { row ->
-                        bindPlayerData(stmt, row)
-                        stmt.addBatch()
-                    }
-                    stmt.executeBatch()
+        return transaction("save ${rows.size} inventories") { conn ->
+            conn.prepareStatement(schema.upsertPlayerData).use { stmt ->
+                rows.forEach { row ->
+                    bindPlayerData(stmt, row)
+                    stmt.addBatch()
                 }
-                conn.commit()
-                rows.size
-            } catch (e: Exception) {
-                conn.rollback()
-                throw e
-            } finally {
-                conn.autoCommit = true
+                stmt.executeBatch()
             }
+            rows.size
         }
     }
 
@@ -614,3 +653,9 @@ abstract class SqlStorage(
         const val MYSQL_ROW_UPDATED = 2
     }
 }
+
+/** Names the pool's threads and, on PostgreSQL, the connection. */
+internal const val POOL_NAME = "Ashlar Inventories"
+
+/** How long a database may take to answer when it is opened. */
+private val FIRST_ANSWER: Duration = Duration.ofSeconds(10)

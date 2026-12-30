@@ -11,16 +11,14 @@ import sh.pcx.ashlar.inventories.internal.service.DupeSeverity
 import sh.pcx.ashlar.inventories.internal.storage.query.SqlSchema
 import sh.pcx.ashlar.inventories.internal.util.ItemFormat
 import sh.pcx.mortar.core.config.sections.StorageSettings
-import java.io.File
 
 /**
  * [Settings] (config.yml as Mortar read it) as the [MainConfig] the services and menus use. A value
  * the schema cannot check (an audit action's name, a colour, a URL) is reported through [problem]
  * and replaced by its default. A slice that moves its services onto [Settings] drops its part here.
  *
- * @param folder the plugin's folder, for a relative `trust-store`
  */
-internal class SettingsMapping(private val folder: File, private val problem: (String) -> Unit) {
+internal class SettingsMapping(private val problem: (String) -> Unit) {
 
     fun mainConfig(s: Settings): MainConfig = MainConfig(
         storage = storage(s),
@@ -139,15 +137,15 @@ internal class SettingsMapping(private val folder: File, private val problem: (S
         return StorageConfig(
             type = type,
             sqlite = SqliteConfig(s.storage.sqlite.file),
-            mysql = server(s.storage.mysql, pool, "storage.mysql", if (type == StorageType.MARIADB) type else StorageType.MYSQL),
-            postgresql = server(s.storage.postgresql, pool, "storage.postgresql", StorageType.POSTGRESQL),
+            mysql = server(s.storage.mysql, pool),
+            postgresql = server(s.storage.postgresql, pool),
             tablePrefix = tablePrefix(s.storage.tablePrefix),
             itemFormat = ItemFormat.fromId(s.items.format) ?: ItemFormat.BUKKIT,
             migrateItemFormat = s.items.migrate
         )
     }
 
-    private fun server(server: StorageSettings.Server, pool: PoolConfig, path: String, type: StorageType) = SqlServerConfig(
+    private fun server(server: StorageSettings.Server, pool: PoolConfig) = SqlServerConfig(
         host = server.host,
         port = server.port,
         database = server.database,
@@ -156,35 +154,10 @@ internal class SettingsMapping(private val folder: File, private val problem: (S
         pool = pool,
         useSsl = server.ssl,
         sslVerify = server.sslVerify,
-        properties = query(trustStore(server, path, type) + server.properties)
+        properties = query(server.properties),
+        trustStore = server.trustStore,
+        trustStorePassword = server.trustStorePassword
     )
-
-    /**
-     * `trust-store` as the driver's own properties; the ones the owner wrote in `properties` win.
-     * Connector/J reads key stores only, PostgreSQL's driver certificate files only.
-     */
-    private fun trustStore(server: StorageSettings.Server, path: String, type: StorageType): Map<String, String> {
-        if (server.trustStore.isBlank() || !server.ssl || !server.sslVerify) return emptyMap()
-        val file = File(server.trustStore).let { if (it.isAbsolute) it else File(folder, server.trustStore) }
-        val store = file.extension.lowercase() in setOf("p12", "pfx", "jks")
-        val kind = if (file.extension.lowercase() == "jks") "JKS" else "PKCS12"
-        return when {
-            type == StorageType.MARIADB && !store -> mapOf("serverSslCert" to file.path)
-            type == StorageType.MARIADB -> mapOf(
-                "trustStore" to file.path, "trustStoreType" to kind, "trustStorePassword" to server.trustStorePassword
-            )
-            type == StorageType.MYSQL && store -> mapOf(
-                "trustCertificateKeyStoreUrl" to file.toURI().toString(), "trustCertificateKeyStoreType" to kind,
-                "trustCertificateKeyStorePassword" to server.trustStorePassword
-            )
-            type == StorageType.POSTGRESQL && !store -> mapOf("sslrootcert" to file.path)
-            else -> {
-                val wants = if (type == StorageType.MYSQL) "a key store (.p12, .jks); for a .pem file use type mariadb" else "a .pem file"
-                problem("$path.trust-store: the ${type.name.lowercase()} driver reads $wants; trust-store is not used")
-                emptyMap()
-            }
-        }
-    }
 
     private fun query(properties: Map<String, String>): String =
         properties.entries.joinToString("&") { (key, value) -> "$key=$value" }

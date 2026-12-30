@@ -84,8 +84,9 @@ class InventoryEditorGUITest {
         every { inventories.getCurrentGroup(any()) } returns "survival"
         every { storage.storageGameMode(any(), any()) } returns null
         coEvery { storage.loadPlayerDataResult(targetId, "nether", any()) } answers { LoadResult.Found(record) }
-        coEvery { storage.loadPlayerDataForUpdate(targetId, "nether", any()) } answers { record }
-        coEvery { storage.savePlayerDataImmediate(any()) } returns true
+        // As the real one: a copy to change, which counts once it is saved.
+        coEvery { storage.loadPlayerDataForUpdate(targetId, "nether", any()) } answers { record.copy() }
+        coEvery { storage.savePlayerDataImmediate(any()) } answers { record = firstArg(); true }
         every { plugin.storageDispatcher } returns sh.pcx.ashlar.inventories.internal.util.AsyncStorageDispatcher(1)
         editors = Editors(plugin)
         val manager = mockk<GUIManager>(relaxed = true) { every { editors } returns this@InventoryEditorGUITest.editors }
@@ -350,5 +351,24 @@ class InventoryEditorGUITest {
         assertFalse(drag(mapOf(1 to dirt, 2 to dirt, 60 to dirt)))
         assertTrue(drag(mapOf(1 to dirt, 40 to dirt)))
         assertNotNull(session)
+    }
+
+    @Test
+    fun `a plugin that refuses the change of a stored inventory undoes the edit`() {
+        val heard = java.util.concurrent.CopyOnWriteArrayList<String>()
+        server.pluginManager.registerEvents(object : org.bukkit.event.Listener {
+            @org.bukkit.event.EventHandler
+            fun on(e: sh.pcx.ashlar.inventories.api.event.PlayerDataModifyEvent) {
+                heard += "${e.modifiedBy} ${e.before.isPresent} ${e.after.get().items().values.count { it.type == Material.DIAMOND }}"
+                e.isCancelled = true
+            }
+        }, MockBukkit.createMockPlugin())
+        val session = edit()!!
+        take(session)
+        close(session)
+        assertEquals(listOf("${admin.name} true 0"), heard)
+        assertEquals(16, stored(Material.DIAMOND))
+        assertEquals(0, admin.has(Material.DIAMOND))
+        coVerify(exactly = 0) { storage.savePlayerDataImmediate(any()) }
     }
 }

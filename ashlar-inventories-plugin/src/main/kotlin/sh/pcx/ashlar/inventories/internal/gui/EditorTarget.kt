@@ -7,7 +7,9 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
+import sh.pcx.ashlar.inventories.internal.service.StoredRecords
 import sh.pcx.ashlar.inventories.internal.storage.LoadResult
+import sh.pcx.ashlar.inventories.internal.util.LocalizedException
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.time.Instant
 import java.util.UUID
@@ -48,6 +50,7 @@ class EditorTarget(
         private set
 
     private val services get() = plugin.serviceManager
+    private val records = StoredRecords(plugin)
 
     /** On the target's thread. */
     private fun place(player: Player): Place {
@@ -78,9 +81,11 @@ class EditorTarget(
     suspend fun write(admin: Player, edit: Edit): Outcome {
         val outcome = try {
             services.storageService.requireAvailable()
-            services.inventoryService.switchGuard.withLock(id) { carried(edit) ?: stored(edit) }
+            services.inventoryService.switchGuard.withLock(id) { carried(edit) ?: stored(edit, admin.name) }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: LocalizedException) {
+            Outcome.Failed(e) // another plugin refused it; the admin reads why
         } catch (e: Exception) {
             Logging.error("Failed to save an edit of $name's '$group' inventory", e)
             Outcome.Failed(e)
@@ -118,25 +123,26 @@ class EditorTarget(
         }
     }
 
-    private suspend fun stored(edit: Edit): Outcome {
+    private suspend fun stored(edit: Edit, by: String): Outcome {
         val sync = services.syncService?.takeIf { it.isEnabled && plugin.plugin.server.getPlayer(id) == null }
-            ?: return record(edit)
+            ?: return record(edit, by)
         // On a network they may be on another server, which will write this record itself.
         if (sync.isPlayerLocked(id) || !sync.acquireLock(id, NETWORK_WAIT_MS)) return Outcome.NotNow
         try {
-            return record(edit).also { if (it is Outcome.Saved) services.storageService.flushPlayer(id) }
+            return record(edit, by).also { if (it is Outcome.Saved) services.storageService.flushPlayer(id) }
         } finally {
             // They joined here meanwhile: the lock is theirs now.
             if (plugin.plugin.server.getPlayer(id) == null) sync.releaseLock(id)
         }
     }
 
-    private suspend fun record(edit: Edit): Outcome {
+    private suspend fun record(edit: Edit, by: String): Outcome {
         val storage = services.storageService
         val data = storage.loadPlayerDataForUpdate(id, group, gameMode) ?: return Outcome.Changed
         if (edit.changed.any { !EditorSession.sameStack(data.mainInventory[it], edit.before[it]) }) return Outcome.Changed
-        if (!edit.gate.commit()) return Outcome.NotNow
         put(data, edit.changed, edit.after)
+        records.announce(id, group, by, data) { storage.loadPlayerData(id, group, gameMode) }
+        if (!edit.gate.commit()) return Outcome.NotNow
         data.timestamp = Instant.now()
         // False: storage refused it. It stays pending, is journalled and is written later.
         if (!storage.savePlayerDataImmediate(data)) Logging.warning("The edit of $name's '$group' inventory is kept and will be written once storage answers")

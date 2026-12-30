@@ -133,6 +133,43 @@ class PlayerData(
     // Stored as a set of recipe keys
     var recipes: Set<String>? = null
 
+    /** A copy that can be changed without changing this one, which the cache may hold. */
+    fun copy(): PlayerData = PlayerData(uuid, playerName, group, gameMode).also { to ->
+        mainInventory.forEach { (slot, item) -> to.mainInventory[slot] = item.clone() }
+        armorInventory.forEach { (slot, item) -> to.armorInventory[slot] = item.clone() }
+        to.offhand = offhand?.clone()
+        enderChest.forEach { (slot, item) -> to.enderChest[slot] = item.clone() }
+        to.health = health
+        to.maxHealth = maxHealth
+        to.foodLevel = foodLevel
+        to.saturation = saturation
+        to.exhaustion = exhaustion
+        to.experience = experience
+        to.level = level
+        to.totalExperience = totalExperience
+        to.potionEffects.addAll(potionEffects)
+        to.isFlying = isFlying
+        to.allowFlight = allowFlight
+        to.displayName = displayName
+        to.fallDistance = fallDistance
+        to.fireTicks = fireTicks
+        to.maximumAir = maximumAir
+        to.remainingAir = remainingAir
+        to.combined = combined
+        to.unreadableItems = unreadableItems
+        to.timestamp = timestamp
+        to.dirty = dirty
+        to.formatVersion = formatVersion
+        to.storedItemFormat = storedItemFormat
+        to.extra.putAll(extra)
+        to.version = version
+        to.keepsItemsOf = keepsItemsOf
+        to.balances.putAll(balances)
+        to.statistics = statistics
+        to.advancements = advancements
+        to.recipes = recipes
+    }
+
     /** Total number of items (stack amounts) in the main, armor and offhand slots. */
     fun itemCount(): Int =
         mainInventory.values.sumOf { it.amount } + armorInventory.values.sumOf { it.amount } + (offhand?.amount ?: 0)

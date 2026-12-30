@@ -960,15 +960,15 @@ class StorageService(
         loadPlayerDataResult(uuid, group, gameMode).dataOrNull
 
     /**
-     * Loads a record that the caller is about to change and save: the record, or null when there is
-     * none (the caller may create one).
+     * Loads a record that the caller is about to change and save: a copy of it, so that a change that
+     * is refused or fails stays out of the cache; or null when there is none (the caller may create one).
      *
      * @throws UnreadableRecordException when the record exists but could not be read: saving a new
      * or partial record there would replace the stored one. Callers must skip the write.
      */
     suspend fun loadPlayerDataForUpdate(uuid: UUID, group: String, gameMode: GameMode?): PlayerData? =
         when (val result = loadPlayerDataResult(uuid, group, gameMode)) {
-            is LoadResult.Found -> result.data
+            is LoadResult.Found -> result.data.copy()
             LoadResult.Missing -> null
             is LoadResult.Failed -> throw UnreadableRecordException(
                 "the stored '$group' record of $uuid could not be read (${result.error.message}); " +

@@ -1745,4 +1745,48 @@ class PlayerDataTest {
             playerData.applyToPlayer(player, settings)
         }
     }
+
+    @Test
+    @DisplayName("a copy has everything and shares nothing that can be changed")
+    fun copyIsCompleteAndSeparate() {
+        val data = PlayerData(UUID.randomUUID(), "Alex", "nether", GameMode.ADVENTURE)
+        val fields = PlayerData::class.java.declaredFields.filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }.onEach { it.isAccessible = true }
+        // Every field away from its default, so one the copy forgets shows.
+        fields.forEach { field ->
+            when (val value = field.get(data)) {
+                is Double -> field.setDouble(data, value + 1)
+                is Float -> field.setFloat(data, value + 1)
+                is Int -> field.setInt(data, value + 1)
+                is Boolean -> field.setBoolean(data, !value)
+            }
+        }
+        data.mainInventory[1] = ItemStack(Material.DIAMOND, 3)
+        data.armorInventory[2] = ItemStack(Material.IRON_CHESTPLATE)
+        data.offhand = ItemStack(Material.SHIELD)
+        data.enderChest[4] = ItemStack(Material.EMERALD, 5)
+        data.potionEffects += PotionEffect(PotionEffectType.SPEED, 100, 1)
+        data.displayName = "A"
+        data.timestamp = Instant.EPOCH
+        data.storedItemFormat = sh.pcx.ashlar.inventories.internal.util.ItemFormat.entries.first()
+        data.extra["k"] = "v"
+        data.version = 9
+        data.keepsItemsOf = 8L
+        data.balances["nether"] = 2.5
+        data.statistics = sh.pcx.ashlar.inventories.internal.model.PlayerStatistics(mapOf("a" to 1))
+        data.advancements = sh.pcx.ashlar.inventories.internal.model.PlayerAdvancements(setOf("a"))
+        data.recipes = setOf("r")
+
+        val copy = data.copy()
+        fields.forEach { assertEquals(it.get(data), it.get(copy), it.name) }
+
+        copy.mainInventory[1]!!.amount = 1
+        copy.offhand!!.amount = 9
+        copy.enderChest.clear()
+        copy.balances.clear()
+        copy.extra.clear()
+        copy.potionEffects.clear()
+        assertEquals(3, data.mainInventory[1]!!.amount)
+        assertEquals(1, data.offhand!!.amount)
+        assertEquals(listOf(1, 1, 1, 1), listOf(data.enderChest.size, data.balances.size, data.extra.size, data.potionEffects.size))
+    }
 }

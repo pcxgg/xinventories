@@ -280,6 +280,28 @@ End-to-end suites (real servers with mineflayer bots):
 
 Exact runs, newest first. Only what is listed here was run; nothing else is claimed.
 
+- 2026-12-30, the shared world groups, the operations for other plugins and the safe teleport (Paper 26.3
+  b273, Folia 26.3 b30, Spigot 26.3 build 4665, ports 26440-26519, the bundled jar unless said otherwise):
+  - On the final code:
+    - `./gradlew build -x detekt --rerun-tasks` with MariaDB 10.11 (its own and MySQL's driver),
+      PostgreSQL 17 and TLS on both: 4196 tests, 0 failed, 35 skipped.
+    - `e2ePlatforms`, every spec, the three side by side: 95 passed, 0 failed, 39 skipped (other
+      environments' specs) on each. Ten of them are `worlds.spec.ts`, with `standin-worlds` in Ashlar
+      Worlds' place. The run before it had one failure on Folia: the test's own command was refused
+      while its player respawned; it is sent again now.
+    - `imports` 18 passed, `myworlds` 10, `plugwrightTestOutage` 4, `plugwrightTestMysql` 7,
+      `plugwrightTestProxy` 6.
+    - The slim jar, `lifecycle`, `separation`, `persistence` and `worlds`: 28 passed on each of the three.
+    - `held.mjs` on Paper, Spigot and Folia, 8 counts each: 0 failed.
+    - `upgrade.mjs` from xInventories 1.3.0 (a build of 2026-12-09, SHA-256 4a7a62cd...): Paper from
+      YAML, SQLite, MySQL and PostgreSQL, Spigot and Folia from YAML, 0 failed. Two other builds
+      called 1.3.0 were tried first and could not start at all themselves, one on MySQL, one on Folia.
+    - `network.mjs`, ten crossings, and `database.mjs` on Paper with MariaDB: 0 failed.
+  - Before the last fix (a behaviour Ashlar Worlds gives up) and not repeated after it: `crash.mjs` on
+    SQLite, MariaDB (Paper) or MySQL's driver (Spigot, Folia), and PostgreSQL: 30 cases each on Paper
+    and Spigot, 26 each on Folia, 0 failed.
+  - Not run: the real Ashlar Worlds (it does not exist yet), `e2eLoad`, the version matrix, `e2eSoak`,
+    `e2eFuzz`, `e2eFuzzAdmin`, the real client, detekt (it needs a JDK 21), a real MySQL server.
 - 2026-12-29 and 30, the port to Mortar joined (Paper 26.3 b273, Folia 26.3 b30, Spigot 26.3 build
   4665, the slim jar unless said otherwise, ports 26440-26519):
   - On the final code:

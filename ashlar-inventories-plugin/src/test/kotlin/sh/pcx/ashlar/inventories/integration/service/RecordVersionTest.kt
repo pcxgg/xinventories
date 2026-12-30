@@ -22,6 +22,7 @@ import sh.pcx.ashlar.inventories.internal.config.NetworkSyncConfig
 import sh.pcx.ashlar.inventories.internal.config.TransferLockSyncConfig
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.service.StorageService
+import sh.pcx.ashlar.inventories.internal.storage.ConditionalSaveResult
 import sh.pcx.ashlar.inventories.internal.storage.LoadResult
 import sh.pcx.ashlar.inventories.internal.storage.StaleRecordException
 import sh.pcx.ashlar.inventories.internal.storage.Storage
@@ -58,6 +59,16 @@ class RecordVersionTest {
             val data = firstArg<PlayerData>()
             stored[key(data.group, data.storageGameMode)] = copyOf(data)
             true
+        }
+        coEvery { storage.savePlayerDataIfNewer(any()) } answers {
+            val data = firstArg<PlayerData>()
+            val there = stored[key(data.group, data.storageGameMode)]
+            if (there != null && there.version >= data.version) {
+                ConditionalSaveResult.NotNewer(there.version)
+            } else {
+                stored[key(data.group, data.storageGameMode)] = copyOf(data)
+                ConditionalSaveResult.Written
+            }
         }
         plugin = mockk(relaxed = true)
         every { plugin.serviceManager.groupService.getGroup(any()) } returns null
@@ -194,5 +205,21 @@ class RecordVersionTest {
 
         assertEquals(5, service.loadPlayerDataResult(uuid, "survival", GameMode.SURVIVAL).dataOrNull?.version)
         coVerify(exactly = 1) { storage.loadPlayerDataResult(uuid, "survival", GameMode.SURVIVAL) }
+    }
+
+    @Test
+    @DisplayName("a save for a player another server serves never replaces a newer record")
+    fun savesForSomebodyElsesPlayer() = runTest {
+        val service = service()
+        service.holdsPlayer = { false }
+        stored[key("survival", GameMode.SURVIVAL)] = data(level = 9, version = 5_000)
+
+        assertTrue(service.savePlayerDataImmediate(data(level = 1)), "settled: storage has a newer one")
+        assertEquals(9, stored.getValue(key("survival", GameMode.SURVIVAL)).level)
+
+        // Nobody has written since: it is not lost.
+        stored[key("survival", GameMode.SURVIVAL)] = data(level = 9, version = 30)
+        service.savePlayerDataImmediate(data(level = 1))
+        assertEquals(1, stored.getValue(key("survival", GameMode.SURVIVAL)).level)
     }
 }

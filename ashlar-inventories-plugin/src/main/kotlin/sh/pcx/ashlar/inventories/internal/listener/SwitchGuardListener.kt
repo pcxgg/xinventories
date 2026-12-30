@@ -19,6 +19,7 @@ import org.bukkit.event.player.PlayerItemConsumeEvent
 import org.bukkit.event.player.PlayerSwapHandItemsEvent
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.util.Logging
+import sh.pcx.ashlar.inventories.internal.util.LooseItems
 
 /**
  * Blocks everything that moves items in or out of a player's inventory while their inventory is
@@ -43,8 +44,21 @@ class SwitchGuardListener(private val plugin: PluginContext) : Listener {
         Logging.debug { "Blocked $what by ${player.name}: inventory switch in progress or frozen" }
     }
 
+    /**
+     * Two drops are let through, because their item is in no snapshot and nowhere else:
+     * - of a player who is leaving. The server drops what was on their cursor or in their crafting
+     *   grid after the quit event, when their inventory has been read already;
+     * - of an item their inventory has no room for: a closed window hands it over, and the server
+     *   would lose what it cannot put back after a refused drop. (An item thrown from the inventory
+     *   leaves its own room behind.)
+     */
     @EventHandler(priority = EventPriority.LOWEST)
-    fun onDrop(event: PlayerDropItemEvent) = guard(event.player, event, "item drop")
+    fun onDrop(event: PlayerDropItemEvent) {
+        val player = event.player
+        if (!isGuarded(player) || inventoryService.isLeaving(player)) return
+        if (!LooseItems.fits(player, event.itemDrop.itemStack)) return
+        guard(player, event, "item drop")
+    }
 
     @EventHandler(priority = EventPriority.LOWEST)
     fun onClick(event: InventoryClickEvent) = guard(event.whoClicked as? Player, event, "inventory click")

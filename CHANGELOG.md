@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A config.yml that cannot be read and has no last-good copy** - The plugin stays enabled without running, and its command says why, instead of disabling itself.
 
 ### Fixed
+- **Items on the cursor or in the crafting grid** - They were destroyed when the player left (Paper and Spigot), and came along into the other inventory on a gamemode change. A player who leaves drops them where they stood, as on a server without the plugin; before a switch, and when the server stops, they are put back into the inventory, and what does not fit falls to the ground.
+- **A network where the database is slow or gone for a moment** - A player who came back to a server and left again before it had finished saving their last visit could have an older inventory stored over the one of the server they went to. A visit that never got its inventory saves nothing now, and a save for a player another server has is written only over an older one. A player whose newest inventory has not reached the database is asked to rejoin instead of playing on with items that are not saved.
+- **Templates kept only an item's name, lore and enchantments** - Contents of shulker boxes and bundles, potions, damage, trims and other plugins' data are kept too, in a `data` line beside the readable ones. Editing a readable line still counts: the item is then built from those lines. A template made before has to be saved again to get them.
 - **A server killed during a switch** - A crash between saving one group and loading the next could give a player both inventories or neither. The player's own file says which stored inventory its items belong to, and the next join settles it.
 - **Restricted items lost on a refused switch** - Items a group takes away on leaving were taken before the switch was certain. They are taken only once it goes ahead, and only after the vault has them; the vault keeps what does not fit when a player claims.
 - **A death restored twice** - A restore that cannot be recorded is refused.
@@ -39,6 +42,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Imports lost items or balances** - Two source groups, or survival and creative, leading to the same inventory overwrote each other: the first survival one is kept and the others are named. A balance and last location stored with the replaced inventory stay. `/ashinv importjson <player>` writes to the player named, not to the one in the file, and a file with an item that cannot be read is refused.
 - **Temporary groups after a refused switch** - The assignment stayed although the player was not switched, and its end could store one group's items as another's. A refused switch takes the assignment back, and the end switches back only a player who still carries the temporary group's inventory.
 - **Saving to a database on Spigot 26.3** - Failed because that server's SnakeYAML no longer has the Base64 class the item text used. The text is written with Java's own Base64 now and is the same, letter by letter.
+
+### Good to know
+- `xinventories.*` and `ashlar.inventories.*` contain the bypass permission, so whoever has them keeps one inventory everywhere. Op alone does not.
+- The old command names work without a namespace: `/xinv`, not `/xinventories:xinv`.
+- Only the folder of an installation that has not started 2.0 yet is taken over. If `plugins/Ashlar-Inventories/` already has settings or data of its own, the console says that the old folder is left alone.
+- A template holds no ender chest, as before.
 
 ## [1.3.1] - Unreleased
 

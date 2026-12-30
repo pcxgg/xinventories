@@ -2,6 +2,8 @@ package sh.pcx.ashlar.inventories.integration.service
 
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -567,5 +569,60 @@ class InventoryServiceStorageTest {
 
         assertEquals(Material.SHIELD, player.inventory.itemInOffHand.type)
         assertEquals(emptyMap<Int, Material>(), player.items())
+    }
+
+    /** What is on the cursor and in the crafting grid belongs to the gamemode it was picked up in. */
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML"])
+    @DisplayName("items on the cursor and in the crafting grid stay in the gamemode they were in")
+    fun looseItemsStayInTheirGameMode(type: StorageType): Unit = runBlocking {
+        val fx = fixture(type, "loose")
+        val player = player(worldA)
+        fx.service.handlePlayerJoin(player)
+        fx.tick()
+        val grid = mockk<org.bukkit.inventory.CraftingInventory>(relaxed = true)
+        var matrix = arrayOf<ItemStack?>(ItemStack(Material.EMERALD, 7), null, null, null)
+        every { grid.matrix } answers { matrix }
+        every { grid.matrix = any() } answers { matrix = firstArg() }
+        mockkObject(sh.pcx.ashlar.inventories.internal.compat.ApiShapeCompat)
+        try {
+            every { sh.pcx.ashlar.inventories.internal.compat.ApiShapeCompat.topInventory(any()) } returns grid
+            player.setItemOnCursor(ItemStack(Material.DIAMOND, 5))
+            player.gameMode = GameMode.CREATIVE
+            fx.service.handleGameModeChange(player, GameMode.SURVIVAL, GameMode.CREATIVE)
+            fx.tick()
+        } finally {
+            unmockkObject(sh.pcx.ashlar.inventories.internal.compat.ApiShapeCompat)
+        }
+
+        assertTrue(player.itemOnCursor.type.isAir, "nothing on the cursor")
+        assertTrue(matrix.all { it == null }, "nothing in the grid")
+        assertEquals(emptyMap<Int, Material>(), player.items())
+        assertEquals(
+            mapOf(Material.DIAMOND to 5, Material.EMERALD to 7),
+            stored(fx, player, "alpha")!!.mainInventory.values.associate { it.type to it.amount }
+        )
+    }
+
+    @ParameterizedTest
+    @EnumSource(StorageType::class, names = ["YAML"])
+    @DisplayName("a second quit whose join had no turn saves nothing under the group of the visit before")
+    fun rejoinBeforeTheFirstQuitIsDone(type: StorageType): Unit = runBlocking {
+        val fx = fixture(type, "rejoin")
+        val first = player(worldA)
+        fx.service.handlePlayerJoin(first)
+        fx.tick()
+        first.inventory.setItem(0, ItemStack(Material.DIAMOND, 5))
+
+        lateinit var join: kotlinx.coroutines.Job
+        var second: PlayerData? = null
+        // The first quit still holds the player's turn when they are back and leave again.
+        fx.service.switchGuard.withLock(first.uniqueId) {
+            join = launch(start = CoroutineStart.UNDISPATCHED) { fx.service.handlePlayerJoin(first) }
+            second = fx.service.capturePlayerData(first)
+        }
+        assertEquals(null, second, "nothing known about what they hold")
+        join.join()
+        assertNotNull(fx.service.capturePlayerData(first), "after the join had its turn")
     }
 }

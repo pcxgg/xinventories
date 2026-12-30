@@ -37,6 +37,13 @@ object ApiShapeCompat {
     /** The slot in its own inventory that a raw slot of [view] stands for (InventoryView.convertSlot). */
     fun convertSlot(view: InventoryView, rawSlot: Int): Int = invoke(view, "convertSlot", rawSlot) as Int
 
+    /** The upper inventory of [view] (InventoryView.getTopInventory). */
+    fun topInventory(view: InventoryView): Inventory? = try {
+        InventoryView::class.java.getMethod("getTopInventory").invoke(view) as? Inventory
+    } catch (e: InvocationTargetException) {
+        throw e.cause ?: e
+    }
+
     // Looked up on the public API type: the server's implementation class need not be public.
     private fun invoke(view: InventoryView, method: String, arg: Int): Any? = try {
         InventoryView::class.java.getMethod(method, Int::class.javaPrimitiveType).invoke(view, arg)

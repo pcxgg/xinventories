@@ -3,6 +3,7 @@ package sh.pcx.ashlar.inventories.internal.service
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.config.*
 import sh.pcx.ashlar.inventories.internal.util.Logging
+import sh.pcx.ashlar.inventories.internal.util.LooseItems
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import org.bukkit.entity.Player
@@ -430,6 +431,12 @@ class ServiceManager(
         if (initialized && ::inventoryService.isInitialized) {
             inventoryService.awaitIdle(SHUTDOWN_WAIT_MILLIS)
             onlinePlayers.forEach { player ->
+                try {
+                    // The server puts these into the inventory after this save, where the next join replaces them.
+                    LooseItems.putBack(player)
+                } catch (e: Exception) {
+                    Logging.warning("Could not put back what ${player.name} held on the cursor: ${e.message}")
+                }
                 try {
                     withTimeoutOrNull(SHUTDOWN_WAIT_MILLIS) { inventoryService.saveInventory(player) }
                         ?: Logging.warning("Gave up saving ${player.name}'s inventory while the server stops: it took over ${SHUTDOWN_WAIT_MILLIS}ms")

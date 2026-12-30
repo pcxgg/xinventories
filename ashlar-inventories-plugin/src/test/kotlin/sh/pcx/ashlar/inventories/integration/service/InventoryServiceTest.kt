@@ -565,6 +565,7 @@ class InventoryServiceTest {
             enableSync(acquire = true)
             coEvery { storageService.savePlayerData(any()) } returns true
             coEvery { storageService.flushPlayer(any()) } returns true
+            every { storageService.savedVersions(any()) } returns mapOf("survival_SURVIVAL" to 7L)
             coEvery { syncService.publishHandoff(any(), any()) } throws IllegalStateException("redis down")
             val player = server.addPlayer()
             inventoryService.handlePlayerJoin(player)
@@ -589,6 +590,7 @@ class InventoryServiceTest {
             coEvery { storageService.flushPlayer(any()) } returns true
             val player = server.addPlayer()
             inventoryService.handlePlayerJoin(player)
+            every { storageService.savedVersions(any()) } returns mapOf("survival_SURVIVAL" to 7L)
             coEvery { syncService.publishHandoff(any(), any()) } throws IllegalStateException("no space")
 
             assertEquals(emptyList<UUID>(), inventoryService.finishForShutdown(1_000))

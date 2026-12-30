@@ -89,6 +89,11 @@ public final class ApiConsumer extends JavaPlugin implements Listener {
             // What the server has, without the API.
             case "has" -> now(String.valueOf(((Player) sender).getInventory().all(Material.valueOf(argument)).values().stream()
                     .mapToInt(ItemStack::getAmount).sum()));
+            // What lies in the shulker boxes they carry.
+            case "boxed" -> now(String.valueOf(java.util.Arrays.stream(((Player) sender).getInventory().getContents())
+                    .filter(i -> i != null && i.getItemMeta() instanceof org.bukkit.inventory.meta.BlockStateMeta m && m.getBlockState() instanceof org.bukkit.block.ShulkerBox)
+                    .flatMap(i -> ((org.bukkit.block.ShulkerBox) ((org.bukkit.inventory.meta.BlockStateMeta) i.getItemMeta()).getBlockState())
+                            .getInventory().all(Material.valueOf(argument)).values().stream()).mapToInt(ItemStack::getAmount).sum()));
             case "offhand" -> now(offhand((Player) sender, argument));
             case "ground" -> now(String.valueOf(((Player) sender).getNearbyEntities(64, 64, 64).stream()
                     .filter(Item.class::isInstance).map(e -> ((Item) e).getItemStack())

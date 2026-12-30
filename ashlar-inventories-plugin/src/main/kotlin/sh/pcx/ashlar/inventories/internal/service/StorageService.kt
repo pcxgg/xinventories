@@ -771,6 +771,14 @@ class StorageService(
     }
 
     /**
+     * Whether this server is the one serving a player (network sync: it holds their lock). A save for
+     * anybody else is written only over an older record: another server may have loaded the player and
+     * saved them since.
+     */
+    @Volatile
+    var holdsPlayer: (UUID) -> Boolean = { true }
+
+    /**
      * Writes the pending save [data] now. Written: no longer pending (unless a newer save replaced
      * it meanwhile). Refused: stays pending and goes in the journal.
      */
@@ -779,6 +787,12 @@ class StorageService(
             // Protected mode: kept pending and journalled, written once storage connects.
             afterWrite(false, refused = data)
             return false
+        }
+        if (!holdsPlayer(data.uuid)) {
+            val settled = writeIfNewer(data)
+            afterWrite(settled, refused = data)
+            afterWriteAttempt(settled)
+            return settled
         }
         val written = try {
             timed(save = true) { storage.savePlayerData(data).also { ok(it) } }
@@ -1562,12 +1576,13 @@ class StorageService(
 
     /**
      * Writes the pending saves [entries]. Saves made on this server go in one batch; saves replayed
-     * from the journal are written one by one, only over an older stored version. A written save
+     * from the journal, or for a player this server does not serve ([holdsPlayer]), are written one
+     * by one, only over an older stored version. A written save
      * is marked clean (unless a newer save replaced it meanwhile) and broadcast; a replayed save
      * storage has a newer version of is dropped. Everything else stays pending.
      */
     private suspend fun writePending(entries: List<PlayerData>, failureMessage: String): WriteOutcome {
-        val (replays, fresh) = entries.partition(::isReplay)
+        val (replays, fresh) = entries.partition { isReplay(it) || !holdsPlayer(it.uuid) }
         var written = 0
         var allSettled = true
 
@@ -1595,21 +1610,21 @@ class StorageService(
             }
         }
 
-        replays.forEach { data -> if (writeReplay(data)) written++ else allSettled = false }
+        replays.forEach { data -> if (writeIfNewer(data)) written++ else allSettled = false }
         return WriteOutcome(written, allSettled)
     }
 
     /**
-     * Writes a save replayed from the journal unless storage holds the same or a newer version of
-     * its slot. @return false when storage could not be asked (the save stays pending)
+     * Writes a save unless storage holds the same or a newer version of its slot. @return false when storage could not be asked (the save stays pending)
      */
-    private suspend fun writeReplay(data: PlayerData): Boolean {
+    private suspend fun writeIfNewer(data: PlayerData): Boolean {
+        val kind = if (isReplay(data)) "journalled save" else "save"
         val result = try {
             storage.savePlayerDataIfNewer(data)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Logging.error("Writing the journalled save of ${data.uuid} in group '${data.group}' failed", e)
+            Logging.error("Writing the $kind of ${data.uuid} in group '${data.group}' failed", e)
             return false
         }
         val key = versionKey(data)
@@ -1622,7 +1637,7 @@ class StorageService(
             is ConditionalSaveResult.NotNewer -> {
                 if (result.storedVersion != data.version) {
                     Logging.warning(
-                        "Skipped the journalled save of ${data.uuid} in group '${data.group}' " +
+                        "Skipped the $kind of ${data.uuid} in group '${data.group}' " +
                             "(${data.storageGameMode?.name ?: "combined slot"}, version ${data.version}): " +
                             "storage holds version ${result.storedVersion}, saved after it, possibly by another " +
                             "server. The newer stored record is kept."

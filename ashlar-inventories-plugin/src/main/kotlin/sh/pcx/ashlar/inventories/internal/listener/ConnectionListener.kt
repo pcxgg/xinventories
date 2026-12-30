@@ -63,6 +63,7 @@ class ConnectionListener(private val plugin: PluginContext) : Listener {
             Logging.error("Failed to capture inventory snapshot for ${player.name} on quit", e)
             null
         }
+        inventoryService.markLeaving(player)
 
         // Use a coroutine to handle async saving
         plugin.launch(plugin.dispatcherFor(player)) {

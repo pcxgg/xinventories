@@ -18,8 +18,10 @@ import sh.pcx.ashlar.inventories.internal.model.RestrictionAction
 import sh.pcx.ashlar.inventories.internal.model.RestrictionConfig
 import sh.pcx.ashlar.inventories.internal.model.VersionTrigger
 import sh.pcx.ashlar.inventories.internal.storage.LoadResult
+import sh.pcx.ashlar.inventories.internal.storage.StaleRecordException
 import sh.pcx.ashlar.inventories.internal.storage.StorageUnavailableException
 import sh.pcx.ashlar.inventories.internal.util.Logging
+import sh.pcx.ashlar.inventories.internal.util.LooseItems
 import sh.pcx.ashlar.inventories.internal.util.ThreadReport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -150,6 +152,31 @@ class InventoryService(
      */
     val switchGuard = PlayerSwitchGuard()
 
+    // Players whose quit event has been handled, by their Player object: a new one after a rejoin.
+    private val leaving = ConcurrentHashMap<UUID, Player>()
+
+    /** [player]'s quit has read their inventory: whatever the server still drops of theirs is not in it. */
+    fun markLeaving(player: Player) {
+        leaving[player.uniqueId] = player
+    }
+
+    /** Whether [player] is on their way out (see [markLeaving]), not somebody who has come back since. */
+    fun isLeaving(player: Player): Boolean = leaving[player.uniqueId] === player
+
+    /** The latest join of a player that has not had its turn yet. */
+    private class PendingJoin(val player: Player)
+
+    // Until it has, everything known here about whose inventory they hold (playerGroups, the network
+    // lock) belongs to their last visit, whose quit may still be waiting for storage.
+    private val pendingJoins = ConcurrentHashMap<UUID, PendingJoin>()
+
+    init {
+        // A save for a player another server may be serving must not replace what that server wrote.
+        storageService.holdsPlayer = { uuid ->
+            plugin.serviceManager.syncService?.isEnabled != true || heldSyncLocks.contains(uuid)
+        }
+    }
+
     /** True while a join load, switch or quit save for [uuid] is running or waiting. */
     fun isSwitching(uuid: UUID): Boolean = switchGuard.isBusy(uuid)
 
@@ -191,8 +218,16 @@ class InventoryService(
     /**
      * Handles player join - loads their inventory for the current world.
      */
-    suspend fun handlePlayerJoin(player: Player) =
-        onPlayer(player) { switchGuard.withLock(player.uniqueId) { joinLocked(player) } }
+    suspend fun handlePlayerJoin(player: Player) {
+        val join = PendingJoin(player)
+        pendingJoins[player.uniqueId] = join
+        onPlayer(player) {
+            switchGuard.withLock(player.uniqueId) {
+                // Gone again before their turn (a rejoin has a turn of its own): nothing was loaded for them.
+                if (pendingJoins.remove(player.uniqueId, join)) joinLocked(player)
+            }
+        }
+    }
 
     private suspend fun joinLocked(player: Player) {
         if (!player.isOnline) return
@@ -274,6 +309,10 @@ class InventoryService(
             return
         }
         if (outcome == LoadOutcome.GONE) return
+        if (outcome == LoadOutcome.STALE) {
+            refuseStale(player)
+            return
+        }
         playerGroups[player.uniqueId] = group.name
 
         // Templates and enforced items go on top of the loaded inventory, which load() has
@@ -600,8 +639,10 @@ class InventoryService(
      *   [capturePlayerData]. Strongly preferred: it guarantees the saved inventory reflects the
      *   player's state at the moment they quit, rather than a possibly-empty read on a later tick.
      */
-    suspend fun handlePlayerQuit(player: Player, capturedData: PlayerData? = null) =
+    suspend fun handlePlayerQuit(player: Player, capturedData: PlayerData? = null) {
+        pendingJoins.computeIfPresent(player.uniqueId) { _, join -> join.takeIf { it.player !== player } }
         onPlayer(player) { switchGuard.withLock(player.uniqueId) { quitLocked(player, capturedData) } }
+    }
 
     private suspend fun quitLocked(player: Player, capturedData: PlayerData?) {
         try {
@@ -667,6 +708,7 @@ class InventoryService(
             previousGroups.remove(player.uniqueId)
             activeSnapshots.remove(player.uniqueId)
             notLoadedOnJoin.remove(player.uniqueId)
+            leaving.remove(player.uniqueId, player)
             plugin.serviceManager.antiDupeService.onPlayerQuit(player)
         }
     }
@@ -770,6 +812,7 @@ class InventoryService(
             return
         }
 
+        LooseItems.putBack(player)
         val sharedSlots = plugin.serviceManager.sharedSlotService
         sharedSlots.preserveSharedSlots(player)
         if (config.features.saveOnGamemodeChange) {
@@ -883,7 +926,10 @@ class InventoryService(
             return null
         }
         if (notLoadedOnJoin.containsKey(player.uniqueId)) return null
-        // A player whose join load has not finished holds nothing known to belong to a group.
+        // A player whose join load has not finished holds nothing known to belong to a group. While it
+        // has not begun, playerGroups may still name the group of their last visit: saved under that,
+        // after that visit's quit gave up the network lock, it replaced what the next server had written.
+        if (pendingJoins.containsKey(player.uniqueId)) return null
         val group = groupName ?: playerGroups[player.uniqueId] ?: return null
         val groupObj = groupService.getGroup(group) ?: return null
         return capture(player, groupObj).also { data ->
@@ -961,9 +1007,10 @@ class InventoryService(
 
     /**
      * APPLIED; CANCELLED by an event listener; FAILED to read; UNAVAILABLE: storage cannot be
-     * reached (nothing was read); GONE: the player left meanwhile.
+     * reached (nothing was read); STALE: storage still has an older record than the server they come
+     * from says it wrote; GONE: the player left meanwhile.
      */
-    private enum class LoadOutcome { APPLIED, CANCELLED, FAILED, UNAVAILABLE, GONE }
+    private enum class LoadOutcome { APPLIED, CANCELLED, FAILED, UNAVAILABLE, STALE, GONE }
 
     /**
      * @param carriedFrom the group whose inventory the player carries, when it may not be [group]'s
@@ -985,6 +1032,7 @@ class InventoryService(
         if (result is LoadResult.Failed) {
             // Unreadable (or unreachable) is not empty: leave the player exactly as they are.
             if (result.error is StorageUnavailableException) return LoadOutcome.UNAVAILABLE
+            if (result.error is StaleRecordException && reason == InventoryLoadEvent.LoadReason.JOIN) return LoadOutcome.STALE
             reportLoadFailure(player, group.name, result)
             return LoadOutcome.FAILED
         }
@@ -1166,6 +1214,7 @@ class InventoryService(
             stored.dataOrNull
         }
 
+        LooseItems.putBack(player)
         // Restrictions take items away, so they come once nothing else refuses the switch.
         // Check restrictions when leaving group (strip-on-exit)
         fromGroupInternal?.restrictions?.let { restrictions ->
@@ -1801,6 +1850,27 @@ class InventoryService(
         if (config.features.adminNotifications) {
             messageService.alertAdmins("admin-locked-elsewhere", "player" to player.name)
         }
+        disconnectToRejoin(player)
+    }
+
+    /**
+     * The record [player] was handed over with has not shown up in storage (StorageService logged
+     * which): letting them play on what they carry, unsaved, would let them put it away and get it
+     * again with the record. Nothing is loaded or saved and they are disconnected to rejoin.
+     */
+    private suspend fun refuseStale(player: Player) {
+        notLoadedOnJoin[player.uniqueId] = NotLoaded.LockedElsewhere
+        Logging.severe(
+            "Not loading ${player.name}'s inventory: storage does not have what the server they come from says it " +
+                "wrote. Disconnecting them; nothing was loaded or saved. (After 30 minutes without that record it is no longer waited for.)"
+        )
+        if (config.features.adminNotifications) {
+            messageService.alertAdmins("admin-locked-elsewhere", "player" to player.name)
+        }
+        disconnectToRejoin(player)
+    }
+
+    private suspend fun disconnectToRejoin(player: Player) {
         val reason = messageService.stripTags(messageService.getRawFor(player, "inventory-locked-elsewhere"))
         onPlayerThread(player) { p ->
             @Suppress("DEPRECATION") // kick(Component) is Paper-only; kickPlayer works on Spigot too
@@ -1869,6 +1939,16 @@ class InventoryService(
         }
     }
 
+    /**
+     * Leaves the versions this server saved for the next one. With none saved (they were refused, or
+     * left before their turn) the record of the server before stays: an empty one in its place would
+     * let the next server take whatever it reads first.
+     */
+    private suspend fun publishHandoff(uuid: UUID, syncService: SyncService) {
+        val versions = storageService.savedVersions(uuid)
+        if (versions.isNotEmpty()) syncService.publishHandoff(uuid, versions)
+    }
+
     /** Writes [uuid]'s pending saves and, if that worked, releases their lock. */
     private suspend fun flushAndRelease(uuid: UUID, syncService: SyncService): Boolean {
         val flushed = try {
@@ -1880,7 +1960,7 @@ class InventoryService(
         if (!flushed) return false
         try {
             // Before the release: the next server reads it as soon as it has the lock.
-            syncService.publishHandoff(uuid, storageService.savedVersions(uuid))
+            publishHandoff(uuid, syncService)
         } catch (e: Exception) {
             if (syncService.isReachable) {
                 Logging.error("Failed to store the handoff record for $uuid; keeping their lock and retrying", e)
@@ -2011,7 +2091,7 @@ class InventoryService(
         if (!syncService.isReachable) return false
         if (flushed) {
             try {
-                syncService.publishHandoff(uuid, storageService.savedVersions(uuid))
+                publishHandoff(uuid, syncService)
             } catch (e: Exception) {
                 if (!syncService.isReachable) return false
                 Logging.warning("Releasing $uuid's network lock without a handoff record: ${e.message}")

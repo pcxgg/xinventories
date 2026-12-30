@@ -32,6 +32,7 @@ class SwitchGuardListenerTest {
     private lateinit var player: PlayerMock
     private val switching = mutableSetOf<UUID>()
     private val frozen = mutableSetOf<UUID>()
+    private val leaving = mutableSetOf<org.bukkit.entity.Player>()
     private lateinit var listener: SwitchGuardListener
 
     @BeforeEach
@@ -40,6 +41,7 @@ class SwitchGuardListenerTest {
         player = server.addPlayer()
         val inventoryService = mockk<InventoryService> {
             every { isSwitching(any()) } answers { firstArg<UUID>() in switching }
+            every { isLeaving(any()) } answers { firstArg<org.bukkit.entity.Player>() in leaving }
         }
         val antiDupe = mockk<AntiDupeService> {
             every { isFrozen(any()) } answers { firstArg<org.bukkit.entity.Player>().uniqueId in frozen }
@@ -133,5 +135,32 @@ class SwitchGuardListenerTest {
         assertEquals(false, event.keepInventory)
         assertEquals(1, event.drops.size)
         assertEquals(10, event.droppedExp)
+    }
+
+    private fun dropped(item: ItemStack) =
+        PlayerDropItemEvent(player, player.world.dropItem(player.location, item)).also { listener.onDrop(it) }
+
+    @Test
+    @DisplayName("what the server drops of a leaving player (cursor, crafting grid) falls: it is in no save")
+    fun leavingPlayersDrops() {
+        switching += player.uniqueId
+        frozen += player.uniqueId
+        assertEquals(true, dropped(ItemStack(Material.DIAMOND)).isCancelled)
+
+        leaving += player
+        assertEquals(false, dropped(ItemStack(Material.DIAMOND)).isCancelled)
+    }
+
+    @Test
+    @DisplayName("an item the inventory has no room for falls, also while switching")
+    fun noRoom() {
+        switching += player.uniqueId
+        for (slot in 0 until 36) player.inventory.setItem(slot, ItemStack(Material.DIRT, 64))
+        assertEquals(false, dropped(ItemStack(Material.DIAMOND)).isCancelled)
+        assertEquals(false, dropped(ItemStack(Material.DIRT)).isCancelled)
+
+        player.inventory.setItem(5, ItemStack(Material.DIRT, 60))
+        assertEquals(true, dropped(ItemStack(Material.DIRT, 4)).isCancelled)
+        assertEquals(false, dropped(ItemStack(Material.DIRT, 5)).isCancelled)
     }
 }

@@ -11,6 +11,14 @@ import { expect, type TestContext } from '@plugwright/runner';
  */
 const E2E_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
+/** The name of the environment this run is for ('local', 'folia', 'spigot', ...), from the runner's --config file. */
+export const ENVIRONMENT: string = (() => {
+    const at = process.argv.indexOf('--config');
+    const inline = process.argv.find(a => a.startsWith('--config='))?.slice('--config='.length);
+    const file = at >= 0 ? process.argv[at + 1] : inline;
+    return file ? JSON.parse(fs.readFileSync(file, 'utf8')).environment.name : 'local';
+})();
+
 export function runDir(environment: string): string {
     return path.join(E2E_ROOT, 'generated', environment, 'run');
 }

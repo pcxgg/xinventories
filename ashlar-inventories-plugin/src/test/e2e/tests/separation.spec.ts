@@ -1,5 +1,5 @@
 import { describe, expect, sleep, test } from '@plugwright/runner';
-import { LOCAL_ONLY, SMOKE } from './support/environments.js';
+import { EVERY_PLATFORM, SMOKE } from './support/environments.js';
 import { NETHER_GROUP, OVERWORLD_GROUP, spawnPos, toNether, toOverworld } from './support/worlds.js';
 
 // One bot walks through the whole chain: overworld items, nether items, back and forth.
@@ -49,7 +49,7 @@ describe.serial('per-world inventory separation', SMOKE, () => {
     });
 });
 
-test('worlds in the same group share one inventory', LOCAL_ONLY, async ({ player, server }) => {
+test('worlds in the same group share one inventory', EVERY_PLATFORM, async ({ player, server }) => {
     await sleep(1000);
     const home = spawnPos({ player });
     await player.giveItem('emerald', 2);

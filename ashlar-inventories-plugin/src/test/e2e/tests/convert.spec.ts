@@ -2,13 +2,14 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, sleep, test, type TestContext } from '@plugwright/runner';
-import { LOCAL_ONLY } from './support/environments.js';
+import { EVERY_PLATFORM } from './support/environments.js';
+import { has } from './support/api-consumer.js';
 import { NETHER_GROUP, OVERWORLD_GROUP, spawnPos, toNether, toOverworld } from './support/worlds.js';
-import { countItem, listFiles, offlineUuid, reloadXinv, runFile, waitFor, writeRunFile, xinvPlayerFile } from './support/run-dir.js';
+import { ENVIRONMENT, countItem, listFiles, offlineUuid, reloadXinv, runFile, waitFor, writeRunFile, xinvPlayerFile } from './support/run-dir.js';
 
 // /xinv convert between YAML and SQLite on the 'local' server, then running on the converted
 // backend: storage.type is edited in the run directory's config.yml and applied with /xinv reload.
-const ENV = 'local';
+const ENV = ENVIRONMENT;
 const PLAYERS_DIR = runFile(ENV, 'plugins', 'Ashlar-Inventories', 'data', 'players');
 const YAML_BACKUP_DIR = runFile(ENV, 'plugins', 'Ashlar-Inventories', 'data', 'players-before-sqlite');
 const SQLITE_FILE = runFile(ENV, 'plugins', 'Ashlar-Inventories', 'data', 'inventories.db');
@@ -65,7 +66,7 @@ async function convert(admin: Player, from: string, to: string): Promise<void> {
     await expect(admin).not.toHaveReceivedMessage(/errors occurred during migration|Conversion failed/, { since: marker, timeout: 500 });
 }
 
-describe.serial('storage conversion YAML -> SQLite -> YAML', LOCAL_ONLY, () => {
+describe.serial('storage conversion YAML -> SQLite -> YAML', EVERY_PLATFORM, () => {
     let home = { x: 0.5, y: 80, z: 0.5 };
     let a = '';
     let b = '';
@@ -150,18 +151,18 @@ describe.serial('storage conversion YAML -> SQLite -> YAML', LOCAL_ONLY, () => {
         const bob = await createPlayer({ as: 'bob' });
 
         await loadInto(player, player, server, NETHER_GROUP);
-        expect(countItem(player, 'quartz')).toBe(2);
-        expect(countItem(player, 'diamond')).toBe(0);
+        expect(await has({ player: player, server }, 'quartz')).toBe(2);
+        expect(await has({ player: player, server }, 'diamond')).toBe(0);
         await loadInto(player, bob, server, NETHER_GROUP);
-        expect(countItem(bob, 'netherrack')).toBe(5);
-        expect(countItem(bob, 'emerald')).toBe(0);
+        expect(await has({ player: bob, server }, 'netherrack')).toBe(5);
+        expect(await has({ player: bob, server }, 'emerald')).toBe(0);
 
         await loadInto(player, player, server, OVERWORLD_GROUP);
-        expect(countItem(player, 'diamond')).toBe(3);
-        expect(countItem(player, 'quartz')).toBe(0);
+        expect(await has({ player: player, server }, 'diamond')).toBe(3);
+        expect(await has({ player: player, server }, 'quartz')).toBe(0);
         await loadInto(player, bob, server, OVERWORLD_GROUP);
-        expect(countItem(bob, 'emerald')).toBe(4);
-        expect(countItem(bob, 'netherrack')).toBe(0);
+        expect(await has({ player: bob, server }, 'emerald')).toBe(4);
+        expect(await has({ player: bob, server }, 'netherrack')).toBe(0);
     });
 
     test('whoami and group switching work on SQLite', async ({ player, server }) => {
@@ -205,11 +206,11 @@ describe.serial('storage conversion YAML -> SQLite -> YAML', LOCAL_ONLY, () => {
             const before = path.join(YAML_BACKUP_DIR, b, `${group}_SURVIVAL.yml`);
             expect(inventorySection(xinvPlayerFile(ENV, b, group))).toBe(inventorySection(before));
         }
-        // The op's nether inventory carries what was gained while running on SQLite.
+        // Spigot writes an item its own way (type, amount). The op's nether inventory carries what was gained while running on SQLite.
         const nether = inventorySection(xinvPlayerFile(ENV, a, NETHER_GROUP));
-        expect(nether).toMatch(/id: minecraft:quartz\n\s+count: 2/);
-        expect(nether).toMatch(/id: minecraft:gold_ingot/);
-        expect(inventorySection(xinvPlayerFile(ENV, a, OVERWORLD_GROUP))).toMatch(/id: minecraft:diamond\n\s+count: 3/);
+        expect(nether).toMatch(/(id: minecraft:quartz\n\s+count|type: QUARTZ\n\s+amount): 2/);
+        expect(nether).toMatch(/id: minecraft:gold_ingot|type: GOLD_INGOT/);
+        expect(inventorySection(xinvPlayerFile(ENV, a, OVERWORLD_GROUP))).toMatch(/(id: minecraft:diamond\n\s+count|type: DIAMOND\n\s+amount): 3/);
     });
 
     test('back on YAML the converted files are what players load', async ({ player, server }) => {

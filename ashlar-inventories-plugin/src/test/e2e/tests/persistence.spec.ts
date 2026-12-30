@@ -1,8 +1,8 @@
 import { describe, expect, sleep, test } from '@plugwright/runner';
-import { LOCAL_ONLY, SMOKE } from './support/environments.js';
+import { EVERY_PLATFORM, SMOKE } from './support/environments.js';
 import { NETHER_GROUP, OVERWORLD_GROUP, spawnPos, toNether, toOverworld } from './support/worlds.js';
 
-test('/xinv save then /xinv load restores a cleared inventory', LOCAL_ONLY, async ({ player, server }) => {
+test('/xinv save then /xinv load restores a cleared inventory', EVERY_PLATFORM, async ({ player, server }) => {
     await sleep(1000);
     await player.makeOp();
     await player.giveItem('gold_ingot', 7);
@@ -20,7 +20,7 @@ test('/xinv save then /xinv load restores a cleared inventory', LOCAL_ONLY, asyn
     await expect(player).toContainItem('gold_ingot');
 });
 
-test('non-op cannot force a save', LOCAL_ONLY, async ({ player }) => {
+test('non-op cannot force a save', EVERY_PLATFORM, async ({ player }) => {
     player.chat('/xinv save');
     await expect(player).toHaveReceivedMessage("You don't have permission to do this.");
     await expect(player).not.toHaveReceivedMessage('Your inventory has been saved.', { timeout: 1500 });

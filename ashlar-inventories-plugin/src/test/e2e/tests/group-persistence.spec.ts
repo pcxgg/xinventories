@@ -1,14 +1,14 @@
 import * as fs from 'node:fs';
 import { afterAll, describe, expect, sleep, test } from '@plugwright/runner';
-import { LOCAL_ONLY } from './support/environments.js';
-import { reloadXinv, runFile, useXinvGroups, waitFor } from './support/run-dir.js';
+import { EVERY_PLATFORM } from './support/environments.js';
+import { ENVIRONMENT, reloadXinv, runFile, useXinvGroups, waitFor } from './support/run-dir.js';
 
 // Groups created and changed by command are written to groups.yml, so they are still there after
 // /xinv reload, which reads groups.yml from disk again (as a restart does).
-const ENV = 'local';
+const ENV = ENVIRONMENT;
 const GROUP = 'e2earena';
 
-describe.serial('runtime group changes persist', LOCAL_ONLY, () => {
+describe.serial('runtime group changes persist', EVERY_PLATFORM, () => {
     afterAll(async ({ player }) => {
         useXinvGroups(ENV, 'split');
         await reloadXinv(player);

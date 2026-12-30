@@ -1,5 +1,5 @@
 import { expect, test } from '@plugwright/runner';
-import { LOCAL_ONLY, PLATFORMS, SMOKE } from './support/environments.js';
+import { EVERY_PLATFORM, PLATFORMS, SMOKE } from './support/environments.js';
 
 /** RCON responses carry legacy § colour codes; tests assert on the plain text. */
 const plain = (s: string) => s.replace(/§[0-9a-fk-orx]/gi, '');
@@ -27,7 +27,7 @@ test('the plugin detects the platform the server runs', SMOKE, async ({ server }
     await expect(server).toHaveReceivedMessage(`[Ashlar-Inventories] Running on ${PLATFORMS[platform]}`, { since: 0, timeout: 15000 });
 });
 
-test('console world list shows the nether in its own group', LOCAL_ONLY, async ({ server }) => {
+test('console world list shows the nether in its own group', EVERY_PLATFORM, async ({ server }) => {
     const out = plain(await server.execute('ashinv world list'));
     expect(out).toContain('World Assignments');
     expect(out).toMatch(/world_nether → nether/);
@@ -35,13 +35,13 @@ test('console world list shows the nether in its own group', LOCAL_ONLY, async (
     expect(out).toMatch(/world → survival/);
 });
 
-test('console group info reports the configured worlds', LOCAL_ONLY, async ({ server }) => {
+test('console group info reports the configured worlds', EVERY_PLATFORM, async ({ server }) => {
     const out = plain(await server.execute('ashinv group info nether'));
     expect(out).toContain('Group: nether');
     expect(out).toContain('Worlds: world_nether');
 });
 
-test('player-only subcommand from console is rejected instead of crashing', LOCAL_ONLY, async ({ server }) => {
+test('player-only subcommand from console is rejected instead of crashing', EVERY_PLATFORM, async ({ server }) => {
     const out = plain(await server.execute('ashinv whoami'));
     expect(out).toContain('This command can only be run by players.');
     expect(out).not.toContain('An error occurred while executing the command.');

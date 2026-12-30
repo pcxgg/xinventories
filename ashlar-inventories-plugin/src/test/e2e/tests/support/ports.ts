@@ -8,8 +8,8 @@ import { runFile } from './run-dir.js';
  */
 export interface E2ePorts {
     block: number;
-    /** The PCX service stand-in service.spec.ts starts (the local server asks it). */
-    service: number;
+    /** The PCX service stand-in service.spec.ts starts for each platform's server, which asks it. */
+    service: Record<string, number>;
     /** The relay to the mysql environment's database that mysql.spec.ts cuts. */
     mysqlRelay: number;
     /** The proxy environment's throwaway Redis. */

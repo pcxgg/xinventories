@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -16,11 +17,13 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -86,6 +89,12 @@ public final class ApiConsumer extends JavaPlugin implements Listener {
             // What the server has, without the API.
             case "has" -> now(String.valueOf(((Player) sender).getInventory().all(Material.valueOf(argument)).values().stream()
                     .mapToInt(ItemStack::getAmount).sum()));
+            case "offhand" -> now(offhand((Player) sender, argument));
+            case "ground" -> now(String.valueOf(((Player) sender).getNearbyEntities(64, 64, 64).stream()
+                    .filter(Item.class::isInstance).map(e -> ((Item) e).getItemStack())
+                    .filter(i -> i.getType() == Material.valueOf(argument)).mapToInt(ItemStack::getAmount).sum()));
+            case "state" -> now(state((Player) sender));
+            case "platform" -> now(platform((Player) sender, argument.split(",")));
             // Wrong on purpose on Folia, where the console does not own the player.
             case "carriedOf" -> now(api.currentSnapshot(Bukkit.getPlayer(player)).map(s -> counts(s)).orElse("none"));
             case "stored" -> api.snapshot(player, argument).thenApply(s -> s.map(ApiConsumer::counts).orElse("none") + " main=" + Bukkit.isPrimaryThread());
@@ -97,6 +106,31 @@ public final class ApiConsumer extends JavaPlugin implements Listener {
             case "placeholders" -> now(placeholders(Bukkit.getPlayer(player), argument));
             default -> throw new IllegalArgumentException(args[1]);
         };
+    }
+
+    /** What is in the player's offhand, after putting [material] there when one is given. */
+    private static String offhand(Player player, String material) {
+        if (!material.isEmpty()) player.getInventory().setItemInOffHand(new ItemStack(Material.valueOf(material)));
+        return player.getInventory().getItemInOffHand().getType().name();
+    }
+
+    private static String state(Player player) {
+        Location at = player.getLocation();
+        return String.format(Locale.ROOT, "{\"gameMode\":\"%s\",\"dead\":%b,\"onGround\":%b,\"world\":\"%s\",\"x\":%.3f,\"y\":%.3f,\"z\":%.3f}",
+                player.getGameMode(), player.isDead(), ((Entity) player).isOnGround(), player.getWorld().getName(), at.getX(), at.getY(), at.getZ());
+    }
+
+    /** 3x3 stone at y 99 with air above it, at x,z in the player's world, near the player. */
+    private static String platform(Player player, String[] at) {
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                for (int y = 99; y <= 102; y++) {
+                    player.getWorld().getBlockAt(Integer.parseInt(at[0]) + x, y, Integer.parseInt(at[1]) + z)
+                            .setType(y == 99 ? Material.STONE : Material.AIR, false);
+                }
+            }
+        }
+        return "built";
     }
 
     private static CompletableFuture<String> now(String text) {

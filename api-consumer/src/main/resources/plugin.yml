@@ -11,4 +11,4 @@ commands:
     permission: apiconsumer.use
 permissions:
   apiconsumer.use:
-    default: op
+    default: true

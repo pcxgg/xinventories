@@ -1,36 +1,15 @@
 import * as fs from 'node:fs';
-import { afterAll, describe, expect, sleep, test, type TestContext } from '@plugwright/runner';
-import { LOCAL_ONLY } from './support/environments.js';
+import { afterAll, describe, expect, sleep, test } from '@plugwright/runner';
+import { EVERY_PLATFORM } from './support/environments.js';
+import { has, offhand, onTheGround } from './support/api-consumer.js';
 import { NETHER_GROUP, OVERWORLD_GROUP, spawnPos, toNether, toOverworld } from './support/worlds.js';
-import { countItem, offlineUuid, reloadXinv, runFile, useXinvGroups, waitFor, xinvPlayerFile } from './support/run-dir.js';
+import { ENVIRONMENT, countItem, offlineUuid, reloadXinv, runFile, useXinvGroups, waitFor, xinvPlayerFile } from './support/run-dir.js';
 
 // Data-integrity cases from 1.3.0: a group that keeps one inventory for every gamemode, shared slots
 // across a switch, a quick there-and-back switch, and dropping items while a switch is in flight.
-const ENV = 'local';
+const ENV = ENVIRONMENT;
 
-type Player = TestContext['player'];
-type Server = TestContext['server'];
-
-/** The item in the player's offhand as the server has it, e.g. 'minecraft:shield', or null. */
-async function offhand(player: Player, server: Server): Promise<string | null> {
-    const out = await server.execute(`data get entity ${player.username} equipment.offhand.id`);
-    return out.match(/"(minecraft:[a-z_]+)"/)?.[1] ?? null;
-}
-
-/** Number of dropped diamond items lying in the overworld and the nether. */
-async function diamondsOnTheGround(server: Server): Promise<number> {
-    let total = 0;
-    for (const dimension of ['overworld', 'the_nether']) {
-        const out = await server.execute(
-            `execute in minecraft:${dimension} if entity @e[type=item,nbt={Item:{id:"minecraft:diamond"}}]`
-        );
-        const match = out.match(/count:? (\d+)/i);
-        if (match) total += Number(match[1]);
-    }
-    return total;
-}
-
-describe.serial('a group that keeps one inventory for every gamemode', LOCAL_ONLY, () => {
+describe.serial('a group that keeps one inventory for every gamemode', EVERY_PLATFORM, () => {
     let home = { x: 0.5, y: 80, z: 0.5 };
     let uuid = '';
 
@@ -87,18 +66,18 @@ describe.serial('a group that keeps one inventory for every gamemode', LOCAL_ONL
     });
 });
 
-test('the offhand shared slot keeps its item through a switch both ways and is not saved with a group', LOCAL_ONLY, async ({ player, server }) => {
+test('the offhand shared slot keeps its item through a switch both ways and is not saved with a group', EVERY_PLATFORM, async ({ player, server }) => {
     await sleep(1000);
     const home = spawnPos({ player });
-    await server.execute(`item replace entity ${player.username} weapon.offhand with minecraft:shield`);
+    await offhand({ player, server }, 'SHIELD');
     await player.giveItem('diamond', 2);
     await sleep(500);
-    expect(await offhand(player, server)).toBe('minecraft:shield');
+    expect(await offhand({ player, server })).toBe('SHIELD');
 
     await toNether({ player, server });
     await expect(player).toHaveReceivedMessage(`Inventory switched: ${OVERWORLD_GROUP} → ${NETHER_GROUP}`, { timeout: 10000 });
     await sleep(500);
-    expect(await offhand(player, server)).toBe('minecraft:shield');
+    expect(await offhand({ player, server })).toBe('SHIELD');
     expect(countItem(player, 'diamond')).toBe(0);
     await player.giveItem('netherrack', 1);
 
@@ -106,7 +85,7 @@ test('the offhand shared slot keeps its item through a switch both ways and is n
     await toOverworld({ player, server }, home);
     await expect(player).toHaveReceivedMessage(`Inventory switched: ${NETHER_GROUP} → ${OVERWORLD_GROUP}`, { timeout: 10000 });
     await sleep(500);
-    expect(await offhand(player, server)).toBe('minecraft:shield');
+    expect(await offhand({ player, server })).toBe('SHIELD');
     expect(countItem(player, 'diamond')).toBe(2);
     expect(countItem(player, 'netherrack')).toBe(0);
 
@@ -114,12 +93,12 @@ test('the offhand shared slot keeps its item through a switch both ways and is n
     const overworldFile = xinvPlayerFile(ENV, uuid, OVERWORLD_GROUP);
     const netherFile = xinvPlayerFile(ENV, uuid, NETHER_GROUP);
     await waitFor(() => fs.existsSync(overworldFile) && fs.existsSync(netherFile), 'both group files written', 15000);
-    expect(fs.readFileSync(overworldFile, 'utf8')).toContain('minecraft:diamond');
-    expect(fs.readFileSync(overworldFile, 'utf8')).not.toContain('minecraft:shield');
-    expect(fs.readFileSync(netherFile, 'utf8')).not.toContain('minecraft:shield');
+    expect(fs.readFileSync(overworldFile, 'utf8')).toMatch(/minecraft:diamond|type: DIAMOND/); // Paper's or Spigot's text
+    expect(fs.readFileSync(overworldFile, 'utf8')).not.toMatch(/shield/i);
+    expect(fs.readFileSync(netherFile, 'utf8')).not.toMatch(/shield/i);
 });
 
-test('a quick overworld -> nether -> overworld switch neither duplicates nor loses items', LOCAL_ONLY, async ({ player, server }) => {
+test('a quick overworld -> nether -> overworld switch neither duplicates nor loses items', EVERY_PLATFORM, async ({ player, server }) => {
     await sleep(1000);
     const home = spawnPos({ player });
     await player.giveItem('gold_ingot', 5);
@@ -150,7 +129,7 @@ test('a quick overworld -> nether -> overworld switch neither duplicates nor los
     expect(countItem(player, 'gold_ingot')).toBe(5);
 });
 
-test('dropping items while a switch is in flight does not duplicate them', LOCAL_ONLY, async ({ player, server }) => {
+test('dropping items while a switch is in flight does not duplicate them', EVERY_PLATFORM, async ({ player, server }) => {
     await sleep(1000);
     await server.execute('kill @e[type=item]');
     const home = spawnPos({ player });
@@ -176,12 +155,13 @@ test('dropping items while a switch is in flight does not duplicate them', LOCAL
     await expect(player).toHaveReceivedMessage(`Inventory switched: ${OVERWORLD_GROUP} → ${NETHER_GROUP}`, { timeout: 10000 });
 
     await sleep(600);
+    const inTheNether = await onTheGround({ player, server }, 'diamond');
     await toOverworld({ player, server }, home);
     await expect(player).toHaveReceivedMessage(`Inventory switched: ${NETHER_GROUP} → ${OVERWORLD_GROUP}`, { timeout: 10000 });
     await sleep(1500);
 
     // Every diamond is either in the restored overworld inventory or on the ground, once.
-    const total = countItem(player, 'diamond') + await diamondsOnTheGround(server);
+    const total = await has({ player, server }, 'diamond') + inTheNether + await onTheGround({ player, server }, 'diamond');
     expect(total).toBe(5);
     await server.execute('kill @e[type=item]');
 });

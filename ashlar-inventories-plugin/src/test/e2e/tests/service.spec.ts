@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as http from 'node:http';
 import { expect, test } from '@plugwright/runner';
-import { LOCAL_ONLY } from './support/environments.js';
+import { EVERY_PLATFORM } from './support/environments.js';
 import { e2ePorts } from './support/ports.js';
-import { runFile } from './support/run-dir.js';
+import { ENVIRONMENT, runFile } from './support/run-dir.js';
 
 /**
  * The PCX service commands against a stand-in for api.pcx.sh. gradle/e2e.gradle starts the local server
@@ -12,8 +12,8 @@ import { runFile } from './support/run-dir.js';
  * test listens there only while it runs. The start-up check found nothing listening, so the plugin
  * started without an answer, which is what the first command here relies on: it asks the stand-in.
  */
-// Read when a test runs: the file is loaded in every environment, and only 'local' runs it.
-const port = (): number => e2ePorts('local').service;
+// Read when a test runs: the file is loaded in every environment, also those that do not run it.
+const port = (): number => e2ePorts(ENVIRONMENT).service[ENVIRONMENT];
 
 const RECORD = JSON.stringify({
     name: 'xInventories',
@@ -64,7 +64,7 @@ async function withStandIn(fn: (seen: Seen[]) => Promise<void>): Promise<Seen[]>
     return seen;
 }
 
-test('/xinv changelog asks the service and lists its releases', LOCAL_ONLY, async ({ player }) => {
+test('/xinv changelog asks the service and lists its releases', EVERY_PLATFORM, async ({ player }) => {
     await player.makeOp();
     const seen = await withStandIn(async () => {
         player.chat('/xinv changelog');
@@ -76,9 +76,9 @@ test('/xinv changelog asks the service and lists its releases', LOCAL_ONLY, asyn
     expect(seen.every((s) => s.body === '')).toBe(true);
 });
 
-test('/xinv language download saves a checked translation', LOCAL_ONLY, async ({ player }) => {
+test('/xinv language download saves a checked translation', EVERY_PLATFORM, async ({ player }) => {
     await player.makeOp();
-    const file = runFile('local', 'plugins', 'Ashlar-Inventories', 'lang', 'pt_br.yml');
+    const file = runFile(ENVIRONMENT, 'plugins', 'Ashlar-Inventories', 'lang', 'pt_br.yml');
     fs.rmSync(file, { force: true });
     try {
         await withStandIn(async () => {
@@ -93,13 +93,13 @@ test('/xinv language download saves a checked translation', LOCAL_ONLY, async ({
     }
 });
 
-test('/xinv report shows the report first and sends it only on confirm', LOCAL_ONLY, async ({ player }) => {
+test('/xinv report shows the report first and sends it only on confirm', EVERY_PLATFORM, async ({ player }) => {
     await player.makeOp();
     const seen = await withStandIn(async (asked) => {
         player.chat('/xinv report e2e notes');
         await expect(player).toHaveReceivedMessage('This error report would be sent to the Ashlar Inventories author:', { timeout: 10000 });
         await expect(player).toHaveReceivedMessage('Run /ashinv report confirm within 5 minutes to send it.');
-        const preview = fs.readFileSync(runFile('local', 'plugins', 'Ashlar-Inventories', 'report-preview.txt'), 'utf8');
+        const preview = fs.readFileSync(runFile(ENVIRONMENT, 'plugins', 'Ashlar-Inventories', 'report-preview.txt'), 'utf8');
         expect(preview).toContain('e2e notes');
         expect(asked.length).toBe(0);
 

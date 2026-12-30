@@ -176,7 +176,8 @@ tasks.register('shadowJar') {
 //   +22         mysql: its throwaway MariaDB (when plugwright starts one)
 //   +23         mysql: the relay to its database that mysql.spec.ts cuts and restores
 //   +24         proxyVelocity: its throwaway Redis (network sync)
-//   +25         local: the PCX service stand-in service.spec.ts starts (api.pcx.sh's place)
+//   +25         local: the PCX service stand-in service.spec.ts starts (api.pcx.sh's place); +26 folia's,
+//               +28 spigot's
 //   +26 / +27   paper2, +28 / +29 paper3: the 'local' setup again, so the admin menu fuzz shards
 //               (sweep-admin-*) can run on three servers at the same time; RCON is past the block
 //               at game + 10. folia2 and folia3 use the same ports for the same on Folia (never
@@ -212,6 +213,8 @@ def e2eMysqlDbPort = e2ePort('e2eMysqlDbPort', 22)
 def e2eMysqlRelayPort = e2ePort('e2eMysqlRelayPort', 23)
 def e2eRedisPort = e2ePort('e2eRedisPort', 24)
 def e2eServicePort = e2ePort('e2eServicePort', 25)
+// The stand-ins of the Folia and Spigot servers, on ports of paper2 and paper3, which only the fuzz shards use.
+def e2eServicePorts = [local: e2eServicePort, folia: e2ePort('e2eFoliaServicePort', 26), spigot: e2ePort('e2eSpigotServicePort', 28)]
 def e2ePaper2Port = e2ePort('e2ePaper2Port', 26)
 def e2ePaper2RconPort = e2ePort('e2ePaper2RconPort', 27)
 def e2ePaper3Port = e2ePort('e2ePaper3Port', 28)
@@ -233,6 +236,7 @@ def spigotJarSha256 = findProperty('spigotJarSha256')?.toString()?.trim()?.toLow
 // -Pe2eHeap=1500M for a machine that runs three of these servers at once.
 def e2eHeap = "-Xmx${findProperty('e2eHeap') ?: '2G'}".toString()
 def e2eJvmArgs = [e2eHeap, '-Dashinv.service.url=http://127.0.0.1:1']
+def e2eAskingStandIn = { String environment -> [e2eHeap, "-Dashinv.service.url=http://127.0.0.1:${e2eServicePorts[environment]}".toString()] }
 def e2eConfigFile = file('src/test/e2e/server-files/config.yml')
 def e2eGroupsFile = file('src/test/e2e/server-files/groups.yml')
 
@@ -269,7 +273,7 @@ def e2eConfigOnMysql = { String host, int port, String database, String extra ->
 // server reports to bstats.org, and the ports of this block the specs need besides the servers'
 // own (xinv-e2e-ports.json, read by tests/support/ports.ts).
 def e2ePortsJson = groovy.json.JsonOutput.toJson([
-    block: e2eBlock, service: e2eServicePort, mysqlRelay: e2eMysqlRelayPort,
+    block: e2eBlock, service: e2eServicePorts, mysqlRelay: e2eMysqlRelayPort,
     redis: e2eRedisPort,
 ])
 def stageCommonFiles = { files ->
@@ -325,7 +329,7 @@ plugwright {
             spec.acceptEula.set(true)
             spec.port.set(e2eLocalPort)
             spec.rconPort.set(e2eLocalRconPort)
-            spec.jvmArgs.set([e2eHeap, "-Dashinv.service.url=http://127.0.0.1:${e2eServicePort}".toString()])
+            spec.jvmArgs.set(e2eAskingStandIn('local'))
             spec.writeFiles { files -> stageLocalFiles(files); stageApiFiles(files) }
             spec.downloadPlugins { dl -> dl.url(placeholderApiUrl) }
             spec.installKitHelper.set(true)
@@ -417,8 +421,7 @@ plugwright {
         }
         // Platform smoke runs: the same staged files as 'local', but the server jar is Folia or
         // Spigot instead of Paper (Folia downloaded by plugwright at the pinned build, Spigot staged
-        // by e2eServerJarSpigot below). Only the specs marked SMOKE in
-        // src/test/e2e/tests/support/environments.ts run here. Not part of ./gradlew plugwrightTest;
+        // by e2eServerJarSpigot below). Not part of ./gradlew plugwrightTest;
         // run ./gradlew plugwrightTestFolia or plugwrightTestSpigot.
         envs.create('folia', LocalMode.INSTANCE) { spec ->
             spec.platform.set('folia')
@@ -429,7 +432,7 @@ plugwright {
             spec.includeInMatrix.set(false)
             spec.port.set(e2eFoliaPort)
             spec.rconPort.set(e2eFoliaRconPort)
-            spec.jvmArgs.set(e2eJvmArgs)
+            spec.jvmArgs.set(e2eAskingStandIn('folia'))
             spec.writeFiles { files -> stageLocalFiles(files); stageApiFiles(files) }
             spec.downloadPlugins { dl -> dl.url(placeholderApiUrl) }
             spec.installKitHelper.set(true)
@@ -444,7 +447,7 @@ plugwright {
             spec.includeInMatrix.set(false)
             spec.port.set(e2eSpigotPort)
             spec.rconPort.set(e2eSpigotRconPort)
-            spec.jvmArgs.set(e2eJvmArgs)
+            spec.jvmArgs.set(e2eAskingStandIn('spigot'))
             spec.cleanExcludePatterns.addAll(['.server-software', '.server-build', 'bundler'])
             spec.writeFiles { files -> stageLocalFiles(files); stageApiFiles(files) }
             spec.downloadPlugins { dl -> dl.url(placeholderApiUrl) }
@@ -647,19 +650,20 @@ plugwright.matrices { m ->
         matrix.testFiles.set('sweep-admin')
     }
 }
-// ./gradlew e2ePlatforms: the public API's spec and the SMOKE specs on Paper, Folia and Spigot 26.3 at
-// the same time, each on its own ports (-Pe2eSpecs=<files> for others).
+// ./gradlew e2ePlatforms: every spec file on Paper, Folia and Spigot 26.3 at the same time, each on
+// its own ports (-Pe2eSpecs=<files> for some of them).
+def e2ePlatformSpecs = fileTree('src/test/e2e/tests') { include '*.spec.ts' }.files*.name*.replace('.spec.ts', '').sort().join(',')
 plugwright.matrices { m ->
     m.register('platforms') { matrix ->
         matrix.environments.addAll('local', 'folia', 'spigot')
-        matrix.testFiles.set((findProperty('e2eSpecs') ?: 'api,lifecycle,separation,persistence').toString())
+        matrix.testFiles.set((findProperty('e2eSpecs') ?: e2ePlatformSpecs).toString())
         matrix.parallel.set(true)
         matrix.maxParallel.set(3)
     }
 }
 tasks.register('e2ePlatforms') {
     group = 'verification'
-    description = 'The public API and the SMOKE specs on Paper, Folia and Spigot, side by side'
+    description = 'Every spec on Paper, Folia and Spigot, side by side'
     dependsOn 'plugwrightMatrixPlatforms'
 }
 tasks.register('e2eFuzzAdmin') {

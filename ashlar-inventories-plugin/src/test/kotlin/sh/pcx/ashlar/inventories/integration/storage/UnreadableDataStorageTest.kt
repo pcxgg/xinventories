@@ -255,6 +255,29 @@ class UnreadableDataStorageTest {
     }
 
     @Test
+    @DisplayName("reading all records first (a backup, a search) does not hide the unreadable item from the load after it")
+    fun readingAllDoesNotCacheAPart(): Unit = runBlocking {
+        val folder = dataFolder("all-then-one")
+        service(folder, StorageType.YAML).savePlayerData(data(0 to Material.DIAMOND, 1 to Material.EMERALD))
+        services.removeAt(0).shutdown()
+        yamlFile(folder).writeText(yamlFile(folder).readText().replace("minecraft:emerald", "minecraft:not_a_real_item"))
+
+        val storage = service(folder, StorageType.YAML)
+        assertEquals(1, storage.loadAllPlayerDataResult(uuid).data.values.single().unreadableItems)
+        val found = storage.loadPlayerDataResult(uuid, "survival", GameMode.SURVIVAL) as LoadResult.Found
+        assertNotNull(found.quarantinedTo, "the original record is copied before anything can be saved over it")
+
+        val onSpigot = service(folder, StorageType.YAML)
+        ServerPlatform.override(SpigotBridge)
+        try {
+            onSpigot.loadAllPlayerDataResult(uuid)
+            assertInstanceOf(LoadResult.Failed::class.java, onSpigot.loadPlayerDataResult(uuid, "survival", GameMode.SURVIVAL))
+        } finally {
+            ServerPlatform.override(null)
+        }
+    }
+
+    @Test
     @DisplayName("on Spigot a record with items it cannot read (Paper wrote them) is left untouched, not emptied")
     fun paperItemsOnSpigot(): Unit = runBlocking {
         val folder = dataFolder("paper-items-on-spigot")

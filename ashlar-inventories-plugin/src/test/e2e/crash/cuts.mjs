@@ -2,7 +2,7 @@
 // switch groups and gamemodes on arrival, and come back before the server has let go of them.
 //
 //   node cuts.mjs --server <jar> [--server-b <jar>] --plugin <jar> --helper <jar from helper/build.sh> --dir <new folder>
-//        --port <first of six ports> --redis-port <port> --db 127.0.0.1:<port>/<name> --db-user u --db-password p [--rounds 6]
+//        --port <first of six ports> --redis-port <port> --db 127.0.0.1:<port>/<name> --db-user u --db-password p [--rounds 6] [--b-cannot-read]
 //
 // Every player has a number of diamonds in one group and of emeralds in the other. After each round both servers
 // are asked for all of them: nothing may be missing, doubled or in the wrong group. Use an empty database and Redis.
@@ -96,6 +96,11 @@ async function census(s, p) {
     return seen;
 }
 function judge(label, p, seen) {
+    // --b-cannot-read: B is a Spigot beside a Paper. It must hand out nothing, and A must have everything again.
+    if (args['b-cannot-read'] && label.includes('(B)')) {
+        t.check(`${label} ${p.name} gets nothing here`, Object.values(seen).every((v) => v[0] === 0 && v[1] === 0), JSON.stringify(seen));
+        return;
+    }
     const d = Object.values(seen).reduce((a, v) => a + v[0], 0), e = Object.values(seen).reduce((a, v) => a + v[1], 0);
     const right = seen['world/survival'][0] === p.D && seen['world_nether/survival'][1] === p.E && d === p.D && e === p.E;
     t.check(`${label} ${p.name} D=${p.D} E=${p.E}`, right, JSON.stringify(seen));

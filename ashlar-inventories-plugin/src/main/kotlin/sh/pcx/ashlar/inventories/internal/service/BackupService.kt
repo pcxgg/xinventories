@@ -112,6 +112,7 @@ class BackupService(
                 yamlContent.appendLine("players:")
 
                 val unreadable = mutableListOf<String>()
+                val incomplete = mutableListOf<String>()
                 for (uuid in allUUIDs) {
                     val loaded = storageService.loadAllPlayerDataResult(uuid)
                     loaded.failures.forEach { (record, error) -> unreadable.add("$uuid $record: ${error.message}") }
@@ -123,6 +124,7 @@ class BackupService(
                         playerData.forEach { (key, data) ->
                             entryCount++
                             BackupFile.writeRecord(yamlContent, key, data)
+                            if (data.unreadableItems > 0) incomplete.add("$uuid $key: ${data.unreadableItems} item(s)")
                         }
                     }
                 }
@@ -136,6 +138,12 @@ class BackupService(
                         "Backup $backupName: ${unreadable.size} stored record(s) could not be read and are not in " +
                             "the backup: ${unreadable.joinToString("; ")}"
                     )
+                }
+
+                if (incomplete.isNotEmpty()) {
+                    yamlContent.appendLine("# Items that could not be read and are NOT in this backup:")
+                    incomplete.forEach { yamlContent.appendLine("#   $it") }
+                    Logging.severe("Backup $backupName: items could not be read and are not in the backup: ${incomplete.joinToString("; ")}")
                 }
 
                 yamlContent.insert(playersAt, "  player-count: $playerCount\n  record-count: $entryCount\n")

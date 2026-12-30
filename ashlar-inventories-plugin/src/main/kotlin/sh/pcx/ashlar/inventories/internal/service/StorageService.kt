@@ -1217,7 +1217,7 @@ class StorageService(
         // as well: saves not written yet are held then too.
         val cached = cache.getAllForPlayer(uuid)
         if (cached.isEmpty()) {
-            fromStorage.data.values.forEach { cache.put(it) }
+            fromStorage.data.values.forEach(::cacheWhole)
             return fromStorage
         }
         // Cache keys carry the uuid; report entries under the same slot keys storage uses.
@@ -1225,10 +1225,19 @@ class StorageService(
         fromStorage.data.forEach { (key, data) ->
             if (!merged.containsKey(key)) {
                 merged[key] = data
-                cache.put(data)
+                cacheWhole(data)
             }
         }
         return AllPlayerDataResult(merged, fromStorage.failures)
+    }
+
+    /**
+     * Caches [data] unless items in it could not be read. A join answered from such an entry would skip
+     * what a load does about them (a quarantine copy and a warning, or on Spigot leaving the record alone),
+     * and the next save would lose them.
+     */
+    private fun cacheWhole(data: PlayerData) {
+        if (data.unreadableItems == 0) cache.put(data)
     }
 
     /**

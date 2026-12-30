@@ -86,6 +86,16 @@ class MigrationService(
                             ))
                         }
 
+                        // Copied without the items that could not be read: said too, the source still has them.
+                        playerData.filterValues { it.unreadableItems > 0 }.forEach { (record, data) ->
+                            errors.add(MigrationError(
+                                uuid = uuid,
+                                group = data.group,
+                                message = "${data.unreadableItems} item(s) of the record $record could not be read and are not in the copy; the old storage still has them",
+                                exception = null
+                            ))
+                        }
+
                         if (playerData.isNotEmpty()) {
                             // Save to target
                             val savedCount = targetStorage.savePlayerDataBatch(playerData.values.toList())

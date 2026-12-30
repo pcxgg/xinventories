@@ -96,7 +96,8 @@ interface PlatformScheduler {
      * soon as possible and have not run yet (each still runs only once); returns how many. For the
      * plugin's disable, which waits on the main thread for work that may itself be waiting for a
      * task queued there (a switch or save in flight when the server stops): the server would never
-     * run that task again. Only on the main thread; Folia's region schedulers keep running theirs.
+     * run that task again. Only what the calling thread may run: everything on the main thread, and
+     * on Folia what it owns, which is everything once the server is stopping.
      */
     fun runPendingNow(): Int = 0
 

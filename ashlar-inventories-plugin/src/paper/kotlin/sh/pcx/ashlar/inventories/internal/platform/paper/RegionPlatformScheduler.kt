@@ -11,6 +11,7 @@ import sh.pcx.ashlar.inventories.internal.platform.PlatformScheduler
 import sh.pcx.ashlar.inventories.internal.platform.TaskHandle
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.function.Consumer
 
 /**
@@ -35,17 +36,26 @@ class RegionPlatformScheduler(private val plugin: Plugin) : PlatformScheduler {
         @Volatile
         private var cancelled = false
 
-        /** Runs [body] unless cancelled; a one-shot task is then done. */
+        /** For a task due as soon as possible: runs it here if this thread may; see [runPendingNow]. */
+        @Volatile
+        var runHere: (() -> Boolean)? = null
+
+        private val claimed = AtomicBoolean(false)
+
+        /** Runs [body] unless cancelled; a one-shot task is then done, and runs or retires only once. */
         fun run(body: Runnable) {
             if (cancelled) return
-            if (!repeating) outstanding.remove(this)
+            if (!repeating) {
+                outstanding.remove(this)
+                if (!claimed.compareAndSet(false, true)) return
+            }
             body.run()
         }
 
         /** The server retired the task (its entity is gone): it will never run. */
         fun retire(retired: Runnable?) {
             outstanding.remove(this)
-            if (!cancelled) retired?.run()
+            if (!cancelled && claimed.compareAndSet(false, true)) retired?.run()
         }
 
         override fun cancel() {
@@ -62,9 +72,15 @@ class RegionPlatformScheduler(private val plugin: Plugin) : PlatformScheduler {
     }
 
     /** Schedules through [submit] and tracks the task; [TaskHandle.NONE] when that is not possible. */
-    private fun schedule(repeating: Boolean, task: Runnable, submit: (Consumer<ScheduledTask>) -> ScheduledTask): TaskHandle {
+    private fun schedule(
+        repeating: Boolean,
+        task: Runnable,
+        mayRunHere: (() -> Boolean)? = null,
+        submit: (Consumer<ScheduledTask>) -> ScheduledTask
+    ): TaskHandle {
         if (!plugin.isEnabled) return TaskHandle.NONE
         val tracked = Tracked(repeating)
+        if (mayRunHere != null) tracked.runHere = { mayRunHere().also { if (it) tracked.run(task) } }
         outstanding.add(tracked)
         return try {
             tracked.task = submit(Consumer { tracked.run(task) })
@@ -75,8 +91,9 @@ class RegionPlatformScheduler(private val plugin: Plugin) : PlatformScheduler {
         }
     }
 
+    // The thread that stops the server is not the global region's, but nothing else ticks by then.
     override fun runGlobal(task: Runnable): TaskHandle =
-        schedule(false, task) { Bukkit.getGlobalRegionScheduler().run(plugin, it) }
+        schedule(false, task, { Bukkit.isStopping() || isGlobalThread() }) { Bukkit.getGlobalRegionScheduler().run(plugin, it) }
 
     override fun runGlobalLater(delayTicks: Long, task: Runnable): TaskHandle =
         schedule(false, task) { Bukkit.getGlobalRegionScheduler().runDelayed(plugin, it, ticks(delayTicks)) }
@@ -87,10 +104,10 @@ class RegionPlatformScheduler(private val plugin: Plugin) : PlatformScheduler {
         }
 
     override fun runAt(location: Location, task: Runnable): TaskHandle =
-        schedule(false, task) { Bukkit.getRegionScheduler().run(plugin, location, it) }
+        schedule(false, task, { isOwnedByCurrentThread(location) }) { Bukkit.getRegionScheduler().run(plugin, location, it) }
 
     override fun runForEntity(entity: Entity, retired: Runnable?, task: Runnable): TaskHandle? =
-        scheduleForEntity(entity, retired, task) { body, onRetired -> entity.scheduler.run(plugin, body, onRetired) }
+        scheduleForEntity(entity, retired, task, soon = true) { body, onRetired -> entity.scheduler.run(plugin, body, onRetired) }
 
     override fun runForEntityLater(entity: Entity, delayTicks: Long, retired: Runnable?, task: Runnable): TaskHandle? =
         scheduleForEntity(entity, retired, task) { body, onRetired ->
@@ -102,6 +119,7 @@ class RegionPlatformScheduler(private val plugin: Plugin) : PlatformScheduler {
         entity: Entity,
         retired: Runnable?,
         task: Runnable,
+        soon: Boolean = false,
         submit: (Consumer<ScheduledTask>, Runnable) -> ScheduledTask?
     ): TaskHandle? {
         if (plugin.isEnabled) {
@@ -110,6 +128,14 @@ class RegionPlatformScheduler(private val plugin: Plugin) : PlatformScheduler {
             // A player who left counts as retired even where the entity is not removed yet, the
             // same rule as on Paper and Spigot.
             val body = Runnable { if (entity is Player && !entity.isOnline) retired?.run() else task.run() }
+            if (soon) {
+                tracked.runHere = {
+                    // One who left is touched by nobody any more: only [retired] is told.
+                    val may = (entity is Player && !entity.isOnline) || isOwnedByCurrentThread(entity)
+                    if (may) tracked.run(body)
+                    may
+                }
+            }
             // Always given, so a task the server retires instead of running leaves the outstanding
             // set and does not keep the entity reachable.
             val scheduled = try {
@@ -147,6 +173,17 @@ class RegionPlatformScheduler(private val plugin: Plugin) : PlatformScheduler {
     override fun isOwnedByCurrentThread(entity: Entity): Boolean = Bukkit.isOwnedByCurrentRegion(entity)
 
     override fun isOwnedByCurrentThread(location: Location): Boolean = Bukkit.isOwnedByCurrentRegion(location)
+
+    /**
+     * A stopping Folia halts its regions before it disables the plugins, and what was queued on them
+     * then neither runs nor retires; the thread that stops the server owns everything from there on.
+     * Where the regions still tick (only this plugin is disabled) the calling thread does not own
+     * them, and their tasks are left to them.
+     */
+    override fun runPendingNow(): Int {
+        if (plugin.isEnabled) return 0
+        return outstanding.toTypedArray().count { it.runHere?.invoke() == true }
+    }
 
     override fun cancelAll() {
         outstanding.toTypedArray().forEach { it.cancel() }

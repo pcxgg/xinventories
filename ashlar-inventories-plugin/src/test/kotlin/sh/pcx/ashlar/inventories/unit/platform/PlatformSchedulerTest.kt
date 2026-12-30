@@ -139,6 +139,39 @@ class PlatformSchedulerTest {
         }
 
         @Test
+        fun `tasks the halted regions never ran are run by the disable, each only once`() {
+            // Seen in the load run on Folia 26.3: a player left in the tick the server stopped. The
+            // switch they were in waited for a task on a region that was already halted, and their
+            // quit's save waited for that switch until the disable gave up on it.
+            val entityTasks = mutableListOf<Consumer<ScheduledTask>>()
+            every { entityScheduler.run(plugin, capture(entityTasks), any()) } returns mockk(relaxed = true)
+            every { player.isOnline } returns false
+            val ran = mutableListOf<String>()
+            val stranger = mockk<Player>(relaxed = true) {
+                every { scheduler } returns entityScheduler
+                every { isOnline } returns true
+            }
+            every { org.bukkit.Bukkit.isOwnedByCurrentRegion(stranger) } returns false
+            // As on a real Folia: the thread that stops the server is not the global region's.
+            every { org.bukkit.Bukkit.isGlobalTickThread() } returns false
+            every { org.bukkit.Bukkit.isStopping() } returns true
+            scheduler.runForEntity(player, { ran += "left" }) { ran += "applied to one who left" }
+            scheduler.runForEntity(stranger, { ran += "retired" }) { ran += "another region's" }
+            scheduler.runGlobal { ran += "global" }
+            scheduler.runGlobalLater(20) { ran += "later" }
+
+            assertEquals(0, scheduler.runPendingNow(), "the regions run their own tasks while the plugin is enabled")
+            every { plugin.isEnabled } returns false
+            assertEquals(2, scheduler.runPendingNow())
+            assertEquals(setOf("left", "global"), ran.toSet())
+
+            every { org.bukkit.Bukkit.isOwnedByCurrentRegion(stranger) } returns true
+            assertEquals(1, scheduler.runPendingNow())
+            entityTasks.forEach { it.accept(mockk()) }
+            assertEquals(listOf("another region's", "global", "left"), ran.sorted(), "nothing runs twice")
+        }
+
+        @Test
         fun `entity tasks go to the entity's scheduler with the retired callback`() {
             val consumer = slot<Consumer<ScheduledTask>>()
             val onRetired = slot<Runnable>()

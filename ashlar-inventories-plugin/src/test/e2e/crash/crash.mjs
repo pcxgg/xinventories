@@ -95,6 +95,22 @@ if (!args.old) {
             await server.ended();
         },
     };
+    // Players in the middle of a switch leave in the moment the server stops: the disable must finish
+    // their switch and save, not wait for a task the server will not run any more.
+    for (const ms of [0, 15, 30, 50, 80, 120]) {
+        const names = ['A', 'B', 'C', 'D'].map((letter) => `Exit${ms}${letter}`);
+        cases[`stop-while-leaving/${ms}`] = {
+            players: Object.fromEntries(names.map((name, i) => [name, i % 2 ? 'world' : 'world_nether'])),
+            run: async () => {
+                names.forEach((name, i) => server.send(`ck tp ${name} ${i % 2 ? 'world_nether' : 'world'}`));
+                await sleep(ms);
+                names.forEach((name) => server.leave(name));
+                await server.stop();
+                const hung = server.lines.find((line) => line.includes('Still saving or switching'));
+                if (hung) { failed++; console.log(`WRONG  stop-while-leaving/${ms}: ${hung.slice(0, 200)}`); }
+            },
+        };
+    }
     cases['clean-stop'] = { players: { Stopper: 'world_nether' }, run: () => server.stop() };
 }
 

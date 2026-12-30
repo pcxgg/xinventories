@@ -42,6 +42,7 @@ pluginManagement {
         id 'org.jetbrains.kotlin.plugin.serialization' version '2.5.0'
         id 'com.google.devtools.ksp' version '2.3.15'
         id 'sh.pcx.mortar' version providers.gradleProperty('mortarVersion').getOrElse('0.4.4-SNAPSHOT')
+        id 'sh.pcx.mortar.api' version providers.gradleProperty('mortarVersion').getOrElse('0.4.4-SNAPSHOT')
     }
     def kitVersion = '3.2.0-pcx.1'
     def kitWanted = providers.gradleProperty('pcxTestKit').getOrNull()

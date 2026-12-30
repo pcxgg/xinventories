@@ -1,9 +1,9 @@
 // The public API other plugins compile against (sh.pcx.ashlar:ashlar-inventories-api): Java only, no
-// Kotlin, Mortar or Adventure type in a signature (ApiShapeTest in the plugin checks the compiled
-// classes). The plugin's jar carries these classes at its top level, under their own names.
+// Kotlin, Mortar or Adventure type in a signature. Mortar's API plugin checks that (mortarCheckApi),
+// that no key or address is in it, and publishes it. The plugin's jar carries these classes at its
+// top level, under their own names (apiModule there).
 plugins {
-    id 'java-library'
-    id 'maven-publish'
+    id 'sh.pcx.mortar.api'
 }
 
 repositories {
@@ -14,9 +14,10 @@ repositories {
     }
 }
 
-java {
-    withSourcesJar()
-    withJavadocJar()
+pcxApi {
+    packageName = 'sh.pcx.ashlar.inventories.api'
+    entry = 'AshlarInventoriesApi'
+    pluginName = 'Ashlar-Inventories'
 }
 
 dependencies {
@@ -25,23 +26,5 @@ dependencies {
 }
 
 tasks.withType(JavaCompile).configureEach {
-    options.release = 21
-    options.encoding = 'UTF-8'
     options.compilerArgs += ['-Xlint:all', '-Xlint:-classfile', '-Werror']
-}
-tasks.named('javadoc') {
-    options.encoding = 'UTF-8'
-    // Everything public is documented: a missing comment is a warning, a broken reference an error.
-    options.addBooleanOption('Xdoclint:all,-missing', true)
-}
-// The same sources give the same files.
-tasks.withType(AbstractArchiveTask).configureEach {
-    preserveFileTimestamps = false
-    reproducibleFileOrder = true
-}
-
-publishing {
-    publications {
-        maven(MavenPublication) { from components.java }
-    }
 }

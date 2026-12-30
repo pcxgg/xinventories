@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Restricted items lost on a refused switch** - Items a group takes away on leaving were taken before the switch was certain. They are taken only once it goes ahead, and only after the vault has them; the vault keeps what does not fit when a player claims.
 - **A death restored twice** - A restore that cannot be recorded is refused.
 - **Performance figures** - `/ashinv stats performance` and the statistics menu showed 0 for every save and load.
+- **The audit log held up the server** - Its entries were written to disk on a server thread, each with a wait of its own; on Folia with 25 players switching, a hundred of them cost up to 3 ticks a second. They are written in the background as one batch, and reading the log shows the newest entries at once.
+- **Folia stopping while a player leaves** - A switch still going on when the last regions halted was waited for 20 seconds and given up. It is finished now.
+- **A database that goes away** - The console says once, in one line, that the connection was lost, instead of calling the player's inventory unreadable.
 - **Bulk operations that were over stayed listed as running** - A quick one could end before it was noted down.
 - **A change another plugin refused** - Stayed in the cache, and could be saved later.
 - **Imports, merges and bulk operations could write over the inventory a player was using** - The stored inventory of a group an online player carries is refused now, and counted as failed; every other one is changed in the player's turn, so no join or world change comes between. A change storage did not take is reported as failed instead of done. Items a merge has no room for stay in the source group, and the message says so.

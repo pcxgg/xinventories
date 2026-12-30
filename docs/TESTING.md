@@ -127,7 +127,7 @@ Reports: `build/reports/plugwright/<env>.md` (and `.json`, `junit/<env>.xml`), t
 - **Load** (`./gradlew e2eLoad`, `tests/on-demand/load.spec.ts`, Paper, Folia and Spigot 26.3): 25 bots for 2 minutes, parked on a walled platform above the spawn and invulnerable, each made op on its first action, walking, looking, switching slots and running the commands players and staff use most (`/ashinv`, `/ashinv whoami`, `/ashinv save`, `/ashinv history`, `/ashinv status`), and switching inventories all the time: a round trip into the nether's group and back, and survival to creative and back (`tests/support/load.ts`). It fails on the kit's thresholds (at least 18 TPS, average tick under 50 ms, p95 under 100 ms, no disconnect, no death, at most 5% of actions failing). `-Pplugwright.loadBots`, `-Pplugwright.loadDuration=<seconds>`.
 - **Soak** (`./gradlew e2eSoak`, `tests/on-demand/soak.spec.ts`): the same loop for 30 minutes, sampled every 30 s after a full GC; a run of 30 minutes or more judges the heap trend (growing fails it, flat passes), a shorter one (`-Pplugwright.soakDuration`) reports it INCONCLUSIVE. Narrow it with `-Pplugwright.env=local`.
 - **Backups** (`backup.spec.ts`), **the API** (`api.spec.ts`) and **item menus** (`item-menus.spec.ts`: two admins, a target who uses the items meanwhile, an admin who disconnects, the confiscation vault, `/ashinv mine`) run on Paper, Folia and Spigot 26.3 too. The random editor session prints its seed; `EDITOR_SEED=<seed>` repeats it.
-- **Crash, upgrade and network tests** (`src/test/e2e/crash/`, plain Node scripts, each with its options in its first lines; `helper/build.sh` builds the small plugin they need). `crash.mjs` kills a server at every step of a switch and counts each player's items after the restart; `database.mjs` locks or freezes the database in the middle of one; `upgrade.mjs` plays on xInventories 1.x, swaps the jar and compares every item, ender chest and experience in both groups and two gamemodes; `network.mjs` moves a player between a 1.3 and a 2.0 server on one database and one Redis.
+- **Crash, upgrade and network tests** (`src/test/e2e/crash/`, plain Node scripts, each with its options in its first lines; `helper/build.sh` builds the small plugin they need). `crash.mjs` kills a server at every step of a switch and counts each player's items after the restart, and stops it (six times, at different moments) while four players in the middle of a switch leave; `database.mjs` locks or freezes the database in the middle of one; `upgrade.mjs` plays on xInventories 1.x, swaps the jar and compares every item, ender chest and experience in both groups and two gamemodes; `network.mjs` moves a player between a 1.3 and a 2.0 server on one database and one Redis.
 - **Version matrix** (`./gradlew e2eMatrix`): the `SMOKE` specs (`lifecycle`, `separation`, `persistence`) on every server the plugin claims, one at a time: Paper 1.20.5 to 26.3, Folia 1.20.6 to 26.3 (Folia has no 1.20.5, nor 1.21.1), Spigot 1.20.6 to 26.3 for the jars given (`-Pspigot1206Jar`, `-Pspigot1211Jar`, `-Pspigot1214Jar`, `-Pspigot12111Jar`, `-Pspigot2612Jar`, `-Pspigot262Jar`, `-PspigotJar`; BuildTools has no Spigot 1.20.5: `--rev 1.20.5` builds 1.20.6). Paper and Folia are pinned by build and SHA-256; each Spigot row by the SHA-256 of the jar built for this project (`spigotBuiltSha256` in `ashlar-inventories-plugin/e2e.gradle`, BuildTools build 201), or `-P<row>Sha256` for another jar. 1.20.x and 1.21.x run on Java 21 (`-Pe2eJava21Home=<JDK 21>`, or they are left out). The summary is `build/reports/plugwright/matrix-versions.md`. The smoke specs read `server.platform`, so their platform check ("Running on <platform>" in the log) holds on every row.
 - **Proxy** (`./gradlew plugwrightTestProxy`): the `proxyVelocity` environment above.
 
@@ -275,6 +275,36 @@ End-to-end suites (real servers with mineflayer bots):
 
 Exact runs, newest first. Only what is listed here was run; nothing else is claimed.
 
+- 2026-12-29 and 30, the port to Mortar joined (Paper 26.3 b273, Folia 26.3 b30, Spigot 26.3 build
+  4665, the slim jar unless said otherwise, ports 26440-26519):
+  - On the final code:
+    - `./gradlew build -x detekt --rerun-tasks` with MariaDB 10.11 (its own and MySQL's driver),
+      PostgreSQL and TLS on both: 4174 tests, 0 failed, 35 skipped.
+    - `e2ePlatforms`, every spec, the three side by side: 85 passed, 0 failed, 39 skipped (other
+      environments' specs) on each. The run before it had 7 failures: all three servers stood still
+      in the same two half-minutes, blocked in a file write, as the machine's disk did not answer.
+    - `plugwrightTestProxy` 6 passed, `plugwrightTestMysql` 7, `plugwrightTestOutage` 4.
+    - The bundled jar, `lifecycle`, `separation` and `persistence`: 18 passed on each of the three.
+    - `e2eLoad` (25 bots, 120 s): Paper TPS 19.9 lowest, MSPT 15.02 ms average and 33.08 ms p95, 0 of
+      1553 actions failed; Folia TPS 20, 0 of 1721; Spigot 19.94 lowest, 0 of 1261. Before the audit
+      log left the server's threads Folia failed it four times in four, at 16.89 to 17.48 TPS.
+    - `crash.mjs`, `stop-while-leaving` (6 stops, 24 players a run): Folia five runs, Paper and
+      Spigot one each, 0 failed. Before the fix Folia waited 20 s for two players in the one run
+      made; no item was lost in it. Four more cases on Folia, 0 failed.
+  - Before the last fixes (the audit log's thread, Folia's stop, the message for a lost connection)
+    and not repeated after them:
+    - `crash.mjs`, 0 failed: Paper 24 cases each on SQLite, MariaDB and PostgreSQL, Spigot 24 each on
+      SQLite, MySQL's driver and PostgreSQL, Folia 20 each on the same three as Spigot.
+    - `database.mjs` on Paper with MariaDB (table locked, server frozen, with and without a kill):
+      0 failed.
+    - `upgrade.mjs` from xInventories 1.3.0, every item, ender chest, experience and equipment of two
+      players in both groups and two gamemodes, the old folder unchanged, 0 failed: Paper from YAML,
+      SQLite, MySQL and PostgreSQL, Spigot and Folia from YAML.
+    - `network.mjs`: a 1.3.0 and a 2.0 Paper server on one MariaDB and one Redis, ten crossings, 0
+      failed.
+    - The imports: `imports` 18 passed, `myworlds` 10 passed.
+  - Not run: the version matrix, `e2eSoak`, `e2eFuzz`, `e2eFuzzAdmin`, the real client, detekt (it
+    needs a JDK 21), a real MySQL server.
 - 2026-12-09, afternoon, after the shutdown fix (same kit and machine, every port in the block
   25600-25629):
   - The stranded-player bug of the morning's third proxy run (the lobby's disable closed Redis

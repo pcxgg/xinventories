@@ -520,6 +520,29 @@ class PublicApiTest {
         runBlocking { busy.await() }
     }
 
+    @Test
+    fun `a playergroup listener hears changes in order until it stops, and one that throws harms nobody`() {
+        val player = join()
+        val listen: java.util.function.BiConsumer<String, java.util.function.Consumer<Map<String, Any>>> = verb("ashinv.playergroup.v1", "listen")
+        val unlisten: java.util.function.Consumer<String> = verb("ashinv.playergroup.v1", "unlisten")
+        val heard = CopyOnWriteArrayList<Map<String, Any>>()
+        listen.accept("Test:broken") { error("a broken listener") }
+        listen.accept("Test:good") { heard += it }
+        api.switchInventory(host, player.uniqueId, "beta").get()
+        api.switchInventory(host, player.uniqueId, "alpha").get()
+        await { heard.size == 2 }
+        assertEquals(
+            listOf(
+                mapOf("player" to player.uniqueId, "from" to "alpha", "to" to "beta"),
+                mapOf("player" to player.uniqueId, "from" to "beta", "to" to "alpha")
+            ), heard
+        )
+        unlisten.accept("Test:good")
+        api.switchInventory(host, player.uniqueId, "beta").get()
+        Thread.sleep(200)
+        assertEquals(2, heard.size)
+    }
+
     private fun await(done: () -> Boolean) {
         val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
         while (!done()) {

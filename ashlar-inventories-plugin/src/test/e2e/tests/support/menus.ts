@@ -26,12 +26,13 @@ export function menuEntries(name: string): string[] {
         `xinv gui compare ${name} ${name}`,
         'xinv vault',
         `xinv mine view ${NETHER_GROUP}`,
+        'xinv mine',
     ];
 }
 
 /** The player's own menus: what anyone with the permission (not only staff) can open. */
 export function playerMenuEntries(): string[] {
-    return ['xinv vault', `xinv mine view ${NETHER_GROUP}`];
+    return ['xinv vault', `xinv mine view ${NETHER_GROUP}`, 'xinv mine'];
 }
 
 /**
@@ -79,6 +80,9 @@ export const NEVER_CLICK: NeverClick[] = [
     { item: /^Save Changes$|^Clear Inventory$/ },
     // Group configuration menus.
     { menu: CONFIG_MENUS },
+    // A player's own menu: Go Back teleports them into another group's inventory, the restore gives
+    // back what a death took. (Reset is not shown without a template.)
+    { menu: /^My Inventories$/, item: /^(Go Back|Restore Last Death|Reset Inventory)$/ },
 ];
 
 /**

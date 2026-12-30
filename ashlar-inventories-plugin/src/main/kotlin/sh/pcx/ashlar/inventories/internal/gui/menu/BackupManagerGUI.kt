@@ -215,10 +215,13 @@ class BackupManagerGUI(
 
         plugin.scope.launch(plugin.dispatcherFor(player)) {
             val backupService = plugin.serviceManager.backupService
-            val result = backupService.restoreBackup(backupId)
+            val result = backupService.restore(backupId)
 
-            result.onSuccess {
+            result.onSuccess { report ->
                 messages.sendRaw(player, "gui-backups-restored")
+                if (report.skipped.isNotEmpty()) {
+                    messages.sendRaw(player, "backup-restore-skipped", "count" to report.skipped.size.toString())
+                }
                 BackupManagerGUI(plugin, currentPage).open(player)
             }
 

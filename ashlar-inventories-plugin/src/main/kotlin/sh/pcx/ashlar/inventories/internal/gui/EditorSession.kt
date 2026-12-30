@@ -256,12 +256,16 @@ class EditorSession(
         contents().forEach { count(it, -1) }
         cleared.forEach { count(it, -1) }
         undone = true
-        end()
-        for (slot in 0 until StoredSlot.MAIN) chest.setItem(slot, null)
-        // First all of what they took goes, which makes room for what they put in.
-        tally.filter { it.second[0] > 0 }.forEach { (item, n) -> takeBack(item, n[0], drops) }
-        tally.filter { it.second[0] < 0 }.forEach { (item, n) -> giveBack(item, -n[0], drops) }
-        admin.saveData()
+        over = true
+        try {
+            for (slot in 0 until StoredSlot.MAIN) chest.setItem(slot, null)
+            // First all of what they took goes, which makes room for what they put in.
+            tally.filter { it.second[0] > 0 }.forEach { (item, n) -> takeBack(item, n[0], drops) }
+            tally.filter { it.second[0] < 0 }.forEach { (item, n) -> giveBack(item, -n[0], drops) }
+            admin.saveData()
+        } finally {
+            end()
+        }
     }
 
     private fun takeBack(item: ItemStack, amount: Int, drops: MutableList<ItemStack>?) {

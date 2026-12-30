@@ -1,6 +1,7 @@
 package sh.pcx.ashlar.inventories.internal.service
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -171,7 +172,8 @@ class BulkOperationService(
             totalPlayers = playersInGroup.size
         )
 
-        val job = scope.launch {
+        // Started by the join below, once it is registered: a quick one would otherwise end before.
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 for (uuid in playersInGroup) {
                     // Storage lost meanwhile: stop (the operation fails) rather than count each player as failed or done.
@@ -297,7 +299,8 @@ class BulkOperationService(
             totalPlayers = playersInGroup.size
         )
 
-        val job = scope.launch {
+        // Started by the join below, once it is registered: a quick one would otherwise end before.
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 for (uuid in playersInGroup) {
                     // Storage lost meanwhile: stop (the operation fails) rather than count each player as failed or done.
@@ -435,7 +438,8 @@ class BulkOperationService(
             totalPlayers = playersInGroup.size
         )
 
-        val job = scope.launch {
+        // Started by the join below, once it is registered: a quick one would otherwise end before.
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 for (uuid in playersInGroup) {
                     // Storage lost meanwhile: stop (the operation fails) rather than count each player as failed or done.
@@ -546,7 +550,8 @@ class BulkOperationService(
             totalPlayers = playersInGroup.size
         )
 
-        val job = scope.launch {
+        // Started by the join below, once it is registered: a quick one would otherwise end before.
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val exportData = mutableListOf<Map<String, Any?>>()
 

@@ -22,6 +22,7 @@ import sh.pcx.ashlar.inventories.testsupport.runsOfflineWrites
 import sh.pcx.ashlar.inventories.internal.model.InventoryTemplate
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.service.BulkOperationService
+import sh.pcx.ashlar.inventories.internal.service.BulkOperationProgress
 import sh.pcx.ashlar.inventories.internal.service.StorageService
 import sh.pcx.ashlar.inventories.internal.storage.UnreadableRecordException
 import sh.pcx.ashlar.inventories.internal.util.Logging
@@ -76,5 +77,17 @@ class BulkOperationUnreadableTest {
         assertEquals(1, result.failCount)
         coVerify(exactly = 0) { storageService.savePlayerDataImmediate(match { it.uuid == unreadable }) }
         coVerify(exactly = 1) { storageService.savePlayerDataImmediate(match { it.uuid == readable }) }
+    }
+
+    @Test
+    @DisplayName("an operation that is over at once is not listed as running afterwards")
+    fun quickOperationIsNotLeftActive(): Unit = runBlocking {
+        val service = BulkOperationService(plugin, CoroutineScope(Dispatchers.Unconfined))
+        var listed = 0
+
+        service.applyTemplateToGroup(mockk<CommandSender>(relaxed = true), "survival", "kit") { listed = service.getActiveOperations().size }
+
+        assertEquals(1, listed)
+        assertEquals(emptyList<BulkOperationProgress>(), service.getActiveOperations())
     }
 }

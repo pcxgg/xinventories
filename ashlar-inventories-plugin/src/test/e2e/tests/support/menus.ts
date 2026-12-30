@@ -240,7 +240,9 @@ export function stableMenuMap<T>(map: T, names: string[]): T {
             menu.slots = menu.slots.filter(slot => {
                 const words = JSON.stringify(slot);
                 const filler = slot.slot < 45 && /stained_glass_pane/.test((slot as { type?: string }).type ?? '');
-                return !filler && !/\bpw_[0-9a-f]{4}\b/.test(words) && !(LIST_AREA.test(menu.title) && slot.slot >= 9 && slot.slot <= 44);
+                // Whether there is a next page, too.
+                const next = menu.title === 'All Players' && slot.slot === 50;
+                return !filler && !next && !/\bpw_[0-9a-f]{4}\b/.test(words) && !(LIST_AREA.test(menu.title) && slot.slot >= 9 && slot.slot <= 44);
             });
         }
         if (SEARCH_MENUS.test(menu.title)) {

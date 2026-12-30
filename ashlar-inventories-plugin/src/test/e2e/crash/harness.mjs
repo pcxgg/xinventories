@@ -49,6 +49,8 @@ export class Server {
         fs.mkdirSync(this.file('plugins', 'bStats'), { recursive: true });
         fs.writeFileSync(this.file('plugins/bStats/config.yml'), 'enabled: false\n');
         fs.copyFileSync(this.jar, this.file('server.jar'));
+        // For the slim jar: a plugins/.mortar/cache with the libraries, so that nothing is downloaded.
+        if (process.env.MORTAR_CACHE) fs.cpSync(process.env.MORTAR_CACHE, this.file('plugins/.mortar/cache'), { recursive: true });
         fs.writeFileSync(this.file('eula.txt'), 'eula=true\n');
         fs.writeFileSync(this.file('server.properties'), [
             `server-port=${this.port}`, 'server-ip=127.0.0.1', 'online-mode=false', 'level-type=minecraft\\:flat', 'spawn-protection=0',

@@ -81,8 +81,8 @@ It runs on the **PCX test kit**, plugwright `3.2.0-pcx.1` (see "The plugwright f
 | `local` | 25600 / 25610 | Paper 26.3 build 273 (pinned by SHA-256). Ashlar Inventories with `server-files/groups.yml` (survival = world + the end, nether = world_nether) and `server-files/config.yml` (YAML storage) | everything that is not an import, the outage or MySQL; `menus.spec.ts` and `editor.spec.ts` (see the test kit) |
 | `imports` | 25607 / 25617 | + Multiverse-Core 5.8.2 and Multiverse-Inventories 5.3.6 (downloaded; `server-files/imports/mvi-groups.yml`), and a PerWorldInventory data folder written by hand in the PerWorldInventory-kt 2.3.2 format (`server-files/imports/PerWorldInventory`) | `import-mvi.spec.ts`, `import-pwi.spec.ts`, `import-myworlds-files.spec.ts` |
 | `myworlds` | 25608 / 25618 | + BKCommonLib 2.0.6 (the shaded `-all` jar of the mg-dev Maven release) and MyWorlds 2.0.1 build 370 from ci.mg-dev.eu (`useWorldInventories: true`), and a Multiverse-Inventories data folder without the plugin (`server-files/myworlds`, files written by MVI 5.3.6) | `import-myworlds.spec.ts`, `import-mvi-files.spec.ts` |
-| `folia` | 25601 / 25611 | The `local` setup on Folia 26.3 build 30 (pinned by SHA-256) | the `SMOKE` specs (the plugin enables and names the platform, per-world separation, group inventories survive a reconnect), `api.spec.ts`, `menus.spec.ts`, `editor.spec.ts` |
-| `spigot` | 25602 / 25612 | The `local` setup on Spigot 26.3 (`-PspigotJar=<jar>`, checked against `-PspigotJarSha256`; without a jar BuildTools builds it once and it is cached in `~/.gradle/caches/xinventories-e2e-servers`) | as `folia` |
+| `folia` | 25601 / 25611 | The `local` setup on Folia 26.3 build 30 (pinned by SHA-256) | as `local` |
+| `spigot` | 25602 / 25612 | The `local` setup on Spigot 26.3 (`-PspigotJar=<jar>`, checked against `-PspigotJarSha256`; without a jar BuildTools builds it once and it is cached in `~/.gradle/caches/xinventories-e2e-servers`) | as `local` |
 | `outage` | 25609 / 25619 | The `local` setup with MySQL settings pointing at a closed port (`server-files/config-outage.yml`), so Ashlar Inventories starts in protected mode | `outage.spec.ts`: the plugin finishes enabling, a joining player keeps what they carry and is not switched, `/ashinv status` reports it, `/ashinv reload` pointing at SQLite connects and catches the player up |
 | `paper2`, `paper3` | 25626 / 25627, 25628 / 25629 | The `local` setup again, so the admin menu fuzz shards can run on three servers at once | `on-demand/sweep-admin-*.spec.ts` when named |
 | `folia2`, `folia3` | 25626 / 25627, 25628 / 25629 (never together with `paper2` and `paper3`) | The `folia` setup again, for the same on Folia | `on-demand/sweep-admin-*.spec.ts` when named |
@@ -92,11 +92,11 @@ It runs on the **PCX test kit**, plugwright `3.2.0-pcx.1` (see "The plugwright f
 
 The databases: by default plugwright starts a throwaway MariaDB for `mysql` (port 25622) and for `proxyVelocity` (25614): a fresh data directory under the environment's generated directory, listening on 127.0.0.1 only, stopped by pid afterwards, never the machine's own server. `-Pe2eDatabase=<host>:<port>` uses a MariaDB you started instead (it needs the databases `xinv_e2e_mysql` and `xinv_e2e_proxy` and the user `-Pe2eDatabaseUser`/`-Pe2eDatabasePassword`, both `plugwright` unless given). The Redis of `proxyVelocity` is the redis-server 6.2.6 binary embedded-redis (a test dependency) carries for Linux x86-64, started by `e2eRedisStart` before the environment and stopped by `e2eRedisStop` after it; the proxy environment runs only on Linux x86-64.
 
-Every e2e server sets `-Dashinv.service.url=http://127.0.0.1:1`, so none reaches api.pcx.sh, except `local`, which asks `http://127.0.0.1:25625` (`-Pe2eServicePort`). `service.spec.ts` listens there only while each of its tests runs: `/ashinv changelog`, `/ashinv language download` and `/ashinv report` against a stand-in. Nothing listens at start-up, so the plugin starts without an answer, as it does when the service is down. bStats is switched off on every e2e server.
+Every e2e server sets `-Dashinv.service.url=http://127.0.0.1:1`, so none reaches api.pcx.sh, except `local`, `folia` and `spigot`, which ask a stand-in on 25625, 25626 and 25628 (`-Pe2eServicePort`, `-Pe2eFoliaServicePort`, `-Pe2eSpigotServicePort`). `service.spec.ts` listens there only while each of its tests runs: `/ashinv changelog`, `/ashinv language download` and `/ashinv report` against a stand-in. Nothing listens at start-up, so the plugin starts without an answer, as it does when the service is down. bStats is switched off on every e2e server.
 
 The ports the specs need besides the servers' own (the service stand-in, the database relay, Redis) are staged in every run directory as `xinv-e2e-ports.json` and read through `tests/support/ports.ts`, so they move with the block.
 
-Specs pin themselves to their environments (`LOCAL_ONLY`, `SMOKE`, `MYSQL_ONLY` from `tests/support/environments.ts`, or `{ environments: [...] }`); everything else shows up as skipped in the other environments' reports. `SMOKE` lists the version matrix rows too (`MATRIX`, which must name the rows `ashlar-inventories-plugin/e2e.gradle` makes). In the import environments Ashlar Inventories starts with a single group (`server-files/imports/xinv-groups-single.yml`) so it never swaps inventories while the source plugin does; each import spec switches to the survival + nether groups before importing and checks the result by loading the imported inventories into the players (`/ashinv load <player> <group>`, or by joining). Spec files run in no fixed order within an environment, so every spec sets up the group layout it needs.
+Specs pin themselves to their environments (`EVERY_PLATFORM`, `SMOKE`, `MYSQL_ONLY` from `tests/support/environments.ts`, or `{ environments: [...] }`); everything else shows up as skipped in the other environments' reports. `SMOKE` lists the version matrix rows too (`MATRIX`, which must name the rows `ashlar-inventories-plugin/e2e.gradle` makes). In the import environments Ashlar Inventories starts with a single group (`server-files/imports/xinv-groups-single.yml`) so it never swaps inventories while the source plugin does; each import spec switches to the survival + nether groups before importing and checks the result by loading the imported inventories into the players (`/ashinv load <player> <group>`, or by joining). Spec files run in no fixed order within an environment, so every spec sets up the group layout it needs.
 
 ```bash
 ./gradlew plugwrightTest                               # local, imports, myworlds (Paper 26.3)
@@ -104,13 +104,13 @@ Specs pin themselves to their environments (`LOCAL_ONLY`, `SMOKE`, `MYSQL_ONLY` 
 ./gradlew plugwrightTest -PtestFiles=convert           # one spec file (in every environment)
 ./gradlew plugwrightTestFolia                          # Folia 26.3
 ./gradlew plugwrightTestSpigot -PspigotJar=<jar> -PspigotJarSha256=<hex>   # Spigot 26.3
-./gradlew e2ePlatforms -PspigotJar=<jar>               # the API and SMOKE specs on Paper, Folia and Spigot at once (-Pe2eSpecs=<files>)
+./gradlew e2ePlatforms -PspigotJar=<jar>               # every spec on Paper, Folia and Spigot at once (-Pe2eSpecs=<files> for some)
 ./gradlew plugwrightTestOutage                         # storage unreachable at start (protected mode)
 ./gradlew plugwrightTestMysql                          # real players on MySQL, and a database outage
 ./gradlew e2eFuzz | e2eLoad | e2eSoak | e2eMatrix | plugwrightTestProxy   # on demand, below
 ```
 
-`local`, `folia` and `spigot` also carry PlaceholderAPI 2.12.3 (downloaded, its web calls off) and `api-consumer`, a plugin compiled against `ashlar-inventories-api` only. `api.spec.ts` has it make the API's calls from the console and as the player, listen to the events and refuse some, and counts items on the server.
+`local`, `folia` and `spigot` also carry PlaceholderAPI 2.12.3 (downloaded, its web calls off) and `api-consumer`, a plugin compiled against `ashlar-inventories-api` only. `api.spec.ts` has it make the API's calls from the console and as the player, listen to the events and refuse some. The other specs ask it what the server has (`tests/support/api-consumer.ts`), since Folia runs `/data`, `/fill` and `/clear`'s count for no player of another region.
 
 Every server gets a heap of 2 GB; `-Pe2eHeap=1500M` changes it. The servers run the bundled jar;
 `-Pe2eJar=slim` runs the slim one, which downloads the public libraries on its first start as an
@@ -245,10 +245,9 @@ Unit tests (`./gradlew test`, JUnit 5 + MockK + MockBukkit 26.3):
   documented layouts).
 
 End-to-end suites (real servers with mineflayer bots):
-- `local`, `imports` and `myworlds` run on Paper 26.3; `folia` and `spigot` run the `SMOKE` specs
-  (the plugin enables and names the platform, per-world separation, inventories survive a
-  reconnect), the menu map and the inventory editor on Folia and Spigot 26.3; `outage` and `mysql`
-  run on Paper 26.3 only.
+- `local`, `folia` and `spigot` run every spec that is not an import from another plugin, the outage or
+  MySQL; `imports`, `myworlds`, `outage` and `mysql` run on Paper 26.3 only.
+- The crash, upgrade and network tools run on any of the three and with every storage (see the test kit).
 - `e2eMatrix` starts every claimed server from Paper 1.20.5 and Folia and Spigot 1.20.6 to 26.3
   (21 rows), but runs only the `SMOKE` specs there: everything else has run on 26.3 only.
 - `e2eFuzz` fuzzes the player's menus and the admin menus that show stored items on Paper, Folia
@@ -259,14 +258,9 @@ End-to-end suites (real servers with mineflayer bots):
 
 ## Not exercised by any test here
 
-- A MySQL server (only MariaDB, with MySQL's driver), and PostgreSQL on a real server: the
-  `schema_version` migrations on PostgreSQL ran only in `SchemaMigratorTest` on SQLite (its one
-  recorded `ServerStorageTest` run predates them).
-- `ServerStorageTest`'s cases added since its 2026-12-05 PostgreSQL run (the conditional save of a
-  replayed journal, the stored player names for the name index) have run on MariaDB only, with
-  both drivers (see Recorded runs). CI never runs `ServerStorageTest` against a server.
+- A MySQL server (only MariaDB, with MySQL's driver).
 - WorldGuard (region groups), Vault with an economy plugin (per-group balances, the death restore
-  cost), a real Discord webhook, PlaceholderAPI and LuckPerms on a server.
+  cost), a real Discord webhook and LuckPerms on a server.
 - Real HuskSync or MySQLPlayerDataBridge data.
 - Network sync beyond what `proxy.spec.ts` does (one switch each way, six quick switches back and
   forth, a Redis outage and recovery, the server left stopping mid-switch) and `ShutdownHandoffTest`
@@ -275,8 +269,7 @@ End-to-end suites (real servers with mineflayer bots):
   (killed, not stopped) mid-switch on a real network, a server stopping while Redis is away,
   more than two backends, a Spigot backend. The companion's
   refusal of a faked switch notice (unit-tested).
-- On Folia and Spigot, everything outside the `SMOKE` specs, the menus and the editor; on servers
-  older than 26.3, everything outside the `SMOKE` specs.
+- On servers older than 26.3, everything outside the `SMOKE` specs.
 
 ## Recorded runs
 

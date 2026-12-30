@@ -3,6 +3,7 @@ package sh.pcx.ashlar.inventories.internal.gui
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
+import sh.pcx.ashlar.inventories.internal.platform.stackOf
 import sh.pcx.ashlar.inventories.internal.platform.withNotes
 import sh.pcx.mortar.menus.Icon
 import sh.pcx.mortar.menus.SlotClick
@@ -47,7 +48,11 @@ class GUIItem private constructor(private val face: Face, val onClick: ((MenuCli
             override fun icon(writing: () -> Writing): Icon = Icon.Item(
                 material.key.toString(), Optional.empty(), OptionalInt.empty(), Optional.ofNullable(head?.toString()), amount,
                 Optional.ofNullable(name?.let { writing().text(it) }), lore.flatMap { writing().lines(it) }, false
-            )
+            ).let {
+                // Mortar writes an empty name as "" on Spigot, where that means "no name" and the client
+                // shows the item's own ("Gray Stained Glass Pane"); the plugin's stack keeps it empty.
+                if (name === Words.none) Icon.Platform(stackOf(it)) else it
+            }
         }
 
         class Stored(val stack: ItemStack, val notes: Words?) : Face {

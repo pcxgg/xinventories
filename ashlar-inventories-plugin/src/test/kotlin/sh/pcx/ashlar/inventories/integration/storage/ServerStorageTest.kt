@@ -33,6 +33,7 @@ import sh.pcx.ashlar.inventories.internal.model.TemporaryGroupAssignment
 import sh.pcx.ashlar.inventories.internal.model.VersionTrigger
 import sh.pcx.ashlar.inventories.internal.storage.ConditionalSaveResult
 import sh.pcx.ashlar.inventories.internal.storage.PooledSqlStorage
+import sh.pcx.ashlar.inventories.internal.import.ImportDatabase
 import sh.pcx.ashlar.inventories.internal.storage.SqlServer
 import sh.pcx.ashlar.inventories.internal.util.ItemCodec
 import sh.pcx.ashlar.inventories.internal.util.ItemFormat
@@ -43,7 +44,6 @@ import java.nio.file.Path
 import java.sql.Connection
 import java.time.Instant
 import java.time.temporal.ChronoUnit
-import java.util.Properties
 import java.util.UUID
 import java.util.logging.Logger
 
@@ -113,20 +113,8 @@ class ServerStorageTest {
         )
     }
 
-    /** The driver jar loaded as the plugin loads it; null for MySQL, whose driver the server ships. */
-    /** Where the driver of a feature set is: the tests' class path. */
-    private fun driverLoader(server: SqlServer): ClassLoader? = server.feature?.let { javaClass.classLoader }
-
-    private fun connect(server: SqlServer): Connection {
-        val config = settings(server)
-        val driver = Class.forName(server.driverClass, true, driverLoader(server) ?: javaClass.classLoader)
-            .getDeclaredConstructor().newInstance() as java.sql.Driver
-        val props = Properties().apply {
-            setProperty("user", config.username)
-            setProperty("password", config.password)
-        }
-        return driver.connect(server.jdbcUrl(config), props)
-    }
+    /** Past the storage, the way an import reads another plugin's database. */
+    private fun connect(server: SqlServer): Connection = ImportDatabase(server, settings(server)).connect(plugin())
 
     private fun plugin(): MockedPlugin = mockk(relaxed = true) {
         every { this@mockk.plugin } returns this@mockk

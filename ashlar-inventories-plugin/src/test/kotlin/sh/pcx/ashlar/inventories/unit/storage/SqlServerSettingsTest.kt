@@ -6,12 +6,13 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import sh.pcx.ashlar.inventories.internal.config.PoolConfig
+import sh.pcx.ashlar.inventories.internal.config.ImportSourceConfig
 import sh.pcx.ashlar.inventories.internal.config.SqlServerConfig
+import sh.pcx.ashlar.inventories.internal.import.ImportDatabase
 import sh.pcx.ashlar.inventories.internal.storage.SqlServer
 import sh.pcx.ashlar.inventories.internal.storage.toMortar
 import sh.pcx.mortar.storage.StorageType
 import java.io.File
-import java.sql.Driver
 
 @DisplayName("Database settings as Mortar takes them")
 class SqlServerSettingsTest {
@@ -74,7 +75,17 @@ class SqlServerSettingsTest {
         for (server in SqlServer.entries) {
             val feature = server.feature ?: continue
             assertTrue("feature '$feature'" in build, feature)
-            assertTrue(Driver::class.java.isAssignableFrom(Class.forName(server.driverClass)), server.driverClass)
         }
+    }
+
+    @Test
+    fun `import sources read ssl-verify, on unless turned off, and no address means no source`() {
+        fun source(type: String, config: SqlServerConfig) = ImportDatabase.from(ImportSourceConfig(type, config))
+        val checked = source("MYSQL", SqlServerConfig(host = "db", useSsl = true))!!
+        assertTrue(checked.server.toMortar(checked.config, "").sslVerify())
+        val unchecked = source("MARIADB", SqlServerConfig(host = "db", useSsl = true, sslVerify = false))!!
+        assertFalse(unchecked.server.toMortar(unchecked.config, "").sslVerify())
+        assertEquals(null, source("MYSQL", SqlServerConfig(host = " ")))
+        assertEquals(null, source("MONGO", SqlServerConfig(host = "db")))
     }
 }

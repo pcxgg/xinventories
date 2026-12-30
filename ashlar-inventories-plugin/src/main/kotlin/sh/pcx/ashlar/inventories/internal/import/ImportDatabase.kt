@@ -4,13 +4,11 @@ import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.config.ImportSourceConfig
 import sh.pcx.ashlar.inventories.internal.config.SqlServerConfig
 import sh.pcx.ashlar.inventories.internal.storage.SqlServer
-import sh.pcx.ashlar.inventories.internal.storage.certificateRefusal
 import sh.pcx.ashlar.inventories.internal.storage.query.SqlDialect
+import sh.pcx.ashlar.inventories.internal.storage.toMortar
+import sh.pcx.mortar.storage.DataSources
 import java.sql.Connection
-import java.sql.Driver
-import java.sql.DriverManager
 import java.sql.PreparedStatement
-import java.util.Properties
 import java.util.UUID
 
 /**
@@ -21,22 +19,24 @@ import java.util.UUID
 internal data class ImportDatabase(val server: SqlServer, val config: SqlServerConfig) {
 
     /** Opens a connection; the caller closes it. Blocking: call off the server thread. */
-    fun connect(plugin: PluginContext): Connection = try {
-        open(plugin)
-    } catch (e: Exception) {
-        throw certificateRefusal(server, config, e) ?: e
+    fun connect(plugin: PluginContext): Connection {
+        server.feature?.let { plugin.driverLoader(it) }
+        val pool = DataSources.create(
+            server.toMortar(config.copy(pool = config.pool.copy(maximumPoolSize = 1)), ""),
+            plugin.plugin.dataFolder.toPath(), "Ashlar-Inventories import"
+        )
+        try {
+            return PoolOfOne(pool.connection, pool)
+        } catch (e: Exception) {
+            pool.close()
+            throw e
+        }
     }
 
-    private fun open(plugin: PluginContext): Connection {
-        val url = server.jdbcUrl(config)
-        val feature = server.feature ?: return DriverManager.getConnection(url, config.username, config.password)
-        val loader = plugin.driverLoader(feature)
-        val driver = Class.forName(server.driverClass, true, loader).getDeclaredConstructor().newInstance() as Driver
-        val properties = Properties().apply {
-            setProperty("user", config.username)
-            setProperty("password", config.password)
-        }
-        return driver.connect(url, properties) ?: error("The ${server.displayName} driver did not accept $url")
+    /** Takes its pool with it. */
+    private class PoolOfOne(connection: Connection, private val pool: AutoCloseable) : Connection by connection {
+        private val own = connection
+        override fun close() = pool.use { own.close() }
     }
 
     /** [name] quoted as a table name for this database. */

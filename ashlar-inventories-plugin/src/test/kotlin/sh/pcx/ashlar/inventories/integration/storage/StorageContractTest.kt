@@ -15,6 +15,7 @@ import sh.pcx.ashlar.inventories.internal.storage.PooledSqlStorage
 import sh.pcx.ashlar.inventories.internal.storage.SchemaSteps
 import sh.pcx.mortar.storage.Migrations
 import sh.pcx.mortar.storage.StorageException
+import sh.pcx.ashlar.inventories.internal.import.ImportDatabase
 import sh.pcx.ashlar.inventories.internal.storage.SqlServer
 import sh.pcx.ashlar.inventories.internal.storage.SqlStorage
 import sh.pcx.ashlar.inventories.internal.storage.SqliteStorage
@@ -158,7 +159,7 @@ class MysqlStorageContractTest : XInventoriesStorageContract() {
         PooledSqlStorage(plugin(), SqlServer.MYSQL, config, tablePrefix())
 
     override fun connect(): Connection =
-        DriverManager.getConnection(SqlServer.MYSQL.jdbcUrl(config), config.username, config.password)
+        ImportDatabase(SqlServer.MYSQL, config).connect(plugin())
 
     @Test
     @Disabled(

@@ -21,6 +21,7 @@ import sh.pcx.ashlar.inventories.internal.config.ConfigManager
 import sh.pcx.ashlar.inventories.internal.config.SqlServerConfig
 import sh.pcx.ashlar.inventories.internal.import.ImportDatabase
 import sh.pcx.ashlar.inventories.internal.storage.SqlServer
+import sh.pcx.ashlar.inventories.internal.storage.toMortar
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import java.io.File
 import java.util.logging.Handler
@@ -92,14 +93,14 @@ class SslVerifyUpgradeRuleTest {
 
     private fun sslWarnings() = warnings.filter { "storage.mysql.ssl-verify" in it }
 
-    /** What the storage would open: TLS on with the check means VERIFY_IDENTITY in the URL. */
-    private fun verifies(settings: SqlServerConfig) = "VERIFY_IDENTITY" in SqlServer.MYSQL.jdbcUrl(settings)
+    /** What the storage would open: TLS on with the check with the check. */
+    private fun verifies(settings: SqlServerConfig) = SqlServer.MYSQL.toMortar(settings, "").let { it.ssl() && it.sslVerify() }
 
     /** The rule itself: TLS that the reader turns on is never verified after the upgrade. */
     private fun assertNotSwitchedOn(manager: ConfigManager) {
         val mysql = manager.mainConfig.storage.mysql
         assertFalse(mysql.useSsl && mysql.sslVerify, "use-ssl=${mysql.useSsl} ssl-verify=${mysql.sslVerify}")
-        assertFalse(verifies(mysql), SqlServer.MYSQL.jdbcUrl(mysql))
+        assertFalse(verifies(mysql))
     }
 
     @ParameterizedTest(name = "use-ssl: {0}")

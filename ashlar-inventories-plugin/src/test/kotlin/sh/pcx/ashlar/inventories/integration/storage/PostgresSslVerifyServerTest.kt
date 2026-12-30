@@ -117,7 +117,6 @@ class PostgresSslVerifyServerTest {
     @Test
     fun `verify-full against Java's authorities refuses a self-signed certificate`() {
         ca()
-        assertEquals("verify-full", Regex("sslmode=([^&]+)").find(SqlServer.POSTGRESQL.jdbcUrl(settings()))!!.groupValues[1])
         assertRefused(settings())
     }
 

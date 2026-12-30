@@ -143,6 +143,12 @@ class InventoryService(
 
     private companion object {
         const val LOCK_RELEASE_RETRY_MILLIS = 5_000L
+
+        /** Switches that follow from where the player is, not from somebody asking for one. */
+        private val OWN_MOVEMENT = setOf(
+            InventorySwitchEvent.SwitchReason.WORLD_CHANGE, InventorySwitchEvent.SwitchReason.REGION,
+            InventorySwitchEvent.SwitchReason.CONDITION
+        )
         private const val OFFLINE_LOCK_WAIT_MILLIS = 500L
 
         /** How often the disable checks whether the players' operations in flight have finished. */
@@ -1094,14 +1100,54 @@ class InventoryService(
             antiDupe.checkRapidSwitch(player, fromGroup.name, toGroup.name)
         }
 
+        val fromGroupInternal = groupService.getGroup(fromGroup.name)
+        val toGroupInternal = groupService.getGroup(toGroup.name)
+
+        // A gamemode the target group enforces is the slot loaded there; the player is put in it
+        // as that inventory is applied, after the current one was captured below.
+        val enforced = enforcedGameMode(player, groupService.effectiveSettings(toGroup))
+        val targetGameMode = enforced ?: player.gameMode
+
+        // Read the target group's inventory before touching anything and before anybody is asked:
+        // if it cannot be read the switch does not happen, the player keeps the current group's
+        // inventory and stays assigned to it, and nothing is saved over the unreadable record.
+        val stored = storageService.loadPlayerDataResult(player.uniqueId, toGroup.name, targetGameMode)
+        // They left meanwhile: their quit saves what they carry.
+        if (!player.isOnline) return false
 
         val currentSnapshot = activeSnapshots[player.uniqueId]
             ?: PlayerInventorySnapshot.fromPlayer(player, fromGroup.name)
 
-        // Get internal group objects for restrictions
-        val fromGroupInternal = groupService.getGroup(fromGroup.name)
-        val toGroupInternal = groupService.getGroup(toGroup.name)
+        // Fire the switch event on the player's thread (a synchronous event)
+        val switchEventResult = withContext(plugin.dispatcherFor(player)) {
+            val event = InventorySwitchEvent(
+                player,
+                fromGroup,
+                toGroup,
+                player.world,
+                player.world,
+                currentSnapshot,
+                reason
+            )
+            plugin.plugin.server.pluginManager.callEvent(event)
+            if (event.isCancelled) null else event
+        }
 
+        if (switchEventResult == null) {
+            Logging.debug { "Inventory switch cancelled for ${player.name}" }
+            return false
+        }
+
+        val loadedData = switchEventResult.overrideSnapshot?.let { PlayerData.fromSnapshot(it) } ?: run {
+            if (stored is LoadResult.Failed) {
+                if (stored.error is StorageUnavailableException) holdSwitch(player) else reportLoadFailure(player, toGroup.name, stored)
+                return false
+            }
+            reportUnreadableItems(player, toGroup.name, stored)
+            stored.dataOrNull
+        }
+
+        // Restrictions take items away, so they come once nothing else refuses the switch.
         // Check restrictions when leaving group (strip-on-exit)
         fromGroupInternal?.restrictions?.let { restrictions ->
             if (restrictions.isEnabled() || restrictions.stripOnExit.isNotEmpty()) {
@@ -1124,26 +1170,6 @@ class InventoryService(
             }
         }
 
-        // Fire the switch event on the player's thread (a synchronous event)
-        val switchEventResult = withContext(plugin.dispatcherFor(player)) {
-            val event = InventorySwitchEvent(
-                player,
-                fromGroup,
-                toGroup,
-                player.world,
-                player.world,
-                currentSnapshot,
-                reason
-            )
-            plugin.plugin.server.pluginManager.callEvent(event)
-            if (event.isCancelled) null else event
-        }
-
-        if (switchEventResult == null) {
-            Logging.debug { "Inventory switch cancelled for ${player.name}" }
-            return false
-        }
-
         // Create inventory version on world change if enabled
         if (config.versioning.enabled && config.versioning.triggerOn.worldChange) {
             try {
@@ -1164,34 +1190,17 @@ class InventoryService(
         // Snapshot what the player holds now (after restrictions and switch listeners had their
         // say), before the storage calls below suspend. The switch guard keeps the inventory
         // still meanwhile, but the gamemode can change; the snapshot carries the slot it was
-        // loaded from either way, and the target slot is the gamemode the player is in now.
+        // loaded from either way.
         val sourceData = fromGroupInternal?.let { capture(player, it) }
             ?: PlayerData.fromPlayer(player, fromGroup.name)
-        // A gamemode the target group enforces is the slot loaded there; the player is put in it
-        // as that inventory is applied, after the current one was captured above.
-        val enforced = enforcedGameMode(player, groupService.effectiveSettings(toGroup))
-        val targetGameMode = enforced ?: player.gameMode
-
-        // Read the target group's inventory before touching anything: if it cannot be read the
-        // switch does not happen, the player keeps the current group's inventory and stays
-        // assigned to it, and nothing is saved over the unreadable record.
-        val loadedData = if (switchEventResult.overrideSnapshot != null) {
-            PlayerData.fromSnapshot(switchEventResult.overrideSnapshot!!)
-        } else {
-            val result = storageService.loadPlayerDataResult(player.uniqueId, toGroup.name, targetGameMode)
-            if (result is LoadResult.Failed) {
-                if (result.error is StorageUnavailableException) holdSwitch(player) else reportLoadFailure(player, toGroup.name, result)
-                return false
-            }
-            reportUnreadableItems(player, toGroup.name, result)
-            result.dataOrNull
-        }
 
         // Preserve shared slots before saving
         plugin.serviceManager.sharedSlotService.preserveSharedSlots(player)
 
-        // Save current inventory
-        if (config.features.saveOnWorldChange) {
+        // Save current inventory. save-on-world-change is about the player's own movement: a switch
+        // somebody asked for always stores what it takes off them.
+        val store = config.features.saveOnWorldChange || reason !in OWN_MOVEMENT
+        if (store) {
             val data = sourceData
             // Exclude shared slots from saved data
             plugin.serviceManager.sharedSlotService.excludeSharedSlotsFromData(data)
@@ -1234,7 +1243,7 @@ class InventoryService(
             if (loadedData != null) {
                 loadedData.applyToPlayer(p, groupService.effectiveSettings(toGroup))
                 activeSnapshots[p.uniqueId] = loadedData.toSnapshot()
-            } else if (config.features.saveOnWorldChange || groupService.effectiveSettings(toGroup).clearOnJoin) {
+            } else if (store || groupService.effectiveSettings(toGroup).clearOnJoin) {
                 // No saved data for the target group yet: start it empty. Keeping the current items
                 // would carry the old group's inventory (already saved above) into this group and
                 // duplicate it on the way back. Unlike join, a group switch always has a source group.
@@ -1262,7 +1271,7 @@ class InventoryService(
         }
 
         audit {
-            if (config.features.saveOnWorldChange) it.logSave(player, fromGroup.name)
+            if (store) it.logSave(player, fromGroup.name)
             it.logLoad(player, toGroup.name)
             it.logGroupChange(player, fromGroup.name, toGroup.name)
         }

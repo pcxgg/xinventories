@@ -1,5 +1,10 @@
 package sh.pcx.ashlar.inventories.integration.service
 
+import sh.pcx.ashlar.inventories.internal.model.legacy.event.InventorySwitchEvent as SwitchModel
+import sh.pcx.ashlar.inventories.internal.service.RestrictionService
+import sh.pcx.ashlar.inventories.internal.model.RestrictionViolationAction
+import sh.pcx.ashlar.inventories.internal.model.RestrictionMode
+import sh.pcx.ashlar.inventories.internal.model.RestrictionConfig
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -541,5 +546,79 @@ class PublicApiTest {
         every { economy.isSeparateByGroup() } returns true
         val yaml = org.yaml.snakeyaml.Yaml().load<Map<String, Map<String, Map<String, Map<String, Any>>>>>(File("ops/ashinv.yml").readText().replace(": future place?", ": x"))
         assertEquals(yaml.getValue("operations").mapValues { it.value.getValue("verbs").keys }, OperationWire.verbs(ops).mapValues { it.value.keys })
+    }
+
+    // ---- what a refused or asked-for switch does to the items --------------------------------
+
+    /** alpha takes TNT away from everybody who leaves it. */
+    private fun stripTnt() {
+        groups.getValue("alpha").restrictions = RestrictionConfig(
+            mode = RestrictionMode.NONE, stripOnExit = listOf("TNT"), onViolation = RestrictionViolationAction.REMOVE
+        )
+        val restrictions = RestrictionService(plugin, scope, mockk(relaxed = true))
+        every { plugin.serviceManager.restrictionService } returns restrictions
+    }
+
+    private fun moveToBeta(player: PlayerMock) = runBlocking {
+        player.teleport(worldB.spawnLocation)
+        service.handleWorldChange(player, "world_a", "world_b")
+        server.scheduler.performTicks(2)
+    }
+
+    @Test
+    fun `items a group takes away stay with a player whose switch a plugin refuses, and go when it happens`() {
+        stripTnt()
+        val player = join()
+        player.inventory.setItem(0, ItemStack(Material.TNT, 7))
+        player.inventory.setItem(1, ItemStack(Material.DIAMOND, 5))
+        var refuse = true
+        server.pluginManager.registerEvents(object : Listener {
+            @EventHandler
+            fun on(e: InventorySwitchEvent) {
+                assertEquals(7, player.count(Material.TNT), "nothing is taken before the event")
+                e.isCancelled = refuse
+            }
+        }, host)
+        moveToBeta(player)
+        assertEquals(7 to 5, player.count(Material.TNT) to player.count(Material.DIAMOND))
+
+        refuse = false
+        moveToBeta(player)
+        assertEquals(0 to 0, player.count(Material.TNT) to player.count(Material.DIAMOND))
+        assertEquals(5, storedCount(player.uniqueId, "alpha", Material.DIAMOND))
+        assertEquals(0, storedCount(player.uniqueId, "alpha", Material.TNT))
+    }
+
+    @Test
+    fun `items a group takes away stay with a player whose other inventory cannot be read`() {
+        stripTnt()
+        val player = join()
+        player.inventory.setItem(0, ItemStack(Material.TNT, 7))
+        corrupt(player.uniqueId, "beta")
+        moveToBeta(player)
+        assertEquals("alpha", service.getCurrentGroup(player))
+        assertEquals(7, player.count(Material.TNT))
+    }
+
+    @Test
+    fun `a switch somebody asked for stores the old inventory even with save-on-world-change off`() {
+        val config = plugin.configManager.mainConfig
+        every { plugin.configManager.mainConfig } returns config.copy(features = config.features.copy(saveOnWorldChange = false))
+        val player = join()
+        player.inventory.setItem(0, ItemStack(Material.DIAMOND, 5))
+        runBlocking {
+            assertEquals(InventoryService.SwitchOutcome.SWITCHED,
+                service.switchTo(player, groups.getValue("beta"), SwitchModel.SwitchReason.API))
+        }
+        assertEquals(0, player.count(Material.DIAMOND))
+        assertEquals(5, storedCount(player.uniqueId, "alpha", Material.DIAMOND))
+    }
+
+    @Test
+    fun `a record loaded for a change that is then dropped is as it was`() = runBlocking {
+        val someone = UUID.randomUUID()
+        storage.savePlayerData(PlayerData(someone, "Someone", "alpha", GameMode.SURVIVAL).apply { mainInventory[0] = ItemStack(Material.DIAMOND, 2) })
+        storage.loadPlayerDataForUpdate(someone, "alpha", GameMode.SURVIVAL)!!.clearInventory()
+        assertEquals(2, storage.loadPlayerData(someone, "alpha", GameMode.SURVIVAL)!!.mainInventory[0]!!.amount)
     }
 }

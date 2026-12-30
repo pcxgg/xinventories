@@ -25,48 +25,21 @@ object SchemaSteps {
      */
     fun of(schema: SqlSchema): Migrations = Migrations(
         listOf(
-            step(1, "create tables and indexes", schema) { conn ->
+            step(1, "create tables and indexes") { conn ->
                 conn.createStatement().use { stmt -> schema.createStatements().forEach { stmt.execute(it) } }
             },
-            step(2, "add the player data columns added since 1.0", schema) { conn -> addMissingPlayerDataColumns(conn, schema) },
-            step(3, "widen player_name to $PLAYER_NAME_LENGTH characters (MySQL, MariaDB)", schema) { conn ->
+            step(2, "add the player data columns added since 1.0") { conn -> addMissingPlayerDataColumns(conn, schema) },
+            step(3, "widen player_name to $PLAYER_NAME_LENGTH characters (MySQL, MariaDB)") { conn ->
                 if (schema.dialect == SqlDialect.MYSQL) widenPlayerName(conn, schema)
             }
         )
     )
 
-    private fun step(version: Int, description: String, schema: SqlSchema, body: (Connection) -> Unit) =
+    private fun step(version: Int, description: String, body: (Connection) -> Unit) =
         Migrations.Step(version, description) { conn, _, _ ->
             Logging.debug { "Schema step $version: $description" }
-            allowNoDescription(conn, schema)
             body(conn)
         }
-
-    /**
-     * 1.3 wrote a description beside each version, in a column that must be filled; Mortar records
-     * the number and the time only. Needed only where 1.3 was stopped in the middle of its steps.
-     */
-    private fun allowNoDescription(conn: Connection, schema: SqlSchema) {
-        val table = schema.schemaVersion
-        if ("description" !in columnsOf(conn, table)) return
-        conn.createStatement().use { stmt ->
-            when (schema.dialect) {
-                SqlDialect.MYSQL -> stmt.execute("ALTER TABLE $table MODIFY COLUMN description VARCHAR(255) NULL")
-                SqlDialect.POSTGRESQL -> stmt.execute("ALTER TABLE $table ALTER COLUMN description DROP NOT NULL")
-                SqlDialect.SQLITE -> {
-                    // SQLite cannot change a column. The step runs in one transaction.
-                    stmt.execute("DROP TABLE IF EXISTS ${table}_new")
-                    stmt.execute(
-                        "CREATE TABLE ${table}_new (version INTEGER NOT NULL PRIMARY KEY, description VARCHAR(255), " +
-                            "applied_at BIGINT NOT NULL)"
-                    )
-                    stmt.execute("INSERT INTO ${table}_new SELECT version, description, applied_at FROM $table")
-                    stmt.execute("DROP TABLE $table")
-                    stmt.execute("ALTER TABLE ${table}_new RENAME TO $table")
-                }
-            }
-        }
-    }
 
     private fun columnsOf(conn: Connection, table: String): Set<String> = conn.createStatement().use { stmt ->
         stmt.executeQuery("SELECT * FROM $table WHERE 1 = 0").use { rs ->

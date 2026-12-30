@@ -118,6 +118,12 @@ class SchemaStepsTest {
         }
     }
 
+    private fun Connection.descriptions(): List<String> = createStatement().use { stmt ->
+        stmt.executeQuery("SELECT description FROM ${sql.schemaVersion} ORDER BY version").use { rs ->
+            buildList { while (rs.next()) add(rs.getString(1)) }
+        }
+    }
+
     private fun Connection.definition(table: String): String = prepareStatement("SELECT sql FROM sqlite_master WHERE name = ?").use { stmt ->
         stmt.setString(1, table)
         stmt.executeQuery().use { rs -> rs.next(); rs.getString(1) }
@@ -134,6 +140,9 @@ class SchemaStepsTest {
             }
             open(folder)
             file(folder) { conn ->
+                // As 1.3 would have gone on: its table keeps its column, filled for every step.
+                assertEquals((1..3).map { it <= done }, conn.descriptions().map { it.startsWith("step ") })
+                assertTrue(conn.descriptions().all { it.isNotEmpty() })
                 if (done < 2) conn.assertUpToDate(rowKept = true) else assertEquals(listOf(1, 2, 3), conn.recorded())
             }
         }

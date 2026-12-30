@@ -14606,19 +14606,6 @@
           }
         },
         {
-          "slot": 50,
-          "type": "arrow",
-          "count": 1,
-          "name": "Next Page",
-          "lore": [
-            "Current page: N"
-          ],
-          "leadsTo": {
-            "kind": "skipped",
-            "reason": "neverClick"
-          }
-        },
-        {
           "slot": 51,
           "type": "gray_stained_glass_pane",
           "count": 1,

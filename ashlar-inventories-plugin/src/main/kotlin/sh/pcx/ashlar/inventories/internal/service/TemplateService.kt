@@ -10,6 +10,7 @@ import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.model.TemplateApplyTrigger
 import sh.pcx.ashlar.inventories.internal.model.TemplateSettings
 import sh.pcx.ashlar.inventories.internal.util.Logging
+import sh.pcx.ashlar.inventories.internal.util.InventorySerializer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -189,7 +190,22 @@ class TemplateService(
         }
     }
 
+    /**
+     * The item as it was when the template was made, from `data`, as long as the lines beside it still say
+     * what they said then: an owner who edits those wants the item they describe.
+     */
     private fun loadItemFromConfig(section: org.bukkit.configuration.ConfigurationSection): ItemStack? {
+        val described = loadDescribedItem(section)
+        val whole = section.getString("data")?.let { InventorySerializer.deserializeItemStack(it) } ?: return described
+        val lines = YamlConfiguration().also { describe(it, "item", whole) }.getConfigurationSection("item")
+        fun read(from: org.bukkit.configuration.ConfigurationSection?) = from?.getValues(true)
+            ?.filter { (key, value) -> key != "data" && value !is org.bukkit.configuration.ConfigurationSection }
+        if (read(lines) == read(section)) return whole
+        Logging.info("Template ${section.root?.name.orEmpty()}${section.currentPath}: the lines were edited, so 'data' is not used")
+        return described
+    }
+
+    private fun loadDescribedItem(section: org.bukkit.configuration.ConfigurationSection): ItemStack? {
         val typeStr = section.getString("type") ?: return null
         val material = org.bukkit.Material.matchMaterial(typeStr) ?: return null
         val amount = section.getInt("amount", 1)
@@ -198,7 +214,8 @@ class TemplateService(
         val meta = item.itemMeta ?: return item
 
         // Display name
-        section.getString("displayName")?.let {
+        // (Templates of 1.x have an empty one for an item without a name.)
+        section.getString("displayName")?.takeIf { it.isNotEmpty() }?.let {
             meta.setDisplayName(it.replace('&', '\u00A7'))
         }
 
@@ -294,12 +311,21 @@ class TemplateService(
     }
 
     private fun saveItemToConfig(config: YamlConfiguration, path: String, item: ItemStack) {
+        describe(config, path, item)
+        // What the lines cannot say (contents, potions, damage, trims, another plugin's data) is kept whole.
+        if (config.getConfigurationSection(path)?.let { loadDescribedItem(it) } != item) {
+            config.set("$path.data", InventorySerializer.serializeItemStack(item, strict = true))
+        }
+    }
+
+    /** The lines an owner can read and edit. */
+    private fun describe(config: YamlConfiguration, path: String, item: ItemStack) {
         config.set("$path.type", item.type.name)
         config.set("$path.amount", item.amount)
 
         val meta = item.itemMeta
         if (meta != null) {
-            meta.displayName?.let { config.set("$path.displayName", it) }
+            if (meta.hasDisplayName()) config.set("$path.displayName", meta.displayName)
             meta.lore?.let { config.set("$path.lore", it) }
 
             if (meta.hasEnchants()) {

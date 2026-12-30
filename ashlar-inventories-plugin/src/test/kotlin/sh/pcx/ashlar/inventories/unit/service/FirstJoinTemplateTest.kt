@@ -68,6 +68,24 @@ class FirstJoinTemplateTest {
     }
 
     @Test
+    fun `an item keeps what the readable lines cannot say, and an edited line wins`() = runBlocking {
+        val sword = ItemStack(Material.DIAMOND_SWORD).apply {
+            itemMeta = itemMeta.also { (it as org.bukkit.inventory.meta.Damageable).damage = 40 }
+        }
+        player.inventory.setItem(3, sword)
+        player.inventory.setItem(4, ItemStack(Material.STONE, 2))
+        val service = TemplateService(plugin, CoroutineScope(Dispatchers.Unconfined)).also { it.initialize() }
+        service.createTemplate("whole", player).getOrThrow()
+        val file = File(folder, "templates/whole.yml")
+        assertEquals(1, Regex("data: ").findAll(file.readText()).count(), "only where it is needed:\n${file.readText()}")
+
+        fun reload() = runBlocking { TemplateService(plugin, CoroutineScope(Dispatchers.Unconfined)).also { it.initialize() } }.getTemplate("whole")!!.inventory
+        assertEquals(sword, reload().mainInventory[3])
+        file.writeText(file.readText().replace("type: DIAMOND_SWORD", "type: IRON_SWORD"))
+        assertEquals(ItemStack(Material.IRON_SWORD), reload().mainInventory[3])
+    }
+
+    @Test
     fun `an unreadable first-joins file replaces nobody's inventory and is left as it is`() {
         val file = File(folder, "first-joins.yml")
         file.writeText("a: [b\n  c: }")

@@ -79,13 +79,12 @@ class WorldMembership(private val file: File?) {
 
     /**
      * Ashlar Worlds decides: [said] is its answer for each loaded world, null where it gave none (what
-     * it said before stays). [owns] empty keeps what was known, as no answer reads the same. True when
-     * anything changed.
+     * it said before stays), and [owns] what it runs itself, null likewise. True when anything changed.
      */
-    fun follow(said: Map<String, String?>, owns: Set<String>): Boolean {
+    fun follow(said: Map<String, String?>, owns: Set<String>?): Boolean {
         val before = now
         val worlds = before.worlds + said.entries.mapNotNull { (world, group) -> group?.let { world.lowercase(Locale.ROOT) to it } }
-        val after = Now(State.FOLLOWING, worlds, owns.ifEmpty { before.owns })
+        val after = Now(State.FOLLOWING, worlds, owns ?: before.owns)
         now = after
         if (after.worlds != before.worlds || after.owns != before.owns || before.state == State.OWN) save(after)
         return after != before

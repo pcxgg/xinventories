@@ -54,9 +54,20 @@ class WorldGroupsLinkTest {
         var failing = emptySet<String>()
         var ours: Map<String, Set<String>>? = null
         var definitions = 0
-        override fun editor() = if (worlds != null) "ashworlds" else if (ours != null) "ashinv" else ""
+
+        /** The provider stops answering when asked for the behaviours. */
+        var breaksOnOwns = false
+            set(value) {
+                field = value
+                broken = false
+            }
+        private var broken = false
+        override fun editor() = if (broken) "" else if (worlds != null) "ashworlds" else if (ours != null) "ashinv" else ""
         override fun groupOf(world: World): String? = if (world.name in failing) null else worlds!![world.name.lowercase()] ?: ""
-        override fun owns() = behaviours
+        override fun owns(): Set<String> {
+            broken = breaksOnOwns
+            return if (broken) emptySet() else behaviours
+        }
         override fun define(groups: Map<String, Set<String>>) { ours = groups; definitions++ }
         override fun withdraw() { ours = null }
     }
@@ -248,6 +259,22 @@ class WorldGroupsLinkTest {
         on.link.confirm(takeLast = false)
         assertEquals(GameMode.SURVIVAL, on.groups.effectiveSettings(survival).enforceGameMode)
         assertTrue(on.groups.effectiveSettings(survival).saveFlying)
+    }
+
+    @Test
+    fun `a behaviour Ashlar Worlds gives up is this plugin's again, but not because it gave no answer`() {
+        shared.worlds = mapOf("world" to "survival")
+        shared.behaviours = setOf("gamemode")
+        val on = start()
+        fun enforced() = on.groups.effectiveSettings(on.groups.getGroup("survival")!!).enforceGameMode
+        shared.breaksOnOwns = true
+        on.link.refresh()
+        assertNull(enforced())
+        shared.breaksOnOwns = false
+        shared.behaviours = emptySet()
+        on.link.refresh()
+        assertEquals(GameMode.SURVIVAL, enforced())
+        assertEquals(emptySet<String>(), start().groups.membership.owns)
     }
 
     @Test

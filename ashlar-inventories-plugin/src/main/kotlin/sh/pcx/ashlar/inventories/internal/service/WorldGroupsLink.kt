@@ -70,7 +70,9 @@ class WorldGroupsLink(private val plugin: PluginContext, private val shared: Sha
             val said = worlds.associate { it.name to shared.groupOf(it) }
             groups.ensureGroups(said.values.filterNotNull().filter { it.isNotEmpty() })
             val before = membership.state
-            if (!membership.follow(said, shared.owns())) return
+            // Nothing reads the same as no answer: it is one while the provider still answers after it.
+            val owns = shared.owns().takeIf { it.isNotEmpty() || shared.editor() == WorldMembership.EDITOR }
+            if (!membership.follow(said, owns)) return
             if (before != State.FOLLOWING) Logging.info("Ashlar Worlds decides which worlds share an inventory: ${describe()}")
             warning?.cancel()
             recheckPlayers()

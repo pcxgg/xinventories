@@ -254,6 +254,23 @@ class InventoryEditorGUITest {
     }
 
     @Test
+    fun `with no room anywhere for the item on the cursor the edit is undone`() {
+        for (slot in 1..35) record.mainInventory[slot] = ItemStack(Material.STONE, 64)
+        val session = edit()!!
+        // Swapped the diamonds for their own dirt, then a /give filled the slot the dirt came from.
+        admin.setItemOnCursor(session.inventory.getItem(0)!!.clone())
+        session.inventory.setItem(0, ItemStack(Material.DIRT, 10))
+        for (slot in 0..35) admin.inventory.setItem(slot, ItemStack(Material.STONE, 64))
+        close(session)
+        assertNull(editors.of(admin))
+        assertEquals(16, stored(Material.DIAMOND))
+        assertEquals(0, admin.has(Material.DIAMOND) + onGround(Material.DIAMOND))
+        assertEquals(10, admin.has(Material.DIRT) + onGround(Material.DIRT))
+        assertEquals(0, stored(Material.DIRT))
+        coVerify(exactly = 0) { storage.savePlayerDataImmediate(any()) }
+    }
+
+    @Test
     fun `a target who carries the inventory gets the change at once, and only while the slot is as it was shown`() {
         val target = server.addSavingPlayer()
         target.inventory.setItem(0, ItemStack(Material.DIAMOND, 16))

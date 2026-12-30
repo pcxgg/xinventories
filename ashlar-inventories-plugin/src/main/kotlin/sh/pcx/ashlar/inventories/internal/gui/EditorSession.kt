@@ -153,7 +153,13 @@ class EditorSession(
     fun closed() {
         if (over || closed) return
         closed = true
-        putCursorAway()
+        if (!putCursorAway()) {
+            // No room for it anywhere: the game drops it now, so nothing here may still be open.
+            val dirty = changes(contents()).isNotEmpty()
+            interrupt()
+            if (undone && dirty) messages.sendRaw(admin, "gui-editor-reverted")
+            return
+        }
         if (saving == null) save()
     }
 
@@ -296,18 +302,19 @@ class EditorSession(
         }
     }
 
-    /** What is on the cursor goes into the admin's inventory, or back into the chest: never on the ground. */
-    private fun putCursorAway() {
-        val held = admin.itemOnCursor.takeUnless { it.type.isAir }?.clone() ?: return
+    /** What is on the cursor goes into the admin's inventory, or back into the chest. False when neither has room. */
+    private fun putCursorAway(): Boolean {
+        val held = admin.itemOnCursor.takeUnless { it.type.isAir }?.clone() ?: return true
         val own = copyOfStorage()
         if (own.fit(held)) {
             admin.setItemOnCursor(null)
             admin.inventory.storageContents = own
-            return
+            return true
         }
-        val free = (0 until StoredSlot.MAIN).firstOrNull { chest.getItem(it)?.type?.isAir ?: true } ?: return
+        val free = (0 until StoredSlot.MAIN).firstOrNull { chest.getItem(it)?.type?.isAir ?: true } ?: return false
         admin.setItemOnCursor(null)
         chest.setItem(free, held)
+        return true
     }
 
     private fun copyOfStorage(): Array<ItemStack?> =

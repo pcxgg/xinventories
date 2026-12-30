@@ -16,6 +16,9 @@ import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.sql.SQLException
+import java.sql.SQLNonTransientConnectionException
+import java.sql.SQLTransientConnectionException
 import java.util.UUID
 
 /**
@@ -84,6 +87,11 @@ abstract class AbstractStorage(
     override suspend fun loadNewestInGroupResult(uuid: UUID, group: String): LoadResult =
         loadResult(uuid, group, null, newestInGroup = true)
 
+    /** Whether [error] is a connection that broke or was not to be had (SQLSTATE class 08), not an answer. */
+    private fun lostConnection(error: Throwable): Boolean = generateSequence(error) { it.cause }.take(8).any {
+        it is SQLTransientConnectionException || it is SQLNonTransientConnectionException || (it as? SQLException)?.sqlState?.startsWith("08") == true
+    }
+
     /**
      * Loads (uuid, group, gameMode); with no gamemode, the combined slot, or when that is empty
      * the newest per-gamemode entry: the old data of a group that keeps one inventory
@@ -112,6 +120,11 @@ abstract class AbstractStorage(
             // A read its caller gave up on (StorageService stops waiting once storage is marked
             // lost) failed after it was cancelled: nobody acts on it, so it is not reported.
             currentCoroutineContext().ensureActive()
+            if (lostConnection(e)) {
+                // Nothing is wrong with the record. StorageService asks whether storage still answers and reports that.
+                Logging.warning("The inventory of $uuid in group '$group' ($slot) was not read: the connection to $name storage broke (${e.message?.lineSequence()?.first()})")
+                return LoadResult.Failed(e)
+            }
             val quarantined = if (e is CorruptRecordException) quarantine(uuid, group, gameMode) else null
             Logging.severe(
                 "Could not read the inventory of $uuid in group '$group' ($slot) from $name storage: " +

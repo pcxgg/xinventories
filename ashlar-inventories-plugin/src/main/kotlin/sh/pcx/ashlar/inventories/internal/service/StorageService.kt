@@ -277,7 +277,8 @@ class StorageService(
         }
     }
 
-    private fun markLost(reason: String) {
+    private fun markLost(cause: String) {
+        val reason = cause.lineSequence().first() // MySQL's driver goes on for lines about packets
         synchronized(availabilityLock) {
             if (!running || availability != Availability.CONNECTED) return
             availability = Availability.LOST
@@ -1045,7 +1046,7 @@ class StorageService(
                 if (error !is StorageUnavailableException && error !is CorruptRecordException && running &&
                     (!isAvailable || !probe())
                 ) {
-                    markLost("a read failed (${error.message})")
+                    markLost("a read failed: ${error.message}")
                     return LoadResult.Failed(StorageUnavailableException("$activeType storage stopped answering: ${error.message}"))
                 }
             }

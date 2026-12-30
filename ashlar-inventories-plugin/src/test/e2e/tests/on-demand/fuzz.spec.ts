@@ -14,8 +14,8 @@ import { EXPECTED_GAINS, neverClickOn, playerMenuEntries, prepareMenuPlayer } fr
 //
 // The player's own menus (the read-only view of another group, the confiscation vault, `/xinv mine`) come
 // first and always run to the end: anyone with the permission can open them. Then the admin
-// menus that show stored items, to the end (xInventories' menus leave the player's own inventory
-// usable, so every cursor variant runs). Every other admin menu is fuzzed to the end by the
+// menus that show stored items, to the end (while a menu is open no item of the player's own can
+// be picked up either, so the kit reports the cursor variants as skipped). Every other admin menu is fuzzed to the end by the
 // sweep-admin-a, -b and -c specs (./gradlew e2eFuzzAdmin), in shards that can run on servers of
 // their own at the same time. The inventory editor moves real items between the edited inventory
 // and the admin's on purpose, so it is left out here and fuzzed by editor.spec.ts with rules of

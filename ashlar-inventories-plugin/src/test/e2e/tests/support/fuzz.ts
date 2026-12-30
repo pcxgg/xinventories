@@ -31,7 +31,7 @@ export const ADMIN_SHARDS: Record<string, RegExp[]> = {
         /^Player Lookup$/, /^Player: /, /^All Players$/, /^Online Players$/],
     // History, locks, statistics, backups, import and export.
     c: [/^Versions: /, /^Deaths: /, /^Lock Manager$/, /^Economy Overview$/, /^Statistics Dashboard$/, /^Backup Manager$/,
-        /^Import Wizard/, /^Export Tool$/, /^Audit Log/],
+        /^Import \d+\/\d+: /, /^Export Tool$/, /^Audit Log/],
 };
 
 /** The admin menus, crawled as menus.spec.ts crawls them, without the editor. */

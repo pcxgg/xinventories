@@ -64,7 +64,7 @@ export const NEVER_CLICK: NeverClick[] = [
     // Bulk operations and the group browser's quick actions act on every player of a group.
     { menu: /^Bulk Operations$|^Group: |^Select Group - |^Select Template - /, item: /Clear Inventories|Apply Template|Reset Stats|Export Data/ },
     // The import wizard's start button imports into storage.
-    { menu: /^Import Wizard/, item: /Start Import/ },
+    { menu: /^Import \d+\/\d+: /, item: /Start Import/ },
     // Version and death entries: a right click restores over the bot's inventory, shift-right
     // deletes; the preview menus restore with their own button. Covered by their own specs.
     HISTORY_ENTRIES,

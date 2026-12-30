@@ -1,6 +1,10 @@
 package sh.pcx.ashlar.inventories.internal.storage
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.model.AuditAction
 import sh.pcx.ashlar.inventories.internal.model.AuditEntry
@@ -23,10 +27,20 @@ class AuditStorage(private val plugin: PluginContext) {
     private val writeBuffer = ConcurrentLinkedQueue<AuditEntry>()
     private val dbFile: File = File(plugin.plugin.dataFolder, "data/audit.db")
 
+    private val lock = Mutex()
+
+    /**
+     * Runs [work] with the connection, one at a time and never on the caller's thread: jobs, commands
+     * and menus call from the server's threads, and a commit waits for the disk. [none] without a connection.
+     */
+    private suspend fun <T> onDatabase(none: T, work: (Connection) -> T): T = withContext(Dispatchers.IO) {
+        lock.withLock { connection?.let(work) ?: none }
+    }
+
     /**
      * Initializes the audit storage.
      */
-    suspend fun initialize() {
+    suspend fun initialize() = withContext(Dispatchers.IO) {
         try {
             // Ensure data directory exists
             dbFile.parentFile?.mkdirs()
@@ -71,8 +85,10 @@ class AuditStorage(private val plugin: PluginContext) {
     suspend fun shutdown() {
         try {
             flushBuffer()
-            connection?.close()
-            connection = null
+            lock.withLock {
+                connection?.close()
+                connection = null
+            }
             Logging.debug { "AuditStorage shut down" }
         } catch (e: Exception) {
             Logging.error("Error shutting down AuditStorage", e)
@@ -97,10 +113,10 @@ class AuditStorage(private val plugin: PluginContext) {
     /**
      * Flushes the write buffer to storage.
      */
-    suspend fun flushBuffer(): Int {
-        if (writeBuffer.isEmpty()) return 0
+    suspend fun flushBuffer(): Int = if (writeBuffer.isEmpty()) 0 else onDatabase(0) { conn -> write(conn) }
 
-        val conn = connection ?: return 0
+    /** The waiting entries in one transaction: one wait for the disk, not one for each entry. */
+    private fun write(conn: Connection): Int {
         val entries = mutableListOf<AuditEntry>()
 
         // Drain buffer
@@ -117,6 +133,7 @@ class AuditStorage(private val plugin: PluginContext) {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """.trimIndent()
 
+            conn.autoCommit = false
             conn.prepareStatement(sql).use { stmt ->
                 for (entry in entries) {
                     stmt.setLong(1, entry.timestamp.toEpochMilli())
@@ -132,23 +149,31 @@ class AuditStorage(private val plugin: PluginContext) {
                 }
                 stmt.executeBatch()
             }
+            conn.commit()
 
             Logging.debug { "Flushed ${entries.size} audit entries to storage" }
             return entries.size
         } catch (e: Exception) {
             Logging.error("Failed to flush audit buffer", e)
+            runCatching { conn.rollback() }
             // Re-queue failed entries
             entries.forEach { writeBuffer.offer(it) }
             return 0
+        } finally {
+            runCatching { conn.autoCommit = true }
         }
+    }
+
+    /** [onDatabase], after writing what still waits, so that an answer has the newest entries. */
+    private suspend fun <T> readBack(none: T, work: (Connection) -> T): T {
+        flushBuffer()
+        return onDatabase(none, work)
     }
 
     /**
      * Gets audit entries for a player.
      */
-    suspend fun getEntriesForPlayer(uuid: UUID, limit: Int = 50): List<AuditEntry> {
-        val conn = connection ?: return emptyList()
-
+    suspend fun getEntriesForPlayer(uuid: UUID, limit: Int = 50): List<AuditEntry> = readBack(emptyList()) { conn ->
         try {
             val sql = """
                 SELECT * FROM xinv_audit
@@ -160,11 +185,11 @@ class AuditStorage(private val plugin: PluginContext) {
             conn.prepareStatement(sql).use { stmt ->
                 stmt.setString(1, uuid.toString())
                 stmt.setInt(2, limit)
-                return resultSetToEntries(stmt.executeQuery())
+                return@readBack resultSetToEntries(stmt.executeQuery())
             }
         } catch (e: Exception) {
             Logging.error("Failed to get audit entries for player $uuid", e)
-            return emptyList()
+            return@readBack emptyList()
         }
     }
 
@@ -176,9 +201,7 @@ class AuditStorage(private val plugin: PluginContext) {
         from: Instant? = null,
         to: Instant? = null,
         limit: Int = 100
-    ): List<AuditEntry> {
-        val conn = connection ?: return emptyList()
-
+    ): List<AuditEntry> = readBack(emptyList()) { conn ->
         try {
             val conditions = mutableListOf("action = ?")
             if (from != null) conditions.add("timestamp >= ?")
@@ -198,20 +221,18 @@ class AuditStorage(private val plugin: PluginContext) {
                 if (to != null) stmt.setLong(paramIndex++, to.toEpochMilli())
                 stmt.setInt(paramIndex, limit)
 
-                return resultSetToEntries(stmt.executeQuery())
+                return@readBack resultSetToEntries(stmt.executeQuery())
             }
         } catch (e: Exception) {
             Logging.error("Failed to search audit entries by action $action", e)
-            return emptyList()
+            return@readBack emptyList()
         }
     }
 
     /**
      * Gets all audit entries within a date range.
      */
-    suspend fun getEntriesInRange(from: Instant, to: Instant, limit: Int = 1000): List<AuditEntry> {
-        val conn = connection ?: return emptyList()
-
+    suspend fun getEntriesInRange(from: Instant, to: Instant, limit: Int = 1000): List<AuditEntry> = readBack(emptyList()) { conn ->
         try {
             val sql = """
                 SELECT * FROM xinv_audit
@@ -224,20 +245,18 @@ class AuditStorage(private val plugin: PluginContext) {
                 stmt.setLong(1, from.toEpochMilli())
                 stmt.setLong(2, to.toEpochMilli())
                 stmt.setInt(3, limit)
-                return resultSetToEntries(stmt.executeQuery())
+                return@readBack resultSetToEntries(stmt.executeQuery())
             }
         } catch (e: Exception) {
             Logging.error("Failed to get audit entries in range", e)
-            return emptyList()
+            return@readBack emptyList()
         }
     }
 
     /**
      * Deletes audit entries older than the specified number of days.
      */
-    suspend fun cleanup(retentionDays: Int): Int {
-        val conn = connection ?: return 0
-
+    suspend fun cleanup(retentionDays: Int): Int = onDatabase(0) { conn ->
         try {
             val cutoff = Instant.now().minus(retentionDays.toLong(), ChronoUnit.DAYS)
 
@@ -249,28 +268,26 @@ class AuditStorage(private val plugin: PluginContext) {
                     Logging.info("Cleaned up $deleted audit entries older than $retentionDays days")
                 }
 
-                return deleted
+                return@onDatabase deleted
             }
         } catch (e: Exception) {
             Logging.error("Failed to cleanup audit entries", e)
-            return 0
+            return@onDatabase 0
         }
     }
 
     /**
      * Gets the total number of audit entries.
      */
-    suspend fun getEntryCount(): Int {
-        val conn = connection ?: return 0
-
+    suspend fun getEntryCount(): Int = readBack(0) { conn ->
         try {
             conn.createStatement().use { stmt ->
                 val rs = stmt.executeQuery("SELECT COUNT(*) FROM xinv_audit")
-                return if (rs.next()) rs.getInt(1) else 0
+                return@readBack if (rs.next()) rs.getInt(1) else 0
             }
         } catch (e: Exception) {
             Logging.error("Failed to get audit entry count", e)
-            return 0
+            return@readBack 0
         }
     }
 

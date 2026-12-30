@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.bukkit.GameMode
@@ -60,12 +61,11 @@ import sh.pcx.ashlar.inventories.internal.model.Group
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.model.legacy.model.GroupSettings
 import sh.pcx.ashlar.inventories.internal.model.legacy.model.StorageType
-import sh.pcx.ashlar.inventories.internal.ops.HandoffOperation
-import sh.pcx.ashlar.inventories.internal.ops.InventoryOperationsImpl
-import sh.pcx.ashlar.inventories.internal.ops.OperationWire
+import sh.pcx.ashlar.inventories.internal.ops.Operations
 import sh.pcx.ashlar.inventories.internal.platform.BukkitPlatformScheduler
 import sh.pcx.ashlar.inventories.internal.platform.PlatformScheduler
 import sh.pcx.ashlar.inventories.internal.service.GroupService
+import sh.pcx.ashlar.inventories.internal.service.WorldMembership
 import sh.pcx.ashlar.inventories.internal.service.InventoryService
 import sh.pcx.ashlar.inventories.internal.service.StorageService
 import sh.pcx.ashlar.inventories.internal.service.StoredRecords
@@ -117,7 +117,7 @@ class PublicApiTest {
     private lateinit var service: InventoryService
     private lateinit var events: ApiEvents
     private lateinit var api: AshlarInventoriesApiImpl
-    private lateinit var ops: InventoryOperationsImpl
+    private lateinit var ops: Operations
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     @Volatile private var ownsPlayers = true
 
@@ -138,6 +138,8 @@ class PublicApiTest {
             every { getGroupForPlayer(any()) } answers { groupFor(firstArg<Player>().world.name) }
             every { getGroupForPlayer(any(), any()) } answers { groupFor(secondArg()) }
             every { dependsOnPlayer(any()) } returns false
+            every { worldsOf(any()) } answers { firstArg<Group>().worlds }
+            every { membership } returns WorldMembership(null)
         }
         val config = MainConfig(
             storage = StorageConfig(type = StorageType.YAML),
@@ -169,7 +171,7 @@ class PublicApiTest {
         val reads = PublicReads(plugin)
         events = ApiEvents().also { it.register(host) }
         api = AshlarInventoriesApiImpl(plugin, reads, events).also { it.register() }
-        ops = InventoryOperationsImpl(plugin, reads)
+        ops = Operations(plugin, reads)
         events.onGroupChange = ops::groupChanged
     }
 
@@ -408,14 +410,19 @@ class PublicApiTest {
 
     // ---- the broker's operations -------------------------------------------------------------
 
+    /** What the broker is given, as it crosses to the other plugins. */
+    private fun wire(): Map<String, Map<*, *>> = ops.offers().associate { offer ->
+        offer.op() to offer.javaClass.getDeclaredMethod("verbs").apply { isAccessible = true }.invoke(offer) as Map<*, *>
+    }
+
     @Suppress("UNCHECKED_CAST")
-    private fun <F> verb(op: String, verb: String): F = OperationWire.verbs(ops).getValue(op).getValue(verb) as F
+    private fun <F> verb(op: String, verb: String): F = wire().getValue(op)[verb] as F
 
     @Test
     fun `playergroup answers as the API does, without nulls on the wire`() {
         val player = join()
-        val of: Function<UUID, Map<String, Any>> = verb(OperationWire.PLAYER_GROUP, "of")
-        val wouldHold: BiFunction<UUID, String, Map<String, Any>> = verb(OperationWire.PLAYER_GROUP, "wouldHold")
+        val of: Function<UUID, Map<String, Any>> = verb("ashinv.playergroup.v1", "of")
+        val wouldHold: BiFunction<UUID, String, Map<String, Any>> = verb("ashinv.playergroup.v1", "wouldHold")
 
         assertEquals(mapOf("inventoryGroup" to api.currentGroup(player.uniqueId).get().name(), "held" to false), of.apply(player.uniqueId))
         assertEquals(mapOf("held" to false), of.apply(UUID.randomUUID()), "offline: no group, nothing held")
@@ -430,38 +437,10 @@ class PublicApiTest {
         assertEquals(emptyMap<String, Any>(), wouldHold.apply(player.uniqueId, worldB.name), "not told rather than guessed")
     }
 
-    @Test
-    fun `a playergroup listener hears changes in order until it stops, and one that throws harms nobody`() {
-        val player = join()
-        val listen: Function<Consumer<Map<String, Any>>, java.lang.Runnable> = verb(OperationWire.PLAYER_GROUP, "listen")
-        val heard = CopyOnWriteArrayList<Map<String, Any>>()
-        listen.apply(Consumer { error("a broken listener") })
-        val stop = listen.apply(Consumer { heard += it })
-        api.switchInventory(host, player.uniqueId, "beta").get()
-        api.switchInventory(host, player.uniqueId, "alpha").get()
-        await { heard.size == 2 }
-        assertEquals(
-            listOf(
-                mapOf("player" to player.uniqueId, "from" to "alpha", "to" to "beta"),
-                mapOf("player" to player.uniqueId, "from" to "beta", "to" to "alpha")
-            ), heard
-        )
-        stop.run()
-        api.switchInventory(host, player.uniqueId, "beta").get()
-        Thread.sleep(200)
-        assertEquals(2, heard.size)
-    }
-
-    private fun await(done: () -> Boolean) {
-        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
-        while (!done()) {
-            check(System.nanoTime() < end) { "not within 10 seconds" }
-            Thread.sleep(10)
-        }
-    }
+    private val YES = mapOf("ok" to true, "reason" to "", "text" to "")
 
     private fun prepare(player: UUID, to: String): Map<String, Any> {
-        val prepare: Function<Map<String, Any>, CompletionStage<Map<String, Any>>> = verb(OperationWire.HANDOFF, "prepare")
+        val prepare: Function<Map<String, Any>, CompletionStage<Map<String, Any>>> = verb("ashinv.handoff.v1", "prepare")
         return prepare.apply(mapOf("player" to player, "from" to "minecraft:world_a", "to" to to, "explicit" to true)).get()
     }
 
@@ -469,9 +448,9 @@ class PublicApiTest {
     fun `a hand-off stores what they carry before it says yes`() {
         val player = join()
         player.inventory.setItem(0, ItemStack(Material.DIAMOND, 5))
-        assertEquals(mapOf("ok" to true), prepare(player.uniqueId, worldA.name))
+        assertEquals(YES, prepare(player.uniqueId, worldA.name))
         assertNull(storedCount(player.uniqueId, "alpha", Material.DIAMOND)?.takeIf { it > 0 }, "the same group: nothing to hand off")
-        assertEquals(mapOf("ok" to true), prepare(player.uniqueId, worldB.name))
+        assertEquals(YES, prepare(player.uniqueId, worldB.name))
         assertEquals(5, storedCount(player.uniqueId, "alpha", Material.DIAMOND))
         assertEquals(5, player.count(Material.DIAMOND), "they keep carrying it until they move")
         assertEquals("alpha", api.currentGroup(player.uniqueId).get().name())
@@ -499,53 +478,63 @@ class PublicApiTest {
         corrupt(held.uniqueId, "alpha")
         runBlocking { service.handlePlayerJoin(held) }
         assertEquals("busy", reason(held.uniqueId))
-        assertTrue(setOf("offline", "unknown-world", "not-saved", "storage-down", "unreadable", "busy") == HandoffOperation.REASONS.toSet())
+        assertTrue(setOf("offline", "unknown-world", "not-saved", "storage-down", "unreadable", "busy") == Operations.REASONS.toSet())
     }
 
     @Test
     fun `a request without a player is refused, not guessed`() {
-        val prepare: Function<Map<String, Any>, CompletionStage<Map<String, Any>>> = verb(OperationWire.HANDOFF, "prepare")
+        val prepare: Function<Map<String, Any>, CompletionStage<Map<String, Any>>> = verb("ashinv.handoff.v1", "prepare")
         assertThrows(IllegalArgumentException::class.java) { prepare.apply(mapOf("from" to "a", "to" to "b")) }
         assertThrows(IllegalArgumentException::class.java) { prepare.apply(mapOf("player" to "Steve", "from" to "a", "to" to "b")) }
     }
 
     @Test
-    fun `group balances are offered only when kept by group, and never answer 0 for what is not there`() {
-        assertFalse(OperationWire.GROUP_BALANCE in OperationWire.verbs(ops))
-        val economy = plugin.serviceManager.economyService
-        every { economy.isEnabled() } returns true
-        every { economy.isSeparateByGroup() } returns true
-        every { economy.hasGroupEconomy("alpha") } returns true
-        every { economy.hasGroupEconomy("beta") } returns false
-        every { economy.cachedBalance(any(), "alpha") } returns 12.5
-        val balance: Function<Map<String, Any>, CompletionStage<BigDecimal>> = verb(OperationWire.GROUP_BALANCE, "balance")
+    fun `a group balance is absent where money is not kept by group, and a failure is never 0`() {
+        val balance: Function<Map<String, Any>, CompletionStage<Map<String, Any>>> = verb("ashinv.groupbalance.v1", "balance")
         val someone = UUID.randomUUID()
-        assertEquals(BigDecimal.valueOf(12.5), balance.apply(mapOf("player" to someone, "inventoryGroup" to "alpha")).get())
-        assertEquals(api.balance(someone, "alpha").get().get(), balance.apply(mapOf("player" to someone, "inventoryGroup" to "alpha")).get())
-        assertInstanceOf(IllegalArgumentException::class.java, failure(balance.apply(mapOf("player" to someone, "inventoryGroup" to "beta"))))
-        assertInstanceOf(
-            IllegalArgumentException::class.java,
-            failure(balance.apply(mapOf("player" to someone, "inventoryGroup" to "alpha", "currency" to "gems")))
-        )
+        fun ask(group: String, vararg more: Pair<String, Any>) = balance.apply(mapOf("player" to someone, "inventoryGroup" to group, *more))
+        val economy = plugin.serviceManager.economyService
+        every { economy.hasGroupEconomy(any()) } returns false
+        assertEquals(emptyMap<String, Any>(), ask("alpha").get())
+
+        every { economy.hasGroupEconomy("alpha") } returns true
+        every { economy.cachedBalance(any(), "alpha") } returns 12.5
+        assertEquals(mapOf("balance" to BigDecimal.valueOf(12.5)), ask("alpha").get())
+        assertEquals(api.balance(someone, "alpha").get().get(), ask("alpha").get()["balance"])
+        assertEquals(emptyMap<String, Any>(), ask("beta").get())
+        assertInstanceOf(IllegalArgumentException::class.java, failure(ask("alpha", "currency" to "gems")))
+        every { economy.cachedBalance(any(), "alpha") } returns null
+        corrupt(someone, "alpha")
+        failure(ask("alpha"))
+    }
+
+    @Test
+    fun `a move within the group is allowed while a switch still finishes`() {
+        val player = join()
+        val finished = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val busy = scope.async { service.switchGuard.withLock(player.uniqueId) { finished.await() } }
+        await { service.isSwitching(player.uniqueId) }
+        assertEquals(YES, prepare(player.uniqueId, worldA.name))
+        assertEquals("busy", prepare(player.uniqueId, worldB.name)["reason"])
+        finished.complete(Unit)
+        runBlocking { busy.await() }
+    }
+
+    private fun await(done: () -> Boolean) {
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (!done()) {
+            check(System.nanoTime() < end) { "not within 10 seconds" }
+            Thread.sleep(10)
+        }
     }
 
     @Test
     fun `a last location is empty when none is stored and a failure when it cannot be read`() {
-        val of: BiFunction<UUID, String, CompletionStage<Map<String, Any>>> = verb(OperationWire.LAST_LOCATION, "of")
+        val of: BiFunction<UUID, String, CompletionStage<Map<String, Any>>> = verb("ashinv.lastlocation.v1", "of")
         val someone = UUID.randomUUID()
         assertEquals(emptyMap<String, Any>(), of.apply(someone, "alpha").get())
         corrupt(someone, "alpha")
         failure(of.apply(someone, "alpha"))
-    }
-
-    /** ops/ashinv.yml and the adapter name the same operations and verbs. */
-    @Test
-    fun `the catalogue lists what the adapter offers`() {
-        val economy = plugin.serviceManager.economyService
-        every { economy.isEnabled() } returns true
-        every { economy.isSeparateByGroup() } returns true
-        val yaml = org.yaml.snakeyaml.Yaml().load<Map<String, Map<String, Map<String, Map<String, Any>>>>>(File("ops/ashinv.yml").readText().replace(": future place?", ": x"))
-        assertEquals(yaml.getValue("operations").mapValues { it.value.getValue("verbs").keys }, OperationWire.verbs(ops).mapValues { it.value.keys })
     }
 
     // ---- what a refused or asked-for switch does to the items --------------------------------

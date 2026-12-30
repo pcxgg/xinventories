@@ -6,11 +6,13 @@ import sh.pcx.ashlar.inventories.internal.api.AshlarInventoriesApiImpl
 import sh.pcx.ashlar.inventories.internal.api.PublicReads
 import sh.pcx.ashlar.inventories.internal.config.settings.Settings
 import sh.pcx.ashlar.inventories.internal.hook.HookManager
-import sh.pcx.ashlar.inventories.internal.ops.InventoryOperationsImpl
-import sh.pcx.ashlar.inventories.internal.ops.OperationWire
+import sh.pcx.ashlar.inventories.internal.ops.Operations
+import org.bukkit.World
+import sh.pcx.ashlar.inventories.internal.service.WorldGroupsLink
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import sh.pcx.ashlar.inventories.internal.util.StartupBanner
 import sh.pcx.mortar.bukkit.lifecycle.Setup
+import sh.pcx.mortar.integrations.broker.BrokerService
 import sh.pcx.mortar.core.metrics.Chart
 import sh.pcx.mortar.core.lifecycle.Context
 import sh.pcx.mortar.core.lifecycle.Drain
@@ -19,7 +21,11 @@ import sh.pcx.mortar.core.lifecycle.Service
 /** The hooks into other plugins, and what this one offers them. */
 internal fun Setup<Settings>.apiModules(body: AshlarInventoriesBody) {
     service(HooksModule(body))
-    service(PublicApiModule(body))
+    val api = PublicApiModule(body)
+    api.operations.offers().forEach { body.broker.offer(it) }
+    service(body.broker)
+    service(WorldGroupsModule(body))
+    service(api)
 }
 
 /**
@@ -32,8 +38,8 @@ internal class PublicApiModule(private val body: AshlarInventoriesBody) : Servic
     private val events = ApiEvents()
     private val api = AshlarInventoriesApiImpl(body, reads, events)
 
-    /** What the broker will be given: [OperationWire.verbs]. */
-    val operations = InventoryOperationsImpl(body, reads)
+    /** What the broker is given. */
+    val operations = Operations(body, reads)
 
     override fun name(): String = "API"
     override fun after(): Set<Class<out Service<*>>> = setOf(HooksModule::class.java)
@@ -51,6 +57,37 @@ internal class PublicApiModule(private val body: AshlarInventoriesBody) : Servic
     }
 
     override fun close(ctx: Context<Settings>) = events.unregister()
+}
+
+/** Which worlds share an inventory: what this plugin tells the others, and what Ashlar Worlds tells it. */
+internal class WorldGroupsModule(private val body: AshlarInventoriesBody) : Service<Settings> {
+    override fun name(): String = "World groups"
+
+    /** Without it, what groups.yml or Ashlar Worlds said last goes on. */
+    override fun required(): Boolean = false
+    override fun after(): Set<Class<out Service<*>>> = setOf(BrokerService::class.java, CoreModule::class.java)
+
+    override fun start(ctx: Context<Settings>) {
+        val groups = body.broker.worldGroups()
+        val link = WorldGroupsLink(body, object : WorldGroupsLink.Shared {
+            override fun editor() = groups.editor().orElse("")
+            override fun groupOf(world: World) = groups.read(world).let { if (it.known()) it.group() else null }
+            override fun owns(): Set<String> = groups.owns()
+            override fun define(groups: Map<String, Set<String>>) = body.broker.worldGroups().define(groups)
+            override fun withdraw() = groups.withdrawDefinition()
+        })
+        body.serviceManager.worldGroupsLink = link
+        // On the broker's threads; the state is read again on the global one.
+        groups.listenEditor { link.soon() }
+        groups.listen { link.soon() }
+        link.start()
+    }
+
+    override fun stop(ctx: Context<Settings>): Drain {
+        body.serviceManager.worldGroupsLink?.stop()
+        body.serviceManager.worldGroupsLink = null
+        return Drain.DONE
+    }
 }
 
 /** PlaceholderAPI, Vault and LuckPerms. Starts last, so it also shows the start-up banner. */

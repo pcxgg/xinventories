@@ -78,13 +78,19 @@ mortar {
     body = 'sh.pcx.ashlar.inventories.AshlarInventoriesBody'
     apiVersion = '1.20'
     // The Java API for other plugins: at the jar's top level under its own name, loaded by the server.
-    apiPackage = 'sh.pcx.ashlar.inventories.api'
+    apiModule project(':ashlar-inventories-api')
     description = 'Advanced per-world inventory management'
     authors = ['Supatuck']
     website = 'https://github.com/pcxgg/xinventories'
     bundledUrl = 'https://github.com/pcxgg/xinventories/releases'
     softDepend = ['Vault', 'WorldEdit', 'WorldGuard', 'PlaceholderAPI', 'LuckPerms', 'Magic', 'PerWorldInventory',
-                  'Multiverse-Inventories', 'My_Worlds']
+                  'Multiverse-Inventories', 'My_Worlds', 'Ashlar-Worlds']
+    // What other PCX plugins on the server may ask (ops/ashinv.yml), and what this one asks them.
+    ops {
+        offers 'ashinv.playergroup.v1', 'ashinv.lastlocation.v1', 'ashinv.groupbalance.v1', 'ashinv.handoff.v1'
+        uses 'worldgroups.v1' feature 'the world groups of Ashlar Worlds'
+        uses 'teleport.v1' feature 'one teleport at a time'
+    }
     // The old menus and command bodies build Adventure components themselves until their slices move
     // them onto Mortar's messages and menus; turn this off then.
     allowAdventure = true
@@ -143,12 +149,9 @@ dependencies {
     implementation 'sh.pcx.mortar:mortar-bukkit'
     implementation 'sh.pcx.mortar:mortar-kotlin'
     implementation 'sh.pcx.mortar:mortar-storage'
-    // PlaceholderAPI both ways and WorldGuard's regions.
+    // The broker to the other PCX plugins, PlaceholderAPI both ways and WorldGuard's regions.
     implementation 'sh.pcx.mortar:mortar-integrations'
     ksp 'sh.pcx.mortar:mortar-processor'
-
-    // The public API (Java); its classes go to the jar's top level (apiPackage above).
-    implementation project(':ashlar-inventories-api')
 
     // ---- the plugin's libraries: downloaded once and checked (slim jar), or inside (bundled) --------
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:${coroutinesVersion}"

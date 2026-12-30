@@ -45,6 +45,7 @@ internal class PublicReads(private val plugin: PluginContext) {
      */
     fun wouldHold(uuid: UUID, world: World): Group? {
         val groups = services.groupService
+        if (groups.membership.undecided(world.name)) return heldGroup(uuid)
         val player = Bukkit.getPlayer(uuid)
         if (player != null && plugin.scheduler.isOwnedByCurrentThread(player)) return groups.getGroupForPlayer(player, world.name)
         if (groups.dependsOnPlayer(world.name)) return null

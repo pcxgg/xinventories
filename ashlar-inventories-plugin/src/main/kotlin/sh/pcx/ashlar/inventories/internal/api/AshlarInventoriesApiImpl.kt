@@ -28,6 +28,7 @@ import sh.pcx.ashlar.inventories.internal.model.legacy.model.PlayerInventorySnap
 import sh.pcx.ashlar.inventories.internal.service.InventoryService.SwitchOutcome
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import sh.pcx.ashlar.inventories.internal.util.PlayerLookup
+import sh.pcx.ashlar.inventories.internal.model.Group
 import java.math.BigDecimal
 import java.time.Duration
 import java.util.Optional
@@ -70,21 +71,21 @@ internal class AshlarInventoriesApiImpl(
     // ---- groups ----------------------------------------------------------------------------
 
     override fun groups(): List<InventoryGroup> = whileRunning {
-        java.util.List.copyOf(services.groupService.getAllGroups().map { it.toApi() })
+        java.util.List.copyOf(services.groupService.getAllGroups().map { it.seen() })
     }
 
     override fun group(name: String): Optional<InventoryGroup> = whileRunning {
-        Optional.ofNullable(services.groupService.getGroup(name)?.toApi())
+        Optional.ofNullable(services.groupService.getGroup(name)?.seen())
     }
 
-    override fun groupOf(world: World): InventoryGroup = whileRunning { services.groupService.getGroupForWorld(world.name).toApi() }
+    override fun groupOf(world: World): InventoryGroup = whileRunning { services.groupService.getGroupForWorld(world.name).seen() }
 
     override fun groupFor(player: Player, world: World): InventoryGroup = whileRunning {
         reads.requireOwner(player, "groupFor", "call it on the thread that owns them")
-        services.groupService.getGroupForPlayer(player, world.name).toApi()
+        services.groupService.getGroupForPlayer(player, world.name).seen()
     }
 
-    override fun currentGroup(player: UUID): Optional<InventoryGroup> = whileRunning { Optional.ofNullable(reads.heldGroup(player)?.toApi()) }
+    override fun currentGroup(player: UUID): Optional<InventoryGroup> = whileRunning { Optional.ofNullable(reads.heldGroup(player)?.seen()) }
 
     override fun isHeld(player: UUID): Boolean = whileRunning { reads.isHeld(player) }
 
@@ -232,4 +233,7 @@ internal class AshlarInventoriesApiImpl(
             Logging.debug { "Could not write the audit entry: ${e.message}" }
         }
     }
+
+    /** With the worlds that count now, which Ashlar Worlds may decide. */
+    private fun Group.seen(): InventoryGroup = toApi(services.groupService.worldsOf(this))
 }

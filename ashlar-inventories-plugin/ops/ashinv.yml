@@ -1,7 +1,5 @@
-# The operations Ashlar Inventories offers other PCX plugins on the same server, for Mortar's broker
-# (mortar { ops { offers ... } }): the shapes are those of internal/ops/OperationWire.kt. Not read by the
-# build yet: the broker of Mortar 0.4.4 offers only Mortar's own operations.
-function: inventories
+# The operations Ashlar Inventories offers other PCX plugins on the same server. The build makes a base
+# class for each from this file (mortar { ops { offers ... } }); internal/ops/Operations.kt answers them.
 operations:
   ashinv.playergroup.v1:
     summary: Whose inventory a player carries now, and would carry in another world
@@ -40,13 +38,14 @@ operations:
         fault: {answer: {}}
         paused: fault
   ashinv.groupbalance.v1:
-    summary: A player's balance in a group, offered only while balances are kept by group
+    summary: A player's balance in a group
     scope: server
     verbs:
       balance:
+        summary: "No balance in the answer: money is not kept by group there. An unreadable record or an unknown currency fails"
         takes:
           request: 'Map{player: UUID, inventoryGroup: String, currency: String?}'
-        gives: future BigDecimal
+        gives: 'future Map{balance: BigDecimal?}'
         trust: pcx
         timeout: 2s
         absent: {caller: "refuses a voluntary fee between groups with their own money"}

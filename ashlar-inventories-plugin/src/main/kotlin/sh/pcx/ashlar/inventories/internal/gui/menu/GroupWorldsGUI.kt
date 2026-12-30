@@ -29,7 +29,7 @@ class GroupWorldsGUI(
     init {
         val groupService = plugin.serviceManager.groupService
         val group = groupService.getGroup(groupName)
-        val assignedWorlds = group?.worlds ?: emptySet()
+        val assignedWorlds = group?.let { groupService.worldsOf(it) } ?: emptySet()
 
         // Get all loaded worlds and mark which are assigned
         allWorlds = Bukkit.getWorlds()
@@ -37,7 +37,7 @@ class GroupWorldsGUI(
                 val currentGroup = groupService.getGroupForWorld(world.name)
                 WorldEntry(
                     name = world.name,
-                    assignedToThisGroup = assignedWorlds.contains(world.name),
+                    assignedToThisGroup = assignedWorlds.any { it.equals(world.name, ignoreCase = true) },
                     currentGroupName = currentGroup.name,
                     isPatternMatch = currentGroup.matchesPattern(world.name) && !currentGroup.worlds.contains(world.name)
                 )
@@ -163,14 +163,16 @@ class GroupWorldsGUI(
 
                 if (world.assignedToThisGroup) {
                     // Remove from this group
-                    groupService.modifyGroup(groupName) {
-                        removeWorld(world.name)
-                    }
-                    messages.sendRaw(player, "gui-worlds-removed", "world" to world.name, "group" to groupName)
+                    groupService.unassignWorld(world.name).fold(
+                        onSuccess = { messages.sendRaw(player, "gui-worlds-removed", "world" to world.name, "group" to groupName) },
+                        onFailure = { messages.sendRaw(player, "worlds-elsewhere") }
+                    )
                 } else {
                     // Add to this group (removes from others)
-                    groupService.assignWorldToGroup(world.name, groupName)
-                    messages.sendRaw(player, "gui-worlds-added", "world" to world.name, "group" to groupName)
+                    groupService.assignWorldToGroup(world.name, groupName).fold(
+                        onSuccess = { messages.sendRaw(player, "gui-worlds-added", "world" to world.name, "group" to groupName) },
+                        onFailure = { messages.sendRaw(player, "worlds-elsewhere") }
+                    )
                 }
 
                 // Refresh

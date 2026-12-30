@@ -51,7 +51,7 @@ class WorldCommand : Subcommand {
                             "group" to groupName
                         )
                     },
-                    onFailure = { messages.send(sender, "group-not-found", "group" to groupName) }
+                    onFailure = { if (!toldElsewhere(messages, sender, it)) messages.send(sender, "group-not-found", "group" to groupName) }
                 )
             }
 
@@ -62,8 +62,10 @@ class WorldCommand : Subcommand {
                 }
 
                 val worldName = args[1]
-                groupService.unassignWorld(worldName)
-                messages.send(sender, "world-unassigned", "world" to worldName, "group" to "")
+                groupService.unassignWorld(worldName).fold(
+                    onSuccess = { messages.send(sender, "world-unassigned", "world" to worldName, "group" to "") },
+                    onFailure = { toldElsewhere(messages, sender, it) }
+                )
             }
 
             "list" -> {
@@ -71,6 +73,7 @@ class WorldCommand : Subcommand {
                 val allWorlds = Bukkit.getWorlds().map { it.name }
 
                 messages.sendRaw(sender, "world-list-header")
+                sendMembership(messages, sender, groupService.membership.state)
 
                 allWorlds.forEach { worldName ->
                     val explicitGroup = assignments[worldName]

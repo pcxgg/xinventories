@@ -2,7 +2,7 @@ package sh.pcx.ashlar.inventories.integration
 
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.AshlarInventoriesBody
+import sh.pcx.ashlar.inventories.testsupport.BodyAsAshinv
 import sh.pcx.mortar.bukkit.BukkitBody
 import sh.pcx.mortar.testkit.PluginContract
 
@@ -10,9 +10,9 @@ import sh.pcx.mortar.testkit.PluginContract
 @DisplayName("Plugin contract (the whole plugin on MockBukkit)")
 class PluginContractTest : PluginContract() {
 
-    override fun bodyClass(): Class<out BukkitBody> = AshlarInventoriesBody::class.java
+    override fun bodyClass(): Class<out BukkitBody> = BodyAsAshinv::class.java
 
-    private fun storage() = (body() as AshlarInventoriesBody).serviceManager.storageService
+    private fun storage() = (body() as BodyAsAshinv).real.serviceManager.storageService
 
     override fun loaded(): Boolean = runCatching { storage().cache }.isSuccess
 

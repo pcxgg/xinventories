@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import sh.pcx.ashlar.inventories.AshlarInventoriesBody
+import sh.pcx.ashlar.inventories.testsupport.BodyAsAshinv
 import sh.pcx.ashlar.inventories.internal.service.StorageService.Availability
 import sh.pcx.mortar.bukkit.BukkitBody
 import sh.pcx.mortar.testkit.PluginTestSupport
@@ -19,9 +19,9 @@ import java.nio.file.Files
 @DisplayName("Protected start (storage unreachable at start)")
 class ProtectedStartTest : PluginTestSupport() {
 
-    override fun bodyClass(): Class<out BukkitBody> = AshlarInventoriesBody::class.java
+    override fun bodyClass(): Class<out BukkitBody> = BodyAsAshinv::class.java
 
-    private fun bootstrap() = body() as AshlarInventoriesBody
+    private fun bootstrap() = (body() as BodyAsAshinv).real
 
     private fun storage() = bootstrap().serviceManager.storageService
 

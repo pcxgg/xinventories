@@ -66,6 +66,7 @@ class GroupCommandTest {
         plugin = mockk(relaxed = true)
         serviceManager = mockk(relaxed = true)
         groupService = mockk(relaxed = true)
+        every { groupService.membership } returns sh.pcx.ashlar.inventories.internal.service.WorldMembership(null)
         messageService = mockk(relaxed = true)
         // Usage lines come from the message files: answer with the built-in English ones.
         every { messageService.getRawFor(any(), any()) } answers { englishRawMessages().getRawFor(null, secondArg()) }
@@ -156,7 +157,7 @@ class GroupCommandTest {
         @Test
         @DisplayName("Should have correct usage string")
         fun hasCorrectUsage() {
-            assertEquals("/ashinv group <create|delete|list|info> [name]", groupCommand.usage(englishRawMessages(), null))
+            assertEquals("/ashinv group <create|delete|list|info|confirm> [name]", groupCommand.usage(englishRawMessages(), null))
         }
 
         @Test
@@ -190,7 +191,7 @@ class GroupCommandTest {
                 messageService.send(
                     sender,
                     "invalid-syntax",
-                    "usage" to "/ashinv group <create|delete|list|info> [name]"
+                    "usage" to "/ashinv group <create|delete|list|info|confirm> [name]"
                 )
             }
         }
@@ -672,7 +673,7 @@ class GroupCommandTest {
                 messageService.send(
                     sender,
                     "invalid-syntax",
-                    "usage" to "/ashinv group <create|delete|list|info> [name]"
+                    "usage" to "/ashinv group <create|delete|list|info|confirm> [name]"
                 )
             }
         }
@@ -687,7 +688,7 @@ class GroupCommandTest {
                 messageService.send(
                     sender,
                     "invalid-syntax",
-                    "usage" to "/ashinv group <create|delete|list|info> [name]"
+                    "usage" to "/ashinv group <create|delete|list|info|confirm> [name]"
                 )
             }
         }
@@ -702,7 +703,7 @@ class GroupCommandTest {
                 messageService.send(
                     sender,
                     "invalid-syntax",
-                    "usage" to "/ashinv group <create|delete|list|info> [name]"
+                    "usage" to "/ashinv group <create|delete|list|info|confirm> [name]"
                 )
             }
         }
@@ -721,7 +722,8 @@ class GroupCommandTest {
         fun returnAllActionsWhenArgsEmpty() {
             val completions = groupCommand.tabComplete(plugin, sender, arrayOf(""))
 
-            assertEquals(4, completions.size)
+            assertEquals(5, completions.size)
+            assertTrue(completions.contains("confirm"))
             assertTrue(completions.contains("create"))
             assertTrue(completions.contains("delete"))
             assertTrue(completions.contains("list"))
@@ -733,8 +735,7 @@ class GroupCommandTest {
         fun filterActionsByPrefix() {
             val completions = groupCommand.tabComplete(plugin, sender, arrayOf("c"))
 
-            assertEquals(1, completions.size)
-            assertTrue(completions.contains("create"))
+            assertEquals(setOf("create", "confirm"), completions.toSet())
         }
 
         @Test
@@ -777,8 +778,7 @@ class GroupCommandTest {
         fun beCaseInsensitiveForActionFiltering() {
             val completions = groupCommand.tabComplete(plugin, sender, arrayOf("C"))
 
-            assertEquals(1, completions.size)
-            assertTrue(completions.contains("create"))
+            assertEquals(setOf("create", "confirm"), completions.toSet())
         }
 
         @Test

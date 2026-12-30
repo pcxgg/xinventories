@@ -60,7 +60,7 @@ class PatternCommand : Subcommand {
                         )
                     },
                     onFailure = {
-                        messages.send(sender, "pattern-already-exists",
+                        if (!toldElsewhere(messages, sender, it)) messages.send(sender, "pattern-already-exists",
                             "pattern" to pattern,
                             "group" to groupName
                         )
@@ -85,7 +85,7 @@ class PatternCommand : Subcommand {
                         )
                     },
                     onFailure = {
-                        messages.send(sender, "pattern-not-found",
+                        if (!toldElsewhere(messages, sender, it)) messages.send(sender, "pattern-not-found",
                             "pattern" to pattern,
                             "group" to groupName
                         )

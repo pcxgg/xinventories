@@ -78,6 +78,7 @@ class EconomySharedBalanceTest {
 
         val groups = listOf(group("survival", true), group("creative", false), group("minigames", false))
         val groupService = mockk<GroupService> {
+            every { membership } returns sh.pcx.ashlar.inventories.internal.service.WorldMembership(null)
             every { getAllGroups() } returns groups
             every { getGroup(any()) } answers { groups.firstOrNull { it.name == firstArg<String>() } }
         }

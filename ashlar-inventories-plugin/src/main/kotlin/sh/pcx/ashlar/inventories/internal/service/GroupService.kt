@@ -28,6 +28,7 @@ import org.bukkit.Location
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import org.bukkit.World
 import org.bukkit.entity.Player
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -36,6 +37,16 @@ import java.util.concurrent.ConcurrentHashMap
 class GroupService(private val plugin: PluginContext) {
 
     private val groups = ConcurrentHashMap<String, Group>()
+
+    /** Whether groups.yml or Ashlar Worlds says which worlds belong together. */
+    internal val membership = WorldMembership(
+        runCatching { File(File(plugin.plugin.dataFolder, "data"), WorldMembership.FILE_NAME) }.getOrNull()
+    )
+
+    /** Called after groups.yml or a group's worlds changed. */
+    @Volatile
+    internal var onChanged: () -> Unit = {}
+
     private var defaultGroupName: String = "survival"
 
     // The conditions each group was loaded with and the groups.yml entries they came from: saved
@@ -60,6 +71,7 @@ class GroupService(private val plugin: PluginContext) {
      * Initializes groups from configuration.
      */
     fun initialize() {
+        membership.load()
         loadFromConfig()
         Logging.info("Loaded ${groups.size} inventory groups")
     }
@@ -73,6 +85,7 @@ class GroupService(private val plugin: PluginContext) {
         clearSettingsCache()
         loadFromConfig()
         Logging.info("Reloaded ${groups.size} inventory groups")
+        onChanged()
     }
 
     private fun loadFromConfig() {
@@ -133,7 +146,51 @@ class GroupService(private val plugin: PluginContext) {
                 isDefault = true
             )
         }
+
+        // A group Ashlar Worlds named and somebody took out of the file.
+        membership.groups.filter { groupNamed(it) == null }.forEach { groups[it] = Group(name = it, settings = defaultSettings()) }
     }
+
+    /** [name], whatever its case: Ashlar Worlds writes its groups in lower case. */
+    private fun groupNamed(name: String): Group? = groups[name] ?: groups.values.firstOrNull { it.name.equals(name, ignoreCase = true) }
+
+    /** Creates those of [names] there are no groups for, with the default settings, in groups.yml too. */
+    internal fun ensureGroups(names: Collection<String>) {
+        val missing = names.distinct().filter { groupNamed(it) == null }.sorted()
+        if (missing.isEmpty()) return
+        missing.forEach { groups[it] = Group(name = it, settings = defaultSettings()) }
+        Logging.info("Added the group(s) ${missing.joinToString()} of Ashlar Worlds to groups.yml with the default settings")
+        saveToConfig()
+    }
+
+    /** Writes [worlds] (world to group, empty for none), what Ashlar Worlds said last, into groups.yml. */
+    internal fun adopt(worlds: Map<String, String>) {
+        ensureGroups(worlds.values.filter { it.isNotEmpty() })
+        val names = plugin.plugin.server.worlds.associate { it.name.lowercase() to it.name }
+        worlds.forEach { (world, group) ->
+            val name = names[world] ?: world
+            // In no group is the default group, also where a pattern would match.
+            val target = if (group.isEmpty()) getDefaultGroup() else groupNamed(group)!!
+            groups.values.forEach { if (it !== target) it.removeWorld(name) }
+            target.addWorld(name)
+        }
+        saveToConfig()
+    }
+
+    /** The groups as the other PCX plugins may know them: which of [loaded] and of the listed worlds are in which. */
+    internal fun sharedGroups(loaded: Collection<String>): Map<String, Set<String>> =
+        (loaded + groups.values.filter { it.conditions?.hasConditions() != true }.flatMap { it.worlds }).distinct()
+            .groupBy({ getGroupForWorld(it).name }, { it }).mapValues { it.value.toSet() }
+
+    /** The worlds of [group] as they count now: groups.yml's, or Ashlar Worlds'. */
+    fun worldsOf(group: Group): Set<String> =
+        if (membership.state == WorldMembership.State.OWN) group.worlds
+        else membership.worlds.filterValues { it.equals(group.name, ignoreCase = true) }.keys
+
+    /** Why which worlds belong to a group cannot be changed here now; null when it can. */
+    fun decidedElsewhere(): LocalizedArgumentException? =
+        if (membership.state != WorldMembership.State.FOLLOWING) null
+        else LocalizedArgumentException("failure-worlds-elsewhere", "Ashlar Worlds decides which worlds are in which group; change it there")
 
     /**
      * Parses template configuration into TemplateSettings model.
@@ -221,7 +278,7 @@ class GroupService(private val plugin: PluginContext) {
     /**
      * Gets a group as the API model.
      */
-    fun getGroupApi(name: String): InventoryGroup? = groups[name]?.toApiModel()
+    fun getGroupApi(name: String): InventoryGroup? = groups[name]?.let { it.toApiModel().copy(worlds = worldsOf(it)) }
 
     /**
      * Gets all groups.
@@ -231,7 +288,7 @@ class GroupService(private val plugin: PluginContext) {
     /**
      * Gets all groups as API models.
      */
-    fun getAllGroupsApi(): List<InventoryGroup> = groups.values.map { it.toApiModel() }
+    fun getAllGroupsApi(): List<InventoryGroup> = groups.values.map { it.toApiModel().copy(worlds = worldsOf(it)) }
 
     /**
      * Gets the default group.
@@ -255,6 +312,10 @@ class GroupService(private val plugin: PluginContext) {
      * player who meets them, which [getGroupForPlayer] checks.
      */
     fun getGroupForWorld(worldName: String): Group {
+        membership.groupOf(worldName)?.let { name ->
+            return (if (name.isEmpty()) null else groupNamed(name)) ?: getDefaultGroup()
+        }
+
         val unconditional = groups.values.filter { it.conditions?.hasConditions() != true }
 
         // Check explicit world assignments (highest priority first)
@@ -302,6 +363,11 @@ class GroupService(private val plugin: PluginContext) {
      * player is in yet), considering conditions as [getGroupForPlayer] does.
      */
     fun getGroupForPlayer(player: Player, worldName: String): Group {
+        if (membership.undecided(worldName)) {
+            // Nobody can say: they keep what they hold (see WorldMembership).
+            plugin.serviceManager.inventoryService.carriedGroup(player)?.let { return getGroup(it) ?: Group(name = it, settings = defaultSettings()) }
+            return getGroupForWorld(worldName)
+        }
         regionGroupFor(player, worldName)?.let { return it }
 
         val conditionEvaluator = plugin.serviceManager.conditionEvaluator
@@ -334,7 +400,7 @@ class GroupService(private val plugin: PluginContext) {
      * Whether more than the world decides who is in which group in [worldName]: a region, or conditions
      * of a group that could match there.
      */
-    fun dependsOnPlayer(worldName: String): Boolean = hasActiveRegionGroups() || groups.values.any { group ->
+    fun dependsOnPlayer(worldName: String): Boolean = membership.undecided(worldName) || hasActiveRegionGroups() || groups.values.any { group ->
         group.conditions?.hasConditions() == true && (group.worlds.contains(worldName) || group.matchesPattern(worldName) ||
             group.worlds.isEmpty() && group.patterns.isEmpty() && group.regions.isEmpty())
     }
@@ -389,6 +455,7 @@ class GroupService(private val plugin: PluginContext) {
     fun getGroupMatchReason(player: Player): String {
         val worldName = player.world.name
         val conditionEvaluator = plugin.serviceManager.conditionEvaluator
+        if (membership.undecided(worldName)) return "Held: Ashlar Worlds set the world groups and is not running (/ashinv group confirm)"
 
         regionGroupFor(player, worldName)?.let { group ->
             return "In a region of region group '${group.name}' (${group.regions.joinToString()})"
@@ -409,6 +476,10 @@ class GroupService(private val plugin: PluginContext) {
             if (result.matches) {
                 return "Matched conditional group '${group.name}': ${result.matchedConditions.joinToString(", ")}"
             }
+        }
+
+        membership.groupOf(worldName)?.let { name ->
+            return if (name.isEmpty()) "Default group '$defaultGroupName' (Ashlar Worlds has '$worldName' in no group)" else "World group '$name' of Ashlar Worlds"
         }
 
         // Check world-based matching
@@ -484,6 +555,8 @@ class GroupService(private val plugin: PluginContext) {
             return Result.failure(LocalizedArgumentException("failure-group-not-found", "Group '$name' not found", "group" to name))
         }
 
+        if (membership.groups.any { it.equals(name, ignoreCase = true) }) decidedElsewhere()?.let { return Result.failure(it) }
+
         groups.remove(name)
         saveToConfig()
 
@@ -498,7 +571,7 @@ class GroupService(private val plugin: PluginContext) {
         val group = groups[name]
             ?: return Result.failure(LocalizedArgumentException("failure-group-not-found", "Group '$name' not found", "group" to name))
 
-        val groupModifier = GroupModifierImpl(group) { effectiveSettings(it) }
+        val groupModifier = GroupModifierImpl(group) { ownSettings(it) }
         modifier(groupModifier)
 
         saveToConfig()
@@ -511,6 +584,7 @@ class GroupService(private val plugin: PluginContext) {
      * Assigns a world to a group.
      */
     fun assignWorldToGroup(worldName: String, groupName: String): Result<Unit> {
+        decidedElsewhere()?.let { return Result.failure(it) }
         val group = groups[groupName]
             ?: return Result.failure(LocalizedArgumentException("failure-group-not-found", "Group '$groupName' not found", "group" to groupName))
 
@@ -532,6 +606,7 @@ class GroupService(private val plugin: PluginContext) {
      * Removes a world's explicit assignment.
      */
     fun unassignWorld(worldName: String): Result<Unit> {
+        decidedElsewhere()?.let { return Result.failure(it) }
         var found = false
         groups.values.forEach { group ->
             if (group.removeWorld(worldName)) {
@@ -551,6 +626,11 @@ class GroupService(private val plugin: PluginContext) {
      * Gets all explicit world-to-group assignments.
      */
     fun getWorldAssignments(): Map<String, String> {
+        if (membership.state != WorldMembership.State.OWN) {
+            return plugin.plugin.server.worlds.mapNotNull { world ->
+                membership.groupOf(world.name)?.takeIf { it.isNotEmpty() }?.let { world.name to (groupNamed(it)?.name ?: it) }
+            }.toMap()
+        }
         val assignments = mutableMapOf<String, String>()
         groups.values.forEach { group ->
             group.worlds.forEach { world ->
@@ -564,6 +644,7 @@ class GroupService(private val plugin: PluginContext) {
      * Adds a pattern to a group.
      */
     fun addPattern(groupName: String, pattern: String): Result<Unit> {
+        decidedElsewhere()?.let { return Result.failure(it) }
         val group = groups[groupName]
             ?: return Result.failure(LocalizedArgumentException("failure-group-not-found", "Group '$groupName' not found", "group" to groupName))
 
@@ -579,6 +660,7 @@ class GroupService(private val plugin: PluginContext) {
      * Removes a pattern from a group.
      */
     fun removePattern(groupName: String, pattern: String): Result<Unit> {
+        decidedElsewhere()?.let { return Result.failure(it) }
         val group = groups[groupName]
             ?: return Result.failure(LocalizedArgumentException("failure-group-not-found", "Group '$groupName' not found", "group" to groupName))
 
@@ -685,6 +767,7 @@ class GroupService(private val plugin: PluginContext) {
     fun saveToConfig() {
         plugin.configManager.saveGroupsConfig(toGroupsConfig())
         clearSettingsCache() // Clear cache when config changes
+        onChanged()
     }
 
     /** The groups as they are now, as the groups.yml model. */
@@ -816,14 +899,26 @@ internal fun changedSettings(a: GroupSettings, b: GroupSettings): Set<String> =
         .map { it.name }
         .toSet()
 
-/**
- * The settings [group] runs with: its own, plus what it inherits from its parent chain
- * ([GroupService.resolveSettings]) when it has a parent. Everything that applies or saves a
- * player's state reads settings through this.
- */
-fun GroupService.effectiveSettings(group: Group): GroupSettings =
+/** The settings [group] has: its own, plus what it inherits from its parent chain ([GroupService.resolveSettings]). */
+internal fun GroupService.ownSettings(group: Group): GroupSettings =
     if (group.parent == null) group.settings else resolveSettings(group.name)
+
+/**
+ * The settings [group] runs with: [ownSettings] without what Ashlar Worlds runs itself. Everything
+ * that applies or saves a player's state reads settings through this.
+ */
+fun GroupService.effectiveSettings(group: Group): GroupSettings = withoutOwned(ownSettings(group), membership.owns)
 
 /** [effectiveSettings] for the API model of a group. */
 fun GroupService.effectiveSettings(group: InventoryGroup): GroupSettings =
-    if (group.parent == null) group.settings else resolveSettings(group.name)
+    withoutOwned(if (group.parent == null) group.settings else resolveSettings(group.name), membership.owns)
+
+/** [settings] with the behaviours in [owned] off: another plugin sets the gamemode, flight or respawn point. */
+internal fun withoutOwned(settings: GroupSettings, owned: Set<String>): GroupSettings {
+    if (owned.isEmpty()) return settings
+    var out = settings
+    if (WorldMembership.GAME_MODE in owned) out = out.copy(saveGameMode = false, enforceGameMode = null)
+    if (WorldMembership.FLIGHT in owned) out = out.copy(saveFlying = false, saveAllowFlight = false)
+    if (WorldMembership.RESPAWN in owned) out = out.copy(saveRespawnPoint = false)
+    return out
+}

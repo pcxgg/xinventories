@@ -86,6 +86,7 @@ class EconomyServiceTest {
 
         // Mock GroupService
         groupService = mockk {
+            every { membership } returns sh.pcx.ashlar.inventories.internal.service.WorldMembership(null)
             every { getGroupForWorld(any<World>()) } returns group
             every { getGroupForWorld(any<String>()) } returns group
             every { getGroupForPlayer(any<Player>()) } returns group

@@ -50,6 +50,7 @@ class StatusCommand : Subcommand {
         messages.sendRaw(
             sender, "status-awaiting", "count" to services.inventoryService.awaitingStorageCount().toString()
         )
+        sendMembership(messages, sender, services.groupService.membership.state)
         return true
     }
 

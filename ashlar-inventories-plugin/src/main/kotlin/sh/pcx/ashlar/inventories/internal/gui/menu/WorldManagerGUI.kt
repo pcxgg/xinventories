@@ -8,7 +8,10 @@ import sh.pcx.ashlar.inventories.internal.gui.GUIComponents
 import sh.pcx.ashlar.inventories.internal.gui.GUIItem
 import sh.pcx.ashlar.inventories.internal.gui.GUIItemBuilder
 import sh.pcx.ashlar.inventories.internal.model.Group
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.bukkit.Bukkit
+import sh.pcx.ashlar.inventories.internal.service.WorldMembership
 import org.bukkit.Material
 
 /**
@@ -78,6 +81,20 @@ class WorldManagerGUI(
             .build()
         )
 
+        when (groupService.membership.state) {
+            WorldMembership.State.OWN -> Unit
+            WorldMembership.State.FOLLOWING -> setItem(41, GUIItemBuilder()
+                .material(Material.GRASS_BLOCK)
+                .name(messages.get("gui-worldmgr-elsewhere"))
+                .lore(messages.lines("gui-worldmgr-elsewhere-lore"))
+                .build()
+            )
+            WorldMembership.State.HOLDING -> {
+                setItem(39, confirmItem(false, Material.WRITABLE_BOOK))
+                setItem(41, confirmItem(true, Material.GRASS_BLOCK))
+            }
+        }
+
         // Back button
         setItem(45, GUIItemBuilder()
             .material(Material.ARROW)
@@ -135,6 +152,30 @@ class WorldManagerGUI(
         )
     }
 
+    /** Ashlar Worlds is gone: says that groups.yml counts now, with its [last] groups or as the file is. */
+    private fun confirmItem(last: Boolean, material: Material): GUIItem {
+        val name = messages.get(if (last) "gui-worldmgr-confirm-last" else "gui-worldmgr-confirm-file")
+        val what = messages.lines(if (last) "gui-worldmgr-confirm-last-lore" else "gui-worldmgr-confirm-file-lore")
+        return GUIItemBuilder()
+            .material(material)
+            .name(name)
+            .lore(what)
+            .onClick { event ->
+                val player = event.player
+                val again = { WorldManagerGUI(plugin, page).open(player) }
+                confirm(player, "worlds-confirm", name, what, no = again) {
+                    plugin.scope.launch(plugin.globalDispatcher) {
+                        val done = plugin.serviceManager.worldGroupsLink?.confirm(last) == true
+                        withContext(plugin.dispatcherFor(player)) {
+                            messages.sendRaw(player, if (!done) "worlds-confirm-nothing" else if (last) "worlds-confirmed-last" else "worlds-confirmed-file")
+                            again()
+                        }
+                    }
+                }
+            }
+            .build()
+    }
+
     private fun createWorldItem(world: WorldInfo, groups: List<Group>): GUIItem {
         val material = when (world.assignmentType) {
             AssignmentType.EXPLICIT -> Material.LIME_CONCRETE
@@ -166,8 +207,10 @@ class WorldManagerGUI(
 
                 if (event.isRightClick) {
                     // Remove explicit assignment
-                    groupService.unassignWorld(world.name)
-                    messages.sendRaw(player, "gui-worldmgr-removed", "world" to world.name)
+                    groupService.unassignWorld(world.name).fold(
+                        onSuccess = { messages.sendRaw(player, "gui-worldmgr-removed", "world" to world.name) },
+                        onFailure = { messages.sendRaw(player, "worlds-elsewhere") }
+                    )
                 } else {
                     // Cycle to next group
                     val sortedGroups = groups.sortedBy { it.name }
@@ -175,8 +218,10 @@ class WorldManagerGUI(
                     val nextIndex = (currentIndex + 1) % sortedGroups.size
                     val nextGroup = sortedGroups[nextIndex]
 
-                    groupService.assignWorldToGroup(world.name, nextGroup.name)
-                    messages.sendRaw(player, "gui-worldmgr-assigned", "world" to world.name, "group" to nextGroup.name)
+                    groupService.assignWorldToGroup(world.name, nextGroup.name).fold(
+                        onSuccess = { messages.sendRaw(player, "gui-worldmgr-assigned", "world" to world.name, "group" to nextGroup.name) },
+                        onFailure = { messages.sendRaw(player, "worlds-elsewhere") }
+                    )
                 }
 
                 // Refresh

@@ -33,6 +33,7 @@ class StatusCommandTest {
             }
         }
         every { plugin.serviceManager.messageService } returns messages
+        every { plugin.serviceManager.groupService.membership } returns sh.pcx.ashlar.inventories.internal.service.WorldMembership(null)
         every { plugin.serviceManager.inventoryService.awaitingStorageCount() } returns 2
     }
 

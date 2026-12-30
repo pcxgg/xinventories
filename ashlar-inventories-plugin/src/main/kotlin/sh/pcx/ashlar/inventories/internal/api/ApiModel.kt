@@ -20,12 +20,11 @@ import sh.pcx.ashlar.inventories.internal.model.legacy.model.PlayerInventorySnap
 // read-only views: an API caller must not be able to change what the plugin holds.
 
 internal fun GroupModel.toApi(): InventoryGroup = GroupView(this)
-internal fun Group.toApi(): InventoryGroup = GroupView(toApiModel())
+internal fun Group.toApi(worlds: Set<String>): InventoryGroup = GroupView(toApiModel(), java.util.Set.copyOf(worlds))
 internal fun SnapshotModel.toApi(): InventorySnapshot = SnapshotView(this)
 internal fun LockModel.toApi(): InventoryLock = LockView(this)
 
-private data class GroupView(private val group: GroupModel) : InventoryGroup {
-    private val worlds = java.util.Set.copyOf(group.worlds)
+private data class GroupView(private val group: GroupModel, private val worlds: Set<String> = java.util.Set.copyOf(group.worlds)) : InventoryGroup {
     private val patterns = java.util.List.copyOf(group.patterns)
     override fun name(): String = group.name
     override fun worlds(): Set<String> = worlds

@@ -464,6 +464,30 @@ interface Lang {
     @Msg(value = "<gray>Parent: <white><parent></white>", prefixed = false)
     fun groupInfoParent(parent: String): Message
 
+    @Msg("<red>Ashlar Worlds decides which worlds share an inventory. Change it there: <aqua>/ww group</aqua>")
+    fun worldsElsewhere(): Message
+
+    @Msg(value = "<gray>Ashlar Worlds decides which worlds belong to a group <dark_gray>(/ww group)</dark_gray>.", prefixed = false)
+    fun worldsStateFollowing(): Message
+
+    @Msg(value = "<yellow>Held: Ashlar Worlds set the world groups and is not running. Nobody's inventory is switched until it is back or an admin runs <aqua>/ashinv group confirm</aqua>.", prefixed = false)
+    fun worldsStateHolding(): Message
+
+    @Msg("<red>Ashlar Worlds set the world groups and is not running. Inventories are not switched until it is back. If it is gone for good, choose with <aqua>/ashinv group confirm</aqua> which groups count now.")
+    fun worldsHeldAdmin(): Message
+
+    @Msg(value = "<gray>• <aqua>/ashinv group confirm file</aqua>: groups.yml decides, as it is now\n<gray>• <aqua>/ashinv group confirm last</aqua>: the groups Ashlar Worlds set last are written into groups.yml", prefixed = false)
+    fun worldsConfirmHow(): Message
+
+    @Msg("<yellow>Nothing is held, so there is nothing to confirm.")
+    fun worldsConfirmNothing(): Message
+
+    @Msg("<green>groups.yml decides from now on which worlds share an inventory.")
+    fun worldsConfirmedFile(): Message
+
+    @Msg("<green>The last groups of Ashlar Worlds are in groups.yml, which decides from now on.")
+    fun worldsConfirmedLast(): Message
+
     // ---- pattern -------------------------------------------------------------------------
 
     @Msg("<green>Pattern <aqua><pattern></aqua> added to group <aqua><group></aqua>.")
@@ -938,6 +962,9 @@ interface Lang {
 
     @Msg(value = "Group '<group>' not found", prefixed = false)
     fun failureGroupNotFound(group: String): Message
+
+    @Msg(value = "Ashlar Worlds decides which worlds are in which group; change it there", prefixed = false)
+    fun failureWorldsElsewhere(): Message
 
     @Msg(value = "'<pattern>' is not a valid pattern, or the group has it already", prefixed = false)
     fun failurePatternInvalid(pattern: String): Message
@@ -1605,12 +1632,6 @@ interface Lang {
 
     @Msg(value = "<green>Teleported to death location: <location>", prefixed = false)
     fun guiDeathsTeleported(location: String): Message
-
-    @Msg(value = "<red>Could not teleport to the death location", prefixed = false)
-    fun guiDeathsTeleportFailed(): Message
-
-    @Msg(value = "<red>Could not teleport to the death location: <error>", prefixed = false)
-    fun guiDeathsTeleportFailedReason(error: String): Message
 
     @Msg(value = "<red>Unreadable Data", prefixed = false)
     fun guiEditorUnreadableData(): Message
@@ -4312,6 +4333,24 @@ interface Lang {
     @Msg(value = "<red>Close", prefixed = false)
     fun guiWorldmgrClose(): Message
 
+    @Msg(value = "<yellow>Set by Ashlar Worlds", prefixed = false)
+    fun guiWorldmgrElsewhere(): Message
+
+    @Msg(value = "Ashlar Worlds decides which worlds\nshare an inventory.\nChange it there: /ww group", prefixed = false)
+    fun guiWorldmgrElsewhereLore(): Message
+
+    @Msg(value = "<yellow>Use groups.yml", prefixed = false)
+    fun guiWorldmgrConfirmFile(): Message
+
+    @Msg(value = "Ashlar Worlds is not running and\ninventories are held.\ngroups.yml decides from now on.", prefixed = false)
+    fun guiWorldmgrConfirmFileLore(): Message
+
+    @Msg(value = "<yellow>Keep the last groups of Ashlar Worlds", prefixed = false)
+    fun guiWorldmgrConfirmLast(): Message
+
+    @Msg(value = "Ashlar Worlds is not running and\ninventories are held.\nIts last groups are written into groups.yml,\nwhich decides from now on.", prefixed = false)
+    fun guiWorldmgrConfirmLastLore(): Message
+
     @Msg(value = "Group: <group>", prefixed = false)
     fun guiWorldmgrLoreGroup(group: String): Message
 
@@ -5308,7 +5347,7 @@ interface Lang {
     @Msg(value = "/ashinv export all \\<group> [file]", prefixed = false)
     fun usageExportAll(): Message
 
-    @Msg(value = "/ashinv group <create|delete|list|info> [name]", prefixed = false)
+    @Msg(value = "/ashinv group <create|delete|list|info|confirm> [name]", prefixed = false)
     fun usageGroup(): Message
 
     @Msg(value = "/ashinv group create \\<name>", prefixed = false)

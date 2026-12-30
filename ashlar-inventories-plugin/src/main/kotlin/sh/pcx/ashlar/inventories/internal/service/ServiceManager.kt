@@ -99,6 +99,10 @@ class ServiceManager(
     lateinit var groupCheckService: GroupCheckService
         private set
 
+    /** The world groups shared with the other PCX plugins; null until the broker runs. */
+    @Volatile
+    internal var worldGroupsLink: WorldGroupsLink? = null
+
     lateinit var deathRestoreService: DeathRestoreService
         private set
 

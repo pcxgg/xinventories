@@ -2,7 +2,10 @@ package sh.pcx.ashlar.inventories.internal.command.subcommand
 
 import sh.pcx.ashlar.inventories.internal.service.MessageService
 import sh.pcx.ashlar.inventories.PluginContext
+import kotlinx.coroutines.withContext
 import org.bukkit.command.CommandSender
+import sh.pcx.ashlar.inventories.internal.service.WorldMembership
+import sh.pcx.ashlar.inventories.internal.util.Localized
 
 /**
  * Manages inventory groups.
@@ -53,7 +56,9 @@ class GroupCommand : Subcommand {
                 result.fold(
                     onSuccess = { messages.send(sender, "group-deleted", "group" to name) },
                     onFailure = { e ->
-                        if ((e as? sh.pcx.ashlar.inventories.internal.util.Localized)?.key == "failure-group-default") {
+                        if (toldElsewhere(messages, sender, e)) {
+                            // said
+                        } else if ((e as? sh.pcx.ashlar.inventories.internal.util.Localized)?.key == "failure-group-default") {
                             messages.send(sender, "group-cannot-delete-default")
                         } else {
                             messages.send(sender, "group-not-found", "group" to name)
@@ -66,6 +71,7 @@ class GroupCommand : Subcommand {
                 val groups = groupService.getAllGroupsApi()
 
                 messages.sendRaw(sender, "group-list-header")
+                sendMembership(messages, sender, groupService.membership.state)
 
                 if (groups.isEmpty()) {
                     messages.sendRaw(sender, "group-list-empty")
@@ -95,13 +101,30 @@ class GroupCommand : Subcommand {
 
                 messages.sendRaw(sender, "group-info-header", "group" to name)
                 messages.sendRaw(sender, "group-info-worlds",
-                    "worlds" to if (group.worlds.isEmpty()) "none" else group.worlds.joinToString(", ")
+                    "worlds" to group.worlds.ifEmpty { listOf("none") }.joinToString(", ")
                 )
                 messages.sendRaw(sender, "group-info-patterns",
-                    "patterns" to if (group.patterns.isEmpty()) "none" else group.patterns.joinToString(", ")
+                    "patterns" to group.patterns.ifEmpty { listOf("none") }.joinToString(", ")
                 )
                 messages.sendRaw(sender, "group-info-priority", "priority" to group.priority.toString())
                 messages.sendRaw(sender, "group-info-parent", "parent" to (group.parent ?: "none"))
+            }
+
+            // Ashlar Worlds set the world groups and is gone: an admin says what counts now.
+            "confirm" -> {
+                val state = groupService.membership.state
+                val choice = args.getOrNull(1)?.lowercase()
+                if (state != WorldMembership.State.HOLDING) {
+                    sendMembership(messages, sender, state)
+                    messages.send(sender, "worlds-confirm-nothing")
+                } else if (choice != "file" && choice != "last") {
+                    sendMembership(messages, sender, state)
+                    messages.sendRaw(sender, "worlds-confirm-how")
+                } else {
+                    val last = choice == "last"
+                    val done = withContext(plugin.globalDispatcher) { plugin.serviceManager.worldGroupsLink?.confirm(last) == true }
+                    messages.send(sender, if (!done) "worlds-confirm-nothing" else if (last) "worlds-confirmed-last" else "worlds-confirmed-file")
+                }
             }
 
             else -> {
@@ -114,9 +137,10 @@ class GroupCommand : Subcommand {
 
     override fun tabComplete(plugin: PluginContext, sender: CommandSender, args: Array<String>): List<String> {
         return when (args.size) {
-            1 -> listOf("create", "delete", "list", "info")
+            1 -> listOf("create", "delete", "list", "info", "confirm")
                 .filter { it.startsWith(args[0].lowercase()) }
             2 -> when (args[0].lowercase()) {
+                "confirm" -> listOf("file", "last").filter { it.startsWith(args[1].lowercase()) }
                 "delete", "info" -> plugin.serviceManager.groupService.getAllGroups()
                     .map { it.name }
                     .filter { it.lowercase().startsWith(args[1].lowercase()) }
@@ -125,4 +149,17 @@ class GroupCommand : Subcommand {
             else -> emptyList()
         }
     }
+}
+
+/** Tells [sender] when [error] is that Ashlar Worlds decides which worlds belong together; false for any other. */
+internal fun toldElsewhere(messages: MessageService, sender: CommandSender, error: Throwable): Boolean {
+    if ((error as? Localized)?.key != "failure-worlds-elsewhere") return false
+    messages.send(sender, "worlds-elsewhere")
+    return true
+}
+
+/** One line on who decides which worlds belong together, when that is not groups.yml. */
+internal fun sendMembership(messages: MessageService, sender: CommandSender, state: WorldMembership.State) {
+    if (state == WorldMembership.State.OWN) return
+    messages.sendRaw(sender, if (state == WorldMembership.State.FOLLOWING) "worlds-state-following" else "worlds-state-holding")
 }

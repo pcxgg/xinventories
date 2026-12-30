@@ -66,6 +66,7 @@ class EconomyNonBlockingTest {
 
         val survival = mockk<Group> { every { name } returns group }
         val groupService = mockk<GroupService> {
+            every { membership } returns sh.pcx.ashlar.inventories.internal.service.WorldMembership(null)
             every { getDefaultGroup() } returns survival
             every { getAllGroups() } returns listOf(survival)
             every { getGroup(any()) } returns null

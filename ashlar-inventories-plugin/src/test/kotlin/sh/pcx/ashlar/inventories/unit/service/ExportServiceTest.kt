@@ -1,5 +1,6 @@
 package sh.pcx.ashlar.inventories.unit.service
 
+import org.mockbukkit.mockbukkit.MockBukkit
 import sh.pcx.ashlar.inventories.testsupport.useRealMessages
 import sh.pcx.ashlar.inventories.internal.storage.LoadResult
 import sh.pcx.ashlar.inventories.internal.storage.UnreadableRecordException
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.io.TempDir
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
+import sh.pcx.ashlar.inventories.testsupport.runsOfflineWrites
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.service.*
 import sh.pcx.ashlar.inventories.internal.util.InventorySerializer
@@ -79,6 +81,7 @@ class ExportServiceTest {
 
     @BeforeEach
     fun setUp() {
+        MockBukkit.mock()
         dataFolder = tempDir.resolve("plugin").toFile()
         dataFolder.mkdirs()
 
@@ -95,6 +98,7 @@ class ExportServiceTest {
         every { plugin.plugin } returns plugin
         every { plugin.dataFolder } returns dataFolder
         plugin.useRealMessages()
+        plugin.serviceManager.inventoryService.runsOfflineWrites()
 
         exportService = ExportService(plugin, scope, storageService)
         exportService.initialize()
@@ -103,6 +107,7 @@ class ExportServiceTest {
     @AfterEach
     fun tearDown() {
         exportService.shutdown()
+        MockBukkit.unmock()
     }
 
     // =========================================================================
@@ -364,6 +369,38 @@ class ExportServiceTest {
             assertTrue(importResult.success)
             assertEquals(0, importResult.playersImported)
             assertEquals(1, importResult.playersSkipped)
+        }
+
+        @Test
+        @DisplayName("a file imported for another player is written to that player, with their balances kept")
+        fun importForAnotherPlayer() = runTest {
+            val other = UUID.randomUUID()
+            val saved = io.mockk.slot<PlayerData>()
+            coEvery { storageService.loadPlayerData(playerUUID, "survival", null) } returns createPlayerData()
+            coEvery { storageService.loadPlayerData(other, "survival", null) } returns createPlayerData(uuid = other).apply { balances["survival"] = 40.0 }
+            coEvery { storageService.savePlayerData(capture(saved)) } returns true
+            assertTrue(exportService.exportPlayer(playerUUID, "survival", "for_other.json").success)
+
+            assertTrue(exportService.importFromFile("for_other.json", targetPlayerUUID = other, overwrite = true).success)
+            assertEquals(other, saved.captured.uuid)
+            assertEquals(40.0, saved.captured.balances["survival"])
+        }
+
+        @Test
+        @DisplayName("a file with an item that cannot be read replaces nothing")
+        fun unreadableItemReplacesNothing() = runTest {
+            coEvery { storageService.loadPlayerData(playerUUID, "survival", null) } returns
+                createPlayerData(items = mapOf(0 to ItemStack(Material.DIAMOND, 5)))
+            coEvery { storageService.savePlayerData(any()) } returns true
+            val exported = exportService.exportPlayer(playerUUID, "survival", "broken_item.json")
+            assertTrue(exported.success, exported.message)
+            val file = java.io.File(exported.filePath!!)
+            val broken = file.readText().replace(Regex("\"data\"\\s*:\\s*\"[^\"]+\""), "\"data\": \"bm90IGFuIGl0ZW0=\"")
+            assertNotEquals(file.readText(), broken, "the file has an item to break")
+            file.writeText(broken)
+
+            assertFalse(exportService.importFromFile("broken_item.json", overwrite = true).success)
+            coVerify(exactly = 0) { storageService.savePlayerData(any(), any()) }
         }
 
         @Test

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Assertions.*
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
+import sh.pcx.ashlar.inventories.testsupport.runsOfflineWrites
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.service.*
 import sh.pcx.ashlar.inventories.internal.util.Logging
@@ -68,6 +69,7 @@ class MergeServiceTest {
     fun setUp() {
         server = MockBukkit.mock()
         plugin = mockk(relaxed = true)
+        plugin.serviceManager.inventoryService.runsOfflineWrites()
         storageService = mockk(relaxed = true)
         coEvery { storageService.loadPlayerDataForUpdate(any(), any(), any()) } coAnswers {
             storageService.loadPlayerData(firstArg(), secondArg(), thirdArg())

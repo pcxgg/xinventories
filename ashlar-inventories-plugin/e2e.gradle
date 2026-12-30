@@ -226,7 +226,7 @@ def spigotJarSha256 = findProperty('spigotJarSha256')?.toString()?.trim()?.toLow
 // The PCX service client: the local server asks a stand-in on e2eServicePort (service.spec.ts
 // starts it while a test runs). Every other server asks port 1, where nothing listens, so no e2e
 // server reaches api.pcx.sh.
-// Heap of each server; -Pe2eHeap=1500M for a machine that runs several at once.
+// -Pe2eHeap=1500M for a machine that runs three of these servers at once.
 def e2eHeap = "-Xmx${findProperty('e2eHeap') ?: '2G'}".toString()
 def e2eJvmArgs = [e2eHeap, '-Dashinv.service.url=http://127.0.0.1:1']
 def e2eConfigFile = file('src/test/e2e/server-files/config.yml')
@@ -272,6 +272,16 @@ def stageCommonFiles = { files ->
     files.file('plugins/bStats/config.yml', 'enabled: false\n')
     files.file('xinv-e2e-ports.json', e2ePortsJson)
 }
+// What api.spec.ts needs on the 'local', 'folia' and 'spigot' servers: the plugin that uses the public
+// API (api-consumer), and PlaceholderAPI, without its own web calls.
+evaluationDependsOn(':api-consumer')
+def apiConsumerJar = project(':api-consumer').tasks.named('jar')
+def placeholderApiUrl = 'https://github.com/PlaceholderAPI/PlaceholderAPI/releases/download/2.12.3/PlaceholderAPI-2.12.3.jar'
+def stageApiFiles = { files ->
+    files.file('plugins/ApiConsumer.jar', apiConsumerJar.get().archiveFile.get().asFile)
+    files.file('plugins/PlaceholderAPI/config.yml', 'check_updates: false\ncloud_enabled: false\ncloud_sorting: name\ndebug: false\n')
+}
+tasks.matching { it.name.startsWith('plugwrightProvision') || it.name.startsWith('plugwrightTest') }.configureEach { dependsOn apiConsumerJar }
 def stageLocalFiles = { files ->
     stageCommonFiles(files)
     // Put world_nether in its own group so world changes swap inventories.
@@ -306,7 +316,8 @@ plugwright {
             spec.port.set(e2eLocalPort)
             spec.rconPort.set(e2eLocalRconPort)
             spec.jvmArgs.set([e2eHeap, "-Dashinv.service.url=http://127.0.0.1:${e2eServicePort}".toString()])
-            spec.writeFiles { files -> stageLocalFiles(files) }
+            spec.writeFiles { files -> stageLocalFiles(files); stageApiFiles(files) }
+            spec.downloadPlugins { dl -> dl.url(placeholderApiUrl) }
             spec.installKitHelper.set(true)
             // Room for the load run's bots (e2eLoad).
             spec.maxPlayers.set(40)
@@ -409,7 +420,8 @@ plugwright {
             spec.port.set(e2eFoliaPort)
             spec.rconPort.set(e2eFoliaRconPort)
             spec.jvmArgs.set(e2eJvmArgs)
-            spec.writeFiles { files -> stageLocalFiles(files) }
+            spec.writeFiles { files -> stageLocalFiles(files); stageApiFiles(files) }
+            spec.downloadPlugins { dl -> dl.url(placeholderApiUrl) }
             spec.installKitHelper.set(true)
             spec.maxPlayers.set(40)
         }
@@ -424,7 +436,8 @@ plugwright {
             spec.rconPort.set(e2eSpigotRconPort)
             spec.jvmArgs.set(e2eJvmArgs)
             spec.cleanExcludePatterns.addAll(['.server-software', '.server-build', 'bundler'])
-            spec.writeFiles { files -> stageLocalFiles(files) }
+            spec.writeFiles { files -> stageLocalFiles(files); stageApiFiles(files) }
+            spec.downloadPlugins { dl -> dl.url(placeholderApiUrl) }
             spec.installKitHelper.set(true)
             spec.maxPlayers.set(40)
         }
@@ -623,6 +636,21 @@ plugwright.matrices { m ->
         matrix.environments.add('local')
         matrix.testFiles.set('sweep-admin')
     }
+}
+// ./gradlew e2ePlatforms: the public API's spec and the SMOKE specs on Paper, Folia and Spigot 26.3 at
+// the same time, each on its own ports (-Pe2eSpecs=<files> for others).
+plugwright.matrices { m ->
+    m.register('platforms') { matrix ->
+        matrix.environments.addAll('local', 'folia', 'spigot')
+        matrix.testFiles.set((findProperty('e2eSpecs') ?: 'api,lifecycle,separation,persistence').toString())
+        matrix.parallel.set(true)
+        matrix.maxParallel.set(3)
+    }
+}
+tasks.register('e2ePlatforms') {
+    group = 'verification'
+    description = 'The public API and the SMOKE specs on Paper, Folia and Spigot, side by side'
+    dependsOn 'plugwrightMatrixPlatforms'
 }
 tasks.register('e2eFuzzAdmin') {
     group = 'verification'

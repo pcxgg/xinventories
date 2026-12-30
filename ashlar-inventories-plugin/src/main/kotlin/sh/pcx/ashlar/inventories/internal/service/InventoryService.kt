@@ -1021,6 +1021,62 @@ class InventoryService(
         switchGuard.withLock(player.uniqueId) { switchLocked(player, fromGroup, toGroup, reason) }
     }
 
+    /** What [switchTo] did. In every case but SWITCHED the player keeps exactly what they carry. */
+    enum class SwitchOutcome {
+        SWITCHED,
+
+        /** They hold that group's inventory already. */
+        ALREADY_THERE,
+        OFFLINE,
+
+        /** They have a bypass: what they carry is no group's inventory. */
+        BYPASSED,
+
+        /** Which group's inventory they carry is not known (still joining, or it was not loaded). */
+        NOT_HELD,
+
+        /** They hold another group's inventory than the caller expected. */
+        OTHER_GROUP,
+        STORAGE_UNAVAILABLE,
+
+        /** A listener or a restriction refused it, the target could not be read or the old one not stored. */
+        REFUSED
+    }
+
+    /**
+     * Switches [player] from the group whose inventory they hold, whichever that is when their turn
+     * comes, to [toGroup]: for the API, temporary groups and staff. The caller cannot name the
+     * source, so nothing is ever stored under a group the items do not belong to; [expectedFrom]
+     * makes the switch happen only while they still hold that group.
+     */
+    suspend fun switchTo(
+        player: Player,
+        toGroup: Group,
+        reason: InventorySwitchEvent.SwitchReason,
+        expectedFrom: String? = null
+    ): SwitchOutcome = onPlayer(player) {
+        switchGuard.withLock(player.uniqueId) {
+            val held = playerGroups[player.uniqueId]
+            when {
+                !player.isOnline -> SwitchOutcome.OFFLINE
+                hasBypass(player) -> SwitchOutcome.BYPASSED
+                notLoadedOnJoin.containsKey(player.uniqueId) || held == null -> SwitchOutcome.NOT_HELD
+                expectedFrom != null && held != expectedFrom -> SwitchOutcome.OTHER_GROUP
+                held == toGroup.name -> SwitchOutcome.ALREADY_THERE
+                !storageService.isAvailable -> SwitchOutcome.STORAGE_UNAVAILABLE
+                else -> {
+                    // A group removed from groups.yml meanwhile still names the record they hold.
+                    val from = groupService.getGroup(held) ?: Group(name = held)
+                    when {
+                        switchLocked(player, from.toApiModel(), toGroup.toApiModel(), reason) -> SwitchOutcome.SWITCHED
+                        !storageService.isAvailable -> SwitchOutcome.STORAGE_UNAVAILABLE
+                        else -> SwitchOutcome.REFUSED
+                    }
+                }
+            }
+        }
+    }
+
     private suspend fun switchLocked(
         player: Player,
         fromGroup: InventoryGroup,

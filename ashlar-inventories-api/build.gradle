@@ -1,6 +1,6 @@
 // The public API other plugins compile against (sh.pcx.ashlar:ashlar-inventories-api): Java only, no
-// Kotlin, Mortar or Adventure type in a signature. Empty until the API slice fills it; that slice
-// also makes the plugin module depend on it and names the package in the plugin's mortar { apiPackage }.
+// Kotlin, Mortar or Adventure type in a signature (ApiShapeTest in the plugin checks the compiled
+// classes). The plugin's jar carries these classes at its top level, under their own names.
 plugins {
     id 'java-library'
     id 'maven-publish'
@@ -8,15 +8,36 @@ plugins {
 
 repositories {
     gradle.ext.pcxRepositories(delegate, false)
+    maven {
+        url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/'
+        content { includeGroup 'org.spigotmc' }
+    }
 }
 
 java {
     withSourcesJar()
+    withJavadocJar()
+}
+
+dependencies {
+    // The oldest server supported, pinned: nothing newer may reach a signature.
+    compileOnly 'org.spigotmc:spigot-api:1.20.6-R0.1-20240613.150924-57'
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.release = 21
     options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xlint:all', '-Xlint:-classfile', '-Werror']
+}
+tasks.named('javadoc') {
+    options.encoding = 'UTF-8'
+    // Everything public is documented: a missing comment is a warning, a broken reference an error.
+    options.addBooleanOption('Xdoclint:all,-missing', true)
+}
+// The same sources give the same files.
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
 }
 
 publishing {

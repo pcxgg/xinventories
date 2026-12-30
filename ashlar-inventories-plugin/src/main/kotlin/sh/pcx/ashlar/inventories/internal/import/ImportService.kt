@@ -5,6 +5,8 @@ import sh.pcx.ashlar.inventories.internal.model.*
 import sh.pcx.ashlar.inventories.internal.service.EconomyService
 import sh.pcx.ashlar.inventories.internal.service.GroupService
 import sh.pcx.ashlar.inventories.internal.service.StorageService
+import sh.pcx.ashlar.inventories.internal.service.StoredRecords
+import sh.pcx.ashlar.inventories.internal.service.keepingRestOf
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -12,7 +14,6 @@ import kotlinx.coroutines.withContext
 import org.bukkit.GameMode
 import org.bukkit.configuration.file.YamlConfiguration
 import java.io.File
-import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -29,6 +30,11 @@ class ImportService(
     /** Whether a player is online now, for `importOfflinePlayers: false`. */
     private val isOnline: (UUID) -> Boolean = { org.bukkit.Bukkit.getPlayer(it) != null }
 ) {
+
+    private val records = StoredRecords(plugin)
+
+    /** SURVIVAL first: a target that keeps one inventory for every gamemode gets that one. */
+    private val gameModes = listOf(GameMode.SURVIVAL, GameMode.CREATIVE, GameMode.ADVENTURE, GameMode.SPECTATOR)
 
     // Available import sources
     private val sources = ConcurrentHashMap<String, ImportSource>()
@@ -250,7 +256,7 @@ class ImportService(
         groupsProcessed = groups.size
 
         val result = ImportResult(
-            success = errors.isEmpty() || playersImported > 0,
+            success = errors.isEmpty(),
             playersImported = playersImported,
             playersSkipped = playersSkipped,
             playersFailed = playersFailed,
@@ -291,16 +297,11 @@ class ImportService(
     ): ImportPlayerResult {
         var anyImported = false
         var anyFailed = false
+        // Records written for this player in this run. Two source groups, or two gamemodes of one,
+        // can lead to the same record: the first keeps it, or the later would replace its items.
+        val written = mutableMapOf<Pair<String, GameMode?>, String>()
 
-        // Import data for each group mapping
         mapping.groupMappings.forEach { (sourceGroup, targetGroup) ->
-            // Import for each game mode if the source supports it
-            val gameModes = if (mapping.options.useApiWhenAvailable && source.hasApiAccess) {
-                GameMode.entries
-            } else {
-                listOf(GameMode.SURVIVAL, GameMode.CREATIVE, GameMode.ADVENTURE, GameMode.SPECTATOR)
-            }
-
             gameModes.forEach gameModeLoop@{ gameMode ->
                 // Check if target data already exists
                 if (!mapping.options.overwriteExisting) {
@@ -315,6 +316,15 @@ class ImportService(
                     return@gameModeLoop
                 }
 
+                val record = targetGroup to storageService.storageGameMode(targetGroup, gameMode)
+                written[record]?.let { first ->
+                    warnings.add(
+                        "${importedData.playerName}'s '$sourceGroup' (${gameMode.name}) was not imported: '$targetGroup' keeps one " +
+                            "inventory there, and it already has theirs of $first"
+                    )
+                    return@gameModeLoop
+                }
+
                 // Convert to PlayerData
                 val playerData = importedData.toPlayerData(targetGroup)
                 playerData.gameMode = gameMode
@@ -322,8 +332,19 @@ class ImportService(
                 // Save the data (unless dry run)
                 if (!mapping.options.dryRun) {
                     try {
-                        storageService.savePlayerData(playerData)
+                        records.change(uuid, targetGroup) {
+                            // Asked again in the player's turn: they may have joined and left meanwhile.
+                            check(mapping.options.overwriteExisting || !storageService.hasPlayerData(uuid, targetGroup, gameMode)) {
+                                "they have a '$targetGroup' inventory by now"
+                            }
+                            // An existing record that cannot be read throws: it is not replaced.
+                            val replaced = storageService.loadPlayerDataForUpdate(uuid, targetGroup, gameMode)
+                            playerData.keepingRestOf(replaced)
+                            records.announce(uuid, targetGroup, "Import from ${source.name}", playerData) { replaced }
+                            check(storageService.savePlayerData(playerData)) { "storage did not take the record" }
+                        }
                         plugin.serviceManager.antiDupeService.forgetGroupItemCount(uuid, targetGroup)
+                        written[record] = "'$sourceGroup' (${gameMode.name})"
 
                         // Import balance if configured
                         if (mapping.options.importBalances && importedData.balance != null) {
@@ -331,9 +352,11 @@ class ImportService(
                         }
 
                         anyImported = true
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         errors.add(ImportError(
-                            message = "Failed to save data for player $uuid in $targetGroup: ${e.message}",
+                            message = "Did not import ${importedData.playerName} into $targetGroup: ${e.message}",
                             playerUuid = uuid,
                             group = targetGroup,
                             exception = e
@@ -341,6 +364,7 @@ class ImportService(
                         anyFailed = true
                     }
                 } else {
+                    written[record] = "'$sourceGroup' (${gameMode.name})"
                     anyImported = true
                 }
             }
@@ -438,53 +462,6 @@ class ImportService(
      * Gets the last import result.
      */
     fun getLastImportResult(): ImportResult? = lastImportResult
-
-    /**
-     * Generates an import report.
-     */
-    fun generateReport(result: ImportResult): String = buildString {
-        appendLine("═".repeat(50))
-        appendLine("           Ashlar Inventories Import Report")
-        appendLine("═".repeat(50))
-        appendLine()
-        appendLine("Source: ${result.details["source"] ?: "Unknown"}")
-        appendLine("API Access: ${result.details["apiAccess"] ?: "N/A"}")
-        appendLine("Dry Run: ${if (result.isDryRun) "Yes" else "No"}")
-        appendLine()
-        appendLine("─".repeat(50))
-        appendLine("Results:")
-        appendLine("─".repeat(50))
-        appendLine("  Players imported:  ${result.playersImported}")
-        appendLine("  Players skipped:   ${result.playersSkipped}")
-        appendLine("  Players failed:    ${result.playersFailed}")
-        appendLine("  Groups processed:  ${result.groupsProcessed}")
-        appendLine("  Duration:          ${result.durationMs}ms")
-        appendLine()
-
-        if (result.errors.isNotEmpty()) {
-            appendLine("─".repeat(50))
-            appendLine("Errors (${result.errors.size}):")
-            appendLine("─".repeat(50))
-            result.errors.forEach { error ->
-                appendLine("  - $error")
-            }
-            appendLine()
-        }
-
-        if (result.warnings.isNotEmpty()) {
-            appendLine("─".repeat(50))
-            appendLine("Warnings (${result.warnings.size}):")
-            appendLine("─".repeat(50))
-            result.warnings.forEach { warning ->
-                appendLine("  - $warning")
-            }
-            appendLine()
-        }
-
-        appendLine("═".repeat(50))
-        appendLine("Status: ${if (result.success) "SUCCESS" else "FAILED"}")
-        appendLine("═".repeat(50))
-    }
 
     private fun estimateDataSize(playerCount: Int, groupCount: Int): Long {
         // Rough estimate: ~10KB per player per group

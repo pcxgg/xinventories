@@ -55,7 +55,7 @@ private data class ConditionCacheKey(
 class ConditionEvaluator(private val plugin: PluginContext) {
 
     // PlaceholderAPI integration
-    val placeholderIntegration = PlaceholderAPIIntegration(plugin)
+    val placeholderIntegration = PlaceholderAPIIntegration()
 
     // Cache for parsed cron expressions
     private val cronCache = ConcurrentHashMap<String, CronExpression?>()

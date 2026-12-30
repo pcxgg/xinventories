@@ -67,11 +67,6 @@ repositories {
         url = 'https://ci.mg-dev.eu/plugin/repository/everything'
         content { includeGroupByRegex 'com\\.bergerkiller.*' }
     }
-    // WorldGuard and WorldEdit (region groups; compile only)
-    maven {
-        url = 'https://maven.enginehub.org/repo/'
-        content { includeGroupByRegex 'com\\.sk89q.*' }
-    }
 }
 
 mortar {
@@ -82,6 +77,8 @@ mortar {
     name = 'Ashlar-Inventories'
     body = 'sh.pcx.ashlar.inventories.AshlarInventoriesBody'
     apiVersion = '1.20'
+    // The Java API for other plugins: at the jar's top level under its own name, loaded by the server.
+    apiPackage = 'sh.pcx.ashlar.inventories.api'
     description = 'Advanced per-world inventory management'
     authors = ['Supatuck']
     website = 'https://github.com/pcxgg/xinventories'
@@ -151,7 +148,12 @@ dependencies {
     implementation 'sh.pcx.mortar:mortar-bukkit'
     implementation 'sh.pcx.mortar:mortar-kotlin'
     implementation 'sh.pcx.mortar:mortar-storage'
+    // PlaceholderAPI both ways and WorldGuard's regions.
+    implementation 'sh.pcx.mortar:mortar-integrations'
     ksp 'sh.pcx.mortar:mortar-processor'
+
+    // The public API (Java); its classes go to the jar's top level (apiPackage above).
+    implementation project(':ashlar-inventories-api')
 
     // ---- the plugin's libraries: downloaded once and checked (slim jar), or inside (bundled) --------
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:${coroutinesVersion}"
@@ -185,15 +187,7 @@ dependencies {
 
     // ---- soft dependencies ---------------------------------------------------------------------
     compileOnly('com.github.MilkBowl:VaultAPI:1.7.1') { exclude group: 'org.bukkit', module: 'bukkit' }
-    compileOnly('me.clip:placeholderapi:2.12.3') { transitive = false }
     compileOnly 'net.luckperms:api:5.5'
-    // WorldGuard for region groups (groups.yml `regions`): 7.0.9 is the oldest for 1.20.5 and the
-    // region query API used is unchanged up to the current 7.0.x. No transitive dependencies: they
-    // would bring a second Bukkit API onto the compile classpath.
-    compileOnly('com.sk89q.worldguard:worldguard-core:7.0.9') { transitive = false }
-    compileOnly('com.sk89q.worldguard:worldguard-bukkit:7.0.9') { transitive = false }
-    compileOnly('com.sk89q.worldedit:worldedit-core:7.2.15') { transitive = false }
-    compileOnly('com.sk89q.worldedit:worldedit-bukkit:7.2.15') { transitive = false }
     // PerWorldInventory-kt (archived, its API works), MyWorlds and BKCommonLib: for the importers.
     compileOnly files(pwiClasses)
     pwi('com.github.ebonjaeger:perworldinventory-kt:2.3.2') { transitive = false }

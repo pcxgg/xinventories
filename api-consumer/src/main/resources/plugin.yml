@@ -1,0 +1,14 @@
+name: ApiConsumer
+version: '1'
+main: sh.pcx.apiconsumer.ApiConsumer
+api-version: '1.20'
+folia-supported: true
+depend: [Ashlar-Inventories]
+softdepend: [PlaceholderAPI]
+commands:
+  apiconsumer:
+    description: Calls the API of Ashlar Inventories
+    permission: apiconsumer.use
+permissions:
+  apiconsumer.use:
+    default: op

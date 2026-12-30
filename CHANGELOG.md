@@ -13,9 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **config.yml layout 5** - One connection pool, `ssl` for `use-ssl`, and settings that did nothing are gone. Every earlier layout is migrated with the owner's values and comments; the old file stays as a `.bak`.
 - **Messages in `lang/`** - Texts an owner changed in `messages.yml` and `messages_<code>.yml` are taken over into `lang/<code>.yml`; everything else follows the plugin's own wording from now on.
 - **`/ashinv help`** - Help lists the subcommands the reader may run, by page. `/ashinv mortar` has the pages about the plugin itself.
+- **A new API for other plugins** - `ashlar-inventories-api` is a Java module of its own: no Kotlin types, failures as failed futures, `Optional` for what may be absent, and the caller's name in the audit log. "Nothing stored" and "could not be read" are different answers. The 1.x API is gone; [MIGRATING-API.md](MIGRATING-API.md) lists every call.
+- **Placeholders from and to other plugins** - Values are plain text: colour codes in them are taken out, and one plugin's text cannot be read as another placeholder.
 - **A config.yml that cannot be read and has no last-good copy** - The plugin stays enabled without running, and its command says why, instead of disabling itself.
 
 ### Fixed
+- **Imports, merges and bulk operations could write over the inventory a player was using** - The stored inventory of a group an online player carries is refused now, and counted as failed; every other one is changed in the player's turn, so no join or world change comes between. A change storage did not take is reported as failed instead of done.
+- **Imports lost items or balances** - Two source groups, or survival and creative, leading to the same inventory overwrote each other: the first survival one is kept and the others are named. A balance and last location stored with the replaced inventory stay. `/ashinv importjson <player>` writes to the player named, not to the one in the file, and a file with an item that cannot be read is refused.
+- **Temporary groups after a refused switch** - The assignment stayed although the player was not switched, and its end could store one group's items as another's. A refused switch takes the assignment back, and the end switches back only a player who still carries the temporary group's inventory.
 - **Saving to a database on Spigot 26.3** - Failed because that server's SnakeYAML no longer has the Base64 class the item text used. The text is written with Java's own Base64 now and is the same, letter by letter.
 
 ## [1.3.1] - Unreleased

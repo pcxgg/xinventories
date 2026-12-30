@@ -1,8 +1,10 @@
 package sh.pcx.ashlar.inventories.unit.import
 
+import org.mockbukkit.mockbukkit.MockBukkit
 import sh.pcx.ashlar.inventories.internal.service.StorageService
 import sh.pcx.ashlar.inventories.internal.storage.StorageUnavailableException
 import org.junit.jupiter.api.assertThrows
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -10,10 +12,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
+import sh.pcx.ashlar.inventories.testsupport.runsOfflineWrites
 import sh.pcx.ashlar.inventories.internal.import.ImportService
 import sh.pcx.ashlar.inventories.internal.model.ImportGroup
 import sh.pcx.ashlar.inventories.internal.model.ImportMapping
@@ -33,8 +37,12 @@ class ImportOfflinePlayersTest {
     private lateinit var source: ImportSource
     private lateinit var service: ImportService
 
+    @AfterEach
+    fun tearDown() = MockBukkit.unmock()
+
     @BeforeEach
     fun setUp() {
+        MockBukkit.mock()
         Logging.init(Logger.getLogger("ImportOfflinePlayersTest"), false)
         source = mockk(relaxed = true) {
             every { id } returns "fake"
@@ -45,9 +53,12 @@ class ImportOfflinePlayersTest {
             every { getPlayers() } returns listOf(online, offline)
             every { getPlayerData(any(), any(), any()) } returns mockk<ImportedPlayerData>(relaxed = true)
         }
+        val plugin = mockk<MockedPlugin>(relaxed = true)
+        plugin.serviceManager.inventoryService.runsOfflineWrites()
+        val storage = mockk<StorageService>(relaxed = true) { coEvery { savePlayerData(any(), any()) } returns true }
         service = ImportService(
-            mockk<MockedPlugin>(relaxed = true), CoroutineScope(Dispatchers.Unconfined),
-            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true)
+            plugin, CoroutineScope(Dispatchers.Unconfined),
+            storage, mockk(relaxed = true), mockk(relaxed = true)
         ) { it == online }
         service.registerSource(source)
     }

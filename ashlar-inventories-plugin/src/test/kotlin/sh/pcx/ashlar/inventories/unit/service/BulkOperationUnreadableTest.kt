@@ -18,6 +18,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
 import sh.pcx.ashlar.inventories.testsupport.MockedPlugin
+import sh.pcx.ashlar.inventories.testsupport.runsOfflineWrites
 import sh.pcx.ashlar.inventories.internal.model.InventoryTemplate
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.service.BulkOperationService
@@ -56,6 +57,7 @@ class BulkOperationUnreadableTest {
                 InventoryTemplate("kit", inventory = PlayerData(UUID.randomUUID(), "kit", "survival", GameMode.SURVIVAL))
             every { serviceManager.auditService } returns null
         }
+        plugin.serviceManager.inventoryService.runsOfflineWrites()
     }
 
     @AfterEach

@@ -115,6 +115,9 @@ class MessageService(private val plugin: PluginContext) : LabelSource<String> {
         }
     }
 
+    /** An empty chat line, between parts of a longer answer. */
+    fun blank(sender: CommandSender) = sender.sendMessage(Component.empty())
+
     /**
      * Sends a custom component message.
      */

@@ -6,9 +6,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import sh.pcx.ashlar.inventories.PluginContext
 import sh.pcx.ashlar.inventories.internal.util.BackgroundRefreshCache
-import me.clip.placeholderapi.expansion.PlaceholderExpansion
+import sh.pcx.mortar.integrations.placeholders.Expansions
 import org.bukkit.OfflinePlayer
-import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -39,12 +38,15 @@ import java.time.format.DateTimeFormatter
  * thread, so those are read in the background and the last value is shown (refreshed at most
  * every [COUNT_MAX_AGE_MILLIS]; "0" until the first read is done). While storage cannot be
  * reached they show the `placeholder-unavailable` message, not a count.
+ *
+ * Registered through Mortar under `ashinv` and, until 3.0, under `xinventories`. Mortar breaks `%`,
+ * colour codes and tags in a value with an invisible character, so another plugin cannot be made to
+ * read a player's text (a lock reason) as formatting or as another placeholder.
  */
 class PlaceholderAPIHook(
     private val plugin: PluginContext,
-    private val id: String = IDENTIFIER,
     refreshScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-) : PlaceholderExpansion() {
+) {
 
     companion object {
         private val TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
@@ -56,6 +58,13 @@ class PlaceholderAPIHook(
         const val OLD_IDENTIFIER = "xinventories"
 
         const val COUNT_MAX_AGE_MILLIS = 30_000L
+
+        /** Every placeholder, without its identifier. */
+        val KEYS = listOf(
+            "group", "group_display", "groups_count", "bypass", "locked", "lock_reason", "item_count", "empty_slots",
+            "armor_count", "version_count", "death_count", "balance", "last_save", "storage_type", "cache_size", "cache_max",
+            "cache_hit_rate", "version"
+        )
     }
 
     private val scope = refreshScope
@@ -68,21 +77,27 @@ class PlaceholderAPIHook(
         plugin.serviceManager.deathRecoveryService.getDeathRecordCount(uuid)
     }
 
-    /** Stops the background reads; called when the expansion is unregistered. */
-    fun shutdown() = scope.cancel()
+    private var registered = emptyList<Expansions.Registered>()
 
-    override fun getIdentifier(): String = id
+    /** Registers both identifiers; false when PlaceholderAPI took neither. */
+    fun register(): Boolean {
+        registered = listOf(IDENTIFIER, OLD_IDENTIFIER).map { id ->
+            Expansions.register(plugin.plugin, id) { values ->
+                KEYS.forEach { key -> values.value(key) { player: OfflinePlayer? -> onRequest(player, key) } }
+            }
+        }.filter { it.registered() }
+        return registered.isNotEmpty()
+    }
 
-    override fun getAuthor(): String = plugin.plugin.description.authors.joinToString(", ")
+    /** Takes the placeholders back and stops the background reads. */
+    fun shutdown() {
+        registered.forEach { it.unregister() }
+        registered = emptyList()
+        scope.cancel()
+    }
 
-    @Suppress("DEPRECATION")
-    override fun getVersion(): String = plugin.plugin.description.version
-
-    override fun persist(): Boolean = true
-
-    override fun canRegister(): Boolean = true
-
-    override fun onRequest(player: OfflinePlayer?, params: String): String? {
+    /** The value of the placeholder [params] (one of [KEYS]) for [player]; null for an unknown one. */
+    fun onRequest(player: OfflinePlayer?, params: String): String? {
         val online = player?.player
 
         return when (params.lowercase()) {

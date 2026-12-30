@@ -978,6 +978,21 @@ interface Lang {
     @Msg(value = "the player has no temporary group", prefixed = false)
     fun failureTempgroupNone(): Message
 
+    @Msg(value = "the player's inventory is not loaded yet; try again in a moment", prefixed = false)
+    fun failureTempgroupNotHeld(): Message
+
+    @Msg(value = "the player could not be switched to '<group>'; nothing was changed", prefixed = false)
+    fun failureTempgroupSwitch(group: String): Message
+
+    @Msg(value = "the inventory of <player> in '<group>' is in use: they are online with it, or on another server", prefixed = false)
+    fun failureRecordInUse(player: String, group: String): Message
+
+    @Msg(value = "another plugin refused the change (<reason>)", prefixed = false)
+    fun failureRecordRefused(reason: String): Message
+
+    @Msg(value = "an item in the file cannot be read on this server (<item>)", prefixed = false)
+    fun failureExportItem(item: String): Message
+
     @Msg(value = "the backup before the cleanup failed: <error>", prefixed = false)
     fun failureExpirationBackup(error: String): Message
 
@@ -4744,6 +4759,12 @@ interface Lang {
     @Msg(value = "Failed to generate preview", prefixed = false)
     fun importPreviewFailed(): Message
 
+    @Msg(value = "Import preview from <source>\nPlayers to import: <import>\nPlayers to skip: <skip>\nTotal players in source: <total>\n\nGroup mapping:", prefixed = false)
+    fun importPreviewSummary(source: String, import: String, skip: String, total: String): Message
+
+    @Msg(value = "  <source> -> <target>", prefixed = false)
+    fun importPreviewMapping(source: String, target: String): Message
+
     @Msg(value = "\nTo import, run: /ashinv import <source> --confirm\nTo edit mappings: /ashinv import mapping <source>", prefixed = false)
     fun importPreviewNext(source: String): Message
 
@@ -4800,6 +4821,17 @@ interface Lang {
 
     @Msg(value = "No import has been run yet.", prefixed = false)
     fun importReportNone(): Message
+
+    @Msg(value = "Import report\nSource: <source>\nResult: <result>\nPlayers imported: <imported>\nPlayers skipped: <skipped>\nPlayers failed: <failed>\nGroups processed: <groups>\nDuration: <duration>ms", prefixed = false)
+    fun importReportSummary(
+        source: String, result: String, imported: String, skipped: String, failed: String, groups: String, duration: String
+    ): Message
+
+    @Msg(value = "complete", prefixed = false)
+    fun importReportSuccess(): Message
+
+    @Msg(value = "not complete, see the errors", prefixed = false)
+    fun importReportIncomplete(): Message
 
     // ---- template ------------------------------------------------------------------------
 

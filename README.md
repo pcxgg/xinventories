@@ -740,63 +740,48 @@ The placeholders start with `ashinv`; `%xinventories_...%`, their name until 1.3
 
 ## Developer API
 
-### Getting the API
+A plain Java API for other plugins. Coming from xInventories 1.x: [MIGRATING-API.md](MIGRATING-API.md).
 
-```kotlin
-// Kotlin
-val api = XInventoriesProvider.get()
-
-// Java
-XInventoriesAPI api = XInventoriesProvider.get();
+```groovy
+repositories { maven { url = 'https://repo.pcx.sh/releases' } }
+dependencies { compileOnly 'sh.pcx.ashlar:ashlar-inventories-api:2.0.0' }
 ```
-
-### Example: Get Player's Current Group
-
-```kotlin
-val group = api.getGroupForWorld(player.world)
-println("Player is in group: ${group.name}")
-```
-
-### Example: Save/Load Inventory
-
-```kotlin
-// Save current inventory
-api.savePlayerData(player).thenAccept { result ->
-    result.onSuccess { println("Saved!") }
-    result.onFailure { println("Failed: ${it.message}") }
-}
-
-// Load from specific group
-api.loadPlayerData(player, "creative").thenAccept { result ->
-    result.onSuccess { println("Loaded!") }
-}
-```
-
-### Example: Subscribe to Events
-
-```kotlin
-val subscription = api.onInventorySwitch { context ->
-    println("${context.player.name} switched from ${context.fromGroup} to ${context.toGroup}")
-}
-
-// Later, unsubscribe
-subscription.unsubscribe()
-```
-
-### Dependency
-
-```kotlin
-// build.gradle.kts
-compileOnly(files("libs/xInventories-1.3.0.jar"))
-```
-
-Make sure to add `Ashlar Inventories` as a dependency or soft-dependency in your `plugin.yml`:
 
 ```yaml
-depend: [Ashlar Inventories]
-# or
-softdepend: [Ashlar Inventories]
+# plugin.yml
+depend: [Ashlar-Inventories]   # or softdepend
 ```
+
+```java
+AshlarInventoriesApi api = AshlarInventoriesApi.get();
+
+// Whose inventory they carry, from memory, on any thread. Held: do not touch their items now.
+Optional<InventoryGroup> group = api.currentGroup(player.getUniqueId());
+boolean held = api.isHeld(player.getUniqueId());
+
+// Put them into another group: stores what they carry first. The future completes off the server threads.
+api.switchInventory(this, player.getUniqueId(), "minigames").thenAccept(result -> {
+    if (!result.holdsGroup()) {
+        getLogger().info("Not switched: " + result.status());
+    }
+});
+
+// A stored inventory. Empty: there is none. A failure: it could not be read, which is not the same.
+api.snapshot(uuid, "survival").thenAccept(stored -> stored.ifPresent(s -> count(s.items())));
+```
+
+```java
+@EventHandler
+public void on(InventorySwitchEvent event) {
+    if (inFight(event.getPlayer())) {
+        event.setCancelled(true);
+        event.setCancelReason("in a fight");
+    }
+}
+```
+
+The events are in `sh.pcx.ashlar.inventories.api.event`. Each method's documentation starts with the
+threads it may be called on. `api-consumer/` is a small plugin that uses all of it.
 
 ## Screenshots
 

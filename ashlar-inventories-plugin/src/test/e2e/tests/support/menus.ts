@@ -214,6 +214,8 @@ async function recordDeath(ctx: { player: PlayerWrapper; server: ServerWrapper }
 const LIST_MENUS = /^(Online Players|All Players|Player Lookup|Audit Log.*|Backup Manager|Template Manager|Lock Manager|Group Browser|Inventory Groups)$/;
 /** The search menus: their results depend on what other tests stored. */
 const SEARCH_MENUS = /^Select (Search Scope|Group)$/;
+/** What a search that found nothing says when it is done. */
+const SEARCH_ANSWER = 'No results found.';
 /** Of the list menus, the ones whose whole list area (slots 9-44) depends on what ran before. */
 const LIST_AREA = /^(Audit Log.*|Backup Manager|Template Manager|Lock Manager)$/;
 
@@ -241,7 +243,7 @@ export function stableMenuMap<T>(map: T, names: string[]): T {
                 const words = JSON.stringify(slot);
                 const filler = slot.slot < 45 && /stained_glass_pane/.test((slot as { type?: string }).type ?? '');
                 // Whether there is a next page, too.
-                const next = menu.title === 'All Players' && slot.slot === 50;
+                const next = /^(All Players|Audit Log.*)$/.test(menu.title) && slot.slot === 50;
                 return !filler && !next && !/\bpw_[0-9a-f]{4}\b/.test(words) && !(LIST_AREA.test(menu.title) && slot.slot >= 9 && slot.slot <= 44);
             });
         }
@@ -253,6 +255,14 @@ export function stableMenuMap<T>(map: T, names: string[]): T {
                 const outcome = (slot as { leadsTo?: { messages?: string[] } }).leadsTo;
                 if (outcome?.messages) delete outcome.messages;
             }
+        }
+        // On Folia the answer takes up to six seconds, and arrives when the crawler is in the next
+        // menu: that one line is no answer to a click there. Any other line still counts.
+        for (const slot of menu.slots) {
+            const outcome = (slot as { leadsTo?: { messages?: string[] } }).leadsTo;
+            if (!outcome?.messages?.includes(SEARCH_ANSWER)) continue;
+            outcome.messages = outcome.messages.filter(line => line !== SEARCH_ANSWER);
+            if (outcome.messages.length === 0) delete outcome.messages;
         }
     }
     const normalise = (value: unknown): unknown => {

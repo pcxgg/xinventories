@@ -70,7 +70,7 @@ They moved to `sh.pcx.ashlar.inventories.api.event` and are ordinary Bukkit even
 | `InventorySaveEvent`, `onInventorySave` | `InventorySaveEvent`; a switch, which stores too, fires `InventorySwitchEvent` instead |
 | `InventoryLoadEvent`, `onInventoryLoad` | `InventoryLoadEvent`: can be cancelled; the snapshot can be read, not replaced |
 | `InventoryLockEvent`, `InventoryUnlockEvent`, `ItemRestrictionEvent`, `TemplateApplyEvent`, `DupeDetectionEvent`, `TemporaryGroup...Event` | The same names |
-| `PlayerDataModifyEvent` (synchronous, with a `Player`) | `PlayerDataModifyEvent`: asynchronous, names the player by id, since they are often offline. Fired before a bulk operation, merge or import changes a stored inventory |
+| `PlayerDataModifyEvent` (synchronous, with a `Player`) | `PlayerDataModifyEvent`: asynchronous, names the player by id, since they are often offline. Fired before a bulk operation, a merge, an import or the staff editor changes a stored inventory |
 
 `Subscription` is gone: register a `Listener`, which Bukkit takes away with your plugin.
 

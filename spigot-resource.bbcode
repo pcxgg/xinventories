@@ -19,7 +19,7 @@ It is built for servers with more than one kind of world: survival next to creat
 [*][B]Safe switches[/B] - players cannot drop or move items while a switch is in progress, and a failed load never wipes an inventory
 [*][B]Region groups[/B] - give a WorldGuard region, such as an arena, its own inventory
 [*][B]History and death recovery[/B] - roll a player back to an earlier inventory or restore what they died with
-[*][B]Staff tools[/B] - menus to view and edit any player's inventory in any group, templates, item restrictions, locks
+[*][B]Staff tools[/B] - menus to view and edit any player's inventory in any group, templates, item restrictions with a vault, locks and an audit log
 [*][B]Storage that fits your server[/B] - YAML, SQLite, MySQL, MariaDB or PostgreSQL, with one command to move between them
 [*][B]Networks[/B] - carries inventories safely between servers that share a database
 [*][B]Keeps running when the database is down[/B] - the server starts and players play on: everyone keeps what they carry, nothing is switched or saved over, saves wait on disk, and once the database answers again everything is caught up on its own. /ashinv status shows what is going on
@@ -32,7 +32,8 @@ It is built for servers with more than one kind of world: survival next to creat
 [SIZE=5][B]Downloads[/B][/SIZE]
 The download on this page is the server plugin for Spigot, Paper and Folia.
 [LIST]
-[*][B]Ashlar-Inventories-<version>.jar[/B] - your Spigot, Paper or Folia server (this page)
+[*][B]Ashlar-Inventories-<version>-slim.jar[/B] - your Spigot, Paper or Folia server (this page); it downloads its libraries once
+[*][B]Ashlar-Inventories-<version>-bundled.jar[/B] - the same with everything inside, for servers without internet access: [URL='https://github.com/pcxgg/xinventories/releases']get it from GitHub Releases[/URL]
 [*][B]xInventories-Velocity-<version>.jar[/B] - optional, for networks that move players between servers: [URL='https://github.com/pcxgg/xinventories/releases']get it from GitHub Releases[/URL]
 [/LIST]
 
@@ -47,7 +48,7 @@ Tested by hand and by an automated end-to-end suite that boots real Paper, Folia
 
 [SIZE=5][B]Installation[/B][/SIZE]
 [LIST=1]
-[*]Put Ashlar-Inventories-<version>.jar in your server's plugins folder and start the server once
+[*]Put Ashlar-Inventories-<version>-slim.jar in your server's plugins folder and start the server once
 [*]Edit plugins/Ashlar-Inventories/groups.yml to say which worlds share an inventory
 [*]Run /ashinv reload
 [*]Coming from xInventories? Swap the jars: your data, settings and texts are taken over, and the old folder stays as a backup

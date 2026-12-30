@@ -30,7 +30,8 @@ handles every switch without losing or duplicating anything.
 - **History and death recovery.** Roll a player back to an earlier inventory or restore what they died
   with; players can be allowed to do the latter themselves.
 - **Staff tools.** Menus to view and edit any player's inventory in any group, templates, item
-  restrictions, locks, bulk operations and an audit log.
+  restrictions with a vault, locks, bulk operations and an audit log, with dialogs where something
+  has to be typed or confirmed.
 - **Storage that fits your server.** YAML, SQLite, MySQL, MariaDB or PostgreSQL, with one command to
   move between them.
 - **Keeps running when the database is down.** Players keep what they carry and nothing is
@@ -53,7 +54,8 @@ Every jar is attached to each [GitHub release](https://github.com/pcxgg/xinvento
 
 | Jar | Goes on | Needed when |
 |-----|---------|-------------|
-| `Ashlar-Inventories-<version>.jar` | Spigot, Paper or Folia server | Always |
+| `Ashlar-Inventories-<version>-slim.jar` | Spigot, Paper or Folia server | Always (or the next one). Downloads its libraries once |
+| `Ashlar-Inventories-<version>-bundled.jar` | Spigot, Paper or Folia server | The server has no internet access: everything is inside |
 | `xInventories-Velocity-<version>.jar` | Velocity proxy | You run a network and want server switches handed off in order |
 
 The SpigotMC page carries the server jar only; the Velocity jar is on GitHub.
@@ -81,10 +83,10 @@ Paper is recommended: Spigot has no click or hover actions in chat and lacks Pap
 
 ## Installation
 
-1. Download `Ashlar-Inventories-<version>.jar` (see [Downloads](#downloads)) and put it in your server's
+1. Download `Ashlar-Inventories-<version>-slim.jar` (see [Downloads](#downloads)) and put it in your server's
    `plugins/` folder.
-2. Start the server once. On first start Ashlar Inventories downloads the libraries the server does not
-   already provide from Maven Central and checks each against its SHA-256.
+2. Start the server once. The first start downloads the libraries into `plugins/.mortar/` and checks
+   each against its SHA-256; plugins built the same way share them.
 3. Edit `plugins/Ashlar-Inventories/groups.yml` to say which worlds share an inventory, and
    `plugins/Ashlar-Inventories/config.yml` for everything else.
 4. Run `/ashinv reload`.
@@ -135,6 +137,7 @@ All commands use `/ashinv` (aliases: `/xinventories`, `/xinv`, `/xi`)
 | `/ashinv vault [player\|claim]` | View/claim confiscated items | `ashlar.inventories.command.vault` (others: `.others`) |
 | `/ashinv conditions <group>` | View group conditions | `ashlar.inventories.command.group` |
 | `/ashinv whoami` | Show current group and match reason | `ashlar.inventories.command` |
+| `/ashinv mine` | Menu of your own stored inventories and your last death | `ashlar.inventories.command.mine` |
 | `/ashinv mine view <group>` | Look at your own stored inventory in another group (read-only; `self-service.view`) | `ashlar.inventories.command.mine` |
 | `/ashinv mine death` | Get back what you lost at your last death (`self-service.death-restore`) | `ashlar.inventories.command.mine` and `.mine.death` |
 | `/ashinv return [group]` | Teleport back to your last location in a group (default: the group you were in before this one; needs `save-location`) | `ashlar.inventories.command.return` |
@@ -496,9 +499,8 @@ copied to `config.last-good.yml` and `groups.last-good.yml` each time they load.
 - Required for multi-server setups (BungeeCord/Velocity networks)
 - `type: mysql` uses the MySQL driver the server ships. `type: mariadb` uses the `mysql` settings
   with MariaDB's own driver; `type: postgresql` has a `postgresql` section of its own. The MariaDB
-  (4.0.0) and PostgreSQL (42.7.15) drivers are downloaded from Maven Central into
-  `plugins/Ashlar-Inventories/libraries/` the first time they are needed and checked against a SHA-256
-  checksum before use, so the server needs internet access once.
+  (4.0.0) and PostgreSQL (42.7.15) drivers are downloaded the first time they are needed and
+  checked against their SHA-256; the bundled jar has them inside.
 - `use-ssl` encrypts the connection. `ssl-verify` (on by default) also checks the database
   server's certificate against the authorities Java trusts and that it is for `host` (MySQL
   `sslMode=VERIFY_IDENTITY`, MariaDB and PostgreSQL `verify-full`). For a self-signed certificate,

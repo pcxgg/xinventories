@@ -10,7 +10,7 @@ import sh.pcx.ashlar.inventories.api.InventorySnapshot;
 
 /**
  * The stored inventory of a player is about to be changed while they do not carry it: an import, a merge, a
- * bulk operation. Always asynchronous, whether the player is online or not. Cancelled, the record stays as
+ * bulk operation, a staff member in the editor. Always asynchronous, whether the player is online or not. Cancelled, the record stays as
  * it is and the operation counts it as refused.
  */
 public class PlayerDataModifyEvent extends Event implements Cancellable {

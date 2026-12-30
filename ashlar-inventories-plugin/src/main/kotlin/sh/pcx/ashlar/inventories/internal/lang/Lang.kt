@@ -1019,7 +1019,7 @@ interface Lang {
     @Msg(value = "<gray>Inventories combined.", prefixed = false)
     fun mergeMsgCombined(): Message
 
-    @Msg(value = "<gray>Inventories combined. <count> item(s) did not fit and are dropped.", prefixed = false)
+    @Msg(value = "<gray>Inventories combined. <count> item(s) do not fit and stay in the source group only.", prefixed = false)
     fun mergeMsgCombinedOverflow(count: String): Message
 
     @Msg(value = "<gray>Kept the higher count of each item.", prefixed = false)
@@ -1049,7 +1049,7 @@ interface Lang {
     @Msg(value = "<green>Merge completed! <aqua><player></aqua>'s inventory merged from <aqua><source></aqua> to <aqua><target></aqua>.", prefixed = false)
     fun mergeConfirmed(player: String, source: String, target: String): Message
 
-    @Msg(value = "<yellow>Warning: <aqua><count></aqua> item(s) could not fit and were dropped.", prefixed = false)
+    @Msg(value = "<yellow>Warning: <aqua><count></aqua> item(s) did not fit and stay in the source group only.", prefixed = false)
     fun mergeOverflowWarning(count: String): Message
 
     @Msg(value = "<red>Merge failed: <error>", prefixed = false)
@@ -5024,9 +5024,6 @@ interface Lang {
     @Msg("<yellow>Your time in the temporary group <aqua><group></aqua> has ended.")
     fun tempgroupRemoved(group: String): Message
 
-    @Msg("<yellow>You are still in the temporary group <aqua><group></aqua> (<aqua><remaining></aqua> left).")
-    fun tempgroupActive(group: String, remaining: String): Message
-
     @Msg("<red>Invalid duration <aqua><input></aqua>. Use for example 30m, 2h or 1d.")
     fun tempgroupInvalidDuration(input: String): Message
 
@@ -5853,6 +5850,9 @@ interface Lang {
     @Msg(value = "<gold>Audit Log Statistics:\n<gray>  Total entries: <count>\n<gray>  Storage size: <size>\n<gray>  Retention: <days> days\n<gray>  Log views: <views>\n<gray>  Log saves: <saves>", prefixed = false)
     fun auditStats(count: String, size: String, days: String, views: String, saves: String): Message
 
+    @Msg(value = "<dark_gray>----------------------------------------", prefixed = false)
+    fun auditRule(): Message
+
     @Msg(value = "<gray>[<time>] <yellow><actor></yellow> <green><action></green> <aqua><target>", prefixed = false)
     fun auditEntry(time: String, actor: String, action: String, target: String): Message
 
@@ -6070,31 +6070,49 @@ interface Lang {
     @Msg(value = "<aqua><bold>  Ashlar Inventories </bold></aqua><white>Statistics", prefixed = false)
     fun statsHeader(): Message
 
-    @Msg(value = "<gold><bold>General", prefixed = false)
+    @Msg(value = "<dark_gray>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", prefixed = false)
+    fun statsRule(): Message
+
+    @Msg(value = "<dark_gray>━━━━━━━━━━━━━━━━━━━━━━━━━━", prefixed = false)
+    fun statsRuleShort(): Message
+
+    @Msg(value = "    <gray><label><dark_gray>: <white><value>", prefixed = false)
+    fun statsLine(label: String, value: String): Message
+
+    @Msg(value = "  <gray><label><dark_gray>: <white><value>", prefixed = false)
+    fun statsLineShort(label: String, value: String): Message
+
+    @Msg(value = "  <gray><label><dark_gray>: <green><value>", prefixed = false)
+    fun statsLineGood(label: String, value: String): Message
+
+    @Msg(value = "  <gray><label><dark_gray>: <red><value>", prefixed = false)
+    fun statsLineBad(label: String, value: String): Message
+
+    @Msg(value = "  <gold><bold>General", prefixed = false)
     fun statsHeadingGeneral(): Message
 
-    @Msg(value = "<gold><bold>Storage", prefixed = false)
+    @Msg(value = "  <gold><bold>Storage", prefixed = false)
     fun statsHeadingStorage(): Message
 
-    @Msg(value = "<gold><bold>Cache", prefixed = false)
+    @Msg(value = "  <gold><bold>Cache", prefixed = false)
     fun statsHeadingCache(): Message
 
-    @Msg(value = "<gold><bold>Performance", prefixed = false)
+    @Msg(value = "  <gold><bold>Performance", prefixed = false)
     fun statsHeadingPerformance(): Message
 
-    @Msg(value = "<gold><bold>Sync", prefixed = false)
+    @Msg(value = "  <gold><bold>Sync", prefixed = false)
     fun statsHeadingSync(): Message
 
-    @Msg(value = "<gold><bold>Audit", prefixed = false)
+    @Msg(value = "  <gold><bold>Audit", prefixed = false)
     fun statsHeadingAudit(): Message
 
-    @Msg(value = "<gray>Use /ashinv stats <cache|storage|performance> for details", prefixed = false)
+    @Msg(value = "  <gray>Use /ashinv stats <cache|storage|performance> for details", prefixed = false)
     fun statsDetailsHint(): Message
 
     @Msg(value = "<gold><bold>Cache Statistics", prefixed = false)
     fun statsHeadingCacheStatistics(): Message
 
-    @Msg(value = "<red>Cache is disabled", prefixed = false)
+    @Msg(value = "  <red>Cache is disabled", prefixed = false)
     fun statsHeadingCacheIsDisabled(): Message
 
     @Msg(value = "<gold><bold>Storage Statistics", prefixed = false)
@@ -6103,16 +6121,16 @@ interface Lang {
     @Msg(value = "<gold><bold>Performance Metrics", prefixed = false)
     fun statsHeadingPerformanceMetrics(): Message
 
-    @Msg(value = "<yellow>Save Operations", prefixed = false)
+    @Msg(value = "  <yellow>Save Operations", prefixed = false)
     fun statsHeadingSaveOperations(): Message
 
-    @Msg(value = "<yellow>Load Operations", prefixed = false)
+    @Msg(value = "  <yellow>Load Operations", prefixed = false)
     fun statsHeadingLoadOperations(): Message
 
-    @Msg(value = "<yellow>Errors", prefixed = false)
+    @Msg(value = "  <yellow>Errors", prefixed = false)
     fun statsHeadingErrors(): Message
 
-    @Msg(value = "<yellow>Throughput", prefixed = false)
+    @Msg(value = "  <yellow>Throughput", prefixed = false)
     fun statsHeadingThroughput(): Message
 
     @Msg(value = "Enabled", prefixed = false)

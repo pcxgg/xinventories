@@ -1,9 +1,6 @@
 package sh.pcx.ashlar.inventories.internal.command.subcommand
 
 import sh.pcx.ashlar.inventories.internal.util.PlayerLookup
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.event.HoverEvent
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import sh.pcx.ashlar.inventories.PluginContext
@@ -15,8 +12,8 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 import sh.pcx.ashlar.inventories.internal.service.MessageService
+import sh.pcx.ashlar.inventories.internal.service.MessageService.TextPart
 
 /**
  * Command for viewing and searching audit logs.
@@ -85,13 +82,13 @@ class AuditCommand : Subcommand {
         }
 
         messages.sendRaw(sender, "audit-player-header", "player" to playerName, "count" to entries.size.toString())
-        sender.sendMessage(Component.text("----------------------------------------", NamedTextColor.DARK_GRAY))
+        messages.sendRaw(sender, "audit-rule")
 
         for (entry in entries) {
-            sender.sendMessage(formatEntry(messages, sender, entry))
+            showEntry(messages, sender, entry)
         }
 
-        sender.sendMessage(Component.text("----------------------------------------", NamedTextColor.DARK_GRAY))
+        messages.sendRaw(sender, "audit-rule")
     }
 
     private suspend fun handleSearch(plugin: PluginContext, sender: CommandSender, args: Array<String>) {
@@ -123,13 +120,13 @@ class AuditCommand : Subcommand {
         }
 
         messages.sendRaw(sender, "audit-search-header", "action" to actionName, "count" to entries.size.toString())
-        sender.sendMessage(Component.text("----------------------------------------", NamedTextColor.DARK_GRAY))
+        messages.sendRaw(sender, "audit-rule")
 
         for (entry in entries) {
-            sender.sendMessage(formatEntry(messages, sender, entry))
+            showEntry(messages, sender, entry)
         }
 
-        sender.sendMessage(Component.text("----------------------------------------", NamedTextColor.DARK_GRAY))
+        messages.sendRaw(sender, "audit-rule")
     }
 
     private suspend fun handleExport(plugin: PluginContext, sender: CommandSender, args: Array<String>) {
@@ -188,7 +185,7 @@ class AuditCommand : Subcommand {
             "saves" to onOff(config.logSaves))
     }
 
-    private fun formatEntry(messages: MessageService, sender: CommandSender, entry: AuditEntry): Component {
+    private fun showEntry(messages: MessageService, sender: CommandSender, entry: AuditEntry) {
         val timestamp = LocalDateTime.ofInstant(entry.timestamp, ZoneId.systemDefault())
             .format(timeFormatter)
 
@@ -197,23 +194,12 @@ class AuditCommand : Subcommand {
             "action" to entry.action.displayName, "target" to entry.targetName
         )
         val line = if (entry.action.isDestructive) {
-            messages.getFor(sender, "audit-entry-destructive", *parts)
+            TextPart("audit-entry-destructive", *parts)
         } else {
-            messages.getFor(sender, "audit-entry", *parts)
+            TextPart("audit-entry", *parts)
         }
-        val component = Component.text().append(line)
-
-        if (entry.group != null) {
-            component.append(messages.getFor(sender, "audit-entry-group", "group" to entry.group))
-        }
-
-        if (entry.details != null) {
-            component.hoverEvent(HoverEvent.showText(
-                Component.text(entry.details, NamedTextColor.WHITE)
-            ))
-        }
-
-        return component.build()
+        val group = entry.group?.let { TextPart("audit-entry-group", "group" to it) }
+        messages.sendJoined(sender, listOfNotNull(line, group), hover = entry.details)
     }
 
     private fun parseLimit(args: Array<String>): Int {

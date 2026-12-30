@@ -116,11 +116,6 @@ configurations.compileClasspath {
     }
 }
 
-mortarText {
-    // The old menus and command bodies until their slices replace them.
-    file('old-player-text.txt').readLines().findAll { it && !it.startsWith('#') }.each { allow it }
-}
-
 mortarApi {
     // The Paper-only code (src/paper), compiled against Paper's API, packed beside the rest and
     // loaded by name when the server has it. The OLDEST 26.x API, on purpose: Paper 26.3 ships

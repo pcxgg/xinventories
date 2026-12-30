@@ -393,38 +393,4 @@ class TemporaryGroupService(
         }
         Logging.debug { "Saved ${assignments.size} temporary group assignments" }
     }
-
-    /**
-     * Handles a player joining - check if they have a temp assignment.
-     */
-    suspend fun onPlayerJoin(player: Player) {
-        val assignment = assignments[player.uniqueId] ?: return
-
-        if (assignment.isExpired) {
-            // Assignment expired while offline
-            removeTemporaryGroup(player.uniqueId, TemporaryGroupRemoveEvent.RemovalReason.EXPIRED)
-            return
-        }
-
-        // Player is still in temp group, notify them
-        messageService.send(player, "tempgroup-active",
-            "group" to assignment.temporaryGroup,
-            "remaining" to assignment.getRemainingTimeString()
-        )
-
-        // Ensure they're in the temp group
-        val tempGroup = groupService.getGroup(assignment.temporaryGroup) ?: return
-        val outcome = inventoryService.switchTo(player, tempGroup, InventorySwitchEvent.SwitchReason.API)
-        if (outcome != SwitchOutcome.SWITCHED && outcome != SwitchOutcome.ALREADY_THERE) {
-            Logging.warning("${player.name} could not be put back into their temporary group '${assignment.temporaryGroup}' ($outcome)")
-        }
-    }
-
-    /**
-     * Handles a player quitting - ensure assignment is persisted.
-     */
-    suspend fun onPlayerQuit(player: Player) {
-        val assignment = assignments[player.uniqueId] ?: return
-        saveAssignment(assignment)
-    }
 }

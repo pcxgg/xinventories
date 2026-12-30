@@ -9,9 +9,8 @@ import sh.pcx.ashlar.inventories.PluginContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
-import net.kyori.adventure.text.Component
 import sh.pcx.ashlar.inventories.internal.service.MessageService
+import sh.pcx.ashlar.inventories.internal.service.MessageService.TextPart
 import sh.pcx.ashlar.inventories.internal.service.SyncService
 
 /**
@@ -64,11 +63,11 @@ class SyncCommand : Subcommand {
     }
 
     /** [holder] with "(this server)" when it is this server. */
-    private fun holderText(messages: MessageService, sender: CommandSender, holder: String, syncService: SyncService): Component =
+    private fun holderText(holder: String, syncService: SyncService): TextPart =
         if (holder == syncService.serverId) {
-            messages.getFor(sender, "sync-holder-this-server", "server" to holder)
+            TextPart("sync-holder-this-server", "server" to holder)
         } else {
-            messages.getFor(sender, "sync-holder-other", "server" to holder)
+            TextPart("sync-holder-other", "server" to holder)
         }
 
     private fun showStatus(plugin: PluginContext, messages: MessageService, sender: CommandSender, syncService: SyncService) {
@@ -137,8 +136,7 @@ class SyncCommand : Subcommand {
         }
 
         lockedPlayers.forEach { (name, holder) ->
-            sender.sendMessage(messages.getFor(sender, "sync-locks-entry", "player" to name)
-                .append(holderText(messages, sender, holder, syncService)))
+            messages.sendJoined(sender, listOf(TextPart("sync-locks-entry", "player" to name), holderText(holder, syncService)))
         }
     }
 
@@ -169,7 +167,7 @@ class SyncCommand : Subcommand {
             "player" to playerName, "uuid" to uuid.toString())
 
         if (holder != null) {
-            sender.sendMessage(messages.getFor(sender, "sync-lock-held-by").append(holderText(messages, sender, holder, syncService)))
+            messages.sendJoined(sender, listOf(TextPart("sync-lock-held-by"), holderText(holder, syncService)))
         }
     }
 

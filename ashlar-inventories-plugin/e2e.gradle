@@ -129,10 +129,14 @@ tasks.register('e2eRunnerKit') {
 }
 tasks.named('plugwrightCompileTests') { dependsOn 'e2eRunnerKit' }
 
-// The kit installs what a task named shadowJar makes: the bundled jar, which needs no downloads.
+// The kit installs what a task named shadowJar makes: the bundled jar, which needs no downloads, or
+// with -Pe2eJar=slim the slim one. Its server downloads the public libraries as an owner's would;
+// Mortar's own modules come from this machine's Maven folder (stageCommonFiles).
+def e2eJar = (findProperty('e2eJar') ?: 'bundled').toString()
+if (!(e2eJar in ['bundled', 'slim'])) throw new GradleException("-Pe2eJar=${e2eJar}: bundled or slim")
 tasks.register('shadowJar') {
-    description = 'The bundled jar, for the end-to-end servers.'
-    def bundled = tasks.named('bundledJar').flatMap { it.archiveFile }
+    description = 'The jar under test (-Pe2eJar=bundled or slim), for the end-to-end servers.'
+    def bundled = tasks.named("${e2eJar}Jar").flatMap { it.archiveFile }
     def installed = layout.buildDirectory.file('e2e/Ashlar-Inventories.jar')
     inputs.file(bundled)
     outputs.file(installed)
@@ -142,7 +146,7 @@ tasks.register('shadowJar') {
 // ==================== Plugwright E2E Configuration ====================
 // End-to-end tests (src/test/e2e) run with mineflayer bots against real servers. The plugwright
 // fork 3.2.0-pcx.1 is the PCX test kit: every environment below runs the error watcher (an ERROR
-// line or stack trace naming xInventories fails the test that was running) and the PlugwrightKit
+// line or stack trace naming Ashlar Inventories fails the test that was running) and the PlugwrightKit
 // helper plugin (menu clicks as the player, inventory snapshots, tick-time samples, parking load
 // bots). See docs/TESTING.md for what each environment and task covers.
 //   ./gradlew plugwrightTest              local, imports and myworlds (Paper 26.3)
@@ -271,6 +275,12 @@ def e2ePortsJson = groovy.json.JsonOutput.toJson([
 def stageCommonFiles = { files ->
     files.file('plugins/bStats/config.yml', 'enabled: false\n')
     files.file('xinv-e2e-ports.json', e2ePortsJson)
+    if (e2eJar == 'slim') {
+        def group = new File(findProperty('mortarRepo')?.toString() ?: "${rootDir}/../harness/m2-mortar", 'sh/pcx/mortar')
+        fileTree(group) { include '*/*/*.jar'; exclude '**/*-sources.jar' }.each { f ->
+            files.file("plugins/.mortar/cache/sh/pcx/mortar/${group.toPath().relativize(f.toPath()).toString().replace('\\', '/')}", f)
+        }
+    }
 }
 // What api.spec.ts needs on the 'local', 'folia' and 'spigot' servers: the plugin that uses the public
 // API (api-consumer), and PlaceholderAPI, without its own web calls.
@@ -291,7 +301,7 @@ def stageLocalFiles = { files ->
 
 plugwright {
     testsDir.set(file('src/test/e2e'))
-    // A line at ERROR (or SEVERE) or a stack trace that names xInventories fails the running test,
+    // A line at ERROR (or SEVERE) or a stack trace that names Ashlar Inventories fails the running test,
     // naming its step. Other plugins' and the server's own errors do not count. A test that
     // provokes one on purpose allows exactly that pattern ({ allowErrors: [...] }), with a reason.
     errorWatcher {
@@ -322,7 +332,7 @@ plugwright {
             // Room for the load run's bots (e2eLoad).
             spec.maxPlayers.set(40)
         }
-        // Importers against real source plugins / their real on-disk formats. xInventories starts
+        // Importers against real source plugins / their real on-disk formats. Ashlar Inventories starts
         // with a single group (server-files/imports/xinv-groups-single.yml) so it never swaps
         // inventories while Multiverse-Inventories does; the specs switch to server-files/groups.yml.
         envs.create('imports', LocalMode.INSTANCE) { spec ->
@@ -385,7 +395,7 @@ plugwright {
             }
         }
         // Storage unreachable at start: the 'local' setup with MySQL settings pointing at a closed
-        // port, so xInventories starts in protected mode; outage.spec.ts then points it at SQLite
+        // port, so Ashlar Inventories starts in protected mode; outage.spec.ts then points it at SQLite
         // with /xinv reload. Its own task, not part of ./gradlew plugwrightTest: run
         // ./gradlew plugwrightTestOutage.
         envs.create('outage', LocalMode.INSTANCE) { spec ->
@@ -784,7 +794,7 @@ tasks.register('e2eMatrix') {
 // ./gradlew plugwrightTestProxy runs tests/on-demand/proxy.spec.ts against a real Velocity with the
 // Velocity companion (velocity-companion's jar) in front of two backends that share one MySQL
 // database (a throwaway MariaDB, see e2eDatabase above) and a throwaway Redis (network sync), and
-// run xInventories with sync and sync.proxy-companion on: lobby (Paper 26.3) and survival
+// run Ashlar Inventories with sync and sync.proxy-companion on: lobby (Paper 26.3) and survival
 // (Folia 26.3), modern forwarding.
 // Velocity is pinned by version, build and SHA-256: 4.3.1 build 45 by default, or the oldest the
 // companion supports with -Pe2eVelocity=3.4.0 (build 566), which runs 1.21.4 backends and bots

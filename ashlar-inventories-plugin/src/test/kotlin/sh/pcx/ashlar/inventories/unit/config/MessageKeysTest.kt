@@ -25,10 +25,10 @@ class MessageKeysTest {
      * Calls whose key is the first argument (a PCX service Notice is sent by ServiceNoticeListener;
      * `lines` is a menu item's lore, `getRaw` a word put into another message).
      */
-    private val keyFirst = setOf("get", "getRaw", "lines", "getWithPrefix", "broadcastAll", "alertAdmins", "Notice", "of")
+    private val keyFirst = setOf("get", "getRaw", "lines", "getWithPrefix", "broadcastAll", "alertAdmins", "Notice", "TextPart", "of")
 
     /** `Words.of` is a menu's text (Words); `text` one put into another message. */
-    private val call = Regex("""(?:\b(?:messages|messageService)\??\.(\w+)|(?<![.\w])(getFor|getRawFor|getWithPrefixFor|Notice)|\bWords\.(of))\(""")
+    private val call = Regex("""(?:\b(?:messages|messageService)\??\.(\w+)|(?<![.\w])(getFor|getRawFor|getWithPrefixFor|Notice|TextPart)|\bWords\.(of))\(""")
 
     /** The top-level arguments of the call whose opening parenthesis ends at [start]. */
     private fun arguments(text: String, start: Int): List<String> {
@@ -62,12 +62,14 @@ class MessageKeysTest {
                 val text = file.readText()
                 call.findAll(text).forEach { match ->
                     val method = match.groupValues.drop(1).first { it.isNotEmpty() }
-                    val index = when (method) {
-                        in recipientFirst -> 1
-                        in keyFirst -> 0
+                    val indices = when (method) {
+                        in recipientFirst -> listOf(1)
+                        in keyFirst -> listOf(0)
+                        "sendFigure" -> listOf(1, 2) // the line and the figure's name
                         else -> return@forEach
                     }
-                    val arg = arguments(text, match.range.last + 1).getOrNull(index) ?: return@forEach
+                    val given = arguments(text, match.range.last + 1)
+                    val arg = indices.mapNotNull(given::getOrNull).joinToString()
                     Regex(""""([a-z0-9-]+)"""").findAll(arg).forEach { keys.getOrPut(it.groupValues[1]) { mutableSetOf() } += file.name }
                 }
             }

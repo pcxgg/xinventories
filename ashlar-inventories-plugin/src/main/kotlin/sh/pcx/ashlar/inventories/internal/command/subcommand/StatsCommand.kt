@@ -1,10 +1,7 @@
 package sh.pcx.ashlar.inventories.internal.command.subcommand
 
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.command.CommandSender
 import sh.pcx.ashlar.inventories.PluginContext
-import sh.pcx.ashlar.inventories.internal.platform.sendMessage
 import sh.pcx.ashlar.inventories.internal.service.MessageService
 
 /**
@@ -42,156 +39,144 @@ class StatsCommand : Subcommand {
     private suspend fun showOverview(plugin: PluginContext, messages: MessageService, sender: CommandSender, metricsService: sh.pcx.ashlar.inventories.internal.service.MetricsService) {
         val metrics = metricsService.getMetrics()
 
-        sender.sendMessage(Component.empty())
-        sender.sendMessage(Component.text("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY))
-        sender.sendMessage(Component.text()
-            .append(messages.getFor(sender, "stats-header"))
-            .build())
-        sender.sendMessage(Component.text("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY))
+        messages.blank(sender)
+        messages.sendRaw(sender, "stats-rule")
+        messages.sendRaw(sender, "stats-header")
+        messages.sendRaw(sender, "stats-rule")
 
         // General
-        sender.sendMessage(Component.empty())
-        sender.sendMessage(Component.text("  ").append(messages.getFor(sender, "stats-heading-general")))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-uptime"), metricsService.getUptimeFormatted()))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-online-players"), "${metrics.onlinePlayers}"))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-players-with-data"), "${metrics.totalPlayersWithData}"))
+        messages.blank(sender)
+        messages.sendRaw(sender, "stats-heading-general")
+        messages.sendFigure(sender, "stats-line", "stats-uptime", metricsService.getUptimeFormatted())
+        messages.sendFigure(sender, "stats-line", "stats-online-players", "${metrics.onlinePlayers}")
+        messages.sendFigure(sender, "stats-line", "stats-players-with-data", "${metrics.totalPlayersWithData}")
 
         // Storage
-        sender.sendMessage(Component.empty())
-        sender.sendMessage(Component.text("  ").append(messages.getFor(sender, "stats-heading-storage")))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-type"), metrics.storageType))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-size"), formatBytes(metrics.storageSizeBytes)))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-entries"), "${metrics.entryCount}"))
+        messages.blank(sender)
+        messages.sendRaw(sender, "stats-heading-storage")
+        messages.sendFigure(sender, "stats-line", "stats-type", metrics.storageType)
+        messages.sendFigure(sender, "stats-line", "stats-size", formatBytes(metrics.storageSizeBytes))
+        messages.sendFigure(sender, "stats-line", "stats-entries", "${metrics.entryCount}")
 
         // Cache
-        sender.sendMessage(Component.empty())
-        sender.sendMessage(Component.text("  ").append(messages.getFor(sender, "stats-heading-cache")))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-size"), "${metrics.cacheStats.size}/${metrics.cacheStats.maxSize}"))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-hit-rate"), "${String.format("%.1f", metrics.cacheStats.hitRate * 100)}%"))
+        messages.blank(sender)
+        messages.sendRaw(sender, "stats-heading-cache")
+        messages.sendFigure(sender, "stats-line", "stats-size", "${metrics.cacheStats.size}/${metrics.cacheStats.maxSize}")
+        messages.sendFigure(sender, "stats-line", "stats-hit-rate", "${String.format("%.1f", metrics.cacheStats.hitRate * 100)}%")
 
         // Performance
-        sender.sendMessage(Component.empty())
-        sender.sendMessage(Component.text("  ").append(messages.getFor(sender, "stats-heading-performance")))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-avg-save"), "${String.format("%.2f", metrics.avgSaveTimeMs)}ms"))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-avg-load"), "${String.format("%.2f", metrics.avgLoadTimeMs)}ms"))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-saves-min"), "${metrics.savesPerMinute.toInt()}"))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-loads-min"), "${metrics.loadsPerMinute.toInt()}"))
+        messages.blank(sender)
+        messages.sendRaw(sender, "stats-heading-performance")
+        messages.sendFigure(sender, "stats-line", "stats-avg-save", "${String.format("%.2f", metrics.avgSaveTimeMs)}ms")
+        messages.sendFigure(sender, "stats-line", "stats-avg-load", "${String.format("%.2f", metrics.avgLoadTimeMs)}ms")
+        messages.sendFigure(sender, "stats-line", "stats-saves-min", "${metrics.savesPerMinute.toInt()}")
+        messages.sendFigure(sender, "stats-line", "stats-loads-min", "${metrics.loadsPerMinute.toInt()}")
 
         // Sync (if enabled)
         if (metrics.syncEnabled) {
-            sender.sendMessage(Component.empty())
-            sender.sendMessage(Component.text("  ").append(messages.getFor(sender, "stats-heading-sync")))
-            sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-status"), messages.getRawFor(sender, "stats-enabled"), NamedTextColor.GREEN))
-            sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-server-id"), metrics.syncServerId ?: messages.getRawFor(sender, "value-none")))
+            messages.blank(sender)
+            messages.sendRaw(sender, "stats-heading-sync")
+            messages.sendFigure(sender, "stats-line-good", "stats-status", messages.getRawFor(sender, "stats-enabled"))
+            messages.sendFigure(sender, "stats-line", "stats-server-id", metrics.syncServerId ?: messages.getRawFor(sender, "value-none"))
         }
 
         // Audit (if enabled)
         if (metrics.auditEnabled) {
-            sender.sendMessage(Component.empty())
-            sender.sendMessage(Component.text("  ").append(messages.getFor(sender, "stats-heading-audit")))
-            sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-entries"), "${metrics.auditEntryCount}"))
-            sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-size"), formatBytes(metrics.auditStorageSizeBytes)))
+            messages.blank(sender)
+            messages.sendRaw(sender, "stats-heading-audit")
+            messages.sendFigure(sender, "stats-line", "stats-entries", "${metrics.auditEntryCount}")
+            messages.sendFigure(sender, "stats-line", "stats-size", formatBytes(metrics.auditStorageSizeBytes))
         }
 
-        sender.sendMessage(Component.empty())
-        sender.sendMessage(Component.text("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY))
-        sender.sendMessage(Component.text("  ").append(messages.getFor(sender, "stats-details-hint")))
-        sender.sendMessage(Component.empty())
+        messages.blank(sender)
+        messages.sendRaw(sender, "stats-rule")
+        messages.sendRaw(sender, "stats-details-hint")
+        messages.blank(sender)
     }
 
     private fun showCacheStats(messages: MessageService, sender: CommandSender, metricsService: sh.pcx.ashlar.inventories.internal.service.MetricsService) {
         val cache = metricsService.getCacheMetrics()
 
-        sender.sendMessage(Component.empty())
-        sender.sendMessage(messages.getFor(sender, "stats-heading-cache-statistics"))
-        sender.sendMessage(Component.text("━━━━━━━━━━━━━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY))
+        messages.blank(sender)
+        messages.sendRaw(sender, "stats-heading-cache-statistics")
+        messages.sendRaw(sender, "stats-rule-short")
 
         if (!cache.enabled) {
-            sender.sendMessage(Component.text("  ").append(messages.getFor(sender, "stats-heading-cache-is-disabled")))
+            messages.sendRaw(sender, "stats-heading-cache-is-disabled")
             return
         }
 
-        sender.sendMessage(formatStat("  ", messages.getFor(sender, "stats-status"), messages.getRawFor(sender, "stats-enabled"), NamedTextColor.GREEN))
-        sender.sendMessage(formatStat("  ", messages.getFor(sender, "stats-size"), "${cache.size}/${cache.maxSize}"))
-        sender.sendMessage(formatStat("  ", messages.getFor(sender, "stats-fill"), "${String.format("%.1f", cache.size.toDouble() / cache.maxSize * 100)}%"))
-        sender.sendMessage(Component.empty())
-        sender.sendMessage(formatStat("  ", messages.getFor(sender, "stats-hit-count"), "${cache.hitCount}"))
-        sender.sendMessage(formatStat("  ", messages.getFor(sender, "stats-miss-count"), "${cache.missCount}"))
-        sender.sendMessage(formatStat("  ", messages.getFor(sender, "stats-hit-rate"), "${String.format("%.2f", cache.hitRate * 100)}%"))
-        sender.sendMessage(formatStat("  ", messages.getFor(sender, "stats-evictions"), "${cache.evictionCount}"))
-        sender.sendMessage(Component.empty())
-        sender.sendMessage(formatStat("  ", messages.getFor(sender, "stats-dirty-entries"), "${cache.dirtyEntries}"))
-        sender.sendMessage(formatStat("  ", messages.getFor(sender, "stats-write-behind-delay"), "${cache.writeBehindDelayMs}ms"))
+        messages.sendFigure(sender, "stats-line-good", "stats-status", messages.getRawFor(sender, "stats-enabled"))
+        messages.sendFigure(sender, "stats-line-short", "stats-size", "${cache.size}/${cache.maxSize}")
+        messages.sendFigure(sender, "stats-line-short", "stats-fill", "${String.format("%.1f", cache.size.toDouble() / cache.maxSize * 100)}%")
+        messages.blank(sender)
+        messages.sendFigure(sender, "stats-line-short", "stats-hit-count", "${cache.hitCount}")
+        messages.sendFigure(sender, "stats-line-short", "stats-miss-count", "${cache.missCount}")
+        messages.sendFigure(sender, "stats-line-short", "stats-hit-rate", "${String.format("%.2f", cache.hitRate * 100)}%")
+        messages.sendFigure(sender, "stats-line-short", "stats-evictions", "${cache.evictionCount}")
+        messages.blank(sender)
+        messages.sendFigure(sender, "stats-line-short", "stats-dirty-entries", "${cache.dirtyEntries}")
+        messages.sendFigure(sender, "stats-line-short", "stats-write-behind-delay", "${cache.writeBehindDelayMs}ms")
     }
 
     private suspend fun showStorageStats(messages: MessageService, sender: CommandSender, metricsService: sh.pcx.ashlar.inventories.internal.service.MetricsService) {
         val storage = metricsService.getStorageMetrics()
 
-        sender.sendMessage(Component.empty())
-        sender.sendMessage(messages.getFor(sender, "stats-heading-storage-statistics"))
-        sender.sendMessage(Component.text("━━━━━━━━━━━━━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY))
+        messages.blank(sender)
+        messages.sendRaw(sender, "stats-heading-storage-statistics")
+        messages.sendRaw(sender, "stats-rule-short")
 
-        val healthColor = if (storage.isHealthy) NamedTextColor.GREEN else NamedTextColor.RED
         val healthText = messages.getRawFor(sender, if (storage.isHealthy) "stats-healthy" else "stats-unhealthy")
 
-        sender.sendMessage(formatStat("  ", messages.getFor(sender, "stats-type"), storage.type))
-        sender.sendMessage(formatStat("  ", messages.getFor(sender, "stats-status"), healthText, healthColor))
-        sender.sendMessage(Component.empty())
-        sender.sendMessage(formatStat("  ", messages.getFor(sender, "stats-size"), formatBytes(storage.sizeBytes)))
-        sender.sendMessage(formatStat("  ", messages.getFor(sender, "stats-entries"), "${storage.entryCount}"))
-        sender.sendMessage(formatStat("  ", messages.getFor(sender, "stats-players"), "${storage.playerCount}"))
-        sender.sendMessage(formatStat("  ", messages.getFor(sender, "stats-groups"), "${storage.groupCount}"))
+        messages.sendFigure(sender, "stats-line-short", "stats-type", storage.type)
+        messages.sendFigure(sender, if (storage.isHealthy) "stats-line-good" else "stats-line-bad", "stats-status", healthText)
+        messages.blank(sender)
+        messages.sendFigure(sender, "stats-line-short", "stats-size", formatBytes(storage.sizeBytes))
+        messages.sendFigure(sender, "stats-line-short", "stats-entries", "${storage.entryCount}")
+        messages.sendFigure(sender, "stats-line-short", "stats-players", "${storage.playerCount}")
+        messages.sendFigure(sender, "stats-line-short", "stats-groups", "${storage.groupCount}")
 
         if (storage.playerCount > 0) {
             val avgEntriesPerPlayer = storage.entryCount.toDouble() / storage.playerCount
-            sender.sendMessage(formatStat("  ", messages.getFor(sender, "stats-avg-entries-player"), String.format("%.1f", avgEntriesPerPlayer)))
+            messages.sendFigure(sender, "stats-line-short", "stats-avg-entries-player", String.format("%.1f", avgEntriesPerPlayer))
         }
     }
 
     private fun showPerformanceStats(messages: MessageService, sender: CommandSender, metricsService: sh.pcx.ashlar.inventories.internal.service.MetricsService) {
         val perf = metricsService.getPerformanceMetrics()
 
-        sender.sendMessage(Component.empty())
-        sender.sendMessage(messages.getFor(sender, "stats-heading-performance-metrics"))
-        sender.sendMessage(Component.text("━━━━━━━━━━━━━━━━━━━━━━━━━━", NamedTextColor.DARK_GRAY))
+        messages.blank(sender)
+        messages.sendRaw(sender, "stats-heading-performance-metrics")
+        messages.sendRaw(sender, "stats-rule-short")
 
         // Save timings
-        sender.sendMessage(Component.empty())
-        sender.sendMessage(Component.text("  ").append(messages.getFor(sender, "stats-heading-save-operations")))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-total"), "${perf.totalSaves}"))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-per-minute"), "${perf.savesPerMinute.toInt()}"))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-avg-time"), "${String.format("%.2f", perf.avgSaveTimeMs)}ms"))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-min-time"), "${perf.minSaveTimeMs}ms"))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-max-time"), "${perf.maxSaveTimeMs}ms"))
+        messages.blank(sender)
+        messages.sendRaw(sender, "stats-heading-save-operations")
+        messages.sendFigure(sender, "stats-line", "stats-total", "${perf.totalSaves}")
+        messages.sendFigure(sender, "stats-line", "stats-per-minute", "${perf.savesPerMinute.toInt()}")
+        messages.sendFigure(sender, "stats-line", "stats-avg-time", "${String.format("%.2f", perf.avgSaveTimeMs)}ms")
+        messages.sendFigure(sender, "stats-line", "stats-min-time", "${perf.minSaveTimeMs}ms")
+        messages.sendFigure(sender, "stats-line", "stats-max-time", "${perf.maxSaveTimeMs}ms")
 
         // Load timings
-        sender.sendMessage(Component.empty())
-        sender.sendMessage(Component.text("  ").append(messages.getFor(sender, "stats-heading-load-operations")))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-total"), "${perf.totalLoads}"))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-per-minute"), "${perf.loadsPerMinute.toInt()}"))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-avg-time"), "${String.format("%.2f", perf.avgLoadTimeMs)}ms"))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-min-time"), "${perf.minLoadTimeMs}ms"))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-max-time"), "${perf.maxLoadTimeMs}ms"))
+        messages.blank(sender)
+        messages.sendRaw(sender, "stats-heading-load-operations")
+        messages.sendFigure(sender, "stats-line", "stats-total", "${perf.totalLoads}")
+        messages.sendFigure(sender, "stats-line", "stats-per-minute", "${perf.loadsPerMinute.toInt()}")
+        messages.sendFigure(sender, "stats-line", "stats-avg-time", "${String.format("%.2f", perf.avgLoadTimeMs)}ms")
+        messages.sendFigure(sender, "stats-line", "stats-min-time", "${perf.minLoadTimeMs}ms")
+        messages.sendFigure(sender, "stats-line", "stats-max-time", "${perf.maxLoadTimeMs}ms")
 
         // Errors
-        sender.sendMessage(Component.empty())
-        sender.sendMessage(Component.text("  ").append(messages.getFor(sender, "stats-heading-errors")))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-total-errors"), "${perf.totalErrors}"))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-error-rate"), "${String.format("%.4f", perf.errorRate * 100)}%"))
+        messages.blank(sender)
+        messages.sendRaw(sender, "stats-heading-errors")
+        messages.sendFigure(sender, "stats-line", "stats-total-errors", "${perf.totalErrors}")
+        messages.sendFigure(sender, "stats-line", "stats-error-rate", "${String.format("%.4f", perf.errorRate * 100)}%")
 
         // Throughput
-        sender.sendMessage(Component.empty())
-        sender.sendMessage(Component.text("  ").append(messages.getFor(sender, "stats-heading-throughput")))
-        sender.sendMessage(formatStat("    ", messages.getFor(sender, "stats-ops-minute"), "${perf.operationsPerMinute.toInt()}"))
-    }
-
-    private fun formatStat(indent: String, label: Component, value: String, valueColor: NamedTextColor = NamedTextColor.WHITE): Component {
-        return Component.text()
-            .append(Component.text(indent))
-            .append(label.colorIfAbsent(NamedTextColor.GRAY))
-            .append(Component.text(": ", NamedTextColor.DARK_GRAY))
-            .append(Component.text(value, valueColor))
-            .build()
+        messages.blank(sender)
+        messages.sendRaw(sender, "stats-heading-throughput")
+        messages.sendFigure(sender, "stats-line", "stats-ops-minute", "${perf.operationsPerMinute.toInt()}")
     }
 
     private fun formatBytes(bytes: Long): String {

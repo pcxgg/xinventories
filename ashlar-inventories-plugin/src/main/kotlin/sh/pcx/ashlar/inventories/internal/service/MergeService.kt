@@ -558,7 +558,7 @@ class MergeService(
         val message = if (overflowItems.isEmpty()) {
             "Inventories combined successfully."
         } else {
-            "Inventories combined. ${overflowItems.size} item(s) could not fit and will be dropped."
+            "Inventories combined. ${overflowItems.size} item(s) do not fit and stay in the source group only."
         }
         val messageKey = if (overflowItems.isEmpty()) "merge-msg-combined" else "merge-msg-combined-overflow"
 

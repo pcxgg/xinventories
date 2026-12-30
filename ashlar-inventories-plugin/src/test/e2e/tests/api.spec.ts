@@ -90,6 +90,26 @@ describe.serial('the public API, called by another plugin', API_CONSUMER, () => 
         expect(await call(ctx, `switch ${player.username} survival`)).toBe('ALREADY_THERE -');
     });
 
+    test('what a group takes away on leaving stays with the player when the switch is refused', async ({ player, server }) => {
+        const ctx = { player, server };
+        await server.execute('ashinv restrict survival strip add COBBLESTONE');
+        try {
+            await player.giveItem('cobblestone', 7);
+            await call(ctx, `veto ${player.username} on`);
+            expect(await call(ctx, `switch ${player.username} nether`)).toBe('REFUSED vetoed');
+            expect([await has(ctx, 'cobblestone'), await has(ctx, 'diamond')]).toEqual([7, 5]);
+
+            await call(ctx, `veto ${player.username} off`);
+            expect(await call(ctx, `switch ${player.username} nether`)).toBe('SWITCHED -');
+            expect(await call(ctx, `stored ${player.username} survival`)).toBe('DIAMOND=5 main=false');
+            expect(await call(ctx, `switch ${player.username} survival`)).toBe('SWITCHED -');
+            expect([await has(ctx, 'cobblestone'), await has(ctx, 'diamond')]).toEqual([0, 5]);
+        } finally {
+            await call(ctx, `veto ${player.username} off`);
+            await server.execute('ashinv restrict survival strip remove COBBLESTONE');
+        }
+    });
+
     test('a call for a player from a thread that does not own them is refused (Folia)', async ({ player, server }) => {
         const answer = await call({ player, server }, `carriedOf ${player.username}`);
         expect(answer).toBe(server.platform === 'folia' ? 'threw IllegalStateException' : 'DIAMOND=5');

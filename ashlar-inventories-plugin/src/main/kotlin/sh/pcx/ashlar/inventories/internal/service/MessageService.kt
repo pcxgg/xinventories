@@ -7,6 +7,7 @@ import sh.pcx.ashlar.inventories.internal.util.applyPlaceholders
 import sh.pcx.ashlar.inventories.internal.util.miniMessage
 import sh.pcx.ashlar.inventories.internal.util.toComponent
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.event.HoverEvent
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
@@ -114,6 +115,20 @@ class MessageService(private val plugin: PluginContext) : LabelSource<String> {
             sender.sendMessage(format(line, placeholders))
         }
     }
+
+    /** One text of a line made of several: its key and what goes into it. */
+    class TextPart(val key: String, vararg val placeholders: Pair<String, String>)
+
+    /** [parts] as one chat line; with [hover], that plain text shows while the mouse is on it. */
+    fun sendJoined(sender: CommandSender, parts: List<TextPart>, hover: String? = null) {
+        val line = Component.text().append(parts.map { getFor(sender, it.key, *it.placeholders) })
+        if (hover != null) line.hoverEvent(HoverEvent.showText(Component.text(hover)))
+        sender.sendMessage(line.build())
+    }
+
+    /** A figure and its name: [style] is the key of the line, [label] that of the name. */
+    fun sendFigure(sender: CommandSender, style: String, label: String, value: String) =
+        sendRaw(sender, style, "label" to stripTags(getRawFor(sender, label)), "value" to value)
 
     /** An empty chat line, between parts of a longer answer. */
     fun blank(sender: CommandSender) = sender.sendMessage(Component.empty())

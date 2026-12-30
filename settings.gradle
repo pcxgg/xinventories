@@ -116,9 +116,11 @@ if (!gradle.ext.pcxTestKit) {
 
 rootProject.name = 'Ashlar-Inventories'
 
-// The plugin, and its public API for other plugins (Java, empty until the API slice fills it).
+// The plugin, and its public API for other plugins (Java).
 include 'ashlar-inventories-api'
 include 'ashlar-inventories-plugin'
+// Uses the API as another plugin would; the end-to-end tests install it (api.spec.ts). Never released.
+include 'api-consumer'
 
 // Optional Velocity plugin that tells the backend servers when a player switches (see its README section).
 include 'velocity-companion'

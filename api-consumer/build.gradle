@@ -1,0 +1,25 @@
+// A small plugin that uses the public API the way another plugin's author would: compiled against
+// ashlar-inventories-api and Bukkit only, with neither the plugin nor Mortar on its class path. The
+// end-to-end tests (api.spec.ts) install it beside the plugin. Never released.
+plugins {
+    id 'java'
+}
+
+repositories {
+    gradle.ext.pcxRepositories(delegate, false)
+    maven {
+        url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/'
+        content { includeGroup 'org.spigotmc' }
+    }
+}
+
+dependencies {
+    compileOnly project(':ashlar-inventories-api')
+    compileOnly 'org.spigotmc:spigot-api:1.20.6-R0.1-20240613.150924-57'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xlint:all', '-Xlint:-classfile', '-Werror']
+}

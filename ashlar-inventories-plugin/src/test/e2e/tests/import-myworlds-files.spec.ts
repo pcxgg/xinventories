@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, sleep, test } from '@plugwright/runner';
-import { importDetect } from './support/imports.js';
+import { importDetect, importOnlineThenAway } from './support/imports.js';
 import {
     countItem, listFiles, offlineUuid, reloadXinv, runDir, runFile, useXinvGroups, waitFor, writeRunFile, xinvPlayerFile,
 } from './support/run-dir.js';
@@ -70,13 +70,10 @@ describe.serial('MyWorlds import from files (plugin removed)', { environments: [
         expect(myWorlds?.players).toBe(players.size);
     });
 
-    test('/xinv import myworlds --confirm imports both inventories', async ({ player }) => {
-        const marker = player.getMessageBufferIndex();
-        player.chat('/xinv import myworlds --confirm');
-        await expect(player).toHaveReceivedMessage('Import Complete!', { since: marker, timeout: 30000 });
-        await expect(player).toHaveReceivedMessage(/^ {2}Players imported: [1-9]\d*$/, { since: marker });
-        await expect(player).toHaveReceivedMessage('Players failed: 0', { since: marker });
+    test('the import leaves the inventory in use alone, and takes both over once the player is away', async ({ player, server }) => {
+        await importOnlineThenAway({ player, server }, 'myworlds');
         await waitFor(() => fs.existsSync(xinvPlayerFile(ENV, uuid, 'nether')), 'imported nether data');
+        expect(countItem(player, 'iron_ingot')).toBe(6);
     });
 
     test('/xinv load gives back the nether and overworld inventories', async ({ player, server }) => {

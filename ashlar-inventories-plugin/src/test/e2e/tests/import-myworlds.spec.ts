@@ -2,9 +2,9 @@ import * as fs from 'node:fs';
 import { describe, expect, sleep, test } from '@plugwright/runner';
 import { spawnPos, toNether, toOverworld } from './support/worlds.js';
 import {
-    countItem, listFiles, offlineUuid, reloadXinv, runDir, useXinvGroups, waitFor, writeRunFile, xinvPlayerFile,
+    countItem, listFiles, offlineUuid, reloadXinv, runDir, runFile, useXinvGroups, waitFor, writeRunFile, xinvPlayerFile,
 } from './support/run-dir.js';
-import { importDetect } from './support/imports.js';
+import { importDetect, importOnlineThenAway } from './support/imports.js';
 
 // Real MyWorlds 2.0.1 on BKCommonLib (the 'myworlds' environment in gradle/e2e.gradle) with
 // useWorldInventories: true, so every world keeps its own inventory in a vanilla-format
@@ -97,12 +97,11 @@ describe.serial('MyWorlds import', { environments: [ENV] }, () => {
         expect(fs.existsSync(xinvPlayerFile(ENV, uuid, 'nether'))).toBe(false);
     });
 
-    test('/xinv import myworlds --confirm imports both world inventories', async ({ player }) => {
-        const marker = player.getMessageBufferIndex();
-        player.chat('/xinv import myworlds --confirm');
-        await expect(player).toHaveReceivedMessage('Import Complete!', { since: marker, timeout: 30000 });
-        await expect(player).toHaveReceivedMessage(/^ {2}Players imported: [1-9]\d*$/, { since: marker });
-        await expect(player).toHaveReceivedMessage('Players failed: 0', { since: marker });
+    test('the import leaves the inventory in use alone, and takes both over once the player is away', async ({ player, server }) => {
+        // Their leaving stores what they carry; the owner lets the import replace it.
+        const mapping = runFile(ENV, 'plugins/Ashlar-Inventories/import-mapping.yml');
+        fs.writeFileSync(mapping, fs.readFileSync(mapping, 'utf8').replace('overwriteExisting: false', 'overwriteExisting: true'));
+        await importOnlineThenAway({ player, server }, 'myworlds');
         await waitFor(() => fs.existsSync(xinvPlayerFile(ENV, uuid, 'survival')) && fs.existsSync(xinvPlayerFile(ENV, uuid, 'nether')),
             'xInventories data files for the mapped groups');
     });

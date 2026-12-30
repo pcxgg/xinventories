@@ -31,3 +31,5 @@ export const MATRIX = [
 export const SMOKE = { environments: ['local', 'folia', 'spigot', ...MATRIX] };
 /** What the plugin's start-up line ("Running on <name>") calls each platform (`server.platform`). */
 export const PLATFORMS: Record<string, string> = { paper: 'Paper', folia: 'Folia', spigot: 'Spigot' };
+/** The servers that carry the test plugin on the public API (api-consumer) and PlaceholderAPI. */
+export const API_CONSUMER = { environments: ['local', 'folia', 'spigot'] };

@@ -1,4 +1,4 @@
-import type { TestContext } from '@plugwright/runner';
+import { expect, sleep, type TestContext } from '@plugwright/runner';
 
 export interface DetectedSource {
     name: string;
@@ -63,4 +63,24 @@ export async function importDetect(player: TestContext['player'], timeoutMs = 10
         if (groups) current.groups = Number(groups[1]);
     }
     return { none: lines.some(l => l.includes('No importable data sources detected.')), sources, lines };
+}
+
+/**
+ * Imports with the bot on the server, which leaves the inventory it is using alone and says so, then
+ * from the console while it is away, which takes everything over; the bot is back afterwards.
+ */
+export async function importOnlineThenAway({ player, server }: Pick<TestContext, 'player' | 'server'>, source: string): Promise<void> {
+    const marker = player.getMessageBufferIndex();
+    player.chat(`/ashinv import ${source} --confirm`);
+    await expect(player).toHaveReceivedMessage('Import Complete!', { since: marker, timeout: 30000 });
+    await expect(player).toHaveReceivedMessage('Players failed: 1', { since: marker });
+    await expect(player).toHaveReceivedMessage(/the 'survival' inventory of [0-9a-f-]{36} is in use/, { since: marker });
+
+    player.bot.quit();
+    await sleep(2000);
+    server.resetCursor();
+    await server.execute(`ashinv import ${source} --confirm`);
+    await expect(server).toHaveReceivedMessage(/Import completed successfully/, { timeout: 30000 });
+    await player.rejoin();
+    await sleep(1500);
 }

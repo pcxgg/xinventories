@@ -1,6 +1,7 @@
 // The modules:
 //   ashlar-inventories-api      the public API other plugins compile against (Java)
 //   ashlar-inventories-plugin   the plugin, on Mortar (Kotlin)
+//   api-consumer                a test plugin that uses the API like any other plugin
 //   velocity-companion          the optional Velocity plugin (plain Java, off Mortar)
 // Where everything resolves from, Mortar included, is settings.gradle.
 //

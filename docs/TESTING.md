@@ -81,7 +81,7 @@ It runs on the **PCX test kit**, plugwright `3.2.0-pcx.1` (see "The plugwright f
 | `local` | 25600 / 25610 | Paper 26.3 build 273 (pinned by SHA-256). Ashlar Inventories with `server-files/groups.yml` (survival = world + the end, nether = world_nether) and `server-files/config.yml` (YAML storage) | everything that is not an import, the outage or MySQL; `menus.spec.ts` and `editor.spec.ts` (see the test kit) |
 | `imports` | 25607 / 25617 | + Multiverse-Core 5.8.2 and Multiverse-Inventories 5.3.6 (downloaded; `server-files/imports/mvi-groups.yml`), and a PerWorldInventory data folder written by hand in the PerWorldInventory-kt 2.3.2 format (`server-files/imports/PerWorldInventory`) | `import-mvi.spec.ts`, `import-pwi.spec.ts`, `import-myworlds-files.spec.ts` |
 | `myworlds` | 25608 / 25618 | + BKCommonLib 2.0.6 (the shaded `-all` jar of the mg-dev Maven release) and MyWorlds 2.0.1 build 370 from ci.mg-dev.eu (`useWorldInventories: true`), and a Multiverse-Inventories data folder without the plugin (`server-files/myworlds`, files written by MVI 5.3.6) | `import-myworlds.spec.ts`, `import-mvi-files.spec.ts` |
-| `folia` | 25601 / 25611 | The `local` setup on Folia 26.3 build 30 (pinned by SHA-256) | the `SMOKE` specs (the plugin enables and names the platform, per-world separation, group inventories survive a reconnect), `menus.spec.ts`, `editor.spec.ts` |
+| `folia` | 25601 / 25611 | The `local` setup on Folia 26.3 build 30 (pinned by SHA-256) | the `SMOKE` specs (the plugin enables and names the platform, per-world separation, group inventories survive a reconnect), `api.spec.ts`, `menus.spec.ts`, `editor.spec.ts` |
 | `spigot` | 25602 / 25612 | The `local` setup on Spigot 26.3 (`-PspigotJar=<jar>`, checked against `-PspigotJarSha256`; without a jar BuildTools builds it once and it is cached in `~/.gradle/caches/xinventories-e2e-servers`) | as `folia` |
 | `outage` | 25609 / 25619 | The `local` setup with MySQL settings pointing at a closed port (`server-files/config-outage.yml`), so Ashlar Inventories starts in protected mode | `outage.spec.ts`: the plugin finishes enabling, a joining player keeps what they carry and is not switched, `/ashinv status` reports it, `/ashinv reload` pointing at SQLite connects and catches the player up |
 | `paper2`, `paper3` | 25626 / 25627, 25628 / 25629 | The `local` setup again, so the admin menu fuzz shards can run on three servers at once | `on-demand/sweep-admin-*.spec.ts` when named |
@@ -104,10 +104,15 @@ Specs pin themselves to their environments (`LOCAL_ONLY`, `SMOKE`, `MYSQL_ONLY` 
 ./gradlew plugwrightTest -PtestFiles=convert           # one spec file (in every environment)
 ./gradlew plugwrightTestFolia                          # Folia 26.3
 ./gradlew plugwrightTestSpigot -PspigotJar=<jar> -PspigotJarSha256=<hex>   # Spigot 26.3
+./gradlew e2ePlatforms -PspigotJar=<jar>               # the API and SMOKE specs on Paper, Folia and Spigot at once (-Pe2eSpecs=<files>)
 ./gradlew plugwrightTestOutage                         # storage unreachable at start (protected mode)
 ./gradlew plugwrightTestMysql                          # real players on MySQL, and a database outage
 ./gradlew e2eFuzz | e2eLoad | e2eSoak | e2eMatrix | plugwrightTestProxy   # on demand, below
 ```
+
+`local`, `folia` and `spigot` also carry PlaceholderAPI 2.12.3 (downloaded, its web calls off) and `api-consumer`, a plugin compiled against `ashlar-inventories-api` only. `api.spec.ts` has it make the API's calls from the console and as the player, listen to the events and refuse some, and counts items on the server.
+
+Every server gets a heap of 2 GB; `-Pe2eHeap=1500M` changes it.
 
 Reports: `build/reports/plugwright/<env>.md` (and `.json`, `junit/<env>.xml`), the latest of each; every run keeps its own copy in `build/reports/plugwright/runs/<stamp>-<env>[-<filters>]/`. The kit's own output (menu maps, fuzz reports and replays, load reports) is in `build/reports/plugwright/kit/<env>/`. Server log: `src/test/e2e/generated/<env>/run/logs/latest.log`.
 

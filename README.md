@@ -120,6 +120,7 @@ All commands use `/ashinv` (aliases: `/xinventories`, `/xinv`, `/xi`)
 | `/ashinv load <player> [group]` | Load player inventory | `ashlar.inventories.command.load` |
 | `/ashinv gui [compare\|templates\|groups\|bulk\|search\|lookup\|editor\|versions\|deaths]` | Open admin GUI | `ashlar.inventories.command.gui` (sections: `ashlar.inventories.admin.<section>`) |
 | `/ashinv group <list\|info\|create\|delete> [name]` | Manage groups | `ashlar.inventories.command.group` |
+| `/ashinv group confirm <file\|last>` | After Ashlar Worlds was removed: say which groups count now | `ashlar.inventories.command.group` |
 | `/ashinv world <assign\|unassign\|list> [world] [group]` | Manage world assignments | `ashlar.inventories.command.world` |
 | `/ashinv pattern <add\|remove\|list> <group> [pattern]` | Manage regex patterns | `ashlar.inventories.command.pattern` |
 | `/ashinv cache <stats\|clear> [player]` | Manage cache | `ashlar.inventories.command.cache` |
@@ -430,8 +431,9 @@ What these do exactly:
   loaded or no longer in the group is ignored, and an unsafe one (no solid ground, a block or lava
   where the player would stand) is not used; the player is told and stays where they arrived.
 - **`/ashinv return [group]`** teleports to the last location stored for that group (default: the
-  group the player was in before the current one), after the same safety check; the switch into
-  the group then happens as for any world change.
+  group the player was in before the current one), or to the nearest safe spot when that place is
+  no longer safe; the switch into the group then happens as for any world change. Ashlar Worlds, when
+  it is installed, is asked first whether the player may enter that world.
 - **Respawn point.** The point is stored when it lies in the group and given back on entering the
   group as a forced point (so it holds even if the bed or anchor is gone). Entering a group with no
   stored point clears a point from another group. When the player would respawn outside the group
@@ -614,6 +616,24 @@ On the backends, set `sync.proxy-companion: true` (off by default; only with the
 - a server a player switches to while sync is off logs an error once, since servers sharing a database without sync overwrite each other's saves.
 
 The handoff above does not depend on the companion; Ashlar Inventories works the same without it.
+
+## With Ashlar Worlds
+
+Ashlar Worlds, a plugin of the same family, can set which worlds belong together, for every Ashlar plugin. Once it does:
+
+- Its world groups replace the `worlds` and `patterns` of groups.yml, all of them. A group groups.yml
+  does not have is added there with default settings. Settings, conditions and regions stay here.
+- `/ashinv world`, `/ashinv pattern` and the world menus say so instead of changing anything.
+- A gamemode, flight or respawn point it takes care of is left alone here.
+
+When Ashlar Worlds is no longer running, nobody's inventory is switched: every player keeps what they
+carry, also after a restart, and admins are told. That ends when it is back, or when you choose, with
+`/ashinv group confirm` or in the world menu:
+
+- `file`: groups.yml decides, as it is.
+- `last`: the groups Ashlar Worlds set last are written into groups.yml, which then decides.
+
+Without Ashlar Worlds, the other Ashlar plugins read the world groups from groups.yml.
 
 ## Region groups and live checks
 

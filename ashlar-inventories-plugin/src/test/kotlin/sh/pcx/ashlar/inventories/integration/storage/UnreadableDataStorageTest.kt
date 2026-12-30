@@ -39,6 +39,8 @@ import sh.pcx.ashlar.inventories.internal.config.SqliteConfig
 import sh.pcx.ashlar.inventories.internal.config.StorageConfig
 import sh.pcx.ashlar.inventories.internal.model.Group
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
+import sh.pcx.ashlar.inventories.internal.platform.ServerPlatform
+import sh.pcx.ashlar.inventories.internal.platform.SpigotBridge
 import sh.pcx.ashlar.inventories.internal.service.StorageService
 import sh.pcx.ashlar.inventories.internal.storage.LoadResult
 import sh.pcx.ashlar.inventories.internal.storage.UnreadableRecordException
@@ -250,6 +252,23 @@ class UnreadableDataStorageTest {
         if (type == StorageType.YAML) {
             assertTrue(found.quarantinedTo!!.readText().contains("minecraft:not_a_real_item"))
         }
+    }
+
+    @Test
+    @DisplayName("on Spigot a record with items it cannot read (Paper wrote them) is left untouched, not emptied")
+    fun paperItemsOnSpigot(): Unit = runBlocking {
+        val folder = dataFolder("paper-items-on-spigot")
+        service(folder, StorageType.YAML).savePlayerData(data(0 to Material.DIAMOND, 1 to Material.EMERALD))
+        services.removeAt(0).shutdown()
+        yamlFile(folder).writeText(yamlFile(folder).readText().replace("minecraft:emerald", "minecraft:not_a_real_item"))
+        val before = yamlFile(folder).readText()
+        ServerPlatform.override(SpigotBridge)
+        try {
+            assertInstanceOf(LoadResult.Failed::class.java, service(folder, StorageType.YAML).loadPlayerDataResult(uuid, "survival", GameMode.SURVIVAL))
+        } finally {
+            ServerPlatform.override(null)
+        }
+        assertEquals(before, yamlFile(folder).readText())
     }
 
     @ParameterizedTest

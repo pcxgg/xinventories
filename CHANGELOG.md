@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Items on the cursor or in the crafting grid** - They were destroyed when the player left (Paper and Spigot), and came along into the other inventory on a gamemode change. A player who leaves drops them where they stood, as on a server without the plugin; before a switch, and when the server stops, they are put back into the inventory, and what does not fit falls to the ground.
 - **A network where the database is slow or gone for a moment** - A player who came back to a server and left again before it had finished saving their last visit could have an older inventory stored over the one of the server they went to. A visit that never got its inventory saves nothing now, and a save for a player another server has is written only over an older one. A player whose newest inventory has not reached the database is asked to rejoin instead of playing on with items that are not saved.
 - **Restoring a death killed the player again** - The record of a death holds no health, and giving that back too made the player die on the spot and drop what they had just been given. They get full health now; the same goes for an inventory saved while its player was dead.
+- **Spigot emptied inventories a Paper server had saved** - Spigot cannot read the items Paper and Folia write. It left them out, kept a copy of the record in `data/quarantine/`, and saved the rest. Such a record is left exactly as it is now, and the console says to run the server on Paper.
 - **Templates kept only an item's name, lore and enchantments** - Contents of shulker boxes and bundles, potions, damage, trims and other plugins' data are kept too, in a `data` line beside the readable ones. Editing a readable line still counts: the item is then built from those lines. A template made before has to be saved again to get them.
 - **A server killed during a switch** - A crash between saving one group and loading the next could give a player both inventories or neither. The player's own file says which stored inventory its items belong to, and the next join settles it.
 - **Restricted items lost on a refused switch** - Items a group takes away on leaving were taken before the switch was certain. They are taken only once it goes ahead, and only after the vault has them; the vault keeps what does not fit when a player claims.
@@ -48,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `xinventories.*` and `ashlar.inventories.*` contain the bypass permission, so whoever has them keeps one inventory everywhere. Op alone does not.
 - The old command names work without a namespace: `/xinv`, not `/xinventories:xinv`.
 - Only the folder of an installation that has not started 2.0 yet is taken over. If `plugins/Ashlar-Inventories/` already has settings or data of its own, the console says that the old folder is left alone.
+- Do not put Spigot servers and Paper or Folia servers on one storage: Spigot reads only what Spigot saved. Paper and Folia read each other's and Spigot's.
 - A template holds no ender chest, as before.
 
 ## [1.3.1] - Unreleased

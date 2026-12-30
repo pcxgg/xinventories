@@ -96,7 +96,7 @@ object SpigotBridge : PlatformBridge {
         "Importing MyWorlds player files needs Paper; Multiverse-Inventories items stored in " +
             "Paper's byte item format are skipped on import.",
         "storage.item-format paper-bytes is not available: items are stored in the bukkit format, and " +
-            "records stored in Paper's byte format (by this plugin on a Paper server) cannot be read here; " +
-            "they are left untouched."
+            "records a Paper or Folia server saved cannot be read here; they are left untouched. Do not put Spigot " +
+            "and Paper servers on one storage."
     )
 }

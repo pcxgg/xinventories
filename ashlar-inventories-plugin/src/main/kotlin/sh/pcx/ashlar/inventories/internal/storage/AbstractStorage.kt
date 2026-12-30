@@ -6,6 +6,7 @@ import sh.pcx.ashlar.inventories.internal.model.InventoryVersion
 import sh.pcx.ashlar.inventories.internal.model.PlayerData
 import sh.pcx.ashlar.inventories.internal.model.TemporaryGroupAssignment
 import sh.pcx.ashlar.inventories.internal.util.ItemFormat
+import sh.pcx.ashlar.inventories.internal.platform.ServerPlatform
 import sh.pcx.ashlar.inventories.internal.util.Logging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -138,6 +139,16 @@ abstract class AbstractStorage(
         Logging.debug { "Loaded data for $uuid in group $group: ${data != null}" }
         if (data == null) return LoadResult.Missing
 
+        if (data.unreadableItems > 0 && !ServerPlatform.bridge.supportsItemBytes) {
+            // Paper and Folia write an item in a form Spigot does not read, in the bukkit format too: a
+            // server moved to Spigot, or one Spigot in a Paper network, would empty every inventory it opens.
+            Logging.severe(
+                "${data.unreadableItems} item(s) in the inventory of $uuid in group '$group' ($slot) could not be read. Spigot " +
+                    "cannot read what a Paper or Folia server saved, so the whole record is left as it is: nothing will be " +
+                    "applied to the player or saved over it. Run this server on Paper, as the one that saved it."
+            )
+            return LoadResult.Failed(CorruptRecordException("${data.unreadableItems} item(s) Spigot cannot read"))
+        }
         if (data.unreadableItems > 0) {
             // The readable part is usable, but the next save writes it back without the unreadable
             // items. Keep the raw record before that can happen.

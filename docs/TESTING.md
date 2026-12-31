@@ -280,6 +280,25 @@ End-to-end suites (real servers with mineflayer bots):
 
 Exact runs, newest first. Only what is listed here was run; nothing else is claimed.
 
+- 2026-12-30, items on the cursor, cut connections, templates and unreadable records (Paper 26.3 b273,
+  Folia 26.3 b30, Spigot 26.3 build 4665, ports 26540-26599, the bundled jar, from a fresh clone):
+  - On the final code:
+    - `./gradlew build -x detekt` without a database: 4206 tests, 0 failed, 79 skipped (the databases'). detekt
+      on a JDK 21: passed.
+    - `e2ePlatforms`, every spec, the three side by side: 101 passed, 0 failed, 39 skipped (other environments'
+      specs) on each. Six are new: `loose-items.spec.ts` and a death restored in `player-state.spec.ts`.
+    - `upgrade.mjs` from xInventories 1.3.0 (SHA-256 4a7a62cd...): Paper from SQLite and YAML, Spigot and Folia
+      from YAML, 0 failed. `crash.mjs` on SQLite: 30 cases each on Paper and Spigot, 26 on Folia, 0 failed.
+    - `cuts.mjs --b-cannot-read`, a Spigot beside a Paper on one database, two rounds: 24 counts, 0 failed. Before
+      the last fix one of four players lost their items there.
+  - Before the last fix (a join answered from a reading that missed items) and not repeated after it: `cuts.mjs`
+    with two Paper servers (56 counts), two Spigots (32) and two Folias (24), `network.mjs` with 1.3.0 beside 2.0
+    on MariaDB, `plugwrightTestOutage` 4 and `plugwrightTestMysql` 7, 0 failed.
+  - The menu map failed three times on Folia first: a search's late answer was counted for a click in the next
+    menu, and the audit log has a second page only after enough other tests. The version before these changes
+    differs in the audit log the same way. Neither is compared any more.
+  - Not run: `imports`, `myworlds`, `plugwrightTestProxy`, the unit tests on real databases, the version matrix,
+    `e2eLoad`, `e2eSoak`, the fuzzers, the real client.
 - 2026-12-30, the shared world groups, the operations for other plugins and the safe teleport (Paper 26.3
   b273, Folia 26.3 b30, Spigot 26.3 build 4665, ports 26440-26519, the bundled jar unless said otherwise):
   - On the final code:
